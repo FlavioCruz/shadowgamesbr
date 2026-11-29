@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Jardim Nevado</title>
+<meta name="description" content="Jogo incremental no navegador: arraste sobre o jardim para limpar a neve, encha o depósito e transforme a neve em bonecos para vender.">
+<meta name="theme-color" content="#13203b">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="canonical" href="{{SITE_URL}}jardim-2d/">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:site_name" content="Jardim Nevado">
+<meta property="og:title" content="Jardim Nevado (2D)">
+<meta property="og:description" content="Limpe a neve do jardim, encha o depósito e venda bonecos de neve. Grátis, direto no navegador.">
+<meta property="og:url" content="{{SITE_URL}}jardim-2d/">
+<meta property="og:image" content="{{SITE_URL}}og/jardim-2d.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet">
+<script type="module" src="/src/games/jardim-2d/game.js"></script>
+</head>
+<body>
+<header class="top">
+  <h1>Jardim <span>Nevado</span></h1>
+  <div class="stats">
+    <div class="st money"><small>Dinheiro</small><div class="num" id="sMoney">R$ 0</div></div>
+    <div class="st"><small id="sCapName">Depósito de neve</small><div class="num" id="sSnow">0 kg</div><div class="bar" id="sBar"><i></i></div></div>
+    <div class="st sell"><div><small>Bonecos prontos</small><div class="num" id="sMen">0</div></div><button class="btn" id="sellBtn" disabled>Vender</button></div>
+    <div class="st"><small>Jardim limpo</small><div class="num" id="sClean">0%</div></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="garden" aria-label="Jardim">
+    <div class="gfig">
+      <canvas id="cv" aria-label="Jardim coberto de neve. Arraste para limpar."></canvas>
+      <div id="hint">Clique e arraste sobre a neve<br>para limpar o jardim</div>
+      <div id="toasts" aria-live="polite"></div>
+    </div>
+    <div class="info">
+      <span>Ferramenta: <b id="iTool">Mãos</b></span>
+      <span>Ajudantes: <b id="iHelp">0 kg/s</b></span>
+      <span>Neve caindo: <b id="iFall">2 kg/s</b></span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="card" id="machine">
+      <h2>Máquina de bonecos</h2>
+      <svg class="msvg" viewBox="0 0 360 160" role="img" aria-label="Máquina que transforma neve em bonecos">
+        <rect x="0" y="146" width="360" height="14" fill="#13203b"/>
+        <polygon points="18,14 112,14 92,56 38,56" fill="#d9e8ff" stroke="#8fb0de" stroke-width="2"/>
+        <ellipse id="heap" cx="65" cy="20" rx="36" ry="0" fill="#fff"/>
+        <rect x="26" y="54" width="118" height="92" rx="12" fill="#e5483d"/>
+        <rect x="26" y="54" width="118" height="10" rx="5" fill="#ff7a6e"/>
+        <rect x="40" y="72" width="90" height="22" rx="7" fill="#0d1830"/>
+        <rect id="pb" x="43" y="75" width="0" height="16" rx="5" fill="#9fd3ff"/>
+        <g id="gear"><circle cx="66" cy="120" r="15" fill="none" stroke="#ffd166" stroke-width="7" stroke-dasharray="4.5 3.4"/><circle cx="66" cy="120" r="12" fill="#ffd166"/><circle cx="66" cy="120" r="4" fill="#e5483d"/></g>
+        <circle cx="112" cy="114" r="6" fill="#0d1830"/><circle cx="112" cy="114" r="3" id="lamp" fill="#4a5c88"/>
+        <rect x="144" y="112" width="20" height="18" fill="#b8352c"/>
+        <rect x="150" y="130" width="206" height="10" rx="5" fill="#3a4d7a"/>
+        <g fill="#25396a"><circle cx="162" cy="140" r="5"/><circle cx="210" cy="140" r="5"/><circle cx="258" cy="140" r="5"/><circle cx="306" cy="140" r="5"/><circle cx="348" cy="140" r="5"/></g>
+        <g id="tray"></g>
+      </svg>
+      <div class="mstat"><span id="mState">Esperando neve</span><span><b id="mRate">0</b> bonecos/min</span></div>
+      <div class="mstat"><span>Modelo: <b id="mModel">Bola simples</b></span><span>Vale <b id="mVal">R$ 2</b></span></div>
+    </div>
+
+    <div class="card">
+      <div class="tabs" role="tablist">
+        <button class="tab" role="tab" data-tab="tools" aria-selected="true">Ferramentas</button>
+        <button class="tab" role="tab" data-tab="help" aria-selected="false">Ajudantes</button>
+        <button class="tab" role="tab" data-tab="mach" aria-selected="false">Máquina</button>
+        <button class="tab" role="tab" data-tab="store" aria-selected="false">Depósito</button>
+      </div>
+      <div class="list" id="shop"></div>
+    </div>
+  </aside>
+</main>
+
+<footer>
+  <span class="links"><a class="back" href="../">← Todos os jogos</a><span>O progresso é salvo automaticamente neste navegador.</span></span>
+  <button class="ghost" id="reset">Recomeçar do zero</button>
+</footer>
+</body>
+</html>

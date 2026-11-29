@@ -1,0 +1,72 @@
+/* VOICE: aconchegante e brincalhão, um jogo de inverno numa noite azul
+   IDEA: um jardim visto de cima, coberto de neve, que você limpa com as mãos e máquinas
+   PICTURE: o próprio jardim em canvas (grama, caminhos, chafariz, árvores) + a máquina de bonecos em SVG
+   COLOUR and TYPE: azul-noite dominante, branco-neve e azul-gelo de apoio, vermelho-cachecol de destaque; Fredoka + Nunito
+   LAYOUT: barra de números no topo, jardim grande à esquerda, máquina e loja à direita; empilha no celular */
+:root{color-scheme:dark;--bg:#13203b;--panel:#1c2d52;--panel2:#25396a;--line:#33497e;--ink:#eef4ff;--mut:#a9bbdc;--ice:#9fd3ff;--red:#e5483d;--gold:#ffd166}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:radial-gradient(1200px 500px at 70% -10%,#24407a 0,transparent 70%),var(--bg);color:var(--ink);font:16px/1.5 Nunito,system-ui,sans-serif;overflow-x:clip;min-height:100vh}
+h1,h2,.num,.tab,.price{font-family:Fredoka,Nunito,sans-serif}
+.top{display:flex;flex-wrap:wrap;gap:14px 24px;align-items:center;padding:18px max(3vw,14px) 10px;max-width:1400px;margin:auto}
+h1{margin:0;font-size:34px;line-height:1.05;font-weight:700;letter-spacing:.2px}
+h1 span{color:var(--ice)}
+.stats{display:flex;flex-wrap:wrap;gap:10px;flex:1;justify-content:flex-end}
+.st{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 14px;min-width:130px}
+.st small{display:block;color:var(--mut);font-size:13px}
+.num{font-size:22px;font-weight:600;white-space:nowrap}
+.money .num{color:var(--gold)}
+.bar{height:6px;background:#0d1830;border-radius:4px;margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;background:var(--ice);border-radius:4px;transition:width .2s}
+.bar.full i{background:var(--red)}
+.sell{display:flex;align-items:center;gap:10px}
+.btn{font:600 16px Fredoka,sans-serif;min-height:44px;padding:0 16px;border-radius:12px;border:0;background:var(--red);color:#fff;cursor:pointer;box-shadow:0 3px 0 #9e2a22}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 #9e2a22}
+.btn:disabled{background:#4a5c88;box-shadow:0 3px 0 #2f3d63;color:#c3cfe8;cursor:not-allowed}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 390px;gap:18px;padding:8px max(3vw,14px) 20px;max-width:1400px;margin:auto}
+.garden{background:#0e1a33;border:1px solid var(--line);border-radius:18px;padding:10px;align-self:start}
+.gfig{position:relative;aspect-ratio:48/28;border-radius:12px;overflow:hidden;box-shadow:inset 0 0 0 4px #0b1428}
+.gfig canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#13203bdd;padding:12px 20px;border-radius:14px;font:600 19px Fredoka,sans-serif;pointer-events:none;text-align:center;transition:opacity .5s}
+#toasts{position:absolute;left:10px;top:10px;display:flex;flex-direction:column;gap:6px;pointer-events:none;max-width:70%}
+.toast{background:#13203bee;border:1px solid var(--line);padding:6px 12px;border-radius:10px;font-size:14px;animation:tin .25s ease-out}
+.toast.warn{border-color:var(--red)}
+.toast.gold{border-color:var(--gold);color:var(--gold)}
+@keyframes tin{from{opacity:0;transform:translateY(-6px)}}
+.info{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--mut);font-size:14px;padding:10px 4px 2px}
+.info b{color:var(--ink)}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:14px}
+.card h2{margin:0 0 4px;font-size:20px;font-weight:600}
+.msvg{width:100%;height:auto;display:block}
+#gear{transform-box:fill-box;transform-origin:center}
+.busy #gear{animation:spin 1.4s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.mstat{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--mut)}
+.mstat b{color:var(--ink)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.tab{flex:1;min-height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:15px;font-weight:600;cursor:pointer;padding:0 8px}
+.tab[aria-selected=true]{background:var(--panel2);color:var(--ink);border-color:var(--ice)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center;text-align:left;width:100%;min-height:58px;padding:10px 12px;border-radius:14px;border:1px solid var(--line);background:var(--panel2);color:var(--ink);font:inherit;cursor:pointer}
+.item:hover:not(:disabled){border-color:var(--ice)}
+.item:disabled{cursor:default;opacity:.55}
+.item.owned{opacity:1;background:transparent;border-style:dashed}
+.item b{font-weight:800}
+.item small{grid-column:1;color:var(--mut);font-size:13px;line-height:1.35}
+.price{grid-row:1/3;grid-column:2;font-size:17px;font-weight:600;color:var(--gold);white-space:nowrap}
+.owned .price{color:var(--ice)}
+.lvl{color:var(--ice);font-weight:600;font-size:13px;margin-left:6px}
+footer{max-width:1400px;margin:auto;padding:0 max(3vw,14px) 28px;display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;color:var(--mut);font-size:14px}
+.ghost{background:transparent;border:1px solid var(--line);color:var(--mut);min-height:44px;border-radius:12px;padding:0 14px;font:inherit;cursor:pointer}
+.ghost.arm{border-color:var(--red);color:#fff;background:#e5483d33}
+@media(max-width:1000px){.wrap{grid-template-columns:minmax(0,1fr)}.stats{justify-content:flex-start}}
+@media(max-width:600px){h1{font-size:28px}.st{min-width:0;flex:1 1 40%;padding:6px 10px}.num{font-size:19px}.garden{padding:6px}}
+@media(prefers-reduced-motion:reduce){.busy #gear{animation:none}.toast{animation:none}}
+
+/* ---------- acréscimos do site ---------- */
+.back{color:var(--mut);font-weight:600;text-decoration:none}
+.back:hover{color:var(--ink);text-decoration:underline}
+a:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+footer .links{display:flex;flex-wrap:wrap;gap:12px 18px;align-items:center}

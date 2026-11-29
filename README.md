@@ -1,0 +1,189 @@
+# Jardim Nevado
+
+Site estático com dois jogos incrementais de inverno, feito com [Vite](https://vite.dev) e JavaScript puro:
+
+| Página        | O que é                                                        |
+| ------------- | -------------------------------------------------------------- |
+| `/`           | Página inicial com um cartão para cada jogo                    |
+| `/jardim-3d/` | **Jardim Nevado 3D** (Three.js 0.128): ande, cave e venda bonecos |
+| `/jardim-2d/` | **Jardim Nevado** (2D, canvas): a versão original vista de cima |
+| `404.html`    | Página de “não encontrado” com link para a inicial             |
+
+O progresso fica no `localStorage` do navegador, nas mesmas chaves das versões antigas
+(`jardimNevado3d.v1` e `jardimNevado.v1`), então quem já jogava não perde nada.
+
+---
+
+## Rodar no computador
+
+Precisa do [Node.js](https://nodejs.org) 20.19 ou mais novo.
+
+```bash
+npm install        # instala as dependências (uma vez só)
+npm run dev        # servidor de desenvolvimento: http://localhost:5173
+npm run build      # gera o site final na pasta dist/
+npm run preview    # serve a pasta dist/ em http://localhost:4173
+```
+
+### Testes
+
+Com o `npm run preview` rodando em um terminal, em outro:
+
+```bash
+npx playwright install chromium   # só na primeira vez
+npm test
+```
+
+O teste (`tests/smoke.mjs`) abre as páginas em tamanho de desktop e de celular, confere que não há erros
+no console, joga um pouco do 3D (anda, cava, abre a loja e troca as quatro abas) e do 2D (arrasta sobre o
+jardim), testa o aviso de “sem WebGL”, a 404 e todos os links internos. Os screenshots ficam em
+`tests/screenshots/`.
+
+### Imagens
+
+`npm run assets` (com o preview rodando) gera de novo:
+
+- `public/og/*.png`: imagens de compartilhamento (Open Graph) de 1200×630;
+- `public/img/*.jpg`: miniaturas dos cartões da inicial, capturadas dos próprios jogos.
+
+`npm run assets -- --og` gera só as imagens OG e não precisa do preview.
+
+---
+
+## Estrutura
+
+```
+index.html, 404.html          páginas do site
+jardim-3d/index.html          página do jogo 3D
+jardim-2d/index.html          página do jogo 2D
+games.config.js               lista de jogos (vira páginas no build e cartões na inicial)
+vite.config.js                base path, várias entradas, troca de {{SITE_URL}}/{{BASE}}
+public/                       arquivos copiados como estão (favicon, og, img)
+src/home/                     JS e CSS da inicial
+src/shared/                   CSS do site, neve decorativa, 404
+src/games/jardim-3d/
+  boot.js      testa o WebGL e carrega o jogo (ou mostra o aviso)
+  config.js    tabelas TOOLS, HELP, DECO, BAGS e constantes
+  state.js     estado do jogador (S) e fórmulas de preço
+  terrain.js   altura do chão, neve, amostragem, escavação
+  scene.js     renderer, luzes, câmera, materiais
+  models.js    personagem, bonecos, ajudantes, máquina, banca, árvores, partículas, moedas
+  ui.js        HUD, loja, toasts
+  input.js     teclado, mouse e toque
+  save.js      localStorage com try/catch e versão do save
+  main.js      loop do jogo
+  style.css
+src/games/jardim-2d/
+  game.js, style.css
+.github/workflows/deploy.yml  deploy automático no GitHub Pages
+```
+
+---
+
+## Publicar no GitHub Pages
+
+O workflow `.github/workflows/deploy.yml` faz o build com Node 20 e publica com `actions/deploy-pages`
+a cada `push` na branch `main`. Ele descobre sozinho o endereço do site, então o mesmo arquivo serve para:
+
+- **`usuario.github.io`** (repositório chamado exatamente `usuario.github.io`): site na raiz, base `/`;
+- **qualquer outro nome de repositório** (ex.: `jardim-nevado`): site em `usuario.github.io/jardim-nevado/`;
+- **domínio próprio** configurado no Pages: site na raiz do domínio.
+
+### Passo a passo
+
+1. Crie um repositório no GitHub. Para o site ficar na raiz de `https://SEU-USUARIO.github.io/`,
+   o nome do repositório tem que ser **`SEU-USUARIO.github.io`**.
+2. Ligue este projeto ao repositório e envie:
+   ```bash
+   git remote add origin https://github.com/SEU-USUARIO/SEU-USUARIO.github.io.git
+   git push -u origin main
+   ```
+3. No GitHub, abra **Settings → Pages** e, em **Build and deployment → Source**, escolha **GitHub Actions**.
+4. Vá na aba **Actions**: o workflow “Deploy no GitHub Pages” vai rodar (se ele rodou antes do passo 3 e
+   falhou, clique nele e use **Re-run all jobs**). Ao terminar, o link do site aparece no resumo do job.
+
+Depois disso, cada `git push` na `main` publica de novo sozinho.
+
+### Testar localmente com um subcaminho
+
+```bash
+BASE_PATH=/jardim-nevado/ npm run build
+npm run preview          # abra http://localhost:4173/jardim-nevado/
+PREVIEW_URL=http://localhost:4173/jardim-nevado/ npm test
+```
+
+(No PowerShell: `$env:BASE_PATH='/jardim-nevado/'; npm run build`. No Git Bash do Windows, coloque
+`MSYS_NO_PATHCONV=1` antes do comando; sem isso o Git Bash transforma `/jardim-nevado/` em um caminho
+`C:/Program Files/Git/...`.)
+
+---
+
+## Trocar o domínio
+
+**Usar um domínio próprio (ex.: `jardimnevado.com.br`):**
+
+1. No seu provedor de domínio, crie os registros DNS que o GitHub pede:
+   - domínio raiz: registros `A` para `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`;
+   - ou um subdomínio (`www`, `jogos`…): registro `CNAME` apontando para `SEU-USUARIO.github.io`.
+2. No GitHub, em **Settings → Pages → Custom domain**, digite o domínio e salve. Marque **Enforce HTTPS**
+   quando a opção aparecer (pode levar alguns minutos).
+3. Rode o workflow de novo (**Actions → Deploy no GitHub Pages → Run workflow**). Ele lê o domínio novo e
+   ajusta sozinho o base path (`/`) e as URLs das tags Open Graph.
+
+Não precisa de arquivo `CNAME` no projeto: com deploy por GitHub Actions o domínio fica só nas configurações.
+
+**Mudar de repositório ou de nome:** basta fazer o push no repositório novo; o workflow recalcula o caminho.
+
+**Outro host no futuro (Netlify, Vercel, Cloudflare Pages):** comando de build `npm run build`, pasta de saída
+`dist`, e variáveis `BASE_PATH=/` e `SITE_URL=https://seu-endereco/`. Os três servem a `404.html` da raiz
+automaticamente.
+
+---
+
+## Adicionar um novo jogo
+
+Os links entre páginas são relativos (`./jardim-3d/`, `../`), então qualquer jogo novo funciona em qualquer
+base path. Para adicionar, por exemplo, “Pista de Gelo”:
+
+1. **Crie a página** `pista-de-gelo/index.html` (copie a de um jogo existente como modelo). Mantenha:
+   `lang="pt-BR"`, `<title>`, `meta description`, as tags `og:*` usando `{{SITE_URL}}pista-de-gelo/`,
+   o favicon `/favicon.svg`, as fontes, e um link `<a href="../">← Todos os jogos</a>`.
+2. **Crie o código** em `src/games/pista-de-gelo/` e aponte o `<script type="module" src="/src/games/pista-de-gelo/main.js">`
+   da página para ele. Importe o CSS dentro do JS (`import './style.css'`). Dependências do npm
+   (`npm install nome`) funcionam com `import` normal.
+3. **Registre o jogo** em `games.config.js`:
+   ```js
+   { slug: 'pista-de-gelo', title: 'Pista de Gelo', badge: 'Novo',
+     description: 'Uma frase curta sobre o jogo.', controls: 'Teclado', image: 'img/pista-de-gelo.jpg' },
+   ```
+   Isso já cria a entrada no build (`build.rollupOptions.input`) e o cartão na página inicial.
+4. **Imagens:** coloque uma miniatura 16:9 (ex.: 1280×720) em `public/img/pista-de-gelo.jpg` e uma imagem OG
+   1200×630 em `public/og/pista-de-gelo.png`. Dá para gerar as duas acrescentando o jogo em
+   `scripts/make-assets.mjs`.
+5. **Save:** use uma chave de `localStorage` própria e única (ex.: `'pistaDeGelo.v1'`) e guarde uma versão
+   do formato junto, como em `src/games/jardim-3d/save.js`.
+6. **Teste:** acrescente o caminho novo na lista de páginas de `tests/smoke.mjs` e rode `npm run build`,
+   `npm run preview` e `npm test`.
+
+Com muitos jogos, a grade de cartões da inicial se reorganiza sozinha. Se um dia ela ficar longa demais,
+o lugar de mexer é `gameCards()` em `vite.config.js` (por exemplo, para agrupar por categoria).
+
+---
+
+## Sobre a versão do Three.js
+
+O jogo 3D usa **three 0.128.0** de propósito: é a mesma versão (r128) que o arquivo original carregava do CDN,
+então a luz, as cores e as sombras ficam idênticas. Se um dia valer a pena migrar para uma versão atual,
+o que muda:
+
+- **Intensidade das luzes:** a partir da r155 as luzes usam unidades físicas (`useLegacyLights` saiu).
+  A `HemisphereLight` (0,78) e a `DirectionalLight` (0,8) vão parecer mais fracas e precisam ser
+  multiplicadas (em geral por algo perto de π) e reajustadas a olho.
+- **Cores (colorSpace):** a partir da r152 o renderer usa `outputColorSpace = SRGBColorSpace` e as cores em
+  hexadecimal passam por gerenciamento de cor. As texturas de canvas (placas, toldo listrado) precisam de
+  `texture.colorSpace = THREE.SRGBColorSpace`, e as cores do terreno feitas com `vertexColors` podem
+  ficar mais claras ou lavadas até serem convertidas.
+- **Outros detalhes:** `Geometry` já não existe (o jogo já usa só `BufferGeometry`), e o `import` passa a ser
+  `three` com o pacote dividido em `three/addons` para extras.
+
+Recomendação: fazer isso numa branch separada e comparar screenshots lado a lado antes de publicar.

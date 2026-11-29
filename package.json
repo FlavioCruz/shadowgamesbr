@@ -1,0 +1,24 @@
+{
+  "name": "jardim-nevado",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "Site com os jogos Jardim Nevado (3D e 2D).",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview --port 4173 --strictPort",
+    "test": "node tests/smoke.mjs",
+    "assets": "node scripts/make-assets.mjs"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "three": "0.128.0"
+  },
+  "devDependencies": {
+    "playwright": "^1.65.1",
+    "vite": "^8.4.0"
+  }
+}

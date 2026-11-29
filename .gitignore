@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.local
+.DS_Store
+Thumbs.db
+npm-debug.log*
+# saídas dos testes do Playwright
+tests/screenshots/
+test-results/
+playwright-report/
