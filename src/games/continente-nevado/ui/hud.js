@@ -5,15 +5,41 @@ import { VEHICLES, SLEDS } from '../config/catalog.js';
 import { TOTAL_SNOW } from '../world/terrain.js';
 import { snowAt } from '../world/snowField.js';
 import { state, player, ride, view } from '../game/state.js';
-import { facRate, loadCap, loadNow, earnings } from '../game/economy.js';
+import { facRate, loadCap, loadNow, earnings, prestigeGain } from '../game/economy.js';
 import { weather } from '../game/weather.js';
 import { input } from '../input/inputState.js';
 import { clock } from '../render/sky.js';
 import { chestInfo } from '../render/chests.js';
 import { refreshShop } from './shop.js';
+import { counter, pop } from './juice.js';
+import { toast } from './toast.js';
+import { sfx } from './sound.js';
+
+/* dinheiro animado: o número corre até o valor novo em vez de pular */
+const moneyCounter = counter($('sMoney'), money);
+let lastMoney = 0,
+  winterHinted = false;
+/** Anda as animações do HUD (chamado a cada quadro). */
+export function hudTick(dt) {
+  moneyCounter.tick(dt);
+}
+/** Pula para o valor certo sem animar (depois de carregar, recomeçar etc.). */
+export function hudSnap() {
+  moneyCounter.set(state.money);
+  moneyCounter.snap();
+  lastMoney = state.money;
+}
 
 export function ui() {
-  $('sMoney').textContent = money(state.money);
+  moneyCounter.set(state.money);
+  // entrou dinheiro de uma vez (venda, baú, vendedor automático): o número dá um pulo
+  if (state.money - lastMoney > Math.max(earnings.rate * 2, lastMoney * 0.04) + 1) pop($('sMoney'));
+  lastMoney = state.money;
+  if (!winterHinted && prestigeGain() >= 1) {
+    winterHinted = true;
+    toast('Um novo inverno está disponível! Veja a aba Inverno na loja.', 'gold');
+    sfx.unlock();
+  }
   $('sRate').textContent = money(earnings.rate) + '/s';
   $('sLoadName').textContent = state.inV ? VEHICLES[state.cur].n : SLEDS[state.sled].n;
   const c = loadCap(),
@@ -27,7 +53,8 @@ export function ui() {
   $('sHop').textContent = volume(state.hop);
   $('sFac').textContent = volume(facRate()) + '/s';
   const rem = Math.max(0, TOTAL_SNOW - state.remH - state.remP);
-  $('sCont').textContent = (rem / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' km³';
+  // número longo de propósito: dá para ver a neve do continente diminuindo
+  $('sCont').textContent = (rem / 1e9).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' km³';
   refreshShop();
 }
 export function hudSlow(info) {

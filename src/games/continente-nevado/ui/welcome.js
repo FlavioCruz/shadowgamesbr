@@ -1,0 +1,54 @@
+/** "Enquanto você estava fora…": resumo dos ganhos offline. */
+import { $ } from '../core/dom.js';
+import { money, volume, formatNumber, durationLabel } from '../core/format.js';
+import { OFFLINE } from '../config/catalog.js';
+import { sfx } from './sound.js';
+import { burst, floatFrom, centerOf } from './juice.js';
+
+function summaryHtml(off) {
+  const away = durationLabel(off.seconds),
+    cap = off.capped ? ` <span class="mut">(contam até ${OFFLINE.hours} h)</span>` : '';
+  const what = `A frota tirou <b>${volume(off.mined)}</b> de neve e a fábrica moldou <b>${formatNumber(off.made)}</b> bonecos.`;
+  const got = off.auto
+    ? `<div class="gain">+${money(off.value)}</div>`
+    : `<div class="gain">${money(off.value)}</div><p class="mut">em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).</p>`;
+  return `<h3>Enquanto você estava fora</h3><p>Você ficou fora <b>${away}</b>${cap}. ${what}</p>${got}`;
+}
+/** Comemora a coleta (som, partículas e o valor subindo do dinheiro). */
+function celebrate(off) {
+  sfx.welcome();
+  const [x, y] = centerOf('sMoney');
+  burst(x, y, { n: 16, color: '#ffd166', spread: 90 });
+  if (off.auto) floatFrom($('sMoney'), '+' + money(off.value));
+}
+
+/**
+ * Mostra o resumo. Na abertura do jogo ele entra na tela inicial (e comemora ao clicar em
+ * Jogar/Continuar); quando o jogador volta de outra aba, aparece numa janelinha própria.
+ */
+export function showOffline(off) {
+  if (!off) return;
+  const start = $('start');
+  if (start && !start.querySelector('.offline')) {
+    const box = start.querySelector('.box'),
+      d = document.createElement('div');
+    d.className = 'offline';
+    d.innerHTML = summaryHtml(off);
+    box.insertBefore(d, box.querySelector('.actions'));
+    $('play').addEventListener('click', () => setTimeout(() => celebrate(off), 120), { once: true });
+    return;
+  }
+  document.getElementById('welcome')?.remove();
+  const w = document.createElement('div');
+  w.className = 'ui';
+  w.id = 'welcome';
+  w.setAttribute('role', 'dialog');
+  w.innerHTML = `<div class="box offline">${summaryHtml(off)}<button class="btn" id="collect">${off.auto ? 'Coletar' : 'Continuar'}</button></div>`;
+  document.body.appendChild(w);
+  const close = () => {
+    w.remove();
+    celebrate(off);
+  };
+  $('collect').addEventListener('click', close);
+  $('collect').focus();
+}

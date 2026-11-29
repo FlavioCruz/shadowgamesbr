@@ -9,6 +9,7 @@ import { teleport, goBase, sellAction, hardReset } from '../game/actions.js';
 import { cvs } from '../render/renderer.js';
 import { toggleShop } from '../ui/shop.js';
 import { nextMap } from '../ui/minimap.js';
+import { isMuted, setMuted, unlockAudio, sfx } from '../ui/sound.js';
 
 export function bindControls() {
   if (isTouch) document.body.classList.add('touch');
@@ -171,6 +172,19 @@ export function bindControls() {
   $('baseBtn').addEventListener('click', () => goBase());
   $('sellBtn').addEventListener('click', sellAction);
   $('mapBtn').addEventListener('click', nextMap);
+  const muteBtn = $('muteBtn'),
+    showMute = () => {
+      muteBtn.textContent = isMuted() ? '🔇' : '🔊';
+      muteBtn.setAttribute('aria-label', isMuted() ? 'Ligar o som' : 'Desligar o som');
+      muteBtn.setAttribute('aria-pressed', String(isMuted()));
+    };
+  showMute();
+  muteBtn.addEventListener('click', () => {
+    setMuted(!isMuted());
+    unlockAudio();
+    showMute();
+    sfx.buy();
+  });
   let armed = -1e9;
   $('reset').addEventListener('click', () => {
     const r = $('reset');

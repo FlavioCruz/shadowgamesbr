@@ -147,13 +147,16 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.screenshot({ path: `${SHOTS}/${name}-continente-jogo.png` });
     await page.keyboard.press('b');
     ok(await page.locator('#shop.open').isVisible(), 'tecla B abre a loja');
-    for (const tab of ['pe', 'veic', 'frota', 'fab']) {
+    for (const tab of ['pe', 'veic', 'frota', 'fab', 'inv']) {
       await page.click(`.tab[data-tab="${tab}"]`);
       const sel = await page.getAttribute(`.tab[data-tab="${tab}"]`, 'aria-selected');
-      const items = await page.locator('#list .item').count();
+      // a aba Inverno, antes do primeiro prestígio, mostra só o painel com o progresso
+      const items = await page.locator(tab === 'inv' ? '#list .winter' : '#list .item').count();
       ok(sel === 'true' && items > 0, `aba ${tab} selecionada com ${items} itens`);
       if (tab === 'veic') await page.screenshot({ path: `${SHOTS}/${name}-continente-loja.png` });
+      if (tab === 'inv') await page.screenshot({ path: `${SHOTS}/${name}-continente-inverno.png` });
     }
+    ok(await page.locator('#muteBtn').isVisible(), 'botão de som aparece');
     if (name === 'celular') ok(await page.locator('#digBtn').isVisible() && await page.locator('#joy').isVisible(), 'botões de toque aparecem');
     // o jogo mostra seus próprios erros numa caixa vermelha (core/diagnostics.js)
     const errBox = await page.evaluate(() => [...document.body.children].some((d) => d.style.background === 'rgb(91, 26, 26)' && d.style.display !== 'none'));
@@ -162,6 +165,50 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  await browser.close();
+}
+
+/* Continente: quem volta depois de 2 h (ganhos offline) e faz o primeiro novo inverno */
+{
+  console.log('\n=== Continente: offline e novo inverno ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const twoHoursAgo = Date.now() - 2 * 3600 * 1000;
+  await ctx.addInitScript((t) => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('continenteNevado.v1', JSON.stringify({
+      v: 2, t, s: { px: 0, pz: 150, started: true, auto: true, money: 100, earned: 5e6, motor: 10, lines: 2,
+        help: [10, 4, 1, 0, 0, 0, 0, 0, 0], lastSavedAt: t },
+    }));
+  }, twoHoursAgo);
+  const { page, errors } = await openPage(ctx, 'continente-nevado/');
+  const box = page.locator('#start .offline');
+  ok(await box.isVisible(), 'tela inicial mostra "Enquanto você estava fora"');
+  const txt = (await box.textContent()).replace(/\s+/g, ' ');
+  ok(/2 h 00 min/.test(txt) && /\+R\$ [0-9.]+[KMBT]?/.test(txt), `resumo com tempo e valor ("${txt.slice(0, 120)}…")`);
+  await page.screenshot({ path: `${SHOTS}/continente-offline.png` });
+  const money0 = await page.textContent('#sMoney');
+  await page.click('#play');
+  ok(kg(money0.replace('R$ ', '')) > 100, `dinheiro já inclui o ganho offline (${money0})`);
+  await page.keyboard.press('b');
+  await page.click('.tab[data-tab="inv"]');
+  const winter = page.locator('#list .item[data-k="winter"]');
+  ok(await winter.isVisible(), 'aba Inverno oferece o novo inverno');
+  ok(await page.locator('#shopBtn[data-n]:not([data-n=""])').count() === 1, 'botão Loja mostra o selo de itens disponíveis');
+  await page.screenshot({ path: `${SHOTS}/continente-inverno-disponivel.png` });
+  await winter.click();
+  ok(/confirmar/.test(await winter.textContent()), 'primeiro clique pede confirmação');
+  await winter.click();
+  await page.waitForTimeout(600);
+  const w = (await page.textContent('#list')).replace(/\s+/g, ' ');
+  ok(/❄ 1[0-9]/.test(w), `ganhou cristais (${(w.match(/❄ [0-9.]+[KMBT]?/) || [''])[0]})`);
+  await page.waitForTimeout(1200);
+  ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
+  ok(saved.v === 2 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  await page.screenshot({ path: `${SHOTS}/continente-depois-do-inverno.png` });
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }
 

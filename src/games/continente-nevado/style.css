@@ -635,3 +635,184 @@ a.btn {
   margin: 8px 0;
   color: var(--mut);
 }
+
+/* ---------- idle: juice, selos da loja, inverno e ganhos offline ---------- */
+.btn.alt {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  padding: 0 12px;
+}
+/* barras enchem com suavidade */
+.bar i {
+  transition: width 0.25s ease-out, background-color 0.3s;
+}
+/* número que "pula" quando entra dinheiro de uma vez */
+.num {
+  display: inline-block;
+  transform-origin: left center;
+}
+.pop {
+  animation: pop 0.35s ease-out;
+}
+@keyframes pop {
+  40% {
+    transform: scale(1.18);
+    color: #fff3c4;
+  }
+}
+.spend {
+  animation: spend 0.3s ease-out;
+}
+@keyframes spend {
+  40% {
+    transform: scale(0.94);
+    opacity: 0.75;
+  }
+}
+/* item recém-comprado brilha */
+.item.bought {
+  animation: bought 0.5s ease-out;
+}
+@keyframes bought {
+  0% {
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px #ffd16666;
+  }
+}
+/* faíscas da compra */
+.spark {
+  position: fixed;
+  z-index: 9;
+  width: 7px;
+  height: 7px;
+  margin: -3.5px;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: spark 0.7s ease-out forwards;
+}
+@keyframes spark {
+  to {
+    transform: translate(var(--dx), var(--dy)) scale(0.3);
+    opacity: 0;
+  }
+}
+.hudfloat {
+  font-size: 17px;
+  z-index: 8;
+}
+/* selos de "tem coisa para comprar" no botão Loja e nas abas */
+#shopBtn,
+.tab {
+  position: relative;
+}
+#shopBtn[data-n]:not([data-n=''])::after,
+.tab[data-n]:not([data-n=''])::after {
+  content: attr(data-n);
+  position: absolute;
+  top: -7px;
+  right: -7px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 10px;
+  background: var(--gold);
+  color: #13203b;
+  font: 700 12px/20px Nunito, sans-serif;
+  text-align: center;
+  box-shadow: 0 0 0 2px #13203b;
+}
+.tab[data-n]:not([data-n=''])::after {
+  top: -6px;
+  right: -4px;
+  min-width: 10px;
+  width: 10px;
+  height: 10px;
+  padding: 0;
+  font-size: 0;
+}
+/* aba Inverno */
+.winter {
+  background: #0d1830;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  padding: 12px 14px;
+}
+.winter .wrow {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 2px 0;
+}
+.winter .wrow b {
+  font-family: Fredoka, sans-serif;
+  color: var(--ice);
+}
+.winter p {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: var(--mut);
+}
+.winter.locked b {
+  display: block;
+  margin-bottom: 6px;
+}
+.mut {
+  color: var(--mut);
+}
+.item.prestige {
+  border-color: var(--ice);
+  background: linear-gradient(135deg, #25396a, #2c5aa0);
+  box-shadow: 0 0 18px #9fd3ff44;
+}
+.item.prestige .price {
+  color: #fff;
+}
+/* ganhos offline (na tela inicial e na janelinha de volta) */
+.offline {
+  background: #0d1830;
+  border: 1px solid var(--gold);
+  border-radius: 14px;
+  padding: 10px 14px;
+  margin: 12px 0 16px;
+}
+.offline h3 {
+  margin: 0 0 4px;
+  font: 600 18px Fredoka, sans-serif;
+  color: var(--gold);
+}
+.offline p {
+  margin: 4px 0;
+  color: var(--mut);
+}
+.offline .gain {
+  font: 700 30px Fredoka, sans-serif;
+  color: var(--gold);
+}
+#welcome {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #13203b99;
+  z-index: 7;
+  padding: 16px;
+}
+#welcome .box {
+  max-width: 440px;
+  width: 100%;
+  margin: 0;
+  background: var(--panel);
+}
+#welcome .btn {
+  margin-top: 10px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .bar i {
+    transition: none;
+  }
+}
+.winter .bar {
+  height: 8px;
+  background: #25396a;
+  margin: 2px 0 6px;
+}

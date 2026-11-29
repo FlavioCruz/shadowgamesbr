@@ -30,8 +30,16 @@ export const freshState = () => ({
   earned: 0,
   chests: [],
   started: false,
-  day: 0.33
+  day: 0.33,
+  /* prestígio (sobrevivem ao novo inverno) */
+  crystals: 0,
+  prestiges: 0,
+  totalEarned: 0,
+  /* momento do último save (ms desde 1970), para os ganhos offline */
+  lastSavedAt: 0
 });
+/** Campos que um novo inverno (prestígio) mantém. */
+export const KEEP_ON_PRESTIGE = ['crystals', 'prestiges', 'totalEarned', 'started', 'day'];
 /** Progresso salvo. Nunca é substituído, só alterado, para que todos os módulos vejam a mesma instância. */
 export const state = freshState();
 export function replaceState(data = {}) {

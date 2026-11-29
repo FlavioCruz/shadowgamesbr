@@ -9,7 +9,7 @@ import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
-import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings } from './economy.js';
+import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
 import { driveVehicle, placeVehicleModel, seatW } from './vehicleControl.js';
@@ -27,6 +27,7 @@ import { updateChests } from '../render/chests.js';
 import { updateViewmodel } from '../render/viewmodel.js';
 import { updateParticles } from '../render/particles.js';
 import { floatAt } from '../ui/toast.js';
+import { sfx } from '../ui/sound.js';
 
 /** Posto mais próximo (para a seta do HUD). */
 export const frameInfo = { near: null, nd: 0 };
@@ -64,6 +65,7 @@ function unloadAtStation(now, qx, qz, inV, V) {
     if (l > 1e-4) {
       depT = now;
       state.hop += l;
+      sfx.deposit();
       if (inV) state.vc[state.cur] = 0;
       else state.bag = 0;
       floatAt(
@@ -88,10 +90,11 @@ function runFactory(dt) {
   const use = Math.min(state.hop, facRate() * dt);
   state.hop -= use;
   const made = use / SNOWMAN_VOLUME;
-  if (state.auto) addIncome(made * mval());
+  const value = made * mval() * incomeMult();
+  if (state.auto) addIncome(value);
   else {
     state.men += made;
-    state.stock += made * mval();
+    state.stock += value;
   }
   trackEarnings(dt);
   return use > 0;

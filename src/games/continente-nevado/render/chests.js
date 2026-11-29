@@ -7,6 +7,9 @@ import { snowState, snowAt } from '../world/snowField.js';
 import { state, player, chestSet } from '../game/state.js';
 import { earnings } from '../game/economy.js';
 import { toast, floatAt } from '../ui/toast.js';
+import { sfx } from '../ui/sound.js';
+import { floatFrom } from '../ui/juice.js';
+import { $ } from '../core/dom.js';
 import { scene } from './renderer.js';
 import { place } from './origin.js';
 import { mat, mesh, B, VM } from './materials.js';
@@ -82,6 +85,8 @@ export function updateChests(dt, qx, qz, inV, V) {
       chestSet.add(c.key);
       state.chests = [...chestSet];
       toast(`Baú enterrado! +${money(v)}`, 'gold');
+      sfx.chest();
+      floatFrom($('sMoney'), '+' + money(v));
       floatAt(c.x, gy + 2, c.z, '+' + money(v), '#ffd166');
       p.c = null;
       p.g.visible = false;

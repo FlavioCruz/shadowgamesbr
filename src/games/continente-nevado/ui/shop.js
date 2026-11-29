@@ -1,7 +1,7 @@
-/** A loja: lista de itens por aba e o que acontece ao comprar cada um. */
+/** A loja: lista de itens por aba, o que acontece ao comprar cada um e os avisos de novidade. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber } from '../core/format.js';
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS } from '../config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, OFFLINE } from '../config/catalog.js';
 import { state, player, ride } from '../game/state.js';
 import {
   pay,
@@ -12,7 +12,9 @@ import {
   helpCost,
   bootCost,
   postoCost,
-  sellStock
+  sellStock,
+  incomeMult,
+  prestigeGain
 } from '../game/economy.js';
 import { save } from '../game/persistence.js';
 import { callVehicle, fwdXZ } from '../game/vehicleControl.js';
@@ -22,140 +24,146 @@ import { syncFleet } from '../render/fleet.js';
 import { buildPostos } from '../render/postos.js';
 import { toast } from './toast.js';
 import { ui } from './hud.js';
+import { sfx } from './sound.js';
+import { burst, pop } from './juice.js';
+import { newWinter } from '../game/actions.js';
 
+const TABS = ['pe', 'veic', 'frota', 'fab', 'inv'];
 let tab = 'pe';
-function item(k, title, desc, cost, state, lvl = '') {
-  const p = state === 'own' ? 'Comprado' : state === 'max' ? 'Máximo' : state === 'act' ? lvl : money(cost);
-  return `<button class="item ${state === 'own' || state === 'max' ? 'owned' : ''} ${state === 'act' ? 'act' : ''}" data-k="${k}" data-cost="${state === 'buy' ? cost : state === 'act' ? 0 : -1}"><span><b>${title}</b>${lvl && state !== 'act' ? `<span class="lvl">${lvl}</span>` : ''}</span><span class="price">${p}</span><small>${desc}</small></button>`;
+
+/* ---------- itens de cada aba (dados) ---------- */
+const it = (k, title, desc, cost, st, lvl = '') => ({ k, title, desc, cost, st, lvl });
+const sec = text => ({ sec: text });
+function tabItems(t) {
+  if (t === 'pe') {
+    const ns = SLEDS[state.sled + 1];
+    return [
+      sec('Ferramentas'),
+      ...TOOLS.map((x, i) => (i ? it('tool:' + i, x.n, `${x.d} ${volume(x.rate)}/s`, x.c, i <= state.tool ? 'own' : 'buy') : null)).filter(Boolean),
+      sec('Carga e roupa'),
+      it('sled', ns ? ns.n : 'Trenó', ns ? `Carrega ${volume(ns.v)} de neve (hoje: ${volume(SLEDS[state.sled].v)}).` : 'Trenó máximo.', ns ? ns.c : 0, ns ? 'buy' : 'max', SLEDS[state.sled].n),
+      it('boots', 'Botas de neve', 'Afunda menos e anda mais rápido na neve fofa.', bootCost(), state.boots >= U.boots.max ? 'max' : 'buy', 'nível ' + state.boots)
+    ];
+  }
+  if (t === 'veic')
+    return VEHICLES.map((v, i) => {
+      const d = `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · alcance ${formatNumber(v.r)} m`;
+      return state.own[i] ? it('call:' + i, v.n, d, 0, 'act', state.cur === i ? 'Chamar aqui' : 'Usar este') : it('veh:' + i, v.n, d, v.c, 'buy');
+    });
+  if (t === 'frota')
+    return [
+      sec('Saem do hangar da base e trabalham sozinhos, mandando a neve direto para a fábrica. Continuam trabalhando com o jogo fechado.'),
+      ...FLEET.map((f, i) => it('help:' + i, f.n, `+${volume(f.k)}/s cada`, helpCost(i), 'buy', state.help[i] ? '× ' + state.help[i] : ''))
+    ];
+  if (t === 'fab') {
+    const nd = DECORATIONS[state.deco + 1];
+    return [
+      it('deco', nd ? nd.n : 'Decoração', nd ? `Cada boneco passa a valer ${money(nd.v)} (hoje: ${money(mval())}).` : 'Bonecos lendários.', nd ? nd.c : 0, nd ? 'buy' : 'max', DECORATIONS[state.deco].n),
+      it('motor', 'Motor turbo', `+${Math.round((U.motor.mult - 1) * 100)}% de velocidade na fábrica. Hoje: ${volume(facRate())}/s.`, motorCost(), state.motor >= U.motor.max ? 'max' : 'buy', 'nível ' + state.motor),
+      it('lines', 'Nova linha de produção', `Multiplica por ${formatNumber(U.lines.mult)} a neve que a fábrica processa.`, lineCost(), state.lines >= U.lines.max ? 'max' : 'buy', state.lines + 1 + ' linha' + (state.lines ? 's' : '')),
+      it('auto', 'Vendedor automático', 'Vende os bonecos assim que ficam prontos (também com o jogo fechado).', U.auto, state.auto ? 'own' : 'buy'),
+      it('posto', 'Posto de coleta aqui', 'Constrói um posto onde você está. Descarregue nele de qualquer lugar do continente.', postoCost(), state.postos.length >= U.posto.max ? 'max' : 'buy', state.postos.length + ' postos'),
+      it('det', 'Detector de baús', 'Mostra a direção do baú enterrado mais próximo.', U.det, state.det ? 'own' : 'buy'),
+      it('tele', 'Teletransporte de carga', 'Aperte R para mandar a carga para a fábrica de onde estiver.', U.tele, state.tele ? 'own' : 'buy')
+    ];
+  }
+  if (t === 'inv') return winterItems();
+  return [];
+}
+function winterItems() {
+  const gain = prestigeGain(),
+    now = incomeMult(),
+    after = 1 + ((state.crystals || 0) + gain) * PRESTIGE.bonus;
+  const out = [
+    {
+      html: `<div class="winter">
+        <div class="wrow"><span>Cristais de Gelo</span><b>❄ ${formatNumber(state.crystals || 0)}</b></div>
+        <div class="wrow"><span>Bônus de renda</span><b>×${now.toFixed(1)}</b></div>
+        <div class="wrow"><span>Ganho nesta temporada</span><b>${money(state.earned)}</b></div>
+        <div class="wrow"><span>Invernos completados</span><b>${formatNumber(state.prestiges || 0)}</b></div>
+        <p>Um novo inverno soterra o continente de novo e recomeça tudo (dinheiro, ferramentas, veículos, frota e fábrica). Você fica com os Cristais de Gelo: cada um soma +${Math.round(PRESTIGE.bonus * 100)}% a toda a renda, para sempre. Quanto mais você ganhar na temporada, mais cristais.</p>
+        <p class="mut">A frota e a fábrica continuam trabalhando com o jogo fechado, por até ${OFFLINE.hours} h.</p>
+      </div>`
+    }
+  ];
+  if (gain >= 1)
+    out.push(it('winter', 'Começar um novo inverno', `Ganha +${formatNumber(gain)} cristais: renda ×${now.toFixed(1)} → ×${after.toFixed(1)}.`, 0, 'act', '+' + formatNumber(gain) + ' ❄'));
+  else {
+    const f = Math.min(1, state.earned / PRESTIGE.min);
+    out.push({
+      html: `<div class="winter locked"><b>Primeiro inverno em ${money(PRESTIGE.min)} ganhos na temporada</b>
+        <div class="bar"><i style="width:${(f * 100).toFixed(1)}%"></i></div>
+        <span class="mut">Faltam ${money(Math.max(0, PRESTIGE.min - state.earned))}</span></div>`
+    });
+  }
+  return out;
+}
+
+/* ---------- desenho ---------- */
+function itemHtml(x) {
+  if (x.sec) return `<div class="sec">${x.sec}</div>`;
+  if (x.html) return x.html;
+  const p = x.st === 'own' ? 'Comprado' : x.st === 'max' ? 'Máximo' : x.st === 'act' ? x.lvl : money(x.cost);
+  const cls = [x.st === 'own' || x.st === 'max' ? 'owned' : '', x.st === 'act' ? 'act' : '', x.k === 'winter' ? 'prestige' : ''].join(' ');
+  return `<button class="item ${cls}" data-k="${x.k}" data-cost="${x.st === 'buy' ? x.cost : x.st === 'act' ? 0 : -1}"><span><b>${x.title}</b>${x.lvl && x.st !== 'act' ? `<span class="lvl">${x.lvl}</span>` : ''}</span><span class="price">${p}</span><small>${x.desc}</small></button>`;
 }
 export function renderShop() {
-  let h = '';
-  if (tab === 'pe') {
-    h =
-      '<div class="sec">Ferramentas</div>' +
-      TOOLS.map((t, i) =>
-        i ? item('tool:' + i, t.n, `${t.d} ${volume(t.rate)}/s`, t.c, i <= state.tool ? 'own' : 'buy') : ''
-      ).join('');
-    const ns = SLEDS[state.sled + 1];
-    h +=
-      '<div class="sec">Carga e roupa</div>' +
-      item(
-        'sled',
-        ns ? ns.n : 'Trenó',
-        ns ? `Carrega ${volume(ns.v)} de neve (hoje: ${volume(SLEDS[state.sled].v)}).` : 'Trenó máximo.',
-        ns ? ns.c : 0,
-        ns ? 'buy' : 'max',
-        SLEDS[state.sled].n
-      ) +
-      item(
-        'boots',
-        'Botas de neve',
-        'Afunda menos e anda mais rápido na neve fofa.',
-        bootCost(),
-        state.boots >= 5 ? 'max' : 'buy',
-        'nível ' + state.boots
-      );
-  }
-  if (tab === 'veic')
-    h = VEHICLES.map((v, i) =>
-      state.own[i]
-        ? item(
-            'call:' + i,
-            v.n,
-            `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · alcance ${formatNumber(v.r)} m`,
-            0,
-            'act',
-            state.cur === i ? 'Chamar aqui' : 'Usar este'
-          )
-        : item(
-            'veh:' + i,
-            v.n,
-            `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · alcance ${formatNumber(v.r)} m`,
-            v.c,
-            'buy'
-          )
-    ).join('');
-  if (tab === 'frota')
-    h =
-      '<div class="sec">Saem do hangar da base e trabalham sozinhos, mandando a neve direto para a fábrica</div>' +
-      FLEET.map((t, i) =>
-        item(
-          'help:' + i,
-          t.n,
-          `+${volume(t.k)}/s cada`,
-          helpCost(i),
-          'buy',
-          state.help[i] ? '× ' + state.help[i] : ''
-        )
-      ).join('');
-  if (tab === 'fab') {
-    const nd = DECORATIONS[state.deco + 1];
-    h =
-      item(
-        'deco',
-        nd ? nd.n : 'Decoração',
-        nd ? `Cada boneco passa a valer ${money(nd.v)} (hoje: ${money(mval())}).` : 'Bonecos lendários.',
-        nd ? nd.c : 0,
-        nd ? 'buy' : 'max',
-        DECORATIONS[state.deco].n
-      ) +
-      item(
-        'motor',
-        'Motor turbo',
-        `+35% de velocidade na fábrica. Hoje: ${volume(facRate())}/s.`,
-        motorCost(),
-        state.motor >= 12 ? 'max' : 'buy',
-        'nível ' + state.motor
-      ) +
-      item(
-        'lines',
-        'Nova linha de produção',
-        'Multiplica por 4 a neve que a fábrica processa.',
-        lineCost(),
-        state.lines >= 22 ? 'max' : 'buy',
-        state.lines + 1 + ' linha' + (state.lines ? 's' : '')
-      ) +
-      item(
-        'auto',
-        'Vendedor automático',
-        'Vende os bonecos assim que ficam prontos.',
-        400,
-        state.auto ? 'own' : 'buy'
-      ) +
-      item(
-        'posto',
-        'Posto de coleta aqui',
-        'Constrói um posto onde você está. Descarregue nele de qualquer lugar do continente.',
-        postoCost(),
-        state.postos.length >= 30 ? 'max' : 'buy',
-        state.postos.length + ' postos'
-      ) +
-      item(
-        'det',
-        'Detector de baús',
-        'Mostra a direção do baú enterrado mais próximo.',
-        5000,
-        state.det ? 'own' : 'buy'
-      ) +
-      item(
-        'tele',
-        'Teletransporte de carga',
-        'Aperte R para mandar a carga para a fábrica de onde estiver.',
-        2e6,
-        state.tele ? 'own' : 'buy'
-      );
-  }
-  $('list').innerHTML = h;
+  $('list').innerHTML = tabItems(tab).map(itemHtml).join('');
   refreshShop();
 }
+
+/* ---------- o que dá para comprar agora (selos e aviso de novidade) ---------- */
+const everAffordable = new Set();
+const LEVEL = { deco: () => state.deco, sled: () => state.sled, lines: () => state.lines };
+function affordableByTab() {
+  const out = {};
+  for (const t of TABS) {
+    if (t === 'inv') {
+      out[t] = prestigeGain() >= 1 ? ['winter'] : [];
+      continue;
+    }
+    out[t] = tabItems(t)
+      .filter(x => x.st === 'buy' && state.money >= x.cost)
+      .map(x => x.k);
+  }
+  return out;
+}
+let lastCount = -1;
 export function refreshShop() {
   for (const b of $('list').querySelectorAll('.item')) {
     const c = +b.dataset.cost;
     b.disabled = c < 0 || state.money < c;
   }
+  const by = affordableByTab();
+  let total = 0,
+    fresh = false;
+  for (const t of TABS) {
+    const keys = by[t];
+    total += keys.length;
+    const tb = document.querySelector(`.tab[data-tab="${t}"]`);
+    if (tb) tb.dataset.n = keys.length ? keys.length : '';
+    for (const k of keys) {
+      // "novidade" = item que nunca tinha ficado ao alcance nesta sessão (um tier novo de frota,
+      // a próxima decoração, trenó ou linha…). Comprar mais um do mesmo não toca o aviso.
+      const id = k + ':' + (LEVEL[k] ? LEVEL[k]() : '');
+      if (!everAffordable.has(id)) {
+        everAffordable.add(id);
+        fresh = true;
+      }
+    }
+  }
+  const sb = $('shopBtn');
+  sb.dataset.n = total ? total : '';
+  if (fresh && lastCount >= 0 && !$('shop').classList.contains('open')) {
+    sfx.unlock();
+    pop(sb);
+  }
+  lastCount = total;
 }
 
-export function buy(k) {
+/* ---------- compras ---------- */
+let winterArmed = 0;
+export function buy(k, btn) {
   const [a, b] = k.split(':'),
     i = +b;
   if (a === 'tool') {
@@ -168,7 +176,7 @@ export function buy(k) {
     if (!n || !pay(n.c)) return;
     state.sled++;
   } else if (a === 'boots') {
-    if (state.boots >= 5 || !pay(bootCost())) return;
+    if (state.boots >= U.boots.max || !pay(bootCost())) return;
     state.boots++;
   } else if (a === 'veh') {
     if (state.own[i] || !pay(VEHICLES[i].c)) return;
@@ -178,28 +186,29 @@ export function buy(k) {
   } else if (a === 'call') {
     callVehicle(i);
     toggleShop(false);
+    return;
   } else if (a === 'help') {
     if (!pay(helpCost(i))) return;
     state.help[i]++;
     syncFleet(true);
-    toast(FLEET[i].n + (i < 6 ? ' saiu do hangar da base!' : ' entrou em operação sobre a base!'), 'gold');
+    if (state.help[i] === 1) toast(FLEET[i].n + (i < 6 ? ' saiu do hangar da base!' : ' entrou em operação sobre a base!'), 'gold');
   } else if (a === 'deco') {
     const d = DECORATIONS[state.deco + 1];
     if (!d || !pay(d.c)) return;
     state.deco++;
     toast('Novo modelo: ' + d.n, 'gold');
   } else if (a === 'motor') {
-    if (state.motor >= 12 || !pay(motorCost())) return;
+    if (state.motor >= U.motor.max || !pay(motorCost())) return;
     state.motor++;
   } else if (a === 'lines') {
-    if (state.lines >= 22 || !pay(lineCost())) return;
+    if (state.lines >= U.lines.max || !pay(lineCost())) return;
     state.lines++;
   } else if (a === 'auto') {
-    if (state.auto || !pay(400)) return;
+    if (state.auto || !pay(U.auto)) return;
     state.auto = true;
     sellStock();
   } else if (a === 'posto') {
-    if (state.postos.length >= 30 || !pay(postoCost())) return;
+    if (state.postos.length >= U.posto.max || !pay(postoCost())) return;
     const [fx, fz] = fwdXZ();
     const x = (state.inV ? ride.x : player.x) + fx * 6,
       z = (state.inV ? ride.z : player.z) + fz * 6;
@@ -207,19 +216,42 @@ export function buy(k) {
     buildPostos();
     toast('Posto de coleta construído!', 'gold');
   } else if (a === 'det') {
-    if (state.det || !pay(5000)) return;
+    if (state.det || !pay(U.det)) return;
     state.det = true;
   } else if (a === 'tele') {
-    if (state.tele || !pay(2e6)) return;
+    if (state.tele || !pay(U.tele)) return;
     state.tele = true;
+  } else if (a === 'winter') {
+    // confirma com um segundo clique: recomeça tudo
+    if (performance.now() - winterArmed > 8000) {
+      winterArmed = performance.now();
+      if (btn) btn.querySelector('small').textContent = 'Clique de novo para confirmar. Dinheiro, frota, veículos e fábrica voltam ao início.';
+      sfx.nope();
+      return;
+    }
+    winterArmed = 0;
+    if (newWinter()) {
+      renderShop();
+      ui();
+    }
+    return;
+  }
+  // juice da compra
+  sfx.buy();
+  if (btn) {
+    const r = btn.getBoundingClientRect();
+    burst(r.right - 40, r.top + r.height / 2, { n: 10, color: '#ffd166', spread: 60 });
   }
   renderShop();
+  const nb = $('list').querySelector(`.item[data-k="${k}"]`);
+  if (nb) pop(nb, 'bought');
+  pop($('sMoney'), 'spend');
   ui();
   save();
 }
 $('list').addEventListener('click', e => {
   const b = e.target.closest('.item');
-  if (b && !b.disabled) buy(b.dataset.k);
+  if (b && !b.disabled) buy(b.dataset.k, b);
 });
 document.querySelectorAll('.tab').forEach(t =>
   t.addEventListener('click', () => {
@@ -236,4 +268,10 @@ export function toggleShop(v) {
       document.exitPointerLock();
     } catch (e) {}
   } else cvs.focus();
+}
+/** Abre a loja direto numa aba. */
+export function openShopTab(t) {
+  tab = t;
+  document.querySelectorAll('.tab').forEach(x => x.setAttribute('aria-selected', x.dataset.tab === t));
+  toggleShop(true);
 }

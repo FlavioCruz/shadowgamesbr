@@ -17,10 +17,15 @@ import { syncFleet } from './render/fleet.js';
 import { buildTool } from './render/viewmodel.js';
 import { toast } from './ui/toast.js';
 import { renderShop } from './ui/shop.js';
-import { ui, hudSlow } from './ui/hud.js';
+import { ui, hudSlow, hudTick, hudSnap } from './ui/hud.js';
+import { applyOffline } from './game/offline.js';
+import { showOffline } from './ui/welcome.js';
+import { unlockAudio } from './ui/sound.js';
 import { drawMap, mapTimer } from './ui/minimap.js';
 
 load();
+// ganhos do tempo em que o jogo ficou fechado (desde o último save)
+const offline = state.lastSavedAt ? applyOffline((Date.now() - state.lastSavedAt) / 1000) : null;
 recenterOrigin(player.x, player.z, true);
 spawnVehicle();
 buildPostos();
@@ -29,7 +34,30 @@ buildTool();
 bindControls();
 renderShop();
 ui();
+hudSnap();
 if (state.started) $('play').textContent = 'Continuar';
+showOffline(offline);
+// o navegador só deixa tocar som depois de um clique ou tecla
+['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true }));
+
+/* Aba em segundo plano: o navegador para o laço de quadros. Ao voltar, conta o tempo fora como
+   ganho offline (descontando o pouco que a simulação tenha rodado nesse meio-tempo). */
+let hiddenAt = 0,
+  hiddenSim = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    hiddenSim = 0;
+    save();
+  } else if (hiddenAt) {
+    const off = applyOffline((Date.now() - hiddenAt) / 1000 - hiddenSim);
+    hiddenAt = 0;
+    if (off) {
+      ui();
+      showOffline(off);
+    }
+  }
+});
 
 /** Corrige posições inválidas (NaN) para o jogo nunca ficar preso numa tela vazia. */
 function guardAgainstNaN() {
@@ -53,6 +81,8 @@ function frame(t) {
   requestAnimationFrame(frame);
   const dt = clamp((t - last) / 1000, 0, 0.05);
   last = t;
+  if (document.hidden) hiddenSim += dt;
+  hudTick(dt);
   try {
     guardAgainstNaN();
     step(dt, t);

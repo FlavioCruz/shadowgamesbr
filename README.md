@@ -40,6 +40,16 @@ no console, joga um pouco do 3D (anda, cava, abre a loja e troca as quatro abas)
 jardim), testa o aviso de “sem WebGL”, a 404 e todos os links internos. Os screenshots ficam em
 `tests/screenshots/`.
 
+### Testes de unidade e balanceamento
+
+```bash
+npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio e a curva do Continente Nevado
+npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogador (ativo, meio-termo, idle)
+```
+
+O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em
+`src/games/continente-nevado/` para as metas e como ajustar os preços.
+
 ### Imagens
 
 `npm run assets` (com o preview rodando) gera de novo:

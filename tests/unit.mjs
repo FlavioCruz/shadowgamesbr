@@ -1,0 +1,118 @@
+// Testes de unidade do Continente Nevado (sem navegador): números, save, offline, prestígio e
+// a curva de balanceamento. Uso: npm run test:unit
+import { execFileSync } from 'node:child_process';
+
+// localStorage de mentira (o save roda fora do navegador)
+const mem = new Map();
+globalThis.localStorage = {
+  getItem: (k) => (mem.has(k) ? mem.get(k) : null),
+  setItem: (k, v) => mem.set(k, String(v)),
+  removeItem: (k) => mem.delete(k),
+};
+
+const G = '../src/games/continente-nevado/';
+const { formatNumber, suffix, money, durationLabel } = await import(G + 'core/format.js');
+const { state, replaceState, freshState } = await import(G + 'game/state.js');
+const E = await import(G + 'game/economy.js');
+const { applyOffline } = await import(G + 'game/offline.js');
+const P = await import(G + 'game/persistence.js');
+const { PRESTIGE, OFFLINE } = await import(G + 'config/catalog.js');
+const { STORAGE_KEY } = await import(G + 'config/constants.js');
+
+let fails = 0;
+const eq = (got, want, msg) => {
+  const ok = Object.is(got, want) || JSON.stringify(got) === JSON.stringify(want);
+  console.log(`${ok ? '  ✔' : '  ✘'} ${msg}${ok ? '' : ` (veio ${JSON.stringify(got)}, esperado ${JSON.stringify(want)})`}`);
+  if (!ok) fails++;
+};
+const ok = (cond, msg) => eq(!!cond, true, msg);
+const near = (a, b, msg, tol = 1e-9) => ok(Math.abs(a - b) <= tol * Math.max(1, Math.abs(b)), `${msg} (${a} ≈ ${b})`);
+
+console.log('\n=== números ===');
+for (const [n, s] of [
+  [0, '0'], [0.05, '0.05'], [1.5, '1.5'], [2, '2'], [999, '999'], [1000, '1K'], [1250, '1.25K'],
+  [4.8e6, '4.80M'], [12.4e9, '12.4B'], [1e12, '1T'], [22e15, '22AA'], [31e18, '31BB'],
+  [125e3, '125K'], [999999, '1.00M'], [-1500, '-1.50K'],
+]) eq(formatNumber(n), s, `formatNumber(${n}) = ${s}`);
+eq([1, 4, 5, 6, 30, 31].map(suffix), ['K', 'T', 'AA', 'BB', 'ZZ', 'AAA'], 'sufixos K … T, AA, BB … ZZ, AAA');
+eq(money(1250), 'R$ 1.25K', 'dinheiro');
+eq([45, 600, 3 * 3600 + 5 * 60].map(durationLabel), ['45 s', '10 min', '3 h 05 min'], 'durações');
+
+console.log('\n=== prestígio ===');
+eq(E.prestigeGain(PRESTIGE.min * 0.99), 0, 'abaixo do mínimo não dá cristais');
+eq(E.prestigeGain(PRESTIGE.min), PRESTIGE.k, `no mínimo dá ${PRESTIGE.k} cristais`);
+eq(E.prestigeGain(PRESTIGE.min * 4), PRESTIGE.k * 2, '4× o mínimo dá o dobro (raiz quadrada)');
+replaceState({ crystals: 10 });
+near(E.incomeMult(), 1 + 10 * PRESTIGE.bonus, '10 cristais multiplicam a renda');
+
+console.log('\n=== ganhos offline ===');
+replaceState({ help: [20, 5, 0, 0, 0, 0, 0, 0, 0], motor: 3, auto: true });
+{
+  const r = E.idleProduction(3600);
+  const off = applyOffline(3600);
+  ok(off && off.value > 0, '1 h fora com frota rende dinheiro');
+  near(state.money, (r.processed / 0.05) * E.mval() * E.incomeMult(), 'valor = processado pela fábrica × preço do boneco');
+  ok(r.processed <= E.facRate() * 3600 + 1e-9, 'a fábrica continua sendo o limite');
+}
+replaceState({ help: [20, 0, 0, 0, 0, 0, 0, 0, 0], auto: false });
+{
+  const off = applyOffline(30 * 3600);
+  ok(off.capped && off.used === OFFLINE.hours * 3600, `conta no máximo ${OFFLINE.hours} h`);
+  ok(state.money === 0 && state.men > 0 && state.stock > 0, 'sem vendedor automático, os bonecos esperam na fábrica');
+}
+replaceState({ help: [20, 0, 0, 0, 0, 0, 0, 0, 0] });
+eq(applyOffline(OFFLINE.minSeconds - 1), null, 'menos de um minuto fora não conta');
+eq(applyOffline(-500), null, 'relógio voltando no tempo não dá nem tira nada');
+replaceState();
+eq(applyOffline(3600), null, 'sem frota não há ganho offline');
+
+console.log('\n=== save ===');
+{
+  // save antigo (v1, sem versão nem hora) migra sem perder nada
+  const v1 = { s: { ...freshState(), money: 1234, motor: 4, help: [3, 1, 0, 0, 0, 0, 0, 0, 0], earned: 5000 } };
+  delete v1.s.crystals; delete v1.s.totalEarned; delete v1.s.lastSavedAt;
+  const m = P.migrate(JSON.parse(JSON.stringify(v1)));
+  eq([m.v, m.s.money, m.s.totalEarned, m.s.lastSavedAt], [2, 1234, 5000, 0], 'v1 → v2 mantém o dinheiro e cria os campos novos');
+  eq(P.migrate({ nada: 1 }), null, 'lixo não é save');
+  const s = P.sanitize({ ...freshState(), money: NaN, hop: -5, cur: -1, help: [1, 'x'], own: [1] });
+  eq([s.money, s.hop, s.cur, s.help.length, s.help[1], s.own[0], s.own.length], [0, 0, -1, 9, 0, true, 7], 'números inválidos voltam ao padrão (sem estragar o resto)');
+
+  // ida e volta pelo localStorage
+  mem.clear();
+  replaceState({ money: 4.8e6, crystals: 12, help: [7, 2, 1, 0, 0, 0, 0, 0, 0], started: true });
+  const before = Date.now();
+  P.save();
+  ok(state.lastSavedAt >= before, 'o save grava a hora');
+  const saved = JSON.parse(mem.get(STORAGE_KEY));
+  eq([saved.v, typeof saved.t], [P.SAVE_VERSION, 'number'], 'formato versionado com hora');
+  replaceState();
+  P.load();
+  eq([state.money, state.crystals, state.help[2]], [4.8e6, 12, 1], 'carrega o que foi salvo');
+
+  // save principal corrompido: usa a cópia de segurança
+  mem.set(STORAGE_KEY, '{quebrado');
+  replaceState();
+  P.load();
+  eq([state.money, P.persistence.loadedFrom], [4.8e6, 'cópia de segurança'], 'save corrompido cai na cópia de segurança');
+
+  // chave antiga continua a mesma
+  eq(STORAGE_KEY, 'continenteNevado.v1', 'a chave do save não mudou');
+}
+
+console.log('\n=== curva (simulador) ===');
+const run = (profile, crystals = 0) =>
+  JSON.parse(execFileSync(process.execPath, ['scripts/balance.mjs', profile, '50', '--json'], { env: { ...process.env, CRYSTALS: String(crystals) } }).toString());
+for (const p of ['ativo', 'meio', 'idle']) {
+  const r = run(p);
+  const min = r.prestigeAt / 60;
+  ok(r.prestigeAt && min >= 20 && min <= 45, `${p}: primeiro prestígio entre 20 e 45 min (${min.toFixed(1)} min)`);
+  if (p !== 'idle') {
+    let prev = 0, maxGap = 0, n = 0;
+    for (const e of r.log) { if (e.t > 900) break; maxGap = Math.max(maxGap, e.t - prev); prev = e.t; n++; }
+    ok(maxGap <= 90, `${p}: nos primeiros 15 min nenhuma pausa sem compra passa de 90 s (${Math.round(maxGap)} s)`);
+    ok(n >= 30, `${p}: pelo menos 30 compras nos primeiros 15 min (${n})`);
+  }
+}
+
+console.log(fails ? `\n${fails} teste(s) falharam.` : '\nTudo certo.');
+process.exit(fails ? 1 : 0);

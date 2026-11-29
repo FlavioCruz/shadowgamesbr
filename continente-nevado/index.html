@@ -63,7 +63,8 @@
 
     <div class="ui" id="right">
       <div class="row">
-        <button class="btn blue" id="baseBtn">Base (H)</button
+        <button class="btn alt" id="muteBtn" aria-label="Desligar o som">🔊</button
+        ><button class="btn blue" id="baseBtn">Base (H)</button
         ><button class="btn" id="shopBtn">Loja (B)</button>
       </div>
       <div id="mapBox">
@@ -96,6 +97,7 @@
         <button class="tab" data-tab="veic" aria-selected="false">Veículos</button>
         <button class="tab" data-tab="frota" aria-selected="false">Frota</button>
         <button class="tab" data-tab="fab" aria-selected="false">Fábrica</button>
+        <button class="tab" data-tab="inv" aria-selected="false">Inverno</button>
       </div>
       <div class="list" id="list"></div>
       <button class="ghost" id="reset">Recomeçar do zero</button>
@@ -119,6 +121,7 @@
           </li>
           <li>Leve a carga até a fábrica ou um posto de coleta. <kbd>H</kbd> leva você de volta à base</li>
           <li><kbd>B</kbd> abre a loja, <kbd>M</kbd> muda a escala do mapa</li>
+          <li>A frota continua trabalhando com o jogo fechado (até 8 h). Na aba <b>Inverno</b>, recomece com Cristais de Gelo que aumentam a renda para sempre</li>
         </ul>
         <div class="actions">
           <button class="btn" id="play">Jogar</button>

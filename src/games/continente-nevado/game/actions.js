@@ -1,9 +1,9 @@
-/** Ações de alto nível disparadas pelo jogador: voltar à base, teletransportar, vender, recomeçar. */
+/** Ações de alto nível disparadas pelo jogador: voltar à base, teletransportar, vender, recomeçar, novo inverno. */
 import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
-import { state, replaceState, player, ride, view, chestSet } from './state.js';
-import { loadNow, sellStock, earnings } from './economy.js';
+import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE } from './state.js';
+import { loadNow, sellStock, earnings, prestigeGain, incomeMult } from './economy.js';
 import { save, clearSave, persistence } from './persistence.js';
 import { vehicle } from './vehicleControl.js';
 import { scene } from '../render/renderer.js';
@@ -15,7 +15,10 @@ import { invalidateTerrain } from '../render/terrainMesh.js';
 import { forceDecorRegen } from '../render/decor.js';
 import { toast } from '../ui/toast.js';
 import { renderShop, toggleShop } from '../ui/shop.js';
-import { ui } from '../ui/hud.js';
+import { ui, hudSnap } from '../ui/hud.js';
+import { sfx } from '../ui/sound.js';
+import { burst, floatFrom, centerOf } from '../ui/juice.js';
+import { $ } from '../core/dom.js';
 
 export function teleport() {
   if (!state.tele) return;
@@ -47,14 +50,20 @@ export function goBase() {
 }
 export function sellAction() {
   const r = sellStock();
-  if (r) toast(`Vendeu ${formatNumber(r.count)} bonecos por ${money(r.value)}`, 'gold');
+  if (r) {
+    toast(`Vendeu ${formatNumber(r.count)} bonecos por ${money(r.value)}`, 'gold');
+    sfx.coin();
+    floatFrom($('sMoney'), '+' + money(r.value));
+  }
   ui();
 }
-/** Apaga o save e devolve tudo ao estado inicial, sem recarregar a página. */
-export function hardReset() {
+/**
+ * Devolve o mundo ao início sem recarregar a página. `keep` são os campos que sobrevivem
+ * (nada no "recomeçar do zero"; cristais e estatísticas no novo inverno).
+ */
+function resetWorld(keep = {}) {
   persistence.disabled = true;
-  clearSave();
-  replaceState();
+  replaceState(keep);
   state.started = true;
   FINE.m.clear();
   COARSE.m.clear();
@@ -81,8 +90,33 @@ export function hardReset() {
   forceDecorRegen();
   renderShop();
   ui();
+  hudSnap(); // o dinheiro vai direto a zero, sem animação descendo
   toggleShop(false);
-  toast('Jogo recomeçado do zero.', 'gold');
   persistence.disabled = false;
   save();
+}
+/** Apaga o save e devolve tudo ao estado inicial. */
+export function hardReset() {
+  clearSave();
+  resetWorld();
+  toast('Jogo recomeçado do zero.', 'gold');
+}
+/**
+ * Novo inverno (prestígio): o continente volta a ficar soterrado e tudo recomeça,
+ * mas os Cristais de Gelo ganhos ficam e aumentam a renda para sempre.
+ */
+export function newWinter() {
+  const gain = prestigeGain();
+  if (gain < 1) return false;
+  const keep = {};
+  for (const k of KEEP_ON_PRESTIGE) keep[k] = state[k];
+  keep.crystals = (state.crystals || 0) + gain;
+  keep.prestiges = (state.prestiges || 0) + 1;
+  resetWorld(keep);
+  sfx.prestige();
+  const [x, y] = centerOf(document.body);
+  burst(x, y, { n: 36, color: '#9fd3ff', spread: 260 });
+  burst(x, y, { n: 18, color: '#ffffff', spread: 180 });
+  toast(`Novo inverno! +${formatNumber(gain)} Cristais de Gelo. Renda ×${incomeMult().toFixed(1)}`, 'gold');
+  return true;
 }

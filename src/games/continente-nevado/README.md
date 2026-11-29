@@ -36,12 +36,13 @@ three-global.js       THREE global a partir do npm
   game/               regras do jogo
     state.js          estado salvo + jogador, veículo e câmera
     economy.js        produção da fábrica, preços, venda e renda
-    persistence.js    salvar/carregar no localStorage
+    persistence.js    salvar/carregar no localStorage (versão, cópia de segurança, migração)
+    offline.js        ganhos com o jogo fechado ou a aba em segundo plano
     weather.js        nevascas
     player.js         andar, afundar, pular, colidir, pegadas
     vehicleControl.js entrar, sair, chamar e dirigir veículos
     digging.js        escavar a pé e com veículos
-    actions.js        voltar à base, teletransportar, vender, recomeçar
+    actions.js        voltar à base, teletransportar, vender, recomeçar, novo inverno (prestígio)
     simulation.js     ordem de tudo o que acontece em um quadro
   input/
     inputState.js     estado das teclas e do toque (lido pela simulação)
@@ -63,6 +64,9 @@ three-global.js       THREE global a partir do npm
     particles.js      neve espirrada e flocos caindo
   ui/
     toast.js          avisos e números flutuantes
+    juice.js          contador animado, pulos, faíscas e textos saindo do HUD
+    sound.js          efeitos sonoros sintetizados (Web Audio) e mudo
+    welcome.js        "Enquanto você estava fora"
     hud.js            painéis, setas e dica do rodapé
     shop.js           loja e compras
     minimap.js        minimapa
@@ -81,3 +85,19 @@ three-global.js       THREE global a partir do npm
 - **Novo item na loja:** adicione em `config/catalog.js`, mostre em `renderShop()` e trate a compra em `buy()` (ambos em `ui/shop.js`).
 - **Novo veículo:** uma entrada em `VEHICLES` (atributos) e um ramo em `buildVeh()` (`render/vehicleModels.js`). A frente do modelo fica em -z, e `seat` é a posição da câmera.
 - **Novo tipo de decoração:** monte a geometria com `merge([...])`, crie o `InstancedMesh` em `D` e espalhe com `scat(...)` dentro de `regenDecor()` (`render/decor.js`).
+
+## Idle: economia, offline e prestígio
+
+- **Todos os números da economia** ficam em `config/catalog.js` (`TOOLS`, `SLEDS`, `VEHICLES`, `FLEET`,
+  `DECORATIONS`, `UPGRADES`, `PRESTIGE`, `OFFLINE`). As fórmulas estão em `game/economy.js`.
+- **Curva:** foi ajustada com o simulador `scripts/balance.mjs` (na raiz do site), que usa estes mesmos
+  arquivos. Rode `npm run balance` depois de mexer em qualquer preço. Metas atuais, conferidas também por
+  `npm run test:unit`: compras a cada poucos segundos e nenhuma pausa maior que 90 s nos primeiros 15 min,
+  e o primeiro novo inverno entre 20 e 45 min.
+- **Offline:** o save guarda a hora (`lastSavedAt`). Ao abrir o jogo, ou ao voltar de outra aba, a frota e a
+  fábrica produzem o tempo de ausência (até `OFFLINE.hours`) com as mesmas taxas do jogo aberto
+  (`idleProduction` em `economy.js`). Escavar à mão não conta.
+- **Novo inverno:** cristais = ⌊`k` · √(ganho na temporada / `min`)⌋; cada cristal dá +`bonus` de renda.
+  Ficam `crystals`, `prestiges`, `totalEarned` (veja `KEEP_ON_PRESTIGE` em `game/state.js`).
+- **Save:** formato `{ v, t, s, f2, c2 }`. Ao mudar o formato, suba `SAVE_VERSION` e acrescente a conversão
+  em `migrate()` (`game/persistence.js`). A cópia de segurança (`continenteNevado.v1.bak`) guarda só a economia.
