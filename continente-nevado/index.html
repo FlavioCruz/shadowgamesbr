@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Continente Nevado</title>
+    <meta name="description" content="Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km enterrado na neve. Escave, dirija veículos, monte uma frota e transforme tudo em bonecos de neve." />
+    <meta name="theme-color" content="#13203b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}continente-nevado/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Jardim Nevado" />
+    <meta property="og:title" content="Continente Nevado" />
+    <meta property="og:description" content="Um continente inteiro enterrado na neve. Comece com as mãos, compre veículos e uma frota, e transforme tudo em bonecos de neve." />
+    <meta property="og:url" content="{{SITE_URL}}continente-nevado/" />
+    <meta property="og:image" content="{{SITE_URL}}og/continente-nevado.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap"
+      rel="stylesheet"
+    />
+    <script type="module" src="/src/games/continente-nevado/boot.js"></script>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div class="ui" id="cross"></div>
+
+    <div class="ui" id="hud">
+      <div class="st money">
+        <small>Dinheiro</small>
+        <div class="num" id="sMoney">R$ 0</div>
+        <div class="mini hideS">Renda: <b id="sRate">R$ 0/s</b></div>
+      </div>
+      <div class="st">
+        <small id="sLoadName">Trenó</small>
+        <div class="num" id="sLoad">0 m³</div>
+        <div class="bar" id="sBar"><i></i></div>
+      </div>
+      <div class="st">
+        <small>Fábrica de bonecos</small>
+        <div class="row">
+          <div class="num" id="sMen">0 bonecos</div>
+          <button class="btn sm" id="sellBtn" disabled>Vender</button>
+        </div>
+        <div class="mini">Funil <b id="sHop">0 m³</b> · processa <b id="sFac">0</b></div>
+      </div>
+      <div class="st hideS">
+        <div class="mini">
+          Neve aqui: <b id="sHere">0 cm</b> · altitude <b id="sAlt">0 m</b> · <b id="sClock">08:00</b>
+        </div>
+        <div class="mini"><span class="arrow" id="aSt">↑</span>Posto mais próximo: <b id="sNear">0 m</b></div>
+        <div class="mini" id="chestRow" hidden>
+          <span class="arrow" id="aCh">↑</span>Baú enterrado: <b id="sChest">-</b>
+        </div>
+        <div class="mini">Neve no continente: <b id="sCont">0 km³</b></div>
+      </div>
+    </div>
+
+    <div class="ui" id="right">
+      <div class="row">
+        <button class="btn blue" id="baseBtn">Base (H)</button
+        ><button class="btn" id="shopBtn">Loja (B)</button>
+      </div>
+      <div id="mapBox">
+        <canvas id="map" width="64" height="64"></canvas>
+        <div class="row">
+          <span id="mapScale">raio 1 km</span
+          ><button class="ghost" id="mapBtn" style="min-height: 30px; padding: 0 8px">M</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="ui" id="toasts" aria-live="polite"></div>
+    <div class="ui" id="keys">
+      WASD andar · mouse olhar · segure clique ou F escavar · Espaço pular · E veículo · H base · B loja · M
+      mapa
+    </div>
+    <div class="ui" id="prompt">Clique na tela para começar</div>
+    <div class="ui" id="joy"><i id="knob"></i></div>
+    <button class="ui btn tbtn" id="digBtn">Escavar</button>
+    <button class="ui btn tbtn alt" id="jumpBtn">Pular</button>
+    <button class="ui btn tbtn" id="vehBtn">Veículo</button>
+
+    <aside class="ui" id="shop" aria-label="Loja">
+      <div class="row">
+        <h2>Loja</h2>
+        <button class="ghost" id="closeShop">Fechar</button>
+      </div>
+      <div class="tabs" role="tablist">
+        <button class="tab" data-tab="pe" aria-selected="true">A pé</button>
+        <button class="tab" data-tab="veic" aria-selected="false">Veículos</button>
+        <button class="tab" data-tab="frota" aria-selected="false">Frota</button>
+        <button class="tab" data-tab="fab" aria-selected="false">Fábrica</button>
+      </div>
+      <div class="list" id="list"></div>
+      <button class="ghost" id="reset">Recomeçar do zero</button>
+      <a class="back" href="../">← Voltar para todos os jogos</a>
+    </aside>
+
+    <div class="ui" id="start">
+      <div class="box">
+        <h1>Continente <span>Nevado</span></h1>
+        <p>
+          Um continente de 1.000 × 1.000 km sumiu debaixo de 1,7 milhão de quilômetros cúbicos de neve. Perto
+          da base são centímetros; a poucos quilômetros, centenas de metros; no interior, montanhas de neve de
+          1 a 3 km, e na borda uma muralha de gelo de 5 km. Comece com as mãos, compre veículos cada vez
+          maiores e transforme tudo em bonecos de neve.
+        </p>
+        <ul>
+          <li><kbd>W A S D</kbd> andar ou dirigir, <kbd>Shift</kbd> correr, <kbd>Espaço</kbd> pular</li>
+          <li>Mouse para olhar. Segure o <b>clique</b> ou <kbd>F</kbd> para escavar onde estiver mirando</li>
+          <li>
+            <kbd>E</kbd> entra e sai do veículo. No dirigível, <kbd>Espaço</kbd> sobe e <kbd>X</kbd> desce
+          </li>
+          <li>Leve a carga até a fábrica ou um posto de coleta. <kbd>H</kbd> leva você de volta à base</li>
+          <li><kbd>B</kbd> abre a loja, <kbd>M</kbd> muda a escala do mapa</li>
+        </ul>
+        <div class="actions">
+          <button class="btn" id="play">Jogar</button>
+          <a class="back" href="../">← Outros jogos</a>
+        </div>
+      </div>
+    </div>
+
+    <div class="ui" id="nowebgl" role="alert" hidden>
+      <div class="box">
+        <h1>Continente <span>Nevado</span></h1>
+        <p><strong>Ops! Este navegador não conseguiu ligar os gráficos 3D (WebGL).</strong></p>
+        <p>
+          Tente atualizar o navegador, ativar a “aceleração de hardware” nas configurações ou abrir em outro
+          aparelho. Enquanto isso, a versão 2D do Jardim Nevado funciona em qualquer lugar.
+        </p>
+        <div class="actions">
+          <a class="btn" href="../jardim-2d/">Jogar o Jardim Nevado 2D</a>
+          <a class="back" href="../">← Todos os jogos</a>
+        </div>
+      </div>
+    </div>
+  </body>
+</html>

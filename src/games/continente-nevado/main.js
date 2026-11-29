@@ -1,0 +1,90 @@
+/** Ponto de entrada: carrega o save, monta o mundo e roda o laço de quadros. */
+import { diag, showErr } from './core/diagnostics.js';
+import { $ } from './core/dom.js';
+import { clamp } from './core/math.js';
+import { state, player, ride, view } from './game/state.js';
+import { load, save } from './game/persistence.js';
+import { step, frameInfo } from './game/simulation.js';
+import { spawnVehicle } from './game/vehicleControl.js';
+import { surfaceAt } from './world/snowField.js';
+import { bindControls } from './input/bindings.js';
+import { renderFrame } from './render/renderer.js';
+import { recenterOrigin } from './render/origin.js';
+import { env } from './render/sky.js';
+import { useFallbackMaterial } from './render/terrainMesh.js';
+import { buildPostos } from './render/postos.js';
+import { syncFleet } from './render/fleet.js';
+import { buildTool } from './render/viewmodel.js';
+import { toast } from './ui/toast.js';
+import { renderShop } from './ui/shop.js';
+import { ui, hudSlow } from './ui/hud.js';
+import { drawMap, mapTimer } from './ui/minimap.js';
+
+load();
+recenterOrigin(player.x, player.z, true);
+spawnVehicle();
+buildPostos();
+syncFleet(false);
+buildTool();
+bindControls();
+renderShop();
+ui();
+if (state.started) $('play').textContent = 'Continuar';
+
+/** Corrige posições inválidas (NaN) para o jogo nunca ficar preso numa tela vazia. */
+function guardAgainstNaN() {
+  if (!isFinite(player.x + player.y + player.z + view.yaw + view.pitch)) {
+    Object.assign(player, { x: 0, z: 6, y: surfaceAt(0, 6), vy: 0 });
+    view.yaw = 0;
+    view.pitch = -0.12;
+    state.inV = false;
+  }
+  if (!isFinite(ride.x + ride.y + ride.z + ride.yaw)) {
+    Object.assign(ride, { x: 0, z: -12, y: surfaceAt(0, -12), yaw: 0, speed: 0, pitch: 0, roll: 0 });
+  }
+  if (!isFinite(state.day)) state.day = 0.33;
+}
+let last = performance.now(),
+  uiT = 0,
+  saveT = 0,
+  slowT = 0,
+  fellBack = false;
+function frame(t) {
+  requestAnimationFrame(frame);
+  const dt = clamp((t - last) / 1000, 0, 0.05);
+  last = t;
+  try {
+    guardAgainstNaN();
+    step(dt, t);
+  } catch (e) {
+    showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
+  }
+  if (diag.shaderFail && !fellBack) {
+    fellBack = true;
+    useFallbackMaterial();
+    toast('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.', 'warn');
+  }
+  renderFrame(t, dt, env.night);
+  try {
+    if ((uiT += dt) > 0.15) {
+      uiT = 0;
+      ui();
+    }
+    if ((slowT += dt) > 0.3) {
+      slowT = 0;
+      hudSlow(frameInfo);
+    }
+    if ((mapTimer.t += dt) > 0.8) {
+      mapTimer.t = 0;
+      drawMap();
+    }
+    if ((saveT += dt) > 10) {
+      saveT = 0;
+      save();
+    }
+  } catch (e) {
+    showErr('ui: ' + e.message);
+  }
+}
+requestAnimationFrame(frame);
+addEventListener('pagehide', save);

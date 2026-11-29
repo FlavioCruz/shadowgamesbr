@@ -3,6 +3,15 @@
 // Para adicionar um jogo novo, veja a seção "Adicionando um novo jogo" no README.
 export const games = [
   {
+    slug: 'continente-nevado',
+    title: 'Continente Nevado',
+    badge: 'Novo · 3D',
+    description:
+      'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve.',
+    controls: 'Teclado e mouse ou toque',
+    image: 'img/continente-nevado.jpg',
+  },
+  {
     slug: 'jardim-3d',
     title: 'Jardim Nevado 3D',
     badge: '3D',

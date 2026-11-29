@@ -1,0 +1,88 @@
+/** Painéis de números, setas de navegação e a dica no rodapé. */
+import { $ } from '../core/dom.js';
+import { money, volume, formatNumber, distanceLabel, depthLabel } from '../core/format.js';
+import { VEHICLES, SLEDS } from '../config/catalog.js';
+import { TOTAL_SNOW } from '../world/terrain.js';
+import { snowAt } from '../world/snowField.js';
+import { state, player, ride, view } from '../game/state.js';
+import { facRate, loadCap, loadNow, earnings } from '../game/economy.js';
+import { weather } from '../game/weather.js';
+import { input } from '../input/inputState.js';
+import { clock } from '../render/sky.js';
+import { chestInfo } from '../render/chests.js';
+import { refreshShop } from './shop.js';
+
+export function ui() {
+  $('sMoney').textContent = money(state.money);
+  $('sRate').textContent = money(earnings.rate) + '/s';
+  $('sLoadName').textContent = state.inV ? VEHICLES[state.cur].n : SLEDS[state.sled].n;
+  const c = loadCap(),
+    l = loadNow();
+  $('sLoad').textContent = `${volume(l)} / ${volume(c)}`;
+  $('sBar').firstElementChild.style.width = Math.min(100, (l / c) * 100) + '%';
+  $('sBar').classList.toggle('full', l >= c * 0.98);
+  $('sMen').textContent = state.auto ? 'venda automática' : formatNumber(Math.floor(state.men)) + ' bonecos';
+  $('sellBtn').disabled = state.men < 1;
+  $('sellBtn').textContent = state.men >= 1 ? 'Vender ' + money(state.stock) : 'Vender';
+  $('sHop').textContent = volume(state.hop);
+  $('sFac').textContent = volume(facRate()) + '/s';
+  const rem = Math.max(0, TOTAL_SNOW - state.remH - state.remP);
+  $('sCont').textContent = (rem / 1e9).toLocaleString('pt-BR', { maximumFractionDigits: 3 }) + ' km³';
+  refreshShop();
+}
+export function hudSlow(info) {
+  const inV = state.inV,
+    x = inV ? ride.x : player.x,
+    z = inV ? ride.z : player.z;
+  $('sHere').textContent = depthLabel(snowAt(x, z));
+  $('sAlt').textContent = Math.round(inV ? ride.y : player.y) + ' m';
+  $('sClock').textContent = clock();
+  const cy = inV ? ride.yaw + view.lookYaw : view.yaw,
+    arrow = (tx, tz, el) => {
+      const b = Math.atan2(-(tx - x), -(tz - z));
+      el.style.transform = `rotate(${-(b - cy)}rad)`;
+    };
+  if (info.near) {
+    $('sNear').textContent = distanceLabel(info.nd) + (info.near.fac ? ' (fábrica)' : '');
+    arrow(info.near.x, info.near.z, $('aSt'));
+  }
+  $('chestRow').hidden = !state.det;
+  if (state.det) {
+    if (chestInfo.nearest) {
+      $('sChest').textContent = distanceLabel(chestInfo.nearest.d);
+      arrow(chestInfo.nearest.x, chestInfo.nearest.z, $('aCh'));
+    } else $('sChest').textContent = 'nenhum por perto';
+  }
+  const p = $('prompt');
+  let t,
+    w = false;
+  const l = loadNow(),
+    c = loadCap(),
+    V = state.cur >= 0 ? VEHICLES[state.cur] : null;
+  if (l >= c * 0.98) {
+    t =
+      (inV ? V.n : 'Trenó') +
+      ' cheio! Siga a seta até um posto ou a fábrica' +
+      (state.tele ? ' (ou aperte R)' : ' (H volta à base)');
+    w = true;
+  } else if (!inV && V && Math.hypot(player.x - ride.x, player.z - ride.z) < V.len / 2 + V.w / 2 + 5)
+    t = `Aperte E para entrar: ${V.n}`;
+  else if (inV)
+    t = V.fly
+      ? 'Segure clique/F para sugar · W/S acelera · A/D vira · Espaço sobe, X desce · E sai'
+      : 'Segure clique/F para coletar · W/S acelera · A/D vira · E sai';
+  else if (state.men >= 1 && !state.auto) {
+    t = `${formatNumber(Math.floor(state.men))} bonecos prontos: aperte Vender`;
+    w = true;
+  } else if (weather.blizzard > 0) t = 'Nevasca! Os buracos estão enchendo de novo';
+  else if (!input.locked && !input.lockFail && !document.body.classList.contains('touch'))
+    t = 'Clique na tela para controlar a câmera com o mouse';
+  else
+    t = document.body.classList.contains('touch')
+      ? 'Mire na neve e segure Escavar'
+      : input.lockFail
+        ? 'Arraste para olhar · segure F para escavar'
+        : 'Mire na neve e segure o clique para escavar';
+  p.textContent = t;
+  p.classList.toggle('warn', w);
+}

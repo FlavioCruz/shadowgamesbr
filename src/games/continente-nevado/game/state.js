@@ -1,0 +1,48 @@
+/** Estado do jogo que é salvo, mais as posições vivas do jogador, do veículo e da câmera. */
+export const freshState = () => ({
+  money: 0,
+  bag: 0,
+  hop: 0,
+  men: 0,
+  stock: 0,
+  tool: 0,
+  sled: 0,
+  boots: 0,
+  motor: 0,
+  lines: 0,
+  deco: 0,
+  auto: false,
+  tele: false,
+  det: false,
+  postos: [],
+  help: Array(9).fill(0),
+  own: Array(7).fill(false),
+  cur: -1,
+  vc: Array(7).fill(0),
+  vp: { x: 0, z: -12, yaw: 0, alt: 25 },
+  inV: false,
+  px: 0,
+  pz: 0,
+  yaw: 0,
+  pitch: -0.3,
+  remH: 0,
+  remP: 0,
+  earned: 0,
+  chests: [],
+  started: false,
+  day: 0.33
+});
+/** Progresso salvo. Nunca é substituído, só alterado, para que todos os módulos vejam a mesma instância. */
+export const state = freshState();
+export function replaceState(data = {}) {
+  for (const k of Object.keys(state)) delete state[k];
+  Object.assign(state, freshState(), data);
+}
+/** Jogador a pé (coordenadas do mundo, em metros). */
+export const player = { x: 0, z: 0, y: 0, vy: 0, ground: true };
+/** O veículo atual: posição, direção, velocidade e inclinação. */
+export const ride = { x: 0, z: -12, yaw: 0, alt: 25, y: 0, speed: 0, pitch: 0, roll: 0 };
+/** Para onde a câmera olha: yaw/pitch a pé, lookYaw/lookPitch relativos dentro do veículo. */
+export const view = { yaw: 0, pitch: -0.3, lookYaw: 0, lookPitch: 0 };
+/** Baús já encontrados (chave "i,j" da célula). */
+export const chestSet = new Set();

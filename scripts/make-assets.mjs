@@ -14,7 +14,7 @@ mkdirSync('public/img', { recursive: true });
 
 const snowman = readFileSync('public/favicon.svg', 'utf8');
 
-const ogHtml = ({ title, accent, subtitle, tag }) => `<!doctype html><html><head><meta charset="utf-8">
+const ogHtml = ({ title, accent, subtitle, tag, size = 92 }) => `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
@@ -38,15 +38,16 @@ const ogHtml = ({ title, accent, subtitle, tag }) => `<!doctype html><html><head
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
   <div class="hill"></div><div class="hill b"></div>
-  <div class="txt">${tag ? `<span class="tag">${tag}</span>` : ''}<h1>${title} <span>${accent}</span></h1><p>${subtitle}</p></div>
+  <div class="txt">${tag ? `<span class="tag">${tag}</span>` : ''}<h1 style="font-size:${size}px">${title} <span>${accent}</span></h1><p>${subtitle}</p></div>
   <div class="man">${snowman}</div>
   <div class="scarf"></div>
 </body></html>`;
 
 const OG = [
-  { file: 'site', title: 'Jardim', accent: 'Nevado', subtitle: 'Jogos de inverno para jogar no navegador. Versões 3D e 2D.' },
+  { file: 'site', title: 'Jardim', accent: 'Nevado', subtitle: 'Jogos de inverno para jogar no navegador, em 3D e 2D.' },
   { file: 'jardim-3d', title: 'Jardim', accent: 'Nevado', tag: '3D', subtitle: 'Cave a neve, encha a mochila e venda bonecos de neve.' },
   { file: 'jardim-2d', title: 'Jardim', accent: 'Nevado', tag: '2D', subtitle: 'Limpe o jardim, encha o depósito e venda bonecos de neve.' },
+  { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
 ];
 
 const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
@@ -73,13 +74,16 @@ try {
       cloud: 1, help: [3, 1, 0, 0], busy: true, prog: 0.6, made: 240, started: true, grid: grid2d };
 
     const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    await ctx.addInitScript(([a, b]) => {
+    // Continente: na neve, 150 m ao sul da base, olhando para ela
+    const demoCn = { s: { px: 0, pz: 150, yaw: 0, pitch: -0.06, started: true, day: 0.4 } };
+    await ctx.addInitScript(([a, b, c]) => {
       if (!sessionStorage.getItem('demo')) {
         localStorage.setItem('jardimNevado3d.v1', a);
         localStorage.setItem('jardimNevado.v1', b);
+        localStorage.setItem('continenteNevado.v1', c);
         sessionStorage.setItem('demo', '1');
       }
-    }, [JSON.stringify(demo3d), JSON.stringify(demo2d)]);
+    }, [JSON.stringify(demo3d), JSON.stringify(demo2d), JSON.stringify(demoCn)]);
     const p = await ctx.newPage();
 
     await p.goto(URL + 'jardim-3d/');
@@ -87,6 +91,12 @@ try {
     await p.waitForTimeout(2500);
     await p.screenshot({ path: 'public/img/jardim-3d.jpg', type: 'jpeg', quality: 82, timeout: 60000 });
     console.log('public/img/jardim-3d.jpg');
+
+    await p.goto(URL + 'continente-nevado/');
+    await p.click('#play');
+    await p.waitForTimeout(4000);
+    await p.screenshot({ path: 'public/img/continente-nevado.jpg', type: 'jpeg', quality: 82, timeout: 60000 });
+    console.log('public/img/continente-nevado.jpg');
 
     await p.goto(URL + 'jardim-2d/');
     await p.waitForTimeout(1500);

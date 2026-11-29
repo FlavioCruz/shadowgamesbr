@@ -1,0 +1,126 @@
+/** Renderizador, cena, câmeras, luzes e pós-processamento (brilho, cor e vinheta). */
+import { $ } from '../core/dom.js';
+import { showErr } from '../core/diagnostics.js';
+
+const wrap = $('game');
+export let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
+} catch (e) {
+  $('prompt').textContent = 'Seu navegador não conseguiu abrir o modo 3D (WebGL).';
+  throw e;
+}
+renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.autoClear = false;
+wrap.appendChild(renderer.domElement);
+export const cvs = renderer.domElement;
+cvs.tabIndex = 0;
+export const scene = new THREE.Scene();
+export const fog = new THREE.FogExp2(0xcfe0f2, 0.00004);
+scene.fog = fog;
+scene.background = new THREE.Color(0xcfe0f2);
+export const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 150000);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+export const vmScene = new THREE.Scene();
+export const vmCam = new THREE.PerspectiveCamera(60, 1, 0.01, 10);
+export const vmHemi = new THREE.HemisphereLight(0xeaf4ff, 0x6d7f99, 0.9);
+vmScene.add(vmHemi);
+{
+  const l = new THREE.DirectionalLight(0xfff1dc, 0.6);
+  l.position.set(1, 2, 1);
+  vmScene.add(l);
+}
+export const hemi = new THREE.HemisphereLight(0xe6f1ff, 0x8090a8, 0.7);
+scene.add(hemi);
+export const sun = new THREE.DirectionalLight(0xffe9cc, 0.85);
+sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048);
+Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 500 });
+sun.shadow.bias = -0.0004;
+scene.add(sun, sun.target);
+export const lamp = new THREE.SpotLight(0xfff0d0, 0, 90, 0.62, 0.55, 1);
+camera.add(lamp);
+lamp.position.set(0, 0, 0);
+camera.add(lamp.target);
+lamp.target.position.set(0, -0.15, -1);
+/* pós-processamento: brilho, correção de cor e vinheta (com plano B se não carregar) */
+let composer = null,
+  bloom = null,
+  grade = null;
+try {
+  if (THREE.EffectComposer && THREE.RenderPass && THREE.ShaderPass && THREE.UnrealBloomPass) {
+    const w0 = Math.max(2, wrap.clientWidth),
+      h0 = Math.max(2, wrap.clientHeight),
+      gl2 = renderer.capabilities.isWebGL2 && THREE.WebGLMultisampleRenderTarget;
+    const rt = gl2 ? new THREE.WebGLMultisampleRenderTarget(w0, h0, { format: THREE.RGBAFormat }) : undefined;
+    composer = new THREE.EffectComposer(renderer, rt);
+    const p1 = new THREE.RenderPass(scene, camera);
+    composer.addPass(p1);
+    const p2 = new THREE.RenderPass(vmScene, vmCam);
+    p2.clear = false;
+    p2.clearDepth = true;
+    composer.addPass(p2);
+    bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w0 / 2, h0 / 2), 0.32, 0.45, 0.965);
+    composer.addPass(bloom);
+    grade = new THREE.ShaderPass({
+      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uNight: { value: 0 } },
+      vertexShader:
+        'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+      fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uNight;varying vec2 vUv;
+void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.299,.587,.114));
+c=mix(vec3(l),c,1.14);c=(c-.5)*1.07+.5;
+c+=vec3(.025,.012,-.012)*smoothstep(.45,1.,l)*(1.-uNight)+vec3(-.012,.0,.03)*(1.-smoothstep(0.,.45,l));
+c=c/(1.+max(c-1.,0.)*.6);
+vec2 d=vUv-.5;c*=1.-dot(d,d)*(.5+uNight*.35);
+c+=(fract(sin(dot(vUv*913.+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;
+gl_FragColor=vec4(clamp(c,0.,1.),1.);}`
+    });
+    composer.addPass(grade);
+  }
+} catch (e) {
+  composer = null;
+  showErr('pós-processamento desligado: ' + e.message);
+}
+const ro = new ResizeObserver(() => {
+  const w = wrap.clientWidth,
+    h = wrap.clientHeight;
+  renderer.setSize(w, h, false);
+  if (composer) {
+    try {
+      composer.setSize(w, h);
+      bloom.resolution.set(w / 2, h / 2);
+    } catch (e) {}
+  }
+  camera.aspect = vmCam.aspect = w / h;
+  camera.updateProjectionMatrix();
+  vmCam.updateProjectionMatrix();
+});
+ro.observe(wrap);
+/** Desenha a cena e as mãos/painel por cima. Cai para o caminho simples se o pós-processamento falhar. */
+export function renderFrame(t, dt, night) {
+  let done = false;
+  if (composer) {
+    try {
+      grade.uniforms.uTime.value = (t / 1000) % 100;
+      grade.uniforms.uNight.value = night;
+      composer.render(dt);
+      done = true;
+    } catch (e) {
+      composer = null;
+      showErr('pós-processamento desligado: ' + e.message);
+    }
+  }
+  if (!done)
+    try {
+      renderer.setRenderTarget(null);
+      renderer.clear();
+      renderer.render(scene, camera);
+      renderer.clearDepth();
+      renderer.render(vmScene, vmCam);
+    } catch (e) {
+      showErr('render: ' + e.message);
+    }
+}

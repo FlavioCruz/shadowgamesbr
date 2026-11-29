@@ -1,16 +1,17 @@
 # Jardim Nevado
 
-Site estático com dois jogos incrementais de inverno, feito com [Vite](https://vite.dev) e JavaScript puro:
+Site estático com jogos incrementais de inverno, feito com [Vite](https://vite.dev) e JavaScript puro:
 
 | Página        | O que é                                                        |
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Página inicial com um cartão para cada jogo                    |
+| `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): um continente inteiro em primeira pessoa |
 | `/jardim-3d/` | **Jardim Nevado 3D** (Three.js 0.128): ande, cave e venda bonecos |
 | `/jardim-2d/` | **Jardim Nevado** (2D, canvas): a versão original vista de cima |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
 O progresso fica no `localStorage` do navegador, nas mesmas chaves das versões antigas
-(`jardimNevado3d.v1` e `jardimNevado.v1`), então quem já jogava não perde nada.
+(`jardimNevado3d.v1`, `jardimNevado.v1` e `continenteNevado.v1`), então quem já jogava não perde nada.
 
 ---
 
@@ -75,6 +76,11 @@ src/games/jardim-3d/
   style.css
 src/games/jardim-2d/
   game.js, style.css
+src/games/continente-nevado/
+  boot.js          testa o WebGL, prepara o THREE global e carrega o jogo
+  three-global.js  monta a variável global THREE a partir do npm (ver abaixo)
+  main.js, config/, core/, world/, game/, input/, render/, ui/   código do jogo
+  README.md        arquitetura do jogo (escrita pelo autor)
 .github/workflows/deploy.yml  deploy automático no GitHub Pages
 ```
 
@@ -172,7 +178,7 @@ o lugar de mexer é `gameCards()` em `vite.config.js` (por exemplo, para agrupar
 
 ## Sobre a versão do Three.js
 
-O jogo 3D usa **three 0.128.0** de propósito: é a mesma versão (r128) que o arquivo original carregava do CDN,
+Os jogos 3D usam **three 0.128.0** de propósito: é a mesma versão (r128) que o arquivo original carregava do CDN,
 então a luz, as cores e as sombras ficam idênticas. Se um dia valer a pena migrar para uma versão atual,
 o que muda:
 
@@ -185,5 +191,12 @@ o que muda:
   ficar mais claras ou lavadas até serem convertidas.
 - **Outros detalhes:** `Geometry` já não existe (o jogo já usa só `BufferGeometry`), e o `import` passa a ser
   `three` com o pacote dividido em `three/addons` para extras.
+
+O **Continente Nevado** foi escrito para o three carregado por `<script>` (variável global `THREE`,
+com `EffectComposer`, `RenderPass`, `ShaderPass` e `UnrealBloomPass` pendurados nela). O arquivo
+`src/games/continente-nevado/three-global.js` monta esse mesmo objeto a partir do pacote npm
+(`three` + `three/examples/jsm/postprocessing/*`), então nenhum outro arquivo do jogo precisou mudar.
+Numa migração, esses imports passam a ser `three/addons/postprocessing/*`, e o `WebGLMultisampleRenderTarget`
+usado no pós-processamento deixa de existir (vira a opção `samples` de um `WebGLRenderTarget` comum).
 
 Recomendação: fazer isso numa branch separada e comparar screenshots lado a lado antes de publicar.

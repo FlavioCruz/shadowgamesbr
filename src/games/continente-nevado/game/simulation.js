@@ -1,0 +1,142 @@
+/**
+ * Um passo da simulação: clima, neve, movimento, escavação, descarga, fábrica, frota,
+ * baús e atualização de tudo que é desenhado. Cada parte vive no seu módulo; aqui só a ordem.
+ */
+import { clamp, lerp } from '../core/math.js';
+import { volume } from '../core/format.js';
+import { SNOWMAN_VOLUME } from '../config/constants.js';
+import { VEHICLES } from '../config/catalog.js';
+import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
+import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
+import { state, player, ride, view } from './state.js';
+import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings } from './economy.js';
+import { weather, updateWeather } from './weather.js';
+import { walk, gait } from './player.js';
+import { driveVehicle, placeVehicleModel, seatW } from './vehicleControl.js';
+import { updateDigging, digState } from './digging.js';
+import { input, moveAxes } from '../input/inputState.js';
+import { camera, fog } from '../render/renderer.js';
+import { origin, recenterOrigin } from '../render/origin.js';
+import { env, updateDayCycle, updateSkyObjects } from '../render/sky.js';
+import { updateTerrain } from '../render/terrainMesh.js';
+import { updateDecor } from '../render/decor.js';
+import { updateBase } from '../render/base.js';
+import { stations, updatePostos } from '../render/postos.js';
+import { updateFleet } from '../render/fleet.js';
+import { updateChests } from '../render/chests.js';
+import { updateViewmodel } from '../render/viewmodel.js';
+import { updateParticles } from '../render/particles.js';
+import { floatAt } from '../ui/toast.js';
+
+/** Posto mais próximo (para a seta do HUD). */
+export const frameInfo = { near: null, nd: 0 };
+let refillT = 0,
+  depT = 0;
+
+/** A neve que cai enche os buracos aos poucos, e as paredes íngremes desmoronam. */
+function settleSnow(dt) {
+  if ((refillT += dt) > 0.5) {
+    refill(0.004 * refillT * (weather.blizzard > 0 ? 10 : 1));
+    refillT = 0;
+    if (FINE.m.size || COARSE.m.size) markDirty(COARSE.m.size > 0);
+  }
+  for (let i = REG.length - 1; i >= 0; i--) {
+    slump(REG[i], dt);
+    if (REG[i].life <= 0) REG.splice(i, 1);
+  }
+}
+/** Descarrega automaticamente ao chegar perto da fábrica ou de um posto. */
+function unloadAtStation(now, qx, qz, inV, V) {
+  let near = null,
+    nd = 1e18;
+  for (const s of stations()) {
+    const d = Math.hypot(qx - s.x, qz - s.z);
+    if (d < nd) {
+      nd = d;
+      near = s;
+    }
+  }
+  frameInfo.near = near;
+  frameInfo.nd = nd;
+  const reach = near.r + (inV ? V.len / 2 + V.w / 2 + 6 : 6);
+  if (nd < reach && now - depT > 300) {
+    const l = loadNow();
+    if (l > 1e-4) {
+      depT = now;
+      state.hop += l;
+      if (inV) state.vc[state.cur] = 0;
+      else state.bag = 0;
+      floatAt(
+        near.x,
+        near.fac ? BASE_HEIGHT + 20 : surfaceAt(near.x, near.z) + 8,
+        near.z,
+        '+' + volume(l) + ' no funil',
+        '#9fd3ff'
+      );
+    }
+  }
+}
+/** A frota tira neve do continente inteiro; a fábrica transforma o funil em bonecos. Devolve se a fábrica trabalhou. */
+function runFactory(dt) {
+  const hr = helpRate();
+  if (hr > 0) {
+    const v = Math.min(hr * dt, Math.max(0, TOTAL_SNOW - state.remH - state.remP));
+    state.remH += v;
+    state.hop += v;
+    snowState.gf = state.remH / TOTAL_SNOW;
+  }
+  const use = Math.min(state.hop, facRate() * dt);
+  state.hop -= use;
+  const made = use / SNOWMAN_VOLUME;
+  if (state.auto) addIncome(made * mval());
+  else {
+    state.men += made;
+    state.stock += made * mval();
+  }
+  trackEarnings(dt);
+  return use > 0;
+}
+function updateCamera(inV, ix, iz) {
+  if (inV) {
+    camera.position.set(seatW.x - origin.x, seatW.y, seatW.z - origin.z);
+    camera.rotation.set(ride.pitch + view.lookPitch, ride.yaw + view.lookYaw, -ride.roll * 0.6);
+  } else {
+    const bob = player.ground && Math.hypot(ix, iz) > 0.1 ? Math.sin(gait.walkT) * 0.04 : 0;
+    camera.position.set(player.x - origin.x, player.y + 1.62 + bob, player.z - origin.z);
+    camera.rotation.set(view.pitch, view.yaw, 0);
+  }
+}
+export function step(dt, now) {
+  updateDayCycle(dt);
+  updateWeather(dt);
+  fog.density = lerp(
+    fog.density,
+    weather.blizzard > 0 ? 0.0045 : env.night > 0.5 ? 0.00006 : 0.00004,
+    dt * 0.8
+  );
+  settleSnow(dt);
+  const inV = state.inV,
+    V = state.cur >= 0 ? VEHICLES[state.cur] : null,
+    [ix, iz] = moveAxes();
+  if (inV) driveVehicle(dt, ix, iz);
+  else walk(dt, ix, iz);
+  input.jumpQ = false;
+  placeVehicleModel();
+  const { dg, hit } = updateDigging(dt, now);
+  const qx = inV ? ride.x : player.x,
+    qz = inV ? ride.z : player.z;
+  unloadAtStation(now, qx, qz, inV, V);
+  const active = runFactory(dt);
+  const camW = { x: camera.position.x + origin.x, z: camera.position.z + origin.z };
+  updateFleet(dt, now, camW);
+  updateChests(dt, qx, qz, inV, V);
+  recenterOrigin(qx, qz);
+  updateTerrain(qx, qz, dt);
+  updateDecor();
+  updateBase(dt, active, camW, facRate());
+  updatePostos(camW);
+  updateCamera(inV, ix, iz);
+  updateSkyObjects(dt, camW);
+  updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);
+  updateParticles(dt, now);
+}
