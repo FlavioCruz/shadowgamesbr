@@ -4,7 +4,7 @@ Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto 
 
 ## Como rodar
 
-Este jogo faz parte do site Jardim Nevado. Na raiz do projeto rode `npm run dev` e abra
+Este jogo faz parte do site shadowgames. Na raiz do projeto rode `npm run dev` e abra
 http://localhost:5173/continente-nevado/. O three.js r128 e os efeitos de pós-processamento vêm do pacote npm
 `three@0.128.0`; o arquivo `three-global.js` os expõe na variável global `THREE`, como na versão original
 que usava CDN. Os caminhos abaixo são relativos a esta pasta (o antigo `js/` virou a própria pasta, e

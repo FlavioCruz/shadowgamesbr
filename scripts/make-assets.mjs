@@ -45,8 +45,6 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false }) => 
 
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
-  { file: 'jardim-3d', title: 'Jardim', accent: 'Nevado', tag: '3D', subtitle: 'Cave a neve, encha a mochila e venda bonecos de neve.' },
-  { file: 'jardim-2d', title: 'Jardim', accent: 'Nevado', tag: '2D', subtitle: 'Limpe o jardim, encha o depósito e venda bonecos de neve.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
 ];
 
@@ -61,47 +59,22 @@ try {
   }
 
   if (!onlyOg) {
-    // Saves de demonstração (meio de jogo), gravados só neste navegador temporário,
-    // para a miniatura mostrar ferramentas, ajudantes e bonecos decorados.
-    const demo3d = { money: 2350, bag: 180, hop: 3, men: 6, stock: 132, tool: 2, bagL: 2, speed: 3, molds: 1, deco: 4,
-      auto: false, boots: 1, help: [2, 1, 1, 0], busy: true, prog: 0.4, made: 240, px: 0, pz: 2, started: true };
-    const grid2d = Array.from({ length: 48 * 28 }, (_, i) => {
-      const x = i % 48, y = Math.floor(i / 48);
-      const clear = ((x - 13) / 12) ** 2 + ((y - 14) / 8) ** 2 < 1 || (y >= 13 && y <= 14 && x < 36) || (x >= 23 && x <= 24 && y > 4);
-      return clear ? 0 : 60 + Math.round(((x * 7 + y * 13) % 11) * 4);
-    });
-    const demo2d = { money: 2350, snow: 260, men: 4, stock: 88, tool: 3, cap: 2, speed: 3, molds: 1, deco: 4, auto: false,
-      cloud: 1, help: [3, 1, 0, 0], busy: true, prog: 0.6, made: 240, started: true, grid: grid2d };
-
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
-    // Continente: na neve, 150 m ao sul da base, olhando para ela
+    // Save de demonstração gravado só neste navegador temporário:
+    // na neve, 150 m ao sul da base, olhando para ela (mostra a escala do continente)
     const demoCn = { s: { px: 0, pz: 150, yaw: 0, pitch: -0.06, started: true, day: 0.4 } };
-    await ctx.addInitScript(([a, b, c]) => {
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+    await ctx.addInitScript((c) => {
       if (!sessionStorage.getItem('demo')) {
-        localStorage.setItem('jardimNevado3d.v1', a);
-        localStorage.setItem('jardimNevado.v1', b);
         localStorage.setItem('continenteNevado.v1', c);
         sessionStorage.setItem('demo', '1');
       }
-    }, [JSON.stringify(demo3d), JSON.stringify(demo2d), JSON.stringify(demoCn)]);
+    }, JSON.stringify(demoCn));
     const p = await ctx.newPage();
-
-    await p.goto(URL + 'jardim-3d/');
-    await p.click('#play');
-    await p.waitForTimeout(2500);
-    await p.screenshot({ path: 'public/img/jardim-3d.jpg', type: 'jpeg', quality: 82, timeout: 60000 });
-    console.log('public/img/jardim-3d.jpg');
-
     await p.goto(URL + 'continente-nevado/');
     await p.click('#play');
     await p.waitForTimeout(4000);
     await p.screenshot({ path: 'public/img/continente-nevado.jpg', type: 'jpeg', quality: 82, timeout: 60000 });
     console.log('public/img/continente-nevado.jpg');
-
-    await p.goto(URL + 'jardim-2d/');
-    await p.waitForTimeout(1500);
-    await p.screenshot({ path: 'public/img/jardim-2d.jpg', type: 'jpeg', quality: 82 });
-    console.log('public/img/jardim-2d.jpg');
   }
 } finally {
   await browser.close();

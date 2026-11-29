@@ -1,17 +1,18 @@
 # shadowgames
 
-Site estático com jogos incrementais de inverno, feito com [Vite](https://vite.dev) e JavaScript puro:
+Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript puro:
 
 | Página        | O que é                                                        |
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Página inicial com um cartão para cada jogo                    |
-| `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): um continente inteiro em primeira pessoa |
-| `/jardim-3d/` | **Jardim Nevado 3D** (Three.js 0.128): ande, cave e venda bonecos |
-| `/jardim-2d/` | **Jardim Nevado** (2D, canvas): a versão original vista de cima |
+| `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
-O progresso fica no `localStorage` do navegador, nas mesmas chaves das versões antigas
-(`jardimNevado3d.v1`, `jardimNevado.v1` e `continenteNevado.v1`), então quem já jogava não perde nada.
+O progresso fica no `localStorage` do navegador, na chave `continenteNevado.v1` (a mesma da versão
+original do jogo), então quem já jogava não perde nada.
+
+Os jogos Jardim Nevado (3D e 2D) saíram do site, mas continuam no histórico do git
+(commit `c5906df` e anteriores), caso queira trazê-los de volta.
 
 ---
 
@@ -36,8 +37,9 @@ npm test
 ```
 
 O teste (`tests/smoke.mjs`) abre as páginas em tamanho de desktop e de celular, confere que não há erros
-no console, joga um pouco do 3D (anda, cava, abre a loja e troca as quatro abas) e do 2D (arrasta sobre o
-jardim), testa o aviso de “sem WebGL”, a 404 e todos os links internos. Os screenshots ficam em
+no console, joga um pouco do Continente Nevado (cava, abre a loja e troca as abas), testa a volta depois
+de horas fora (ganhos offline) e o novo inverno (prestígio), o aviso de “sem WebGL”, a 404 e todos os
+links internos. Os screenshots ficam em
 `tests/screenshots/`.
 
 ### Testes de unidade e balanceamento
@@ -65,27 +67,14 @@ O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o RE
 
 ```
 index.html, 404.html          páginas do site
-jardim-3d/index.html          página do jogo 3D
-jardim-2d/index.html          página do jogo 2D
+continente-nevado/index.html  página do jogo
 games.config.js               lista de jogos (vira páginas no build e cartões na inicial)
-vite.config.js                base path, várias entradas, troca de {{SITE_URL}}/{{BASE}}
+vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{SITE_URL}}/{{BASE}}
+scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
+tests/                        teste no navegador (smoke) e testes de unidade (unit)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404
-src/games/jardim-3d/
-  boot.js      testa o WebGL e carrega o jogo (ou mostra o aviso)
-  config.js    tabelas TOOLS, HELP, DECO, BAGS e constantes
-  state.js     estado do jogador (S) e fórmulas de preço
-  terrain.js   altura do chão, neve, amostragem, escavação
-  scene.js     renderer, luzes, câmera, materiais
-  models.js    personagem, bonecos, ajudantes, máquina, banca, árvores, partículas, moedas
-  ui.js        HUD, loja, toasts
-  input.js     teclado, mouse e toque
-  save.js      localStorage com try/catch e versão do save
-  main.js      loop do jogo
-  style.css
-src/games/jardim-2d/
-  game.js, style.css
 src/games/continente-nevado/
   boot.js          testa o WebGL, prepara o THREE global e carrega o jogo
   three-global.js  monta a variável global THREE a partir do npm (ver abaixo)
@@ -148,7 +137,7 @@ PREVIEW_URL=http://localhost:4173/jogos/ npm test
 
 ## Trocar o domínio
 
-**Usar um domínio próprio (ex.: `jardimnevado.com.br`):**
+**Usar um domínio próprio (ex.: `shadowgames.gg`):**
 
 1. No seu provedor de domínio, crie os registros DNS que o GitHub pede:
    - domínio raiz: registros `A` para `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`;
@@ -170,7 +159,7 @@ automaticamente.
 
 ## Adicionar um novo jogo
 
-Os links entre páginas são relativos (`./jardim-3d/`, `../`), então qualquer jogo novo funciona em qualquer
+Os links entre páginas são relativos (`./continente-nevado/`, `../`), então qualquer jogo novo funciona em qualquer
 base path. Para adicionar, por exemplo, “Pista de Gelo”:
 
 1. **Crie a página** `pista-de-gelo/index.html` (copie a de um jogo existente como modelo). Mantenha:
@@ -189,8 +178,8 @@ base path. Para adicionar, por exemplo, “Pista de Gelo”:
    1200×630 em `public/og/pista-de-gelo.png`. Dá para gerar as duas acrescentando o jogo em
    `scripts/make-assets.mjs`.
 5. **Save:** use uma chave de `localStorage` própria e única (ex.: `'pistaDeGelo.v1'`) e guarde uma versão
-   do formato junto, como em `src/games/jardim-3d/save.js`.
-6. **Teste:** acrescente o caminho novo na lista de páginas de `tests/smoke.mjs` e rode `npm run build`,
+   do formato junto, como em `src/games/continente-nevado/game/persistence.js`.
+6. **Teste:** acrescente o jogo em `tests/smoke.mjs` (cartões da inicial, links e uma seção própria) e rode `npm run build`,
    `npm run preview` e `npm test`.
 
 Com muitos jogos, a grade de cartões da inicial se reorganiza sozinha. Se um dia ela ficar longa demais,
@@ -200,15 +189,15 @@ o lugar de mexer é `gameCards()` em `vite.config.js` (por exemplo, para agrupar
 
 ## Sobre a versão do Three.js
 
-Os jogos 3D usam **three 0.128.0** de propósito: é a mesma versão (r128) que o arquivo original carregava do CDN,
+O jogo usa **three 0.128.0** de propósito: é a mesma versão (r128) que a versão original carregava do CDN,
 então a luz, as cores e as sombras ficam idênticas. Se um dia valer a pena migrar para uma versão atual,
 o que muda:
 
 - **Intensidade das luzes:** a partir da r155 as luzes usam unidades físicas (`useLegacyLights` saiu).
-  A `HemisphereLight` (0,78) e a `DirectionalLight` (0,8) vão parecer mais fracas e precisam ser
+  As luzes `HemisphereLight` e `DirectionalLight` (em `render/renderer.js`) vão parecer mais fracas e precisam ser
   multiplicadas (em geral por algo perto de π) e reajustadas a olho.
 - **Cores (colorSpace):** a partir da r152 o renderer usa `outputColorSpace = SRGBColorSpace` e as cores em
-  hexadecimal passam por gerenciamento de cor. As texturas de canvas (placas, toldo listrado) precisam de
+  hexadecimal passam por gerenciamento de cor. As texturas desenhadas em canvas precisam de
   `texture.colorSpace = THREE.SRGBColorSpace`, e as cores do terreno feitas com `vertexColors` podem
   ficar mais claras ou lavadas até serem convertidas.
 - **Outros detalhes:** `Geometry` já não existe (o jogo já usa só `BufferGeometry`), e o `import` passa a ser

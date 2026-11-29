@@ -1,5 +1,5 @@
 /* Ponto de entrada da página: confere se há WebGL, prepara o THREE global e carrega o jogo.
-   Sem WebGL, mostra um aviso amigável com link para a versão 2D do Jardim Nevado. */
+   Sem WebGL, mostra um aviso amigável com link de volta para o início. */
 import './style.css';
 import './three-global.js';
 

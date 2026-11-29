@@ -31,3 +31,25 @@
   font: 600 22px Fredoka, sans-serif;
   color: var(--mut);
 }
+
+/* um jogo só: cartão em destaque, largo (com 2+ jogos volta a ser grade) */
+.games:has(> .card:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+@media (min-width: 860px) {
+  .card:only-child {
+    flex-direction: row;
+  }
+  .card:only-child .thumb {
+    flex: 0 0 58%;
+    border-bottom: 0;
+    border-right: 1px solid var(--line);
+  }
+  .card:only-child .body {
+    justify-content: center;
+    padding: 28px 30px;
+  }
+  .card:only-child .body h2 {
+    font-size: 32px;
+  }
+}

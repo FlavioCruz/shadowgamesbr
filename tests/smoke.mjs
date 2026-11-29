@@ -45,40 +45,18 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     const { page, errors, status } = await openPage(ctx, '');
     ok(status === 200, `inicial carrega (HTTP ${status})`);
     const cards = await page.locator('.card').count();
-    ok(cards === 3, `inicial mostra 3 cartões (${cards})`);
+    ok(cards === 1, `inicial mostra 1 cartão (${cards})`);
     await page.$$eval('.card img', (imgs) => Promise.all(imgs.map((i) => i.decode().catch(() => {}))));
     const imgsOk = await page.$$eval('.card img', (imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0));
     ok(imgsOk, 'miniaturas dos cartões carregaram');
     await page.screenshot({ path: `${SHOTS}/${name}-inicial.png`, fullPage: true });
-    for (const slug of ['continente-nevado', 'jardim-3d', 'jardim-2d']) {
+    for (const slug of ['continente-nevado']) {
       await page.click(`.card a.btn[href="./${slug}/"]`);
       await page.waitForLoadState('domcontentloaded');
       ok(page.url() === `${URL}${slug}/`, `botão Jogar leva a /${slug}/ (${page.url()})`);
       await page.goBack();
     }
     ok(errors.length === 0, `inicial sem erros no console ${noErrors(errors)}`);
-    await page.close();
-  }
-
-  /* 2D */
-  {
-    const { page, errors, status } = await openPage(ctx, 'jardim-2d/');
-    ok(status === 200, `2D carrega (HTTP ${status})`);
-    const box = await page.locator('#cv').boundingBox();
-    await page.mouse.move(box.x + box.width * 0.1, box.y + box.height * 0.3);
-    await page.mouse.down();
-    for (let i = 0; i <= 30; i++) {
-      await page.mouse.move(box.x + box.width * (0.1 + 0.8 * i / 30), box.y + box.height * (0.3 + 0.3 * i / 30));
-      await page.waitForTimeout(20);
-    }
-    await page.mouse.up();
-    const snow = await page.textContent('#sSnow');
-    ok(kg(snow) > 0, `depósito passou de 0 kg ("${snow}")`);
-    await page.screenshot({ path: `${SHOTS}/${name}-2d.png`, fullPage: true });
-    await page.click('footer a.back');
-    await page.waitForLoadState('domcontentloaded');
-    ok(page.url() === URL, `link "Todos os jogos" do 2D volta para a inicial (${page.url()})`);
-    ok(errors.length === 0, `2D sem erros no console ${noErrors(errors)}`);
     await page.close();
   }
 
@@ -95,34 +73,6 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await p.page.close();
   }
 
-  /* 3D (por último, ver comentário em launch) */
-  {
-    const { page, errors, status } = await openPage(ctx, 'jardim-3d/');
-    ok(status === 200, `3D carrega (HTTP ${status})`);
-    ok(await page.locator('#nowebgl').isHidden(), 'WebGL disponível (aviso escondido)');
-    await page.locator('#game canvas').waitFor();
-    await page.screenshot({ path: `${SHOTS}/${name}-3d-inicio.png` });
-    await page.click('#play');
-    await page.keyboard.down('s'); await page.waitForTimeout(2500); await page.keyboard.up('s');
-    await page.keyboard.down('Space'); await page.waitForTimeout(3000); await page.keyboard.up('Space');
-    await page.waitForTimeout(250);
-    const bag = await page.textContent('#sBag');
-    ok(kg(bag) > 0, `mochila passou de 0 kg ("${bag}")`);
-    await page.screenshot({ path: `${SHOTS}/${name}-3d-jogo.png` });
-    await page.keyboard.press('b');
-    ok(await page.locator('#shop.open').isVisible(), 'tecla B abre a loja');
-    for (const tab of ['tools', 'help', 'mach', 'equip']) {
-      await page.click(`.tab[data-tab="${tab}"]`);
-      const sel = await page.getAttribute(`.tab[data-tab="${tab}"]`, 'aria-selected');
-      const items = await page.locator('#list .item').count();
-      ok(sel === 'true' && items > 0, `aba ${tab} selecionada com ${items} itens`);
-      if (tab === 'mach') await page.screenshot({ path: `${SHOTS}/${name}-3d-loja.png` });
-    }
-    if (name === 'celular') ok(await page.locator('#digBtn').isVisible() && await page.locator('#joy').isVisible(), 'botão Escavar e joystick aparecem no toque');
-    ok(errors.length === 0, `3D sem erros no console ${noErrors(errors)}`);
-    await page.close();
-  }
-
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
      software (~2 quadros/s sem GPU), então o teste começa com um save que põe o jogador
      150 m ao sul da base, já na neve. O save só existe neste navegador de teste. */
@@ -135,6 +85,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(status === 200, `Continente carrega (HTTP ${status})`);
     ok(await page.locator('#nowebgl').isHidden(), 'WebGL disponível (aviso escondido)');
     await page.locator('#game canvas').waitFor();
+    ok((await page.getAttribute('#start a.back', 'href')) === '../', 'tela do jogo tem link "Outros jogos" para a inicial');
     await page.click('#play');
     await page.waitForTimeout(1000);
     const here = await page.textContent('#sHere');
@@ -223,7 +174,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       return /webgl/i.test(type) ? null : orig.call(this, type, ...a);
     };
   });
-  for (const slug of ['jardim-3d', 'continente-nevado']) {
+  for (const slug of ['continente-nevado']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#nowebgl').isVisible(), `${slug}: aviso amigável aparece`);
     ok(await page.locator('#start').count() === 0, `${slug}: tela de início some`);
@@ -241,7 +192,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const seen = new Set();
-  for (const path of ['', 'continente-nevado/', 'jardim-3d/', 'jardim-2d/', '404.html']) {
+  for (const path of ['', 'continente-nevado/', '404.html']) {
     await page.goto(URL + path);
     const urls = await page.$$eval('a[href], link[href], script[src], img[src]', (els) =>
       els.map((e) => e.href || e.src).filter((u) => u.startsWith(location.origin)));
