@@ -1,3 +1,9 @@
+// Nome do site (aparece nos títulos, no topo da página inicial e no compartilhamento).
+// Nos HTML ele entra pelo marcador {{SITE_NAME}}.
+export const site = {
+  name: 'shadowgames',
+};
+
 // Registro dos jogos do site.
 // Cada item vira uma página (/<slug>/) no build e um cartão na página inicial.
 // Para adicionar um jogo novo, veja a seção "Adicionando um novo jogo" no README.

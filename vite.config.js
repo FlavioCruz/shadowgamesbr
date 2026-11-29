@@ -1,10 +1,10 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
-import { games } from './games.config.js';
+import { games, site } from './games.config.js';
 
 // BASE_PATH: caminho onde o site fica publicado.
 //   '/'               -> usuario.github.io (repositório usuario.github.io) ou domínio próprio
-//   '/jardim-nevado/' -> usuario.github.io/jardim-nevado/
+//   '/jogos/' -> usuario.github.io/jogos/
 // No GitHub Actions o valor vem do actions/configure-pages, então não precisa mexer aqui.
 const base = `/${(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}/`.replace(/\/+/g, '/');
 
@@ -32,13 +32,14 @@ const gameCards = () =>
     )
     .join('');
 
-// Troca {{SITE_URL}}, {{BASE}} e <!--GAMES--> nos HTML antes de o Vite processá-los.
+// Troca {{SITE_NAME}}, {{SITE_URL}}, {{BASE}} e <!--GAMES--> nos HTML antes de o Vite processá-los.
 const siteHtml = {
   name: 'site-html',
   transformIndexHtml: {
     order: 'pre',
     handler: (html) =>
       html
+        .replaceAll('{{SITE_NAME}}', esc(site.name))
         .replaceAll('{{SITE_URL}}', siteUrl)
         .replaceAll('{{BASE}}', base)
         .replace('<!--GAMES-->', gameCards()),

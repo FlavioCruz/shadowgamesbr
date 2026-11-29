@@ -14,7 +14,7 @@ mkdirSync('public/img', { recursive: true });
 
 const snowman = readFileSync('public/favicon.svg', 'utf8');
 
-const ogHtml = ({ title, accent, subtitle, tag, size = 92 }) => `<!doctype html><html><head><meta charset="utf-8">
+const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false }) => `<!doctype html><html><head><meta charset="utf-8">
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
@@ -38,13 +38,13 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92 }) => `<!doctype html>
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${s}px;height:${s}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
   <div class="hill"></div><div class="hill b"></div>
-  <div class="txt">${tag ? `<span class="tag">${tag}</span>` : ''}<h1 style="font-size:${size}px">${title} <span>${accent}</span></h1><p>${subtitle}</p></div>
+  <div class="txt">${tag ? `<span class="tag">${tag}</span>` : ''}<h1 style="font-size:${size}px">${title}${joined ? '' : ' '}<span>${accent}</span></h1><p>${subtitle}</p></div>
   <div class="man">${snowman}</div>
   <div class="scarf"></div>
 </body></html>`;
 
 const OG = [
-  { file: 'site', title: 'Jardim', accent: 'Nevado', subtitle: 'Jogos de inverno para jogar no navegador, em 3D e 2D.' },
+  { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'jardim-3d', title: 'Jardim', accent: 'Nevado', tag: '3D', subtitle: 'Cave a neve, encha a mochila e venda bonecos de neve.' },
   { file: 'jardim-2d', title: 'Jardim', accent: 'Nevado', tag: '2D', subtitle: 'Limpe o jardim, encha o depósito e venda bonecos de neve.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },

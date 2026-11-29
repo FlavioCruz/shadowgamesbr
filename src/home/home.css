@@ -16,3 +16,18 @@
 .body .btn{align-self:flex-start;margin-top:10px}
 
 @media(prefers-reduced-motion:reduce){.card,.card:hover{transition:none;transform:none}}
+
+/* marca da shadowgames */
+.hero .logo {
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  text-transform: lowercase;
+}
+.hero .logo span {
+  color: var(--ice);
+}
+.section-title {
+  margin: 8px 0 0;
+  font: 600 22px Fredoka, sans-serif;
+  color: var(--mut);
+}

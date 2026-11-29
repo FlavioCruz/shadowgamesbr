@@ -1,4 +1,4 @@
-# Jardim Nevado
+# shadowgames
 
 Site estático com jogos incrementais de inverno, feito com [Vite](https://vite.dev) e JavaScript puro:
 
@@ -102,34 +102,46 @@ O workflow `.github/workflows/deploy.yml` faz o build com Node 20 e publica com 
 a cada `push` na branch `main`. Ele descobre sozinho o endereço do site, então o mesmo arquivo serve para:
 
 - **`usuario.github.io`** (repositório chamado exatamente `usuario.github.io`): site na raiz, base `/`;
-- **qualquer outro nome de repositório** (ex.: `jardim-nevado`): site em `usuario.github.io/jardim-nevado/`;
+- **qualquer outro nome de repositório** (ex.: `jogos`): site em `usuario.github.io/jogos/`;
 - **domínio próprio** configurado no Pages: site na raiz do domínio.
 
-### Passo a passo
+### Passo a passo (organização da shadowgames)
 
-1. Crie um repositório no GitHub. Para o site ficar na raiz de `https://SEU-USUARIO.github.io/`,
-   o nome do repositório tem que ser **`SEU-USUARIO.github.io`**.
-2. Ligue este projeto ao repositório e envie:
+O endereço no github.io é sempre o nome da conta ou organização: `https://NOME.github.io/`.
+Como `shadowgames` já pertence a outra organização no GitHub, use uma variação livre
+(ex.: `shadowgames-br`). Abaixo, troque `NOME` por ela.
+
+1. **Crie a organização** (grátis): no GitHub, clique na sua foto → **Your organizations** →
+   **New organization** → plano **Free**. Em *Organization name*, digite `NOME`; em *This organization
+   belongs to*, escolha *My personal account*.
+2. **Crie o repositório** dentro da organização: **New repository**, dono `NOME`, nome exatamente
+   **`NOME.github.io`**, visibilidade **Public**, e **não** marque README, .gitignore nem licença
+   (o repositório precisa nascer vazio).
+3. **Envie o projeto** (nesta pasta):
    ```bash
-   git remote add origin https://github.com/SEU-USUARIO/SEU-USUARIO.github.io.git
+   git remote add origin https://github.com/NOME/NOME.github.io.git
    git push -u origin main
    ```
-3. No GitHub, abra **Settings → Pages** e, em **Build and deployment → Source**, escolha **GitHub Actions**.
-4. Vá na aba **Actions**: o workflow “Deploy no GitHub Pages” vai rodar (se ele rodou antes do passo 3 e
-   falhou, clique nele e use **Re-run all jobs**). Ao terminar, o link do site aparece no resumo do job.
+   Na primeira vez o Windows abre uma janela para entrar na conta do GitHub (Git Credential Manager).
+4. No repositório, abra **Settings → Pages** e, em **Build and deployment → Source**, escolha **GitHub Actions**.
+5. Vá na aba **Actions**: o workflow “Deploy no GitHub Pages” vai rodar (se ele rodou antes do passo 4 e
+   falhou, clique nele e use **Re-run all jobs**). Em 1 a 2 minutos o site está em `https://NOME.github.io/`.
+
+Se preferir usar uma conta pessoal em vez de organização, é igual: o repositório se chama
+`SEU-USUARIO.github.io` e o site fica em `https://SEU-USUARIO.github.io/`.
 
 Depois disso, cada `git push` na `main` publica de novo sozinho.
 
 ### Testar localmente com um subcaminho
 
 ```bash
-BASE_PATH=/jardim-nevado/ npm run build
-npm run preview          # abra http://localhost:4173/jardim-nevado/
-PREVIEW_URL=http://localhost:4173/jardim-nevado/ npm test
+BASE_PATH=/jogos/ npm run build
+npm run preview          # abra http://localhost:4173/jogos/
+PREVIEW_URL=http://localhost:4173/jogos/ npm test
 ```
 
-(No PowerShell: `$env:BASE_PATH='/jardim-nevado/'; npm run build`. No Git Bash do Windows, coloque
-`MSYS_NO_PATHCONV=1` antes do comando; sem isso o Git Bash transforma `/jardim-nevado/` em um caminho
+(No PowerShell: `$env:BASE_PATH='/jogos/'; npm run build`. No Git Bash do Windows, coloque
+`MSYS_NO_PATHCONV=1` antes do comando; sem isso o Git Bash transforma `/jogos/` em um caminho
 `C:/Program Files/Git/...`.)
 
 ---

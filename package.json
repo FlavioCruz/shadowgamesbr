@@ -1,9 +1,9 @@
 {
-  "name": "jardim-nevado",
+  "name": "shadowgames",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Site com os jogos Jardim Nevado (3D e 2D).",
+  "description": "Site da shadowgames: jogos para jogar no navegador.",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
