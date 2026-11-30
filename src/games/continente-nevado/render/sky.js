@@ -96,6 +96,7 @@ export const K = {
 };
 /** Luz do dia (dayF: 0 noite, 1 dia pleno) e escuridão (night), usadas por vários sistemas. */
 export const env = { night: 0, dayF: 1 };
+const cHaze = new THREE.Color();
 let skyT = 9;
 /** Avança o relógio e atualiza sol, céu, neblina, luzes, estrelas e aurora. */
 export function updateDayCycle(dt) {
@@ -115,7 +116,12 @@ export function updateDayCycle(dt) {
     .lerp(K.dh, env.dayF)
     .lerp(K.th, tw * 0.75);
   fog.color.copy(cH);
-  scene.background.copy(cH);
+  if (weather.k > 0.001) {
+    // nevasca: o ar vira um véu cinza-azulado com a luz do momento (claro de dia, escuro à noite)
+    cHaze.setRGB(0.8, 0.84, 0.9).multiplyScalar(0.2 + 0.8 * env.dayF);
+    fog.color.lerp(cHaze, 0.6 * weather.k);
+  }
+  scene.background.copy(fog.color);
   if ((skyT += dt) > 0.25) {
     skyT = 0;
     const p = skyG.attributes.position;
@@ -126,6 +132,7 @@ export function updateDayCycle(dt) {
       cA.copy(cH).lerp(cZ, smoothstep(0, 0.5, y));
       const sd = Math.max(0, x * sunDir.x + y * sunDir.y + z * sunDir.z);
       cA.lerp(K.warm, Math.pow(sd, 6) * (tw * 0.8 + env.dayF * 0.15));
+      cA.lerp(fog.color, 0.75 * weather.k); // céu também fica velado na nevasca
       skyC[i * 3] = cA.r;
       skyC[i * 3 + 1] = cA.g;
       skyC[i * 3 + 2] = cA.b;
@@ -147,7 +154,7 @@ export function updateDayCycle(dt) {
   hemi.groundColor.setRGB(lerp(0.15, 0.5, env.dayF), lerp(0.18, 0.56, env.dayF), lerp(0.3, 0.66, env.dayF));
   hemi.intensity = 0.32 + 0.42 * env.dayF + solar;
   vmHemi.intensity = 0.35 + 0.55 * env.dayF;
-  lamp.intensity = (env.night * 1.6 + (weather.blizzard > 0 ? 0.6 : 0)) * (state.inV ? 1.4 : 1);
+  lamp.intensity = env.night * 1.6 * (state.inV ? 1.4 : 1);
   lamp.distance = state.inV ? 80 + VEHICLES[state.cur].r * 4 : 60;
   stars.material.opacity = env.night * 0.9;
   auroraMat.opacity = env.night * 0.55;

@@ -4,7 +4,7 @@
  */
 import { clamp, lerp } from '../core/math.js';
 import { volume } from '../core/format.js';
-import { SNOWMAN_VOLUME, SNOW_REFILL, BLIZZARD_REFILL_MULT } from '../config/constants.js';
+import { SNOWMAN_VOLUME, SNOW_REFILL, BLIZZARD_REFILL_MULT, BLIZZARD_FOG } from '../config/constants.js';
 import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
@@ -136,11 +136,8 @@ function updateCamera(inV, ix, iz, dt) {
 export function step(dt, now) {
   updateDayCycle(dt);
   updateWeather(dt);
-  fog.density = lerp(
-    fog.density,
-    weather.blizzard > 0 ? 0.0045 : env.night > 0.5 ? 0.00006 : 0.00004,
-    dt * 0.8
-  );
+  // névoa: quase nada no tempo bom; na nevasca, um véu leve (a ~600 m metade da cena some no branco)
+  fog.density = lerp(env.night > 0.5 ? 0.00006 : 0.00004, BLIZZARD_FOG, weather.k);
   settleSnow(dt);
   const inV = state.inV,
     V = state.cur >= 0 ? VEHICLES[state.cur] : null,

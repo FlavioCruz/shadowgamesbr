@@ -35,9 +35,12 @@ export function ui() {
   // entrou dinheiro de uma vez (venda, baú, vendedor automático): o número dá um pulo
   if (state.money - lastMoney > Math.max(earnings.rate * 2, lastMoney * 0.04) + 1) pop($('sMoney'));
   lastMoney = state.money;
-  if (!winterHinted && prestigeGain() >= 1) {
+  // avisa toda vez que um novo inverno volta a dar cristais (depois de cada inverno, zera)
+  const gain = prestigeGain();
+  if (gain < 1) winterHinted = false;
+  else if (!winterHinted) {
     winterHinted = true;
-    toast('Um novo inverno está disponível! Veja a aba Inverno na loja.', 'gold');
+    toast(`Novo inverno disponível: +${formatNumber(gain)} Cristais de Gelo. Veja a aba Inverno na loja.`, 'gold');
     sfx.unlock();
   }
   $('sRate').textContent = money(earnings.rate) + '/s';
@@ -53,8 +56,10 @@ export function ui() {
   $('sHop').textContent = volume(state.hop);
   $('sFac').textContent = volume(facRate()) + '/s';
   const rem = Math.max(0, TOTAL_SNOW - state.remH - state.remP);
-  // número longo de propósito: dá para ver a neve do continente diminuindo
-  $('sCont').textContent = (rem / 1e9).toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 3 }) + ' km³';
+  // em m³ por extenso, de propósito: os últimos dígitos descem a cada pazada (em km³ só mudava a
+  // cada milhão de m³). O total (~1,7 quatrilhão) cabe exato num inteiro do JavaScript.
+  $('sCont').textContent = Math.floor(rem).toLocaleString('en-US') + ' m³';
+  $('sDug').textContent = volume(state.remH + state.remP);
   refreshShop();
 }
 export function hudSlow(info) {

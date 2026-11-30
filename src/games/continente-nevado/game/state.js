@@ -35,11 +35,13 @@ export const freshState = () => ({
   crystals: 0,
   prestiges: 0,
   totalEarned: 0,
+  /* ganho do jogo original (economia antiga): guardado como histórico, não conta para cristais */
+  legacyEarned: 0,
   /* momento do último save (ms desde 1970), para os ganhos offline */
   lastSavedAt: 0
 });
 /** Campos que um novo inverno (prestígio) mantém. */
-export const KEEP_ON_PRESTIGE = ['crystals', 'prestiges', 'totalEarned', 'started', 'day'];
+export const KEEP_ON_PRESTIGE = ['crystals', 'prestiges', 'totalEarned', 'legacyEarned', 'started', 'day'];
 /** Progresso salvo. Nunca é substituído, só alterado, para que todos os módulos vejam a mesma instância. */
 export const state = freshState();
 export function replaceState(data = {}) {

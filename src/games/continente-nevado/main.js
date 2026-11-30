@@ -11,6 +11,7 @@ import { bindControls } from './input/bindings.js';
 import { renderFrame } from './render/renderer.js';
 import { recenterOrigin } from './render/origin.js';
 import { env } from './render/sky.js';
+import { weather } from './game/weather.js';
 import { useFallbackMaterial } from './render/terrainMesh.js';
 import { buildPostos } from './render/postos.js';
 import { syncFleet } from './render/fleet.js';
@@ -94,7 +95,7 @@ function frame(t) {
     useFallbackMaterial();
     toast('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.', 'warn');
   }
-  renderFrame(t, dt, env.night);
+  renderFrame(t, dt, env.night, weather.k);
   try {
     if ((uiT += dt) > 0.15) {
       uiT = 0;

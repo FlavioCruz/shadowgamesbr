@@ -10,6 +10,29 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [1.1.1] — 2026-11-30
+
+### Mudou
+- **Novo inverno (prestígio) progressivo:** os Cristais de Gelo vêm de tudo o que já foi ganho, somando
+  todos os invernos (10 cristais com R$ 4M, 20 com R$ 16M, 30 com R$ 36M…), e cada inverno dá só os que
+  ainda faltam. Antes a conta usava só a temporada atual, sempre com o mesmo mínimo de R$ 4M: dava para
+  repetir o inverno a cada poucos minutos. Ninguém perde cristais que já tem.
+- A aba Inverno mostra o ganho em todos os invernos e o "próximo cristal em R$ X", com barra de progresso;
+  o aviso de inverno disponível volta a aparecer a cada vez.
+- A confirmação do novo inverno não expira mais em poucos segundos: fica armada até você confirmar,
+  trocar de aba ou fechar a loja (o botão mostra "Confirmar").
+- **Nevasca:** em vez de uma parede de névoa (e o farol mais forte), o ar fica turvo aos poucos: névoa leve
+  na cor da luz do momento (clara de dia, escura à noite), céu velado, leve desfoque e menos contraste.
+- **Neve no continente** aparece em m³ por extenso (os últimos dígitos descem a cada pazada; antes só mudava
+  a cada milhão de m³) e o painel mostra também quanto você já tirou.
+
+### Corrigido
+- Baús encontrados não contavam como ganho (agora contam para a temporada e para os cristais).
+- Save do jogo original: o ganho da economia antiga fica só como histórico (`legacyEarned`), sem virar cristais.
+
+### Novo
+- `#nevasca` no fim do endereço abre o jogo já numa nevasca (para ver o visual).
+
 ## [1.1.0] — 2026-11-30
 
 ### Mudou

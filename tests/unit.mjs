@@ -43,6 +43,15 @@ console.log('\n=== prestígio ===');
 eq(E.prestigeGain(PRESTIGE.min * 0.99), 0, 'abaixo do mínimo não dá cristais');
 eq(E.prestigeGain(PRESTIGE.min), PRESTIGE.k, `no mínimo dá ${PRESTIGE.k} cristais`);
 eq(E.prestigeGain(PRESTIGE.min * 4), PRESTIGE.k * 2, '4× o mínimo dá o dobro (raiz quadrada)');
+// progressivo: os cristais vêm do ganho TOTAL e o inverno dá só os que faltam
+eq(E.prestigeGain(PRESTIGE.min * 4, PRESTIGE.k), PRESTIGE.k, 'com 10 cristais e 4× o mínimo no total, o inverno dá só os 10 que faltam');
+eq(E.prestigeGain(PRESTIGE.min, PRESTIGE.k), 0, 'logo depois do 1º inverno não há cristal novo (precisa ganhar mais)');
+eq(E.prestigeGain(PRESTIGE.min, 30), 0, 'quem tem mais cristais do que a conta daria não perde nenhum (ganho nunca é negativo)');
+eq([E.totalForCrystals(10), E.totalForCrystals(20), E.totalForCrystals(30)], [PRESTIGE.min, PRESTIGE.min * 4, PRESTIGE.min * 9], 'limiares sobem: 10, 20, 30 cristais com 1×, 4×, 9× o mínimo');
+replaceState({ crystals: 10, totalEarned: PRESTIGE.min });
+near(E.nextCrystalAt(), E.totalForCrystals(11), 'depois do 1º inverno, o próximo cristal vem com mais ganho total');
+ok(E.prestigeGain(E.nextCrystalAt()) === 1 && E.prestigeGain(E.nextCrystalAt() * 0.999) === 0, 'o limiar mostrado é exatamente onde nasce o próximo cristal');
+replaceState();
 replaceState({ crystals: 10 });
 near(E.incomeMult(), 1 + 10 * PRESTIGE.bonus, '10 cristais multiplicam a renda');
 
@@ -73,7 +82,7 @@ console.log('\n=== save ===');
   const v1 = { s: { ...freshState(), money: 1234, motor: 4, help: [3, 1, 0, 0, 0, 0, 0, 0, 0], earned: 5000 } };
   delete v1.s.crystals; delete v1.s.totalEarned; delete v1.s.lastSavedAt;
   const m = P.migrate(JSON.parse(JSON.stringify(v1)));
-  eq([m.v, m.s.money, m.s.totalEarned, m.s.lastSavedAt, m.s.earned], [2, 1234, 5000, 0, 0], 'v1 → v2 mantém o dinheiro, cria os campos novos e recomeça a temporada');
+  eq([m.v, m.s.money, m.s.legacyEarned, m.s.totalEarned, m.s.lastSavedAt, m.s.earned], [2, 1234, 5000, 0, 0, 0], 'v1 → v2 mantém o dinheiro, guarda o ganho antigo como histórico e recomeça a temporada');
   eq(P.migrate({ nada: 1 }), null, 'lixo não é save');
   const s = P.sanitize({ ...freshState(), money: NaN, hop: -5, cur: -1, help: [1, 'x'], own: [1] });
   eq([s.money, s.hop, s.cur, s.help.length, s.help[1], s.own[0], s.own.length], [0, 0, -1, 9, 0, true, 7], 'números inválidos voltam ao padrão (sem estragar o resto)');
@@ -111,7 +120,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
     eq(
@@ -127,7 +136,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
   // jogo original: a temporada da economia antiga não vira cristais
   loadRaw(fixture('original'));
   eq([state.earned, E.prestigeGain()], [0, 0], 'save do jogo original: temporada recomeça (sem cristais de graça)');
-  ok(state.totalEarned >= 1e9, 'save do jogo original: o histórico de ganhos fica em totalEarned');
+  ok(state.legacyEarned >= 1e9 && state.totalEarned === 0, 'save do jogo original: o ganho da economia antiga fica só como histórico (não vira cristais)');
   // save novo que passou pelo jogo original (perdeu "v" e "t", mas manteve os campos novos)
   const trip = fixture('v1.1.0');
   Object.assign(trip.s, { crystals: 15, prestiges: 1, earned: 7e6, totalEarned: 9e6 });

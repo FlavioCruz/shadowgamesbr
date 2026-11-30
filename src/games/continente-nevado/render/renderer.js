@@ -66,12 +66,27 @@ try {
     bloom = new THREE.UnrealBloomPass(new THREE.Vector2(w0 / 2, h0 / 2), 0.32, 0.45, 0.965);
     composer.addPass(bloom);
     grade = new THREE.ShaderPass({
-      uniforms: { tDiffuse: { value: null }, uTime: { value: 0 }, uNight: { value: 0 } },
+      uniforms: {
+        tDiffuse: { value: null },
+        uTime: { value: 0 },
+        uNight: { value: 0 },
+        uHaze: { value: 0 }, // nevasca: 0 = ar limpo, 1 = turvo
+        uHazeCol: { value: new THREE.Color() },
+        uTexel: { value: new THREE.Vector2(1 / w0, 1 / h0) }
+      },
       vertexShader:
         'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uNight;varying vec2 vUv;
-void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;float l=dot(c,vec3(.299,.587,.114));
-c=mix(vec3(l),c,1.14);c=(c-.5)*1.07+.5;
+      fragmentShader: `uniform sampler2D tDiffuse;uniform float uTime,uNight,uHaze;uniform vec3 uHazeCol;uniform vec2 uTexel;varying vec2 vUv;
+void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;
+if(uHaze>.001){
+  // nevasca: um pouco de desfoque (8 amostras em volta) e um véu na cor da névoa
+  vec2 o=uTexel*2.5;vec3 b=texture2D(tDiffuse,vUv+vec2(o.x,0.)).rgb+texture2D(tDiffuse,vUv-vec2(o.x,0.)).rgb
+   +texture2D(tDiffuse,vUv+vec2(0.,o.y)).rgb+texture2D(tDiffuse,vUv-vec2(0.,o.y)).rgb
+   +texture2D(tDiffuse,vUv+o).rgb+texture2D(tDiffuse,vUv-o).rgb
+   +texture2D(tDiffuse,vUv+vec2(o.x,-o.y)).rgb+texture2D(tDiffuse,vUv+vec2(-o.x,o.y)).rgb;
+  c=mix(c,b*.125,.6*uHaze);c=mix(c,uHazeCol,.14*uHaze);}
+float l=dot(c,vec3(.299,.587,.114));
+c=mix(vec3(l),c,1.14-.4*uHaze);c=(c-.5)*(1.07-.17*uHaze)+.5;
 c+=vec3(.025,.012,-.012)*smoothstep(.45,1.,l)*(1.-uNight)+vec3(-.012,.0,.03)*(1.-smoothstep(0.,.45,l));
 c=c/(1.+max(c-1.,0.)*.6);
 vec2 d=vUv-.5;c*=1.-dot(d,d)*(.5+uNight*.35);
@@ -92,6 +107,7 @@ const ro = new ResizeObserver(() => {
     try {
       composer.setSize(w, h);
       bloom.resolution.set(w / 2, h / 2);
+      grade.uniforms.uTexel.value.set(1 / Math.max(2, w), 1 / Math.max(2, h));
     } catch (e) {}
   }
   camera.aspect = vmCam.aspect = w / h;
@@ -99,13 +115,16 @@ const ro = new ResizeObserver(() => {
   vmCam.updateProjectionMatrix();
 });
 ro.observe(wrap);
-/** Desenha a cena e as mãos/painel por cima. Cai para o caminho simples se o pós-processamento falhar. */
-export function renderFrame(t, dt, night) {
+/** Desenha a cena e as mãos/painel por cima. Cai para o caminho simples se o pós-processamento falhar.
+ *  haze (0 a 1) deixa a imagem turva durante a nevasca. */
+export function renderFrame(t, dt, night, haze = 0) {
   let done = false;
   if (composer) {
     try {
       grade.uniforms.uTime.value = (t / 1000) % 100;
       grade.uniforms.uNight.value = night;
+      grade.uniforms.uHaze.value = haze;
+      grade.uniforms.uHazeCol.value.copy(fog.color);
       composer.render(dt);
       done = true;
     } catch (e) {

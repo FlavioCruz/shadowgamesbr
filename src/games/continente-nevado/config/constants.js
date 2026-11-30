@@ -9,3 +9,6 @@ export const DAY_LENGTH = 960; // segundos de um ciclo de dia e noite
  *  Era 0,004 m/s; reduzido a 1% (v1.1.0) para os buracos durarem muito mais. */
 export const SNOW_REFILL = 0.00004;
 export const BLIZZARD_REFILL_MULT = 10; // durante a nevasca a neve repõe 10× mais rápido
+/** Densidade da névoa (FogExp2) no auge da nevasca: um véu leve, não uma parede.
+ *  Era 0,0045 (parede a ~300 m); 0,0012 deixa ~600 m pela metade e o horizonte sumido. */
+export const BLIZZARD_FOG = 0.0012;

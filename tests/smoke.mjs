@@ -133,7 +133,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
     localStorage.setItem('continenteNevado.v1', JSON.stringify({
-      v: 2, t, s: { px: 0, pz: 150, started: true, auto: true, money: 100, earned: 5e6, motor: 10, lines: 2,
+      v: 2, t, s: { px: 0, pz: 150, started: true, auto: true, money: 100, earned: 5e6, totalEarned: 5e6, motor: 10, lines: 2,
         help: [10, 4, 1, 0, 0, 0, 0, 0, 0], lastSavedAt: t },
     }));
   }, twoHoursAgo);
@@ -162,6 +162,14 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
   ok(saved.v === 2 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
+  await page.keyboard.press('b');
+  await page.click('.tab[data-tab="inv"]');
+  ok(await page.locator('#list .item[data-k="winter"]').count() === 0, 'logo depois do inverno não dá para fazer outro');
+  const lock = (await page.textContent('#list .winter.locked')).replace(/\s+/g, ' ');
+  ok(/Próximo cristal com R\$ [0-9.]+[KMBT]? ganhos no total/.test(lock), `aba mostra o próximo cristal ("${lock.slice(0, 70)}…")`);
+  await page.screenshot({ path: `${SHOTS}/continente-proximo-cristal.png` });
+  await page.keyboard.press('Escape');
   await page.screenshot({ path: `${SHOTS}/continente-depois-do-inverno.png` });
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();

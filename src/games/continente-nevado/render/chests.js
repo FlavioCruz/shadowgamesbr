@@ -81,7 +81,10 @@ export function updateChests(dt, qx, qz, inV, V) {
     const rr = inV ? V.r + V.len / 2 : 3.5;
     if (p.g.visible && Math.hypot(qx - c.x, qz - c.z) < rr && (inV || Math.abs(player.y - gy) < 3)) {
       const v = Math.max(100, earnings.rate * 60);
+      // baú também conta como ganho (temporada e total, de onde vêm os cristais)
       state.money += v;
+      state.earned += v;
+      state.totalEarned = (state.totalEarned || 0) + v;
       chestSet.add(c.key);
       state.chests = [...chestSet];
       toast(`Baú enterrado! +${money(v)}`, 'gold');

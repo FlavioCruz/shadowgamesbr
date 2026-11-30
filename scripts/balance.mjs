@@ -138,7 +138,11 @@ function bundleGain(keys) {
 }
 
 /* ---------- simulação ---------- */
-replaceState({ crystals: +(process.env.CRYSTALS || 0) }); // CRYSTALS=10 simula a 2ª temporada
+// CRYSTALS=10 simula a 2ª temporada: começa com os cristais e com o ganho total que os gerou
+const START_CRYSTALS = +(process.env.CRYSTALS || 0);
+replaceState({ crystals: START_CRYSTALS, totalEarned: START_CRYSTALS ? E.totalForCrystals(START_CRYSTALS) : 0 });
+// 1ª temporada: quando o novo inverno libera; nas seguintes: quando ele já dobra os cristais
+const prestigeTarget = Math.max(1, START_CRYSTALS);
 const DT = 0.5;
 const log = [];
 let t = 0, hop = 0;
@@ -184,8 +188,9 @@ while (t < MINUTES * 60) {
     const v = (use / SNOWMAN_VOLUME) * E.mval() * mult();
     state.money += v;
     state.earned += v;
+    state.totalEarned += v;
     t += DT;
-    if (!prestigeAt.length && E.prestigeGain() >= 1) prestigeAt.push(t);
+    if (!prestigeAt.length && E.prestigeGain() >= prestigeTarget) prestigeAt.push(t);
   }
   if (!best || t >= MINUTES * 60) break;
   state.money -= best.cost;

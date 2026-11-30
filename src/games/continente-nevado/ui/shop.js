@@ -14,7 +14,10 @@ import {
   postoCost,
   sellStock,
   incomeMult,
-  prestigeGain
+  prestigeGain,
+  crystalsFor,
+  totalForCrystals,
+  nextCrystalAt
 } from '../game/economy.js';
 import { save } from '../game/persistence.js';
 import { callVehicle, fwdXZ } from '../game/vehicleControl.js';
@@ -71,29 +74,40 @@ function tabItems(t) {
   return [];
 }
 function winterItems() {
-  const gain = prestigeGain(),
+  const owned = state.crystals || 0,
+    total = state.totalEarned || 0,
+    gain = prestigeGain(),
     now = incomeMult(),
-    after = 1 + ((state.crystals || 0) + gain) * PRESTIGE.bonus;
+    after = 1 + (owned + gain) * PRESTIGE.bonus,
+    next = nextCrystalAt(),
+    first = owned === 0 && (state.prestiges || 0) === 0;
   const out = [
     {
       html: `<div class="winter">
-        <div class="wrow"><span>Cristais de Gelo</span><b>❄ ${formatNumber(state.crystals || 0)}</b></div>
+        <div class="wrow"><span>Cristais de Gelo</span><b>❄ ${formatNumber(owned)}</b></div>
         <div class="wrow"><span>Bônus de renda</span><b>×${now.toFixed(1)}</b></div>
+        <div class="wrow"><span>Ganho em todos os invernos</span><b>${money(total)}</b></div>
         <div class="wrow"><span>Ganho nesta temporada</span><b>${money(state.earned)}</b></div>
         <div class="wrow"><span>Invernos completados</span><b>${formatNumber(state.prestiges || 0)}</b></div>
-        <p>Um novo inverno soterra o continente de novo e recomeça tudo (dinheiro, ferramentas, veículos, frota e fábrica). Você fica com os Cristais de Gelo: cada um soma +${Math.round(PRESTIGE.bonus * 100)}% a toda a renda, para sempre. Quanto mais você ganhar na temporada, mais cristais.</p>
+        <p>Um novo inverno soterra o continente de novo e recomeça tudo (dinheiro, ferramentas, veículos, frota e fábrica). Você fica com os Cristais de Gelo: cada um soma +${Math.round(PRESTIGE.bonus * 100)}% a toda a renda, para sempre.</p>
+        <p>Os cristais vêm de tudo o que você já ganhou, somando todos os invernos: ${formatNumber(PRESTIGE.k)} com ${money(PRESTIGE.min)}, ${formatNumber(PRESTIGE.k * 2)} com ${money(totalForCrystals(PRESTIGE.k * 2))}, ${formatNumber(PRESTIGE.k * 3)} com ${money(totalForCrystals(PRESTIGE.k * 3))}… Cada novo inverno dá os que ainda faltam.</p>
         <p class="mut">A frota e a fábrica continuam trabalhando com o jogo fechado, por até ${OFFLINE.hours} h.</p>
       </div>`
     }
   ];
   if (gain >= 1)
-    out.push(it('winter', 'Começar um novo inverno', `Ganha +${formatNumber(gain)} cristais: renda ×${now.toFixed(1)} → ×${after.toFixed(1)}.`, 0, 'act', '+' + formatNumber(gain) + ' ❄'));
+    out.push(it('winter', 'Começar um novo inverno', `Ganha +${formatNumber(gain)} cristal${gain > 1 ? 'is' : ''}: renda ×${now.toFixed(1)} → ×${after.toFixed(1)}. O próximo cristal vem com ${money(next)} no total.`, 0, 'act', '+' + formatNumber(gain) + ' ❄'));
   else {
-    const f = Math.min(1, state.earned / PRESTIGE.min);
+    // barra do último limiar alcançado até o próximo
+    const prev = owned > 0 ? totalForCrystals(Math.max(crystalsFor(), owned)) : 0,
+      f = Math.min(1, Math.max(0, (total - prev) / Math.max(1, next - prev)));
+    const title = first
+      ? `Primeiro inverno com ${money(PRESTIGE.min)} ganhos no total`
+      : `Próximo cristal com ${money(next)} ganhos no total`;
     out.push({
-      html: `<div class="winter locked"><b>Primeiro inverno em ${money(PRESTIGE.min)} ganhos na temporada</b>
+      html: `<div class="winter locked"><b>${title}</b>
         <div class="bar"><i style="width:${(f * 100).toFixed(1)}%"></i></div>
-        <span class="mut">Faltam ${money(Math.max(0, PRESTIGE.min - state.earned))}</span></div>`
+        <span class="mut">Faltam ${money(Math.max(0, next - total))} de ganho (dinheiro gasto também conta).</span></div>`
     });
   }
   return out;
@@ -108,6 +122,7 @@ function itemHtml(x) {
   return `<button class="item ${cls}" data-k="${x.k}" data-cost="${x.st === 'buy' ? x.cost : x.st === 'act' ? 0 : -1}"><span><b>${x.title}</b>${x.lvl && x.st !== 'act' ? `<span class="lvl">${x.lvl}</span>` : ''}</span><span class="price">${p}</span><small>${x.desc}</small></button>`;
 }
 export function renderShop() {
+  winterArmed = false; // redesenhar a loja (outra aba, abrir de novo) desarma a confirmação
   $('list').innerHTML = tabItems(tab).map(itemHtml).join('');
   refreshShop();
 }
@@ -162,7 +177,8 @@ export function refreshShop() {
 }
 
 /* ---------- compras ---------- */
-let winterArmed = 0;
+// confirmação do novo inverno: fica armada até confirmar, trocar de aba ou fechar a loja (sem prazo)
+let winterArmed = false;
 export function buy(k, btn) {
   const [a, b] = k.split(':'),
     i = +b;
@@ -223,13 +239,16 @@ export function buy(k, btn) {
     state.tele = true;
   } else if (a === 'winter') {
     // confirma com um segundo clique: recomeça tudo
-    if (performance.now() - winterArmed > 8000) {
-      winterArmed = performance.now();
-      if (btn) btn.querySelector('small').textContent = 'Clique de novo para confirmar. Dinheiro, frota, veículos e fábrica voltam ao início.';
+    if (!winterArmed) {
+      winterArmed = true;
+      if (btn) {
+        btn.querySelector('small').textContent = 'Clique de novo para confirmar. Dinheiro, frota, veículos e fábrica voltam ao início.';
+        btn.querySelector('.price').textContent = 'Confirmar';
+      }
       sfx.nope();
       return;
     }
-    winterArmed = 0;
+    winterArmed = false;
     if (newWinter()) {
       renderShop();
       ui();

@@ -14,9 +14,20 @@ export const loadCap = () => (state.inV ? VEHICLES[state.cur].cap : SLEDS[state.
 export const loadNow = () => (state.inV ? state.vc[state.cur] : state.bag);
 /** Multiplicador de renda dos Cristais de Gelo (prestígio). */
 export const incomeMult = () => 1 + (state.crystals || 0) * PRESTIGE.bonus;
-/** Quantos cristais um novo inverno daria agora. */
-export const prestigeGain = (earned = state.earned) =>
-  earned < PRESTIGE.min ? 0 : Math.floor(PRESTIGE.k * Math.sqrt(earned / PRESTIGE.min));
+/**
+ * Cristais de Gelo vêm de TUDO o que já foi ganho, em todos os invernos (totalEarned):
+ * possíveis = ⌊k · √(total / min)⌋ — 10 com R$ 4M, 20 com R$ 16M, 30 com R$ 36M…
+ * Um novo inverno dá só os que ainda faltam; cada cristal seguinte exige mais ganho total.
+ */
+export const crystalsFor = (total = state.totalEarned || 0) =>
+  total < PRESTIGE.min ? 0 : Math.floor(PRESTIGE.k * Math.sqrt(total / PRESTIGE.min));
+/** Quantos cristais um novo inverno daria agora (nunca negativo: cristais nunca são tirados). */
+export const prestigeGain = (total = state.totalEarned || 0, owned = state.crystals || 0) =>
+  Math.max(0, crystalsFor(total) - owned);
+/** Ganho total necessário para ter `n` cristais possíveis. */
+export const totalForCrystals = n => (n <= PRESTIGE.k ? PRESTIGE.min : PRESTIGE.min * Math.pow(n / PRESTIGE.k, 2));
+/** Ganho total em que o próximo inverno passa a dar pelo menos 1 cristal (ou mais 1, se já dá). */
+export const nextCrystalAt = () => totalForCrystals(Math.max(crystalsFor(), state.crystals || 0) + 1);
 /** Desconta o preço se houver dinheiro. */
 export const pay = c => {
   if (state.money < c) return false;
