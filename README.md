@@ -56,8 +56,8 @@ O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o RE
 ### Vitrine de modelos (desenvolvimento)
 
 `npm run dev` e abra http://localhost:5173/dev/vitrine.html para ver cada veículo girando, com rodas,
-esteiras e braços animados (`?v=<id>` escolhe o veículo, `&a=0.7` fixa o ângulo). A vitrine não vai para o
-site publicado.
+esteiras, braços e motorista animados (`?v=<id>` escolhe o veículo, `&a=0.7` fixa o ângulo, `&z=1.5` afasta
+a câmera, `&driver=0` tira o motorista). A vitrine não vai para o site publicado.
 
 ### Imagens
 

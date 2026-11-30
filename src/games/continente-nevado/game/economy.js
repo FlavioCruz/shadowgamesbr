@@ -1,6 +1,6 @@
 /** Fórmulas de produção, preços e venda. Os números ficam em config/catalog.js. */
 import { state } from './state.js';
-import { VEHICLES, FLEET, DECORATIONS, SLEDS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
+import { TOOLS, VEHICLES, FLEET, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
 
 export const facRate = () => U.factoryBase * Math.pow(U.motor.mult, state.motor) * Math.pow(U.lines.mult, state.lines);
 /* decorações: as 10 com nome e, depois delas, níveis ✦1, ✦2… sem fim */
@@ -34,7 +34,12 @@ export const vRate = i => VEHICLES[i].rate * vMult(i, 2);
 /** Preço do próximo nível da trilha `k` do veículo `i` (Infinity no máximo). */
 export const vUpCost = (i, k) =>
   vLevel(i, k) >= VU[k].max ? Infinity : Math.round(VEHICLES[i].c * VU[k].c0 * Math.pow(VU[k].g, vLevel(i, k)));
-export const loadCap = () => (state.inV ? vCap(state.cur) : SLEDS[state.sled].v);
+/* ---------- a pé: ferramenta e trenó com as melhorias Força e Reforço ---------- */
+export const fLevel = k => (state.fup && state.fup[k]) || 0;
+export const toolRate = () => TOOLS[state.tool].rate * Math.pow(FU[0].mult, fLevel(0));
+export const sledCap = () => SLEDS[state.sled].v * Math.pow(FU[1].mult, fLevel(1));
+export const fUpCost = k => Math.round(FU[k].c0 * Math.pow(FU[k].g, fLevel(k)));
+export const loadCap = () => (state.inV ? vCap(state.cur) : sledCap());
 export const loadNow = () => (state.inV ? state.vc[state.cur] : state.bag);
 /** Multiplicador de renda dos Cristais de Gelo (prestígio). */
 export const incomeMult = () => 1 + (state.crystals || 0) * PRESTIGE.bonus;

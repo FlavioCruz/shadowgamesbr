@@ -1,79 +1,321 @@
-/** O que aparece na frente da câmera: braços e ferramenta a pé, volante dentro do veículo. */
+/**
+ * O que aparece na frente da câmera a pé: braços e a ferramenta em uso, cada uma com peças animadas
+ * (ventoinhas, roscas, anéis, vapor, neve na lâmina). Dentro do veículo nada aparece aqui: o veículo
+ * é visto de fora, em terceira pessoa.
+ */
 import { state } from '../game/state.js';
+import { TOOLS } from '../config/catalog.js';
 import { vmScene, scene } from './renderer.js';
-import { mat, mesh, B, SP, CY, RB, VM } from './materials.js';
+import { mat, mesh, B, SP, CY, CO, RB, VM } from './materials.js';
 
+const P2 = Math.PI / 2;
 const vm = new THREE.Group();
 vmScene.add(vm);
-const mkArm = (x, y) => {
+
+/* ---------- braços: manga com dobras, punho felpudo e luva com polegar ---------- */
+const coatM = VM.red,
+  mittM = new THREE.MeshPhongMaterial({ color: 0x2f5fb3, shininess: 15 }),
+  cuffM = new THREE.MeshLambertMaterial({ color: 0xf4f6fa });
+function mkArm(side) {
   const g = new THREE.Group();
-  g.position.set(x, y, -0.55);
-  const c = mesh(CY(0.075, 0.09, 0.6, 14), VM.red, 0, -0.05, 0.18, false);
-  c.rotation.x = Math.PI / 2.3;
-  const cuff = mesh(new THREE.TorusGeometry(0.075, 0.03, 8, 16), mat.white, 0, 0.07, -0.06, false);
-  cuff.rotation.x = Math.PI / 2.3 - Math.PI / 2;
-  g.add(
-    c,
-    cuff,
-    mesh(SP(0.095, 14, 10), mat.blue, 0, 0.12, -0.13, false),
-    mesh(SP(0.045, 10, 8), mat.blue, (x > 0 ? -1 : 1) * 0.08, 0.15, -0.1, false)
-  );
+  const sleeve = mesh(CY(0.07, 0.095, 0.62, 18), coatM, 0, -0.05, 0.18, false);
+  sleeve.rotation.x = Math.PI / 2.3;
+  g.add(sleeve);
+  for (const k of [0.12, 0.28]) {
+    const fold = mesh(new THREE.TorusGeometry(0.083 + k * 0.03, 0.012, 6, 18), VM.red2, 0, -0.05 + Math.cos(Math.PI / 2.3) * (k - 0.3), 0.18 + Math.sin(Math.PI / 2.3) * (k - 0.1), false);
+    fold.rotation.x = Math.PI / 2.3 - P2;
+    g.add(fold);
+  }
+  const cuff = mesh(new THREE.TorusGeometry(0.075, 0.034, 10, 18), cuffM, 0, 0.07, -0.06, false);
+  cuff.rotation.x = Math.PI / 2.3 - P2;
+  g.add(cuff);
+  // luva: palma (esfera achatada), dedos juntos (que fecham) e polegar
+  const hand = new THREE.Group();
+  hand.position.set(0, 0.12, -0.13);
+  g.add(hand);
+  const palm = mesh(SP(0.095, 16, 12), mittM, 0, 0, 0, false);
+  palm.scale.set(1, 0.85, 1.1);
+  const fingers = new THREE.Group();
+  fingers.position.set(0, 0.02, -0.07);
+  const f = mesh(SP(0.07, 14, 10), mittM, 0, 0, -0.04, false);
+  f.scale.set(1.15, 0.75, 1.1);
+  fingers.add(f);
+  const thumb = mesh(SP(0.04, 10, 8), mittM, -side * 0.085, 0.03, -0.02, false);
+  thumb.scale.set(1, 1, 1.5);
+  hand.add(palm, fingers, thumb);
+  g.scale.setScalar(0.82);
   vm.add(g);
-  return g;
+  return { g, hand, fingers };
+}
+const R = mkArm(1),
+  L = mkArm(-1);
+export const armR = R.g,
+  armL = L.g;
+const REST_R = [0.38, -0.4, -0.55],
+  REST_L = [-0.4, -0.44, -0.55];
+
+/* ---------- materiais com brilho (ferramentas avançadas) ---------- */
+const glow = c => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: 0.85 });
+const coilM = glow(0xff6a2a),
+  cryoM = glow(0x6fe7ff),
+  coreM = glow(0x9fd8ff),
+  beamM = new THREE.MeshBasicMaterial({ color: 0xbfefff, transparent: true, opacity: 0.25, depthWrite: false });
+
+/* ---------- partículas da ferramenta (vapor, névoa, flocos sugados) ---------- */
+const puffs = [];
+const puffGeo = SP(1, 8, 6);
+for (let i = 0; i < 26; i++) {
+  const m = new THREE.Mesh(puffGeo, new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false }));
+  m.visible = false;
+  vmScene.add(m);
+  puffs.push({ m, t: 0, life: 1, v: new THREE.Vector3(), s0: 0.02, s1: 0.06 });
+}
+let puffI = 0;
+const _v = new THREE.Vector3();
+function emit(obj, color, vel, life, s0, s1) {
+  const p = puffs[puffI++ % puffs.length];
+  obj.getWorldPosition(_v);
+  vm.worldToLocal(_v);
+  p.m.position.copy(_v).add(new THREE.Vector3((Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03, (Math.random() - 0.5) * 0.03));
+  vm.localToWorld(p.m.position);
+  p.m.material.color.set(color);
+  p.v.copy(vel);
+  p.t = 0;
+  p.life = life;
+  p.s0 = s0;
+  p.s1 = s1;
+  p.m.visible = true;
+}
+function updatePuffs(dt) {
+  for (const p of puffs) {
+    if (!p.m.visible) continue;
+    p.t += dt;
+    const k = p.t / p.life;
+    if (k >= 1) {
+      p.m.visible = false;
+      continue;
+    }
+    p.m.position.addScaledVector(p.v, dt);
+    p.m.scale.setScalar(p.s0 + (p.s1 - p.s0) * k);
+    p.m.material.opacity = 0.6 * Math.sin(Math.PI * k);
+  }
+}
+
+/* ---------- ferramentas ---------- */
+const toolG = new THREE.Group(); // ferramentas de mão (pás): presas à mão direita
+R.hand.add(toolG);
+const pw = new THREE.Group(); // ferramentas motorizadas: seguradas com as duas mãos
+vm.add(pw);
+let T = { kind: 'hands' }; // peças animadas da ferramenta atual
+
+const add = (parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
+  const o = mesh(geo, m, x, y, z, false);
+  o.rotation.set(rx, ry, rz);
+  parent.add(o);
+  return o;
 };
-export const armR = mkArm(0.42, -0.42),
-  armL = mkArm(-0.42, -0.46);
-const toolG = new THREE.Group();
-armR.add(toolG);
+const twoCache = new Map();
+const two = m => {
+  if (!twoCache.has(m)) {
+    const c = m.clone();
+    c.side = THREE.DoubleSide;
+    twoCache.set(m, c);
+  }
+  return twoCache.get(m);
+};
+/** Pá: cabo de madeira com pega em D, colar de aço, lâmina curva com rebites e neve em cima. */
+function shovel(w, metal, double) {
+  const g = new THREE.Group();
+  g.position.set(-0.02, 0.02, 0.04);
+  g.rotation.set(1.25, 0.3, 0);
+  g.scale.setScalar(0.85);
+  toolG.add(g);
+  // pega em D
+  add(g, new THREE.TorusGeometry(0.06, 0.016, 8, 18, Math.PI), VM.black, 0, 0.09, 0, 0, 0, 0);
+  add(g, CY(0.016, 0.016, 0.12, 8), VM.black, 0, 0.09, 0, 0, 0, P2);
+  // cabo e colar
+  add(g, CY(0.021, 0.024, 0.9, 10), double ? VM.chrome : VM.wood, 0, -0.38, 0);
+  add(g, CY(0.03, 0.034, 0.12, 12), VM.steel, 0, -0.86, 0);
+  // lâmina curva (segmento de cilindro) com borda dobrada e rebites
+  const blade = new THREE.Group();
+  blade.position.set(0, -1.02, 0.02);
+  blade.rotation.x = -0.65; // ângulo de ataque: a concha fica de frente para quem segura
+  g.add(blade);
+  // concha côncava para cima (lado -z da lâmina), com borda de corte e abas laterais
+  const r = w * 0.9;
+  add(blade, new THREE.CylinderGeometry(r, r, 0.34, 20, 1, true, -0.55, 1.1), two(metal), 0, -0.17, -r);
+  add(blade, CY(0.008, 0.008, w * 0.95, 6), VM.chrome, 0, -0.34, -0.02, 0, 0, P2);
+  for (const sx of [-1, 1]) add(blade, RB(0.012, 0.3, 0.06, 0.005), metal, sx * r * Math.sin(0.55), -0.17, -0.06);
+  for (const sx of [-0.4, 0, 0.4]) add(blade, SP(0.011, 6, 4), VM.chrome, sx * w, -0.03, 0.025);
+  // neve na lâmina (aparece depois de enfiar a pá)
+  const load = add(blade, SP(1, 12, 8), mat.snow, 0, -0.2, -0.05);
+  load.scale.set(w * 0.42, 0.07, 0.11);
+  load.visible = false;
+  if (double) {
+    // segundo cabo, curvo, para a mão esquerda
+    add(g, new THREE.TorusGeometry(0.12, 0.014, 6, 14, Math.PI), VM.black, 0, -0.42, 0.1, 0, P2, 0);
+  }
+  T = { kind: 'shovel', g, load, double };
+}
+/** Corpo arredondado com bocal; devolve o grupo do bocal (para partículas). */
+function body(parent, color, s) {
+  add(parent, RB(0.22 * s, 0.22 * s, 0.36 * s, 0.08 * s, 3), color, 0, 0, 0);
+  add(parent, SP(0.11 * s, 16, 12), color, 0, 0, -0.18 * s).scale.set(1, 1, 0.6);
+  add(parent, RB(0.24 * s, 0.03, 0.2 * s, 0.01), VM.dark, 0, 0.115 * s, 0.02);
+  for (let k = 0; k < 4; k++) add(parent, B(0.005, 0.07 * s, 0.14 * s), VM.dark, 0.111 * s, 0, -0.06 * s + k * 0.045 * s);
+}
+function handles(parent, s, rearY = 0.2, frontZ = -0.3) {
+  add(parent, new THREE.TorusGeometry(0.075 * s, 0.014, 8, 16, Math.PI), VM.black, 0, rearY * s * 0.7, 0.06 * s, 0, P2, 0);
+  add(parent, CY(0.014, 0.014, 0.16 * s, 8), VM.black, 0, -0.02, frontZ * s, 0, 0, P2);
+  add(parent, CY(0.01, 0.01, 0.1 * s, 6), VM.dark, 0.07 * s, 0.02, frontZ * s);
+  add(parent, CY(0.01, 0.01, 0.1 * s, 6), VM.dark, -0.07 * s, 0.02, frontZ * s);
+}
+/** Bocal: tubo que afina, com aro cromado na ponta; devolve a ponta. */
+function nozzle(parent, r0, r1, len, z0, m = VM.black) {
+  const n = new THREE.Group();
+  n.position.set(0, -0.03, z0);
+  n.rotation.x = -0.12;
+  parent.add(n);
+  add(n, CY(r1, r0, len, 16), m, 0, 0, -len / 2, P2);
+  add(n, new THREE.TorusGeometry(r1 * 1.05, 0.012, 6, 18), VM.chrome, 0, 0, -len);
+  const tip = new THREE.Group();
+  tip.position.z = -len - 0.02;
+  n.add(tip);
+  return tip;
+}
+/** Ventoinha atrás da grade (gira). */
+function fan(parent, r, z) {
+  const f = new THREE.Group();
+  f.position.set(0, 0, z);
+  parent.add(f);
+  for (let k = 0; k < 6; k++) {
+    const b = add(f, RB(r * 0.35, 0.01, r * 0.9, 0.004), VM.steel, Math.cos((k / 6) * Math.PI * 2) * r * 0.45, Math.sin((k / 6) * Math.PI * 2) * r * 0.45, 0, 0.5, 0, (k / 6) * Math.PI * 2);
+    b.rotation.order = 'ZXY';
+  }
+  add(f, CY(r * 0.2, r * 0.2, 0.03, 12), VM.chrome, 0, 0, 0, P2);
+  for (const rr of [0.55, 1]) add(parent, new THREE.TorusGeometry(r * rr, 0.006, 4, 24), VM.chrome, 0, 0, z + 0.01);
+  add(parent, B(r * 2, 0.008, 0.008), VM.chrome, 0, 0, z + 0.012);
+  add(parent, B(0.008, r * 2, 0.008), VM.chrome, 0, 0, z + 0.012);
+  return f;
+}
+function powered(id) {
+  const s = { soprador: 1, sopradorind: 1.25, fresamao: 1.1, lancavapor: 1.05, aspirador: 1.15, raio: 1 }[id];
+  const g = new THREE.Group();
+  pw.add(g);
+  const anim = { kind: 'powered', id, g, spin: [], glow: [], rings: [], beam: null, tip: null, vib: 0.012 };
+  if (id === 'soprador' || id === 'sopradorind') {
+    body(g, id === 'soprador' ? VM.orange : VM.yel, s);
+    anim.spin.push([fan(g, 0.09 * s, 0.19 * s), 40]);
+    handles(g, s);
+    anim.tip = nozzle(g, 0.075 * s, 0.05 * s, 0.38 * s, -0.24 * s);
+    if (id === 'sopradorind') {
+      // mangueira sanfonada vindo da turbina de mochila (por trás do ombro)
+      for (let k = 0; k < 7; k++) add(g, new THREE.TorusGeometry(0.06, 0.018, 6, 14), VM.dark, 0.12 + k * 0.03, 0.08 + k * 0.035, 0.14 + k * 0.05, 0.6, 0.4, 0);
+      add(g, RB(0.08, 0.05, 0.05, 0.01), new THREE.MeshBasicMaterial({ color: 0x7dff9a }), 0.13, 0.12, -0.05);
+      anim.vib = 0.02;
+    }
+  } else if (id === 'fresamao') {
+    body(g, VM.red, s);
+    handles(g, s);
+    const aug = new THREE.Group();
+    aug.position.set(0, -0.06, -0.36 * s);
+    aug.rotation.x = -0.12 - P2;
+    g.add(aug);
+    add(aug, CY(0.02, 0.02, 0.34, 8), VM.steel, 0, 0.17, 0);
+    for (let k = 0; k < 14; k++) {
+      const an = k * 0.9;
+      add(aug, RB(0.09, 0.012, 0.04, 0.004), VM.chrome, Math.cos(an) * 0.045, 0.03 + k * 0.022, Math.sin(an) * 0.045, 0, -an, 0.5);
+    }
+    add(aug, CO(0.03, 0.06, 10), VM.chrome, 0, 0.36, 0);
+    anim.spin.push([aug, 25, 'y']);
+    anim.tip = new THREE.Group();
+    anim.tip.position.y = 0.36;
+    aug.add(anim.tip);
+    anim.vib = 0.022;
+  } else if (id === 'lancavapor') {
+    // tanque prateado, lança comprida com serpentina incandescente
+    add(g, CY(0.09, 0.09, 0.34, 18), VM.chrome, 0, 0, 0.02, P2);
+    for (const z of [-0.12, 0.16]) add(g, SP(0.09, 16, 10), VM.chrome, 0, 0, z).scale.set(1, 1, 0.5);
+    add(g, CY(0.03, 0.03, 0.05, 10), VM.red, 0, 0.1, 0.05);
+    handles(g, s, 0.25);
+    anim.tip = nozzle(g, 0.035, 0.03, 0.5, -0.18, VM.steel);
+    const coil = new THREE.Group();
+    anim.tip.parent.add(coil);
+    for (let k = 0; k < 6; k++) {
+      const c = add(coil, new THREE.TorusGeometry(0.045, 0.008, 6, 16), coilM, 0, 0, -0.3 - k * 0.025);
+      anim.glow.push(c.material);
+    }
+  } else if (id === 'aspirador') {
+    // tanque com líquido criogênico brilhante, tubo gelado e bocal largo
+    add(g, RB(0.2, 0.26, 0.3, 0.07), VM.white, 0, 0, 0.03);
+    const tank = add(g, CY(0.06, 0.06, 0.2, 16), cryoM, 0.1, 0.02, 0.03, P2);
+    anim.glow.push(tank.material);
+    for (const z of [-0.07, 0.13]) add(g, new THREE.TorusGeometry(0.065, 0.01, 6, 16), VM.steel, 0.1, 0.02, z);
+    handles(g, s, 0.25);
+    anim.tip = nozzle(g, 0.1, 0.06, 0.4, -0.2, VM.steelB);
+    anim.vib = 0.01;
+  } else {
+    // raio de degelo: canhão branco com três anéis girando, núcleo e feixe
+    add(g, RB(0.16, 0.16, 0.42, 0.07), VM.white, 0, 0, 0);
+    add(g, RB(0.17, 0.04, 0.3, 0.015), VM.blue, 0, 0.085, 0);
+    const core = add(g, SP(0.05, 16, 12), coreM, 0, 0, -0.24);
+    anim.glow.push(core.material);
+    handles(g, s, 0.25, -0.28);
+    const head = new THREE.Group();
+    head.position.set(0, -0.02, -0.26);
+    head.rotation.x = -0.12;
+    g.add(head);
+    for (let k = 0; k < 3; k++) {
+      const r = add(head, new THREE.TorusGeometry(0.07 + k * 0.018, 0.009, 8, 28), k === 1 ? coreM : VM.chrome, 0, 0, -0.06 - k * 0.07);
+      anim.rings.push(r);
+    }
+    anim.tip = new THREE.Group();
+    anim.tip.position.z = -0.3;
+    head.add(anim.tip);
+    const beam = add(head, CO(0.06, 1.6, 16, 1, true), beamM, 0, 0, -1.1, -P2);
+    beam.visible = false;
+    anim.beam = beam;
+    anim.vib = 0.006;
+  }
+  // mãos nas alças (o braço segue o tranco da ferramenta)
+  g.add(R.g, L.g);
+  R.g.position.set(0.04, -0.2, 0.26 * s);
+  R.g.rotation.set(-0.1, 0, 0);
+  L.g.position.set(-0.05, -0.12, -0.12 * s);
+  L.g.rotation.set(-0.4, 0, 0.2);
+  T = anim;
+}
+
 export function buildTool() {
   toolG.clear();
-  const i = state.tool;
-  if (i === 0) return;
-  if (i < 3) {
-    const w = i === 1 ? 0.24 : 0.42;
-    const h = mesh(CY(0.02, 0.022, 0.9, 8), VM.wood, -0.15, 0.05, -0.35, false);
-    h.rotation.x = -1.1;
-    h.rotation.z = 0.25;
-    const grip = mesh(new THREE.TorusGeometry(0.06, 0.014, 6, 14), VM.black, -0.02, 0.22, -0.02, false);
-    const b = new THREE.Group();
-    b.position.set(-0.32, -0.18, -0.75);
-    b.rotation.x = -0.3;
-    b.add(
-      mesh(B(w, 0.02, 0.32), VM.steel, 0, 0, 0, false),
-      mesh(B(w, 0.08, 0.02), VM.steel, 0, 0.04, 0.16, false),
-      mesh(B(0.02, 0.06, 0.3), VM.steel, -w / 2, 0.03, 0, false),
-      mesh(B(0.02, 0.06, 0.3), VM.steel, w / 2, 0.03, 0, false),
-      mesh(CY(0.03, 0.035, 0.12, 8), VM.dark, 0, 0.04, 0.2, false)
-    );
-    b.children[4].rotation.x = Math.PI / 2;
-    toolG.add(h, grip, b);
-  } else {
-    const c = i === 3 ? VM.orange : VM.yel,
-      s = i === 3 ? 1 : 1.3;
-    toolG.add(
-      mesh(RB(0.24 * s, 0.24 * s, 0.36 * s, 0.05), c, -0.05, 0, -0.15, false),
-      mesh(new THREE.TorusGeometry(0.08 * s, 0.015, 6, 14), VM.dark, -0.05, 0, 0.04, false),
-      mesh(B(0.05, 0.12 * s, 0.25 * s), VM.black, -0.05, 0.17 * s, -0.15, false)
-    );
-    const t = mesh(CY(0.06 * s, 0.09 * s, 0.7, 14), VM.black, -0.1, -0.12, -0.55, false);
-    t.rotation.x = -1.3;
-    toolG.add(t, mesh(CY(0.1 * s, 0.1 * s, 0.05, 14), VM.chrome, -0.1, -0.2, -0.88, false));
-    toolG.children[4].rotation.x = -1.3;
+  pw.clear();
+  pw.scale.setScalar(1);
+  vm.add(R.g, L.g);
+  R.g.position.set(...REST_R);
+  L.g.position.set(...REST_L);
+  R.g.rotation.set(0, 0, 0);
+  L.g.rotation.set(0, 0, 0);
+  const id = TOOLS[state.tool].id;
+  if (id === 'maos') T = { kind: 'hands' };
+  else if (id === 'pa') shovel(0.26, VM.steel, false);
+  else if (id === 'palarga') shovel(0.42, VM.steel, false);
+  else if (id === 'padupla') shovel(0.48, VM.chrome, true);
+  else powered(id);
+  if (T.kind === 'powered') {
+    pw.position.set(0.3, -0.29, -0.8);
+    pw.rotation.set(0.12, 0.42, 0);
+    pw.scale.setScalar(0.72);
   }
 }
 buildTool();
-const dash = new THREE.Group();
-dash.visible = false;
-vmScene.add(dash);
-const wheelVM = mesh(new THREE.TorusGeometry(0.2, 0.025, 8, 24), mat.black, 0, -0.42, -0.6, false);
-wheelVM.rotation.x = -0.9;
-dash.add(wheelVM, mesh(B(1.4, 0.12, 0.4), mat.dark, 0, -0.6, -0.75, false));
+
 export const ring = new THREE.Mesh(
   new THREE.RingGeometry(0.86, 1, 40),
   new THREE.MeshBasicMaterial({ color: 0x2f5fb3, transparent: true, opacity: 0.5, depthWrite: false })
 );
 ring.rotation.x = -Math.PI / 2;
 scene.add(ring);
+
 /* Curva da pazada em quatro tempos (fase 0..1): prepara (sobe e recua), enfia a pá (desce rápido),
    levanta a carga e joga para o lado. Cada chave: [fase, giro x, altura, avanço, giro z]. */
 const SCOOP = [
@@ -92,42 +334,77 @@ function scoop(c) {
     k = ease(Math.min(1, Math.max(0, (c - p0) / (p1 - p0))));
   return v0.map((v, j) => v + (v1[j] - v) * k);
 }
-const vmState = { dig: 0, t: 0, sway: 0 };
+const vmState = { dig: 0, t: 0, sway: 0, spin: 0, emitT: 0 };
 /** walkT = fase do passo, digT = fase da pazada, digging = mirando na neve e escavando. */
 export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
   vm.visible = !inV;
-  dash.visible = false; // painel e volante eram da visão em primeira pessoa; o veículo agora é visto de fora
+  updatePuffs(dt);
   if (inV) return;
   const st = vmState;
   st.t += dt;
-  st.dig += ((digging ? 1 : 0) - st.dig) * Math.min(1, dt * 7); // entra e sai da pazada suavemente
-  const k = st.dig;
-  // respiração e balanço do passo (um "oito": lado a lado e para cima nos passos)
-  const breathe = Math.sin(st.t * 1.7) * 0.006,
+  st.dig += ((digging ? 1 : 0) - st.dig) * Math.min(1, dt * 7); // entra e sai da ação suavemente
+  const k = st.dig,
+    breathe = Math.sin(st.t * 1.7) * 0.006,
     bobX = Math.sin(walkT) * 0.018,
-    bobY = -Math.abs(Math.cos(walkT)) * 0.022;
-  const blower = state.tool >= 3;
-  let rx = 0,
-    py = 0,
-    pz = 0,
-    rz = 0;
-  if (blower) {
-    // soprador: recuo leve e tremida do motor
-    rx = -0.15 + Math.sin(st.t * 47) * 0.015;
-    pz = 0.04 + Math.sin(st.t * 31) * 0.01;
-    py = Math.sin(st.t * 53) * 0.008;
-  } else {
-    [rx, py, pz, rz] = scoop((digT / (Math.PI * 2)) % 1);
-  }
-  armR.rotation.x = rx * k;
-  armR.rotation.z = rz * k;
-  armR.position.set(0.42 + bobX * (1 - k), -0.42 + breathe + bobY * (1 - k) + py * k, -0.55 + pz * k);
-  // braço esquerdo acompanha com um pequeno atraso (segura o cabo)
-  const [lx, ly, lz] = blower ? [0, 0, 0] : scoop((digT / (Math.PI * 2) - 0.06 + 1) % 1);
-  armL.rotation.x = lx * 0.85 * k;
-  armL.position.set(-0.42 + bobX * (1 - k), -0.46 + breathe * 1.2 + bobY * (1 - k) + ly * 0.8 * k, -0.55 + lz * 0.8 * k);
-  armL.visible = state.tool < 3;
-  // inclinação leve ao virar a câmera/andar de lado (dá peso aos braços)
+    bobY = -Math.abs(Math.cos(walkT)) * 0.022,
+    phase = (digT / (Math.PI * 2)) % 1;
   st.sway += (steer * 0.04 - st.sway) * Math.min(1, dt * 5);
   vm.rotation.z = st.sway;
+  if (T.kind === 'powered') {
+    // motor: gira devagar parado e acelera ao coletar; o corpo treme e dá um tranco para trás
+    st.spin += dt * (2 + 18 * k);
+    for (const [o, sp, ax] of T.spin) o.rotation[ax || 'z'] += dt * sp * (0.15 + 0.85 * k);
+    T.rings.forEach((r, i) => {
+      r.rotation.x += dt * (1 + 6 * k) * (i % 2 ? -1 : 1);
+      r.rotation.y += dt * (0.6 + 3 * k);
+    });
+    const pulse = 0.55 + 0.45 * Math.sin(st.t * (3 + 8 * k));
+    T.glow.forEach(m => (m.opacity = 0.35 + 0.6 * pulse * (0.4 + 0.6 * k)));
+    if (T.beam) {
+      T.beam.visible = k > 0.2;
+      T.beam.material.opacity = 0.12 + 0.18 * k * (0.7 + 0.3 * Math.sin(st.t * 40));
+    }
+    const vib = T.vib * (0.2 + k);
+    pw.position.set(
+      0.3 + bobX * 0.6 + Math.sin(st.t * 47) * vib * 0.5,
+      -0.29 + breathe + bobY * 0.6 + Math.sin(st.t * 53) * vib * 0.4,
+      -0.8 + 0.05 * k + Math.sin(st.t * 31) * vib * 0.6
+    );
+    pw.rotation.x = 0.12 - 0.08 * k + Math.sin(st.t * 37) * vib * 0.5;
+    // partículas: sopradores e aspirador puxam flocos para o bocal; lança solta vapor; raio, faíscas
+    if (k > 0.3 && T.tip && (st.emitT += dt) > 0.05) {
+      st.emitT = 0;
+      const id = T.id;
+      if (id === 'lancavapor') emit(T.tip, 0xffffff, new THREE.Vector3((Math.random() - 0.5) * 0.2, 0.35, -0.1), 0.9, 0.02, 0.12);
+      else if (id === 'raio') emit(T.tip, 0xbfefff, new THREE.Vector3((Math.random() - 0.5) * 0.3, (Math.random() - 0.5) * 0.3, -0.6), 0.35, 0.012, 0.004);
+      else if (id === 'aspirador') emit(T.tip, 0xcff6ff, new THREE.Vector3((Math.random() - 0.5) * 0.15, 0.08, 0.25), 0.6, 0.05, 0.015);
+      else emit(T.tip, 0xffffff, new THREE.Vector3((Math.random() - 0.5) * 0.1, 0.1, 0.35), 0.4, 0.025, 0.008);
+    }
+    return;
+  }
+  // pás e mãos: pazada em quatro tempos; o braço esquerdo acompanha com um pequeno atraso
+  const [rx, py, pz, rz] = scoop(phase);
+  const lift = T.kind === 'shovel' ? 0.08 : 0; // com pá, a mão fica mais alta para a lâmina aparecer
+  R.g.rotation.set(rx * k, 0, rz * k);
+  R.g.position.set(REST_R[0] - lift * 0.6 + bobX * (1 - k), REST_R[1] + lift + breathe + bobY * (1 - k) + py * k, REST_R[2] + pz * k);
+  const [lx, ly, lz] = scoop((phase - 0.06 + 1) % 1);
+  const twoHands = T.kind === 'hands' || T.double;
+  L.g.visible = true;
+  L.g.rotation.set(lx * (twoHands ? 1 : 0.85) * k, 0, 0);
+  L.g.position.set(REST_L[0] + (twoHands ? 0.12 * k : 0) + bobX * (1 - k), REST_L[1] + breathe * 1.2 + bobY * (1 - k) + ly * 0.8 * k, REST_L[2] + lz * 0.8 * k);
+  // luvas fecham ao pegar a neve; a neve aparece na lâmina entre enfiar e jogar
+  const holding = k > 0.5 && phase > 0.3 && phase < 0.74;
+  const grip = T.kind === 'hands' ? (holding ? 0.6 : 1) : 0.75;
+  R.fingers.scale.y += (grip - R.fingers.scale.y) * Math.min(1, dt * 12);
+  L.fingers.scale.y += (grip - L.fingers.scale.y) * Math.min(1, dt * 12);
+  if (T.load) {
+    T.load.visible = holding;
+    T.load.scale.y = 0.07 + (holding ? Math.sin(((phase - 0.3) / 0.44) * Math.PI) * 0.05 : 0);
+  }
+  if (holding && T.kind === 'hands' && Math.random() < dt * 3) emit(R.hand, 0xffffff, new THREE.Vector3(0, -0.2, 0), 0.4, 0.02, 0.01);
+  // ao jogar a neve, um punhado de flocos voa para o lado
+  if (k > 0.5 && phase > 0.7 && phase < 0.76 && (st.emitT += dt) > 0.03) {
+    st.emitT = 0;
+    emit(T.load || R.hand, 0xffffff, new THREE.Vector3(-0.5 + Math.random() * 0.2, 0.3, -0.2), 0.5, 0.02, 0.012);
+  }
 }

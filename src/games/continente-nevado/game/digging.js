@@ -7,7 +7,7 @@ import { state, ride } from './state.js';
 import { digging } from '../input/inputState.js';
 import { rayHit } from './player.js';
 import { vehicle } from './vehicleControl.js';
-import { vCap, vRate } from './economy.js';
+import { vCap, vRate, toolRate, sledCap } from './economy.js';
 import { ring } from '../render/viewmodel.js';
 import { place } from '../render/origin.js';
 import { spray } from '../render/particles.js';
@@ -35,10 +35,10 @@ export function updateDigging(dt, now) {
       digState.digT += dt * 9;
       if (!hit) toast('Mire na neve para escavar.', '', 'aim');
       else {
-        const room = SLEDS[state.sled].v - state.bag;
+        const room = sledCap() - state.bag;
         if (room <= 1e-4) toast('Trenó cheio! Leve a neve até a fábrica ou um posto.', 'warn', 'full');
         else {
-          const got = digAt(hit.x, hit.z, T.r, T.rate * dt, room);
+          const got = digAt(hit.x, hit.z, T.r, toolRate() * dt, room);
           state.bag += got;
           state.remP += got;
           digState.gotAcc += got;

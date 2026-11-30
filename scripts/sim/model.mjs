@@ -1,6 +1,6 @@
 // O que o jogador pode comprar e quanto ele coleta à mão, para o simulador.
 // Fica separado do motor para acompanhar as mudanças do catálogo sem mexer no robô.
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, VEHICLE_UPGRADES as VU } from '../../src/games/continente-nevado/config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, VEHICLE_UPGRADES as VU, FOOT_UPGRADES as FU } from '../../src/games/continente-nevado/config/catalog.js';
 import * as E from '../../src/games/continente-nevado/game/economy.js';
 
 const DIG_DIST = 90; // m da fábrica até neve boa
@@ -11,7 +11,7 @@ export function manualSupply(s, activity) {
   let best = 0;
   const D = s.tele ? 0 : s.postos.length ? POSTO_DIST : DIG_DIST;
   {
-    const r = TOOLS[s.tool].rate, cap = SLEDS[s.sled].v;
+    const r = E.toolRate(), cap = E.sledCap();
     const v = 0.5 * 8 + (0.5 * 8) / (1 + 1.1 * Math.pow(0.7, s.boots));
     best = cap / (cap / r + (2 * D) / v + 2);
   }
@@ -30,6 +30,7 @@ export function candidates(state) {
   const add = (k, cost, apply, util = false) => cost != null && isFinite(cost) && c.push({ k, cost, apply, util });
   if (TOOLS[state.tool + 1]) add('Ferramenta: ' + TOOLS[state.tool + 1].n, TOOLS[state.tool + 1].c, () => state.tool++);
   if (SLEDS[state.sled + 1]) add('Trenó: ' + SLEDS[state.sled + 1].n, SLEDS[state.sled + 1].c, () => state.sled++);
+  FU.forEach((u, k) => add(`${u.n} ${E.fLevel(k) + 1}`, E.fUpCost(k), () => { state.fup = [...(state.fup || [0, 0])]; state.fup[k]++; }));
   if (state.boots < U.boots.max) add('Botas ' + (state.boots + 1), E.bootCost(), () => state.boots++);
   VEHICLES.forEach((V, i) => !state.own[i] && add('Veículo: ' + V.n, V.c, () => (state.own[i] = true)));
   VEHICLES.forEach((V, i) => state.own[i] && VU.forEach((u, k) => E.vLevel(i, k) < u.max && add(`${u.n} ${V.n} ${E.vLevel(i, k) + 1}`, E.vUpCost(i, k), () => state.vup[i * 3 + k]++)));

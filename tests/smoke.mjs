@@ -161,7 +161,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1200);
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 4 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  ok(saved.v === 5 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
   await page.keyboard.press('b');
   await page.click('.tab[data-tab="inv"]');

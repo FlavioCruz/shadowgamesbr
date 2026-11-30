@@ -8,6 +8,8 @@ export const freshState = () => ({
   tool: 0,
   sled: 0,
   boots: 0,
+  /* melhorias a pé: [Força, Reforço do trenó] */
+  fup: [0, 0],
   motor: 0,
   lines: 0,
   export: 0,

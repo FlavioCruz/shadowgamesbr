@@ -13,7 +13,7 @@
  */
 import { clamp } from '../core/math.js';
 import { STORAGE_KEY, MAP_HALF } from '../config/constants.js';
-import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER } from '../config/catalog.js';
+import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER } from '../config/catalog.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, TOTAL_SNOW } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
@@ -21,7 +21,7 @@ import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
 import { APP_VERSION } from '../../../shared/version.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 /** Cópia de segurança só com a economia (pequena), regravada a cada save. */
 export const BACKUP_KEY = STORAGE_KEY + '.bak';
 
@@ -100,6 +100,12 @@ export function migrate(d) {
     const s = d.s;
     if ((s.crystals || 0) > crystalsFor(s.totalEarned || 0)) s.totalEarned = totalForCrystals(s.crystals);
     d.v = 4;
+  }
+  if (d.v < 5) {
+    // v4 → v5 (versão 1.4.0): entraram ferramentas no meio da lista; a ferramenta comprada continua a mesma
+    const id = LEGACY_TOOL_ORDER[d.s.tool | 0];
+    if (id) d.s.tool = TOOLS.findIndex(t => t.id === id);
+    d.v = 5;
   }
   return d;
 }

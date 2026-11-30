@@ -10,6 +10,30 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [1.4.0] — 2026-11-30
+
+A pé ganha uma linha de evolução própria e os veículos ganham motorista.
+
+### Novo
+- **10 ferramentas em vez de 5:** entraram a Pá dupla de alumínio, a Fresa de mão, a Lança de vapor, o
+  Aspirador criogênico e o Raio de degelo, para a coleta a pé acompanhar o jogo até o fim.
+- **10 trenós em vez de 5:** Trenó de esquis largos, Trenó-baú refrigerado, Cápsula polar, Trenó flutuante e
+  Bolsa dimensional.
+- **Melhorias a pé sem teto:** Força (+25% de coleta por nível) e Reforço do trenó (+40% de carga por nível),
+  que valem para qualquer ferramenta e trenó.
+- **Ferramentas com vida:** luvas que fecham os dedos ao pegar neve, pás com lâmina curva e neve em cima,
+  sopradores com ventoinha girando e tremendo, fresa de mão com rosca, lança de vapor com serpentina
+  incandescente, aspirador com líquido criogênico pulsando e raio com anéis de energia girando, cada um com
+  suas partículas (flocos, vapor, faíscas).
+- **Motorista sentado nos veículos:** de gorro com pompom, cachecol que balança ao vento e luvas no volante
+  ou no guidão (as mãos acompanham a direção); inclina nas curvas, olha em volta e pisca.
+
+### Mudou
+- Veículos menos quadrados: caixas com cantos arredondados, cascos mais curvos, cabines envidraçadas no
+  caminhão, na fresadora, na draga e na fortaleza (para ver o motorista), escotilhas, para-barros, estribos,
+  quebra-sol e antenas.
+- Saves antigos continuam com a mesma ferramenta (a lista mudou de posição; o save passou para o formato 5).
+
 ## [1.3.0] — 2026-11-30
 
 Economia refeita para o jogo ter objetivo depois de muitos invernos.

@@ -1,6 +1,6 @@
 // Vitrine de desenvolvimento: mostra os modelos dos veículos e das construções girando, com as
 // animações ligadas. Não faz parte do site publicado. Uso: npm run dev → /dev/vitrine.html
-// ?v=<id do veículo>  ou  ?v=base  (fábrica, hangar…)  &dig=0  &move=0  &a=<ângulo>
+// ?v=<id do veículo>  ou  ?v=base  (fábrica, hangar…)  &dig=0  &move=0  &a=<ângulo>  &driver=0
 import '../src/games/continente-nevado/three-global.js';
 
 const { VEHICLES } = await import('../src/games/continente-nevado/config/catalog.js');
@@ -34,7 +34,7 @@ document.getElementById('move').checked = q.get('move') !== '0';
 let cur = null, size = 5;
 function show(id) {
   if (cur) scene.remove(cur.g);
-  cur = buildVeh(id);
+  cur = buildVeh(id, { driver: q.get('driver') !== '0' });
   scene.add(cur.g);
   const box = new THREE.Box3().setFromObject(cur.g), s = new THREE.Vector3();
   box.getSize(s);
@@ -61,7 +61,7 @@ function frame(t) {
   const dt = Math.min(0.05, (t - last) / 1000);
   last = t;
   if (!fixed) ang += dt * 0.25;
-  const d = size * 1.25;
+  const d = size * 1.25 * (+q.get('z') || 1);
   camera.position.set(Math.sin(ang) * d, size * 0.45, Math.cos(ang) * d * -1);
   camera.lookAt(0, size * 0.18, 0);
   const move = document.getElementById('move')?.checked, dig = document.getElementById('dig')?.checked;

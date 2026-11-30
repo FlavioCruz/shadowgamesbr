@@ -18,7 +18,7 @@ export function spawnVehicle() {
   if (vehicle.obj) scene.remove(vehicle.obj.g);
   vehicle.obj = null;
   if (state.cur < 0) return;
-  vehicle.obj = buildVeh(VEHICLES[state.cur].id);
+  vehicle.obj = buildVeh(VEHICLES[state.cur].id, { driver: true });
   scene.add(vehicle.obj.g);
 }
 export const fwdXZ = () => [-Math.sin(view.yaw), -Math.cos(view.yaw)];

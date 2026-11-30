@@ -182,6 +182,7 @@ export function step(dt, now) {
   placeVehicleModel();
   const { dg, hit } = updateDigging(dt, now);
   if (vehicle.obj) {
+    if (vehicle.obj.driver) vehicle.obj.driver.root.visible = inV; // o motorista é o próprio jogador
     // rodas, esteiras, suspensão, braços e lâminas (parados quando o jogador está a pé)
     const fill = state.cur >= 0 ? state.vc[state.cur] / vCap(state.cur) : 0;
     animateVehicle(vehicle.obj, dt, inV ? ride.speed : 0, inV && dg, inV ? ix : 0, now / 1000, fill);

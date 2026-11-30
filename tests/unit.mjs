@@ -16,7 +16,7 @@ const { state, replaceState, freshState } = await import(G + 'game/state.js');
 const E = await import(G + 'game/economy.js');
 const { applyOffline } = await import(G + 'game/offline.js');
 const P = await import(G + 'game/persistence.js');
-const { PRESTIGE, OFFLINE, VEHICLES, LEGACY_VEHICLE_ORDER } = await import(G + 'config/catalog.js');
+const { PRESTIGE, OFFLINE, VEHICLES, LEGACY_VEHICLE_ORDER, TOOLS, SLEDS, LEGACY_TOOL_ORDER, FOOT_UPGRADES } = await import(G + 'config/catalog.js');
 // veículos possuídos, por id (saves até o formato 2 guardavam a posição numa lista de 7)
 const ownedIds = (own) => own.map((x, i) => (x ? (own.length <= LEGACY_VEHICLE_ORDER.length ? LEGACY_VEHICLE_ORDER : VEHICLES.map((v) => v.id))[i] : null)).filter(Boolean).join();
 const curId = (own, cur) => (cur < 0 ? '-' : (own.length <= LEGACY_VEHICLE_ORDER.length ? LEGACY_VEHICLE_ORDER : VEHICLES.map((v) => v.id))[cur]);
@@ -131,9 +131,11 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
+    const toolId = (d.v || 1) < 5 ? LEGACY_TOOL_ORDER[o.tool | 0] : TOOLS[o.tool | 0].id;
+    eq([TOOLS[state.tool].id, SLEDS[state.sled].id, (state.fup || []).join()], [toolId, SLEDS[o.sled | 0].id, (o.fup || [0, 0]).join()], `save ${name}: ferramenta, trenó e melhorias a pé`);
     eq(
       [state.money, state.motor, state.lines, state.deco, state.help.join(), ownedIds(state.own), curId(state.own, state.cur), state.postos.length, state.chests.join()],
       [o.money, o.motor, o.lines, o.deco, o.help.join(), ownedIds(o.own), curId(o.own, o.cur), o.postos.length, o.chests.join()],
@@ -154,6 +156,29 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
   delete trip.v; delete trip.t; delete trip.app;
   loadRaw(trip);
   eq([state.crystals, state.prestiges, state.earned], [15, 1, 7e6], 'save novo que passou pelo jogo original mantém cristais e temporada');
+}
+
+console.log('\n=== a pé (1.4.0) ===');
+{
+  // v4 → v5: entraram ferramentas no meio da lista; quem tinha o soprador continua com o soprador
+  for (const [old, id] of [[0, 'maos'], [2, 'palarga'], [3, 'soprador'], [4, 'sopradorind']]) {
+    const m5 = P.migrate({ v: 4, s: { ...freshState(), tool: old } });
+    eq([m5.v, TOOLS[m5.s.tool].id], [P.SAVE_VERSION, id], `v4 → v5: ferramenta ${old} continua sendo ${id}`);
+  }
+  ok(TOOLS.length === 10 && SLEDS.length === 10, 'linha a pé com 10 ferramentas e 10 trenós');
+  ok(TOOLS.every((t, i) => i === 0 || (t.rate > TOOLS[i - 1].rate && t.c > TOOLS[i - 1].c && t.r >= TOOLS[i - 1].r)), 'cada ferramenta coleta mais, alcança mais e custa mais que a anterior');
+  ok(SLEDS.every((t, i) => i === 0 || (t.v > SLEDS[i - 1].v && t.c > SLEDS[i - 1].c)), 'cada trenó carrega mais e custa mais que o anterior');
+  // Força e Reforço: sem teto, multiplicam coleta e carga
+  replaceState({ tool: 1, sled: 1, fup: [3, 2] });
+  near(E.toolRate(), TOOLS[1].rate * FOOT_UPGRADES[0].mult ** 3, 'Força nível 3 multiplica a coleta');
+  near(E.sledCap(), SLEDS[1].v * FOOT_UPGRADES[1].mult ** 2, 'Reforço nível 2 multiplica a carga do trenó');
+  near(E.loadCap(), E.sledCap(), 'a pé, a carga máxima é a do trenó reforçado');
+  ok(FOOT_UPGRADES.every((u) => u.max === Infinity) && isFinite(E.fUpCost(0)) && E.fUpCost(1) > FOOT_UPGRADES[1].c0, 'melhorias a pé sem teto e com preço crescente');
+  replaceState({ fup: [80, 80] });
+  ok(isFinite(E.fUpCost(0)) && isFinite(E.toolRate()), 'melhorias a pé têm preço em qualquer nível');
+  // save sem o campo novo (versões antigas) começa do nível 0
+  replaceState();
+  eq([state.fup.join(), E.fLevel(0), E.fLevel(1)], ['0,0', 0, 0], 'save sem melhorias a pé começa do nível 0');
 }
 
 console.log('\n=== economia sem teto ===');

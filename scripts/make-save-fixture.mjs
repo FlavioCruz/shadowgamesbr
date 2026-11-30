@@ -5,7 +5,7 @@ import { chromium } from 'playwright';
 import { writeFileSync } from 'node:fs';
 const [url, out] = process.argv.slice(2);
 const seed = { s: {
-  px: 0, pz: 150, started: true, money: 12345.5, earned: 2e9, motor: 12, lines: 5, deco: 3, tool: 2, sled: 2,
+  px: 0, pz: 150, started: true, money: 12345.5, earned: 2e9, motor: 12, lines: 5, deco: 3, tool: 2, sled: 2, fup: [3, 1],
   boots: 2, auto: true, det: true, help: [5, 3, 1, 0, 0, 0, 0, 0, 0], own: [true, true, false, false, false, false, false],
   cur: 0, vc: [3, 0, 0, 0, 0, 0, 0], vp: { x: 6, z: 140, yaw: 0.5, alt: 25 }, postos: [{ x: 10, z: 140 }], chests: ['3,4'],
   hop: 2.5, men: 0, stock: 0, remP: 1000, remH: 5e6, day: 0.5 } };

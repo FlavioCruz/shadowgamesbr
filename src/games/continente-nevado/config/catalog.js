@@ -1,17 +1,42 @@
 /** Tudo o que pode ser comprado na loja, com preços e atributos. */
+/**
+ * Ferramentas a pé, da mais simples à mais poderosa. `id` é fixo (o save guarda a posição, convertida
+ * pelos ids quando a lista muda). rate = m³/s coletados, r = raio da escavação (m), c = preço.
+ */
 export const TOOLS = [
-  { n: 'Mãos', rate: 0.05, r: 0.8, c: 0, d: 'Neve na luva. Devagar, mas é de graça.' },
-  { n: 'Pá', rate: 0.12, r: 1, c: 8, d: 'Três vezes mais rápido que as mãos.' },
-  { n: 'Pá larga', rate: 0.3, r: 1.4, c: 120, d: 'Lâmina larga, pazadas grandes.' },
-  { n: 'Soprador de neve', rate: 0.8, r: 2, c: 1500, d: 'Suga a neve para o trenó.' },
-  { n: 'Soprador industrial', rate: 2, r: 2.6, c: 20000, d: 'O máximo que dá para carregar nas mãos.' }
+  { id: 'maos', n: 'Mãos', rate: 0.05, r: 0.8, c: 0, d: 'Neve na luva. Devagar, mas é de graça.' },
+  { id: 'pa', n: 'Pá', rate: 0.12, r: 1, c: 8, d: 'Três vezes mais rápido que as mãos.' },
+  { id: 'palarga', n: 'Pá larga', rate: 0.3, r: 1.4, c: 120, d: 'Lâmina larga, pazadas grandes.' },
+  { id: 'padupla', n: 'Pá dupla de alumínio', rate: 0.55, r: 1.6, c: 500, d: 'Leve, com dois cabos: força nos dois braços.' },
+  { id: 'soprador', n: 'Soprador de neve', rate: 0.8, r: 2, c: 1500, d: 'Suga a neve para o trenó.' },
+  { id: 'sopradorind', n: 'Soprador industrial', rate: 2, r: 2.6, c: 20000, d: 'Turbina de mochila: o máximo que um soprador aguenta.' },
+  { id: 'fresamao', n: 'Fresa de mão', rate: 5, r: 3, c: 2e5, d: 'Uma rosca giratória com motor, segurada com as duas mãos.' },
+  { id: 'lancavapor', n: 'Lança de vapor', rate: 14, r: 3.5, c: 2.5e6, d: 'Derrete a neve na hora e suga a água para um tanque.' },
+  { id: 'aspirador', n: 'Aspirador criogênico', rate: 40, r: 4.2, c: 3e7, d: 'Congela, quebra e aspira a neve com um tubo gelado.' },
+  { id: 'raio', n: 'Raio de degelo', rate: 120, r: 5, c: 4e8, d: 'Tecnologia de ponta: anéis de energia que dissolvem montes inteiros.' }
 ];
+/** Ordem das ferramentas até o save formato 4 (para converter saves antigos). */
+export const LEGACY_TOOL_ORDER = ['maos', 'pa', 'palarga', 'soprador', 'sopradorind'];
+/** Trenós (a carga que se leva a pé). Os 5 primeiros são os de sempre; os outros entraram na 1.4.0. */
 export const SLEDS = [
-  { n: 'Trenó de criança', v: 0.5, c: 0 },
-  { n: 'Trenó de carga', v: 1.5, c: 20 },
-  { n: 'Trenó grande', v: 5, c: 250 },
-  { n: 'Trenó de expedição', v: 15, c: 3000 },
-  { n: 'Trenó polar', v: 50, c: 40000 }
+  { id: 'crianca', n: 'Trenó de criança', v: 0.5, c: 0 },
+  { id: 'carga', n: 'Trenó de carga', v: 1.5, c: 20 },
+  { id: 'grande', n: 'Trenó grande', v: 5, c: 250 },
+  { id: 'expedicao', n: 'Trenó de expedição', v: 15, c: 3000 },
+  { id: 'polar', n: 'Trenó polar', v: 50, c: 40000 },
+  { id: 'esquis', n: 'Trenó de esquis largos', v: 150, c: 4e5 },
+  { id: 'bau', n: 'Trenó-baú refrigerado', v: 500, c: 4e6 },
+  { id: 'capsula', n: 'Cápsula polar', v: 1500, c: 4e7 },
+  { id: 'flutuante', n: 'Trenó flutuante', v: 5000, c: 4e8 },
+  { id: 'dimensional', n: 'Bolsa dimensional', v: 15000, c: 4e9 }
+];
+/**
+ * Melhorias a pé, sem teto: preço = c0 · g^nível. Força acelera a coleta da ferramenta que estiver em uso;
+ * Reforço aumenta a carga do trenó.
+ */
+export const FOOT_UPGRADES = [
+  { id: 'forca', n: 'Força', d: 'coleta mais rápido', mult: 1.25, c0: 150, g: 2.2, max: Infinity },
+  { id: 'reforco', n: 'Reforço do trenó', d: 'carrega mais neve', mult: 1.4, c0: 200, g: 2.2, max: Infinity }
 ];
 /**
  * Veículos, do menor ao maior. `id` é fixo (o save guarda por id, não pela posição na lista).

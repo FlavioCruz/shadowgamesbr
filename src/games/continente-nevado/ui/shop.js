@@ -1,7 +1,7 @@
 /** A loja: lista de itens por aba, o que acontece ao comprar cada um e os avisos de novidade. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber } from '../core/format.js';
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS } from '../config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, FOOT_UPGRADES as FU } from '../config/catalog.js';
 import { state, player, ride } from '../game/state.js';
 import {
   pay,
@@ -30,7 +30,11 @@ import {
   fleetMilestoneMult,
   exportShare,
   exportCost,
-  offlineHours
+  offlineHours,
+  fLevel,
+  fUpCost,
+  toolRate,
+  sledCap
 } from '../game/economy.js';
 import { save } from '../game/persistence.js';
 import { callVehicle, fwdXZ } from '../game/vehicleControl.js';
@@ -52,12 +56,23 @@ const it = (k, title, desc, cost, st, lvl = '') => ({ k, title, desc, cost, st, 
 const sec = text => ({ sec: text });
 function tabItems(t) {
   if (t === 'pe') {
-    const ns = SLEDS[state.sled + 1];
+    const ns = SLEDS[state.sled + 1],
+      fMult = k => Math.pow(FU[k].mult, fLevel(k));
     return [
+      // melhorias a pé (sem teto): valem para qualquer ferramenta e trenó
+      sec(`Melhorias a pé: ${TOOLS[state.tool].n} · ${volume(toolRate())}/s · trenó ${volume(sledCap())}`),
+      ...FU.map((u, k) =>
+        it(`fup:${k}`, u.n, `+${Math.round((u.mult - 1) * 100)}% por nível: ${u.d}. Hoje: ×${fMult(k).toFixed(fMult(k) < 10 ? 2 : 0)}.`, fUpCost(k), 'buy', 'nível ' + fLevel(k))
+      ),
       sec('Ferramentas'),
-      ...TOOLS.map((x, i) => (i ? it('tool:' + i, x.n, `${x.d} ${volume(x.rate)}/s`, x.c, i <= state.tool ? 'own' : 'buy') : null)).filter(Boolean),
+      // a atual e as próximas (as antigas somem para a lista não crescer)
+      ...TOOLS.map((x, i) =>
+        i >= Math.max(1, state.tool)
+          ? it('tool:' + i, x.n, `${x.d} ${volume(x.rate * fMult(0))}/s · raio ${formatNumber(x.r)} m`, x.c, i <= state.tool ? 'own' : 'buy')
+          : null
+      ).filter(Boolean),
       sec('Carga e roupa'),
-      it('sled', ns ? ns.n : 'Trenó', ns ? `Carrega ${volume(ns.v)} de neve (hoje: ${volume(SLEDS[state.sled].v)}).` : 'Trenó máximo.', ns ? ns.c : 0, ns ? 'buy' : 'max', SLEDS[state.sled].n),
+      it('sled', ns ? ns.n : 'Trenó', ns ? `Carrega ${volume(ns.v * fMult(1))} de neve (hoje: ${volume(sledCap())}).` : 'O maior trenó que existe.', ns ? ns.c : 0, ns ? 'buy' : 'max', SLEDS[state.sled].n),
       it('boots', 'Botas de neve', 'Afunda menos e anda mais rápido na neve fofa.', bootCost(), state.boots >= U.boots.max ? 'max' : 'buy', 'nível ' + state.boots)
     ];
   }
@@ -175,7 +190,8 @@ export function renderShop() {
 const everAffordable = new Set();
 const LEVEL = { deco: () => state.deco, sled: () => state.sled, lines: () => state.lines };
 // melhoria de veículo: cada nível novo conta como novidade
-const levelOf = k => (LEVEL[k] ? LEVEL[k]() : k.startsWith('vup:') ? state.vup[+k.split(':')[1] * 3 + +k.split(':')[2]] : '');
+const levelOf = k =>
+  LEVEL[k] ? LEVEL[k]() : k.startsWith('vup:') ? state.vup[+k.split(':')[1] * 3 + +k.split(':')[2]] : k.startsWith('fup:') ? fLevel(+k.split(':')[1]) : '';
 function affordableByTab() {
   const out = {};
   for (const t of TABS) {
@@ -245,6 +261,11 @@ export function buy(k, btn) {
     state.own[i] = true;
     callVehicle(i);
     toast(VEHICLES[i].n + ' chegou! Chegue perto e aperte E.', 'gold');
+  } else if (a === 'fup') {
+    if (!pay(fUpCost(i))) return;
+    state.fup = [...(state.fup || [0, 0])];
+    state.fup[i]++;
+    toast(`${FU[i].n} nível ${fLevel(i)}`, 'gold');
   } else if (a === 'vup') {
     const kk = +c;
     if (!state.own[i] || !pay(vUpCost(i, kk))) return;

@@ -7,15 +7,28 @@
  *   tracks [material] esteiras cuja textura corre com a velocidade
  *   rig    { … }     braço, lâmina, caçamba etc. (animateVehicle sabe mexer em cada um)
  *   beacons [peça]   giroflex que giram
+ *   driver  motorista sentado (só no veículo do jogador: buildVeh(id, { driver: true }))
+ * Caixas viram caixas de cantos arredondados automaticamente (menos "quadradão").
  */
 import { mat, mesh, B, SP, CY, CO, RB, VM, bulbMat, beaconMat, tailMat, winMat } from './materials.js';
+import { makeDriver, animateDriver } from './driver.js';
+
+/** Troca BoxGeometry por caixa arredondada (menos as com textura repetida: esteira, faixa zebrada). */
+function soften(geo, m) {
+  if (geo.type !== 'BoxGeometry' || (m.map && (m.map.repeat.x !== 1 || m.map.repeat.y !== 1)) || m === VM.glass) return geo;
+  const { width: w, height: h, depth: d } = geo.parameters,
+    r = Math.min(w, h, d) * 0.3;
+  if (r < 0.006) return geo;
+  geo.dispose();
+  return RB(w, h, d, r, 2);
+}
 
 const P2 = Math.PI / 2;
 
 /** Cria um "construtor" ligado a um grupo-pai, com atalhos para as peças. */
-function kit(g, anim) {
+function kit(g, anim, wantDriver) {
   const add = (parent, geo, m, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => {
-    const o = mesh(geo, m, x, y, z);
+    const o = mesh(soften(geo, m), m, x, y, z);
     o.rotation.set(rx, ry, rz);
     parent.add(o);
     return o;
@@ -88,9 +101,13 @@ function kit(g, anim) {
     return tg;
   };
   /** Cabine: colunas, teto arredondado, vidros, retrovisores e luzes de teto. */
-  const cab = (parent, w, h, d, x, y, z, m, { mirrors = true, roofLights = true } = {}) => {
-    const c = grp(parent, x, y, z),
-      p = Math.min(0.14, w * 0.06);
+  const cab = (parent, w, h, d, x, y, z, m, { mirrors = true, roofLights = true, scale = 1 } = {}) => {
+    const c = grp(parent, x, y, z);
+    c.scale.setScalar(scale);
+    w /= scale;
+    h /= scale;
+    d /= scale;
+    const p = Math.min(0.14, w * 0.06);
     for (const [i, j] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) add(c, RB(p, h, p, p * 0.4), VM.dark, i * (w / 2 - p / 2), 0, j * (d / 2 - p / 2));
     add(c, RB(w + 0.16, Math.max(0.16, h * 0.1), d + 0.16, Math.min(0.12, h * 0.05)), m, 0, h / 2 + 0.05, 0);
     add(c, RB(w * 0.96, h * 0.25, d * 0.96, 0.04), m, 0, -h / 2 + h * 0.12, 0);
@@ -102,6 +119,15 @@ function kit(g, anim) {
         add(c, RB(0.1, 0.26, 0.18, 0.03), VM.black, s * (w / 2 + 0.38), h * 0.2, -d / 2 + 0.1);
       }
     if (roofLights) for (const s of [-1, 1]) light(c, s * w * 0.3, h / 2 + 0.12, -d / 2 + 0.05, 0.07);
+    // quebra-sol curvo sobre o para-brisa, antena e degrau
+    add(c, new THREE.CylinderGeometry(0.35, 0.35, w * 0.9, 16, 1, true, -0.6, 1.2), VM.steelDS, 0, h / 2 - 0.25, -d / 2 - 0.05, 0, 0, P2);
+    add(c, CY(0.012, 0.02, 0.9, 6), VM.black, w / 2 - 0.15, h / 2 + 0.55, d / 2 - 0.15, 0.15);
+    add(c, SP(0.03, 6, 4), VM.black, w / 2 - 0.15, h / 2 + 1, d / 2 - 0.08);
+    add(c, RB(0.5, 0.05, 0.3, 0.02), VM.chrome, -w / 2 - 0.12, -h / 2 + 0.05, 0.1);
+    // banco e motorista (na primeira cabine do veículo)
+    add(c, RB(0.6, 0.12, 0.55, 0.05), VM.black, 0, -h / 2 + h * 0.25 + 0.02, d * 0.12);
+    add(c, RB(0.6, 0.7, 0.12, 0.05), VM.black, 0, -h / 2 + h * 0.25 + 0.4, d * 0.12 + 0.3, -0.12);
+    if (wantDriver && !anim.driver) anim.driver = makeDriver(c, 0, -h / 2 + h * 0.25 + 0.08, d * 0.1, 1, { wheel: true });
     return c;
   };
   /** Farol cromado redondo voltado para a frente (-z) ou para trás. */
@@ -190,16 +216,26 @@ function kit(g, anim) {
     anim.spin.push([sp]);
     return sp;
   };
+  /** Escotilha redonda com aro cromado (janela lateral), voltada para +x ou -x. */
+  const porthole = (parent, x, y, z, r, side) => {
+    add(parent, new THREE.TorusGeometry(r, r * 0.18, 8, 20), VM.chrome, x, y, z, 0, P2, 0);
+    add(parent, CY(r, r, r * 0.1, 20), winMat, x - side * r * 0.05, y, z, 0, 0, P2);
+  };
+  /** Para-barro de borracha atrás de uma roda. */
+  const mudflap = (parent, x, y, z, w, h) => {
+    add(parent, RB(w, h, 0.05, 0.02), VM.black, x, y, z);
+    add(parent, RB(w * 0.7, 0.05, 0.06, 0.02), VM.chrome, x, y + h * 0.3, z + 0.01);
+  };
   /** Faixa de alerta zebrada. */
   const hz = (parent, w, h, d, x, y, z, rx = 0) => add(parent, B(w, h, d), VM.hazard, x, y, z, rx);
-  return { add, a, grp, wheel, track, cab, light, grille, exhaust, beacon, rail, ladder, piston, bucket, auger, hz };
+  return { add, a, grp, wheel, track, cab, light, grille, exhaust, beacon, rail, ladder, piston, bucket, auger, hz, porthole, mudflap };
 }
 
-export function buildVeh(id) {
+export function buildVeh(id, { driver = false } = {}) {
   const g = new THREE.Group(),
-    anim = { spin: [], wheels: [], steer: [], tracks: [], beacons: [], exhaust: [], rig: {} },
-    K = kit(g, anim),
-    { add, a, grp, wheel, track, cab, light, grille, exhaust, beacon, rail, ladder, piston, bucket, auger, hz } = K;
+    anim = { spin: [], wheels: [], steer: [], tracks: [], beacons: [], exhaust: [], rig: {}, driver: null },
+    K = kit(g, anim, driver),
+    { add, a, grp, wheel, track, cab, light, grille, exhaust, beacon, rail, ladder, piston, bucket, auger, hz, porthole, mudflap } = K;
   // corpo com suspensão (balança sobre as rodas/esteiras)
   const body = grp(g);
   anim.rig.body = body;
@@ -223,6 +259,12 @@ export function buildVeh(id) {
     add(bar, CY(0.025, 0.025, 1, 8), VM.chrome, 0, 0, 0, 0, 0, P2);
     for (const s of [-1, 1]) add(bar, CY(0.045, 0.045, 0.18, 8), VM.black, s * 0.5, 0, 0, 0, 0, P2);
     anim.rig.bar = bar;
+    if (driver) anim.driver = makeDriver(body, 0, 1.19, 0.2, 1, { straddle: true, lean: 0.4, targets: [-1, 1].map(s => grp(bar, s * 0.44, 0.02, 0)) });
+    // estribos e faixa lateral
+    for (const s of [-1, 1]) {
+      add(body, RB(0.28, 0.05, 0.7, 0.02), VM.dark, s * 0.62, 0.55, 0.15);
+      add(body, RB(0.02, 0.1, 1.6, 0.01), VM.yel, s * 0.53, 0.78, 0.2);
+    }
     light(body, 0, 0.92, -1.58, 0.11);
     add(body, B(0.55, 0.06, 0.04), tailMat, 0, 1, 1.3);
     add(body, RB(1.1, 0.55, 0.85, 0.08), VM.wood, 0, 1.4, 1.5);
@@ -240,6 +282,12 @@ export function buildVeh(id) {
     add(bar, CY(0.025, 0.025, 1.1, 8), VM.chrome, 0, 0, 0, 0, 0, P2);
     for (const s of [-1, 1]) add(bar, CY(0.05, 0.05, 0.2, 8), VM.black, s * 0.55, 0, 0, 0, 0, P2);
     anim.rig.bar = bar;
+    if (driver) anim.driver = makeDriver(body, 0, 1.31, 0.15, 1, { straddle: true, lean: 0.32, targets: [-1, 1].map(s => grp(bar, s * 0.5, 0.02, 0)) });
+    // estribos, para-choque tubular e antena com bandeirinha
+    for (const s of [-1, 1]) add(body, RB(0.3, 0.05, 0.9, 0.02), VM.dark, s * 0.68, 0.62, 0);
+    add(body, new THREE.TorusGeometry(0.5, 0.04, 8, 18, Math.PI), VM.chrome, 0, 0.75, -1.25);
+    add(body, CY(0.012, 0.012, 1.4, 6), VM.black, 0.45, 1.95, 1.4);
+    add(body, B(0.02, 0.18, 0.28), VM.red, 0.45, 2.55, 1.54);
     for (const s of [-1, 1]) light(body, s * 0.35, 1.05, -1.02, 0.09);
     add(body, B(1.3, 0.08, 0.9), VM.dark, 0, 1.05, 1.15);
     for (const s of [-1, 1]) add(body, CY(0.03, 0.03, 0.9, 6), VM.dark, s * 0.6, 1.2, 1.15, P2);
@@ -252,15 +300,15 @@ export function buildVeh(id) {
     anim.rig.plow = plow;
   } else if (id === 'trator') {
     for (const s of [-1, 1]) track(g, 4.8, 1.15, 0.85, s * 1.3, 0.58, 0, 5);
-    add(body, RB(2.3, 1.1, 3.9, 0.25), VM.yel, 0, 1.6, 0.1);
-    add(body, RB(1.95, 0.95, 1.8, 0.3), VM.yel, 0, 2.48, -1);
+    add(body, RB(2.3, 1.1, 3.9, 0.4), VM.yel, 0, 1.6, 0.1);
+    add(body, RB(1.95, 0.95, 1.8, 0.42), VM.yel, 0, 2.48, -1);
     for (const s of [-1, 1]) for (let k = 0; k < 5; k++) add(body, B(0.04, 0.08, 1.3), VM.dark, s * 0.99, 2.25 + k * 0.13, -1);
     grille(body, 1.5, 0.75, 0, 2.35, -1.93);
     for (const s of [-1, 1]) light(body, s * 0.72, 2.05, -1.94, 0.11);
     cab(body, 2, 1.6, 1.85, 0, 3, 0.7, VM.yel);
     exhaust(body, 0.7, 2.9, -1.4, 1.3, 0.09);
     beacon(body, 0, 3.92, 0.7);
-    add(body, RB(2.3, 1.4, 1.5, 0.15), VM.steel, 0, 2.35, 2.35);
+    add(body, RB(2.3, 1.4, 1.5, 0.35), VM.steel, 0, 2.35, 2.35);
     hz(body, 2.32, 0.16, 1.52, 0, 1.7, 2.35);
     rail(body, 1.25, 3.05, 2.35, 1.4, 0.45);
     rail(body, -1.25, 3.05, 2.35, 1.4, 0.45);
@@ -277,11 +325,12 @@ export function buildVeh(id) {
     wheel(g, -1.25, 0.75, -2.6, 0.75, 0.55, { front: true, nuts: 8 });
     wheel(g, 1.25, 0.75, -2.6, 0.75, 0.55, { front: true, nuts: 8 });
     for (const z of [1.5, 3]) for (const s of [-1, 1]) wheel(g, s * 1.2, 0.75, z, 0.75, 0.7, { nuts: 8 });
+    for (const s of [-1, 1]) mudflap(g, s * 1.2, 0.75, 3.95, 0.75, 0.75);
     add(body, RB(1.4, 0.45, 8, 0.1), VM.dark, 0, 1.05, 0.2);
-    add(body, RB(2.7, 2.1, 2.1, 0.35), VM.blue, 0, 2.5, -2.75);
-    add(body, B(2.4, 0.9, 0.06), VM.glass, 0, 2.95, -3.82, -0.08);
-    add(body, B(0.06, 0.8, 1.2), VM.glass, 1.36, 2.95, -2.6);
-    add(body, B(0.06, 0.8, 1.2), VM.glass, -1.36, 2.95, -2.6);
+    add(body, RB(2.7, 1, 2.1, 0.35), VM.blue, 0, 1.95, -2.75);
+    cab(body, 2.6, 1.5, 2, 0, 3.15, -2.75, VM.blue, { mirrors: false });
+    for (const s of [-1, 1]) add(body, RB(0.04, 0.08, 1.9, 0.02), VM.white, s * 1.36, 2.2, -2.75);
+    for (const s of [-1, 1]) add(body, RB(0.5, 0.06, 0.4, 0.02), VM.chrome, s * 1.4, 1.25, -1.5);
     grille(body, 1.6, 0.6, 0, 1.75, -3.84);
     for (const s of [-1, 1]) light(body, s * 1.05, 1.65, -3.86, 0.13);
     add(body, RB(2.9, 0.35, 0.35, 0.1), VM.chrome, 0, 1.1, -3.95);
@@ -292,7 +341,7 @@ export function buildVeh(id) {
     }
     add(body, CY(0.35, 0.35, 1.2, 16), VM.chrome, -1.15, 1.25, -0.6, P2);
     exhaust(body, 1.1, 2.3, -1.5, 1.9, 0.1);
-    beacon(body, 0, 3.62, -2.75);
+    beacon(body, 0, 4.05, -2.75);
     const bed = grp(body, 0, 1.4, 3.9); // dobradiça atrás
     {
       const sh = new THREE.Shape();
@@ -320,7 +369,7 @@ export function buildVeh(id) {
     const up = grp(body, 0, 1.45, 0); // superestrutura que gira
     anim.rig.turret = up;
     add(up, CY(1.25, 1.35, 0.35, 24), VM.dark, 0, 0, 0);
-    add(up, RB(3, 1.4, 3.3, 0.35), VM.orange, 0.15, 1, 0.55);
+    add(up, RB(3, 1.4, 3.3, 0.6), VM.orange, 0.15, 1, 0.55);
     add(up, RB(3, 1.2, 1.1, 0.5), VM.dark, 0.15, 0.9, 2.3);
     for (let k = 0; k < 6; k++) add(up, B(1.2, 0.05, 0.08), VM.black, 0.8, 1.72, 0.8 + k * 0.22);
     cab(up, 1.3, 1.6, 1.5, -0.8, 2.45, -0.35, VM.orange);
@@ -352,7 +401,7 @@ export function buildVeh(id) {
       add(rear, new THREE.CylinderGeometry(1.85, 1.85, 1.3, 20, 1, true, -1.4, 2.5), VM.yel, s * 2.05, 1.6, 0.6, 0, 0, P2);
     }
     add(front, RB(2.4, 1.2, 3.2, 0.3), VM.yel, 0, 2.2, -0.4);
-    add(rear, RB(3, 2, 3.6, 0.5), VM.yel, 0, 2.7, 1);
+    add(rear, RB(3, 2, 3.6, 0.85), VM.yel, 0, 2.7, 1);
     grille(rear, 2, 1.1, 0, 2.7, 2.83).rotation.y = Math.PI; // grade do radiador, atrás
     for (let k = 0; k < 7; k++) add(rear, B(0.06, 0.05, 2.6), VM.black, -0.9 + k * 0.3, 3.72, 1.1);
     for (const s of [-1, 1]) light(rear, s * 1.1, 3.3, 2.85, 0.12, true);
@@ -373,12 +422,13 @@ export function buildVeh(id) {
   } else if (id === 'fresadora') {
     add(body, RB(2.6, 0.6, 11, 0.2), VM.dark, 0, 1.1, 0);
     for (const [z, f] of [[-3.5, 1], [0.2, 0], [3.4, 0]]) for (const s of [-1, 1]) wheel(g, s * 1.6, 0.95, z, 0.95, 0.7, { front: !!f, nuts: 8 });
-    add(body, RB(3.1, 2.7, 2.7, 0.45), VM.red, 0, 3.05, -2.8);
-    add(body, B(2.7, 1.05, 0.06), VM.glass, 0, 3.65, -4.15, -0.12);
-    for (const s of [-1, 1]) add(body, B(0.06, 0.9, 1.6), VM.glass, s * 1.57, 3.6, -2.9);
+    for (const s of [-1, 1]) mudflap(g, s * 1.6, 0.85, 4.55, 0.8, 0.85);
+    add(body, RB(3.1, 1.4, 2.7, 0.45), VM.red, 0, 2.4, -2.8);
+    cab(body, 3, 1.7, 2.6, 0, 3.95, -2.8, VM.red);
+    for (const s of [-1, 1]) add(body, RB(0.04, 0.12, 2.5, 0.02), VM.white, s * 1.56, 2.6, -2.8);
     grille(body, 2, 0.7, 0, 2.05, -4.16);
     for (const s of [-1, 1]) light(body, s * 1.15, 2, -4.17, 0.14);
-    add(body, RB(3.2, 3, 6.6, 0.5), VM.red, 0, 3.3, 2.05);
+    add(body, RB(3.2, 3, 6.6, 1), VM.red, 0, 3.3, 2.05);
     for (let k = 0; k < 6; k++) add(body, RB(3.26, 3.02, 0.14, 0.05), VM.red2, 0, 3.3, -0.9 + k * 1.2);
     add(body, RB(4.9, 2.3, 1.7, 0.4), VM.yel, 0, 1.65, -5.4);
     hz(body, 4.92, 0.25, 1.72, 0, 2.68, -5.4);
@@ -390,10 +440,10 @@ export function buildVeh(id) {
     add(chute, CY(0.52, 0.52, 0.2, 16), VM.dark, 0, 2.1, 0);
     anim.rig.chute = chute;
     ladder(body, -1.62, 0.9, 2.6, 3.6, P2);
-    exhaust(body, -1.1, 4.4, -1.6, 1.6, 0.12);
-    exhaust(body, 1.1, 4.4, -1.6, 1.6, 0.12);
-    beacon(body, -1, 4.45, -2.8);
-    beacon(body, 1, 4.45, -2.8);
+    exhaust(body, -1.1, 4.4, -0.9, 1.6, 0.12);
+    exhaust(body, 1.1, 4.4, -0.9, 1.6, 0.12);
+    beacon(body, -1, 5.05, -2.8);
+    beacon(body, 1, 5.05, -2.8);
     rail(body, 0, 4.8, 3.2, 3, 0.5, 'x');
   } else if (id === 'tuneladora') {
     // tuneladora: cabeça de corte giratória na frente, escudo cilíndrico e reboque sobre esteiras
@@ -412,7 +462,7 @@ export function buildVeh(id) {
     }
     add(hs, CO(0.9, 1.4, 16), VM.chrome, 0, -1, 0, Math.PI);
     anim.spin.push([hs]);
-    add(body, RB(6.5, 4.5, 9, 0.6), VM.white, 0, 5.6, 6);
+    add(body, RB(6.5, 4.5, 9, 1.6), VM.white, 0, 5.6, 6);
     for (let k = 0; k < 5; k++) add(body, B(6.56, 0.8, 1.2), winMat, 0, 6.4, 2.6 + k * 1.8);
     cab(body, 2.6, 1.8, 2.2, 0, 8.9, 6, VM.yel);
     rail(body, 3.3, 7.85, 6, 8.6, 0.7);
@@ -424,12 +474,12 @@ export function buildVeh(id) {
     for (const x of [-3, 3]) light(body, x, 3.6, -8.4, 0.3);
   } else if (id === 'draga') {
     for (const s of [-1, 1]) track(g, 30, 5, 4, s * 8, 2.5, 0, 9);
-    add(body, RB(14, 8, 26, 1.6), VM.steelB, 0, 8.5, 2);
+    add(body, RB(14, 8, 26, 3), VM.steelB, 0, 8.5, 2);
+    for (let k = 0; k < 5; k++) for (const sd of [-1, 1]) porthole(body, sd * 7.02, 9.5, -6 + k * 4, 0.7, sd);
     hz(body, 14.1, 0.8, 26.1, 0, 4.8, 2);
     for (let k = 0; k < 6; k++) add(body, RB(14.2, 0.4, 0.5, 0.15), VM.dark, 0, 10.5, -8 + k * 4);
-    add(body, RB(6, 4.6, 5, 0.9), VM.blue, 0, 14.8, -8);
-    add(body, B(5.6, 1.6, 0.1), VM.glass, 0, 15.6, -10.55);
-    for (const s of [-1, 1]) add(body, B(0.1, 1.6, 4), VM.glass, s * 3.03, 15.6, -8);
+    add(body, RB(6.4, 1.2, 5.4, 0.5), VM.blue, 0, 13.1, -8);
+    cab(body, 5.6, 4, 4.6, 0, 15.7, -8, VM.blue, { scale: 2.3 });
     add(body, RB(24, 8, 4, 1.2), VM.gray, 0, 5, -15);
     hz(body, 24.1, 0.8, 4.1, 0, 8.6, -15);
     for (const x of [-6, 6]) auger(x, 4, -18, 3.6, 10, VM.yel);
@@ -438,8 +488,8 @@ export function buildVeh(id) {
     rail(body, 0, 12.5, 14.9, 13.6, 1, 'x');
     rail(body, 6.9, 12.5, 2, 26, 1);
     rail(body, -6.9, 12.5, 2, 26, 1);
-    beacon(body, -2.5, 17.15, -8, 2.5);
-    beacon(body, 2.5, 17.15, -8, 2.5);
+    beacon(body, -2.5, 18.1, -8, 2.5);
+    beacon(body, 2.5, 18.1, -8, 2.5);
     for (const x of [-9, -3, 3, 9]) light(body, x, 8, -17.05, 0.5);
     for (const s of [-1, 1]) add(body, CY(1.6, 1.6, 5, 20), VM.white, s * 5, 14, 9);
   } else if (id === 'rodacacambas') {
@@ -449,9 +499,9 @@ export function buildVeh(id) {
     const up = grp(body, 0, 7, 0);
     anim.rig.turret = up;
     add(up, CY(9, 9.5, 1.5, 40), VM.steel, 0, 0, 0);
-    add(up, RB(14, 10, 16, 1.5), VM.yel, 0, 6, 4);
+    add(up, RB(14, 10, 16, 3.2), VM.yel, 0, 6, 4);
     for (let k = 0; k < 5; k++) add(up, B(14.06, 1, 1.6), winMat, 0, 8.5, -1.5 + k * 3);
-    cab(up, 4, 3, 4, 0, 12.6, -2, VM.yel);
+    cab(up, 4, 3, 4, 0, 12.6, -2, VM.yel, { scale: 1.75 });
     exhaust(up, 5, 11, 9, 4, 0.5);
     beacon(up, -5, 11.1, 10, 3);
     // lança treliçada até a roda (frente)
@@ -516,6 +566,8 @@ export function buildVeh(id) {
     add(body, RB(5, 3.2, 12, 1.2), VM.red, 0, 1.6, 0);
     for (let k = 0; k < 6; k++) for (const s of [-1, 1]) add(body, RB(0.1, 1, 1.2, 0.05), winMat, s * 2.52, 2.1, -4.2 + k * 1.7);
     add(body, new THREE.SphereGeometry(2.5, 18, 10, 0, Math.PI * 2, 0, P2), VM.glass, 0, 1.8, -6, -P2);
+    add(body, RB(3, 0.3, 2.4, 0.1), VM.dark, 0, 0.6, -6.6);
+    if (driver) anim.driver = makeDriver(body, 0, 0.8, -6.3, 1.5, { wheel: true, lean: 0.05 });
     for (const s of [-1, 1]) {
       for (const z of [-3, 3]) add(g, CY(0.15, 0.15, 10, 6), VM.dark, s * 2, 7.5, z, 0, 0, -s * 0.18);
       add(body, CY(1, 1.2, 3.4, 16), VM.white, s * 5, 3, 3, P2);
@@ -534,12 +586,13 @@ export function buildVeh(id) {
   } else {
     // fortaleza-mineradora: casco arredondado, torres com janelas, chaminés, brocas e esteiras
     for (const [x, z] of [[-22, -22], [22, -22], [-22, 22], [22, 22]]) track(g, 40, 12, 12, x, 6, z, 7);
-    add(body, RB(50, 22, 80, 5), VM.steelB, 0, 22, 5);
+    add(body, RB(50, 22, 80, 9), VM.steelB, 0, 22, 5);
+    for (let k = 0; k < 8; k++) for (const sd of [-1, 1]) porthole(body, sd * 25.05, 19, -26 + k * 8, 1.6, sd);
     hz(body, 50.4, 3, 80.4, 0, 12.5, 5);
     add(body, RB(50.6, 2.5, 80.6, 1), VM.red, 0, 27, 5);
     for (let k = 0; k < 6; k++) add(body, B(50.8, 1.2, 6), winMat, 0, 30, -26 + k * 12);
-    add(body, RB(16, 7, 12, 2.5), VM.blue, 0, 35, -31);
-    add(body, B(15, 2.2, 0.2), VM.glass, 0, 36.2, -37.1);
+    add(body, RB(17, 2.4, 13, 1), VM.blue, 0, 33.6, -31);
+    cab(body, 15, 6.4, 11, 0, 38, -31, VM.blue, { scale: 3.6 });
     for (const [x, z, h] of [[-14, 20, 14], [14, 20, 10], [-14, -6, 8]]) {
       add(body, RB(9, h, 9, 2), VM.white, x, 33 + h / 2, z);
       for (let y = 35; y < 33 + h - 1; y += 3) add(body, B(9.1, 1, 6), winMat, x, y, z);
@@ -551,7 +604,7 @@ export function buildVeh(id) {
     add(body, CY(0.4, 0.4, 20, 6), VM.dark, 10, 43, 30);
     add(body, SP(1, 8, 6), beaconMat, 10, 53.5, 30);
     for (const x of [-20, -10, 0, 10, 20]) light(body, x, 16, -46.1, 1.2);
-    for (const x of [-14, 14]) beacon(body, x, 38.6, -31, 6);
+    for (const x of [-14, 14]) beacon(body, x, 42, -31, 6);
     ladder(body, 25.3, 4, 10, 28, P2);
     rail(body, 25, 33, 5, 78, 1.6);
     rail(body, -25, 33, 5, 78, 1.6);
@@ -579,6 +632,7 @@ export function animateVehicle(o, dt, speed, digging, steer, t, fill = 0) {
     o.rig.body.rotation.z = s.steer * 0.03 * moving;
   }
   if (o.rig.bar) o.rig.bar.rotation.y = -s.steer * 0.35;
+  if (o.driver) animateDriver(o.driver, dt, steer, speed, digging, t);
   // lâmina: desce para raspar a neve
   if (o.rig.plow) o.rig.plow.position.y = (o.rig.plow.userData.y0 ??= o.rig.plow.position.y) - s.dig * 0.25 + Math.sin(t * 6) * 0.03 * s.dig;
   // escavadeira: ciclo de cavar (desce, puxa, enche, sobe, gira um pouco)
