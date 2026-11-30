@@ -224,6 +224,23 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   ok(/nível 2/.test(await page.textContent('#list .item[data-k="veh:0"]')), 'moto bloqueada até o nível 2');
   await page.screenshot({ path: `${SHOTS}/niveis-loja.png` });
   ok(await page.evaluate(() => localStorage.getItem('continenteNevado.v1') === null), 'jogar os níveis não cria nem mexe no save do Infinito');
+  // menu de pausa: Esc pausa (o mundo para), Continuar volta, Menu principal leva à tela inicial
+  await page.keyboard.press('Escape'); // fecha a loja
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
+  const clock0 = await page.textContent('#sClock');
+  await page.waitForTimeout(3000);
+  ok(await page.locator('#pause').isVisible() && (await page.textContent('#sClock')) === clock0, 'Esc pausa o jogo (o relógio para)');
+  await page.screenshot({ path: `${SHOTS}/pausa.png` });
+  await page.click('#resumeBtn');
+  ok(await page.locator('#pause').isHidden(), 'Continuar fecha a pausa');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
+  await page.click('#menuBtn');
+  await page.waitForLoadState('networkidle');
+  await page.waitForSelector('#start .mode', { timeout: 30000 });
+  ok((await page.textContent('#play')).trim() === 'Continuar', 'Menu principal volta à tela inicial (com Continuar e a escolha de modo)');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }

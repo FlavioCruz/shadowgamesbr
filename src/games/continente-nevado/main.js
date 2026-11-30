@@ -26,6 +26,7 @@ import { drawMap, mapTimer, levelMapScales } from './ui/minimap.js';
 import { initModeMenu, refundNotice } from './ui/levels.js';
 import { measureLevel } from './game/levelProgress.js';
 import { isLevels } from './config/mode.js';
+import { pause } from './ui/pause.js';
 
 load();
 if (isLevels()) {
@@ -96,7 +97,7 @@ function frame(t) {
   hudTick(dt);
   try {
     guardAgainstNaN();
-    step(dt, t);
+    if (!pause.on) step(dt, t); // pausado: o mundo para (a cena continua desenhada)
   } catch (e) {
     showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
   }

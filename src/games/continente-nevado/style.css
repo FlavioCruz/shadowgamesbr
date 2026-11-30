@@ -1022,3 +1022,48 @@ body.driving #cross {
   white-space: nowrap;
   flex-shrink: 0;
 }
+
+/* ---------- menu de pausa ---------- */
+#pause {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #13203b80;
+  z-index: 8;
+  padding: 16px;
+  /* o fundo deixa passar cliques: dá para usar o painel (Vender, Loja…) com o jogo pausado */
+  pointer-events: none;
+}
+#pause .box {
+  pointer-events: auto;
+}
+#pause[hidden] {
+  display: none;
+}
+#pause .box {
+  width: min(360px, 100%);
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 22px 24px;
+  text-align: center;
+}
+#pause h2 {
+  margin: 0 0 4px;
+  font:
+    700 32px Fredoka,
+    sans-serif;
+}
+#pause p {
+  margin: 0 0 16px;
+  color: var(--mut);
+}
+#pause .actions {
+  display: grid;
+  gap: 10px;
+}
+#pause small {
+  display: block;
+  margin-top: 12px;
+  color: var(--mut);
+}

@@ -9,6 +9,7 @@ import { isLevels } from '../config/mode.js';
 import { teleport, goBase, sellAction, sellHopperAction, hardReset } from '../game/actions.js';
 import { cvs } from '../render/renderer.js';
 import { toggleShop } from '../ui/shop.js';
+import { pause, openPause, closePause, toMainMenu } from '../ui/pause.js';
 import { nextMap } from '../ui/minimap.js';
 import { isMuted, setMuted, unlockAudio, sfx } from '../ui/sound.js';
 
@@ -23,8 +24,17 @@ export function bindControls() {
       input.jumpQ = true;
       e.preventDefault();
     }
+    if (e.code === 'Escape') {
+      // Esc: fecha a loja; senão pausa / continua (o navegador às vezes entrega o mesmo Esc
+      // que soltou o mouse, que já abriu a pausa: ignora esse eco)
+      if ($('shop').classList.contains('open')) toggleShop(false);
+      else if (pause.on) {
+        if (performance.now() - pause.at > 300) resume();
+      } else if (!document.getElementById('lvlDone')) openPause();
+      return;
+    }
+    if (pause.on) return; // pausado: só o Esc conta
     if (e.code === 'KeyB') toggleShop();
-    if (e.code === 'Escape') toggleShop(false);
     if (!e.repeat) {
       if (e.code === 'KeyE') toggleVehicle();
       if (e.code === 'KeyM') nextMap();
@@ -61,14 +71,36 @@ export function bindControls() {
   }
   document.addEventListener('pointerlockchange', () => {
     input.locked = document.pointerLockElement === cvs;
-    if (!input.locked) input.digMouse = false;
+    if (!input.locked) {
+      input.digMouse = false;
+      // o mouse foi solto sem ser pela loja ou por uma janela do jogo: foi o Esc do navegador → pausa
+      if (!$('shop').classList.contains('open') && !document.getElementById('lvlDone') && !document.getElementById('welcome') && !document.hidden) openPause();
+    }
   });
+  /** Continua o jogo e tenta prender o mouse de novo (se o navegador recusar, um clique na tela prende). */
+  function resume() {
+    closePause();
+    for (const k in keys) keys[k] = false;
+    if (document.body.classList.contains('touch') || input.lockFail) return;
+    try {
+      const p = cvs.requestPointerLock();
+      if (p && p.catch) p.catch(() => {});
+    } catch (e) {}
+    cvs.focus();
+  }
+  $('resumeBtn').addEventListener('click', resume);
+  $('menuBtn').addEventListener('click', toMainMenu);
+  $('pauseBtn').addEventListener('click', () => openPause());
   document.addEventListener('pointerlockerror', () => {
     input.lockFail = true;
   });
   let drag = null;
   cvs.addEventListener('pointerdown', e => {
     cvs.focus();
+    if (pause.on) {
+      resume(); // clicar no mundo continua o jogo
+      return;
+    }
     if (input.locked) {
       if (e.button === 0) input.digMouse = true;
       return;

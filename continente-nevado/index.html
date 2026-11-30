@@ -67,7 +67,8 @@
 
     <div class="ui" id="right">
       <div class="row">
-        <button class="btn alt" id="muteBtn" aria-label="Desligar o som">🔊</button
+        <button class="btn alt" id="pauseBtn" aria-label="Pausar (Esc)" title="Pausar (Esc)">⏸</button
+        ><button class="btn alt" id="muteBtn" aria-label="Desligar o som">🔊</button
         ><button class="btn blue" id="baseBtn">Base (H)</button
         ><button class="btn" id="shopBtn">Loja (B)</button>
       </div>
@@ -86,10 +87,22 @@
       <small id="lvlInfo"></small>
     </div>
 
+    <div class="ui" id="pause" role="dialog" aria-modal="true" aria-labelledby="pauseTitle" hidden>
+      <div class="box">
+        <h2 id="pauseTitle">Pausado</h2>
+        <p>O jogo está parado. Seu progresso fica salvo.</p>
+        <div class="actions">
+          <button class="btn" id="resumeBtn">Continuar</button>
+          <button class="btn blue" id="menuBtn">Menu principal</button>
+        </div>
+        <small>Esc também continua</small>
+      </div>
+    </div>
+
     <div class="ui" id="toasts" aria-live="polite"></div>
     <div class="ui" id="keys">
       WASD andar · mouse olhar · segure clique ou F escavar · Espaço pular · E veículo · H base · B loja · M
-      mapa
+      mapa · Esc pausa
     </div>
     <div class="ui" id="prompt">Clique na tela para começar</div>
     <div class="ui" id="joy"><i id="knob"></i></div>

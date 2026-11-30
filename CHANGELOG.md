@@ -10,6 +10,13 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.1.0] — 2026-11-30
+
+### Novo
+- **Menu de pausa:** Esc (ou o botão ⏸, também no celular) pausa o jogo, com **Continuar** e **Menu principal**
+  (volta à tela inicial, onde ficam a escolha de modo e a lista de níveis). Pausado, o mundo para; os
+  botões do painel (Vender, Vender funil, Loja) continuam funcionando, e clicar na tela também continua.
+
 ## [2.0.0] — 2026-11-30
 
 Modos de jogo: o continente infinito de sempre e um modo novo com níveis.
