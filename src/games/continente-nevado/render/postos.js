@@ -63,7 +63,7 @@ export function buildPostos() {
 }
 
 export const stations = () => [
-  { x: FACTORY_POS.x, z: FACTORY_POS.z, r: 24, fac: 1 },
+  { x: FACTORY_POS.x, z: FACTORY_POS.z, r: FACTORY_POS.r, fac: 1 },
   ...state.postos.map(p => ({ x: p.x, z: p.z, r: 12 }))
 ];
 export function updatePostos(camW, dt = 0) {

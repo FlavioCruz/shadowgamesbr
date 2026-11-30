@@ -13,14 +13,15 @@ export const progress = { rem: 0, live: 0, frac: 0, done: false, t: 9 };
 const N = 80;
 export function measureLevel() {
   if (!lvl.on) return progress;
-  const cs = lvl.side / N,
+  const cx = lvl.W / N,
+    cz = lvl.L / N,
     k = 1 - snowState.gf;
   let rem = 0,
     live = 0;
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
-      const x = lvl.x0 + (i + 0.5) * cs,
-        z = lvl.z0 + (j + 0.5) * cs,
+      const x = lvl.x0 + (i + 0.5) * cx,
+        z = lvl.z0 + (j + 0.5) * cz,
         b = snowBaseAt(x, z),
         s = b * k - dugAt(x, z);
       if (s > 0.002) {
@@ -28,8 +29,8 @@ export function measureLevel() {
         live += b;
       }
     }
-  progress.rem = rem * cs * cs;
-  progress.live = live * cs * cs;
+  progress.rem = rem * cx * cz;
+  progress.live = live * cx * cz;
   progress.frac = lvl.total > 0 ? Math.min(1, Math.max(0, 1 - progress.rem / lvl.total)) : 1;
   return progress;
 }

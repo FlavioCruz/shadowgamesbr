@@ -243,13 +243,16 @@ console.log('\n=== modo Níveis (2.0) ===');
   LV.setLevel(3);
   const L = LV.lvl, mid = [0, (L.z0 + L.z1) / 2];
   ok(T.snowBaseAt(...mid) > 0 && T.snowBaseAt(0, 0) === 0 && T.snowBaseAt(L.x1 + 30, mid[1]) === 0, 'neve que conta só no campo (nem na base, nem fora)');
-  ok(LV.bankAt(L.x1 + 30, mid[1]) > 1 && LV.bankAt(...mid) === 0 && LV.bankAt(0, 0) === 0, 'barranco fixo em volta da área, nada dentro');
+  ok(LV.bankAt(L.x1 + 30, mid[1]) > 0.3 && LV.bankAt(...mid) === 0 && LV.bankAt(0, -1) === 0, 'barranco fixo em volta da área, nada dentro');
+  ok(T.snowBaseAt(L.fac.x, L.fac.z) === 0 && T.snowBaseAt(L.spawn.x, L.spawn.z) === 0 && T.snowBaseAt(0, L.z1 - 1) > 0, 'a fábrica e o ponto de partida ficam na faixa sem neve, de frente para o campo');
   const p = { x: L.x1 + 50, z: mid[1] };
   LV.confine(p, 1);
   ok(LV.inArea(p.x, p.z, 0.5), `quem sai do campo volta para dentro (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
   const q = { x: 0, z: 80 };
   LV.confine(q, 1);
-  ok(Math.hypot(q.x, q.z) <= 60, 'quem sai da base pelo outro lado volta para a base');
+  ok(LV.inArea(q.x, q.z, 0.5) && q.z > L.z1, 'quem sai pelo lado da fábrica volta para a faixa da fábrica');
+  ok(LEVELS.every((Lv, i) => LV.setLevel(i + 1).theme === Lv.theme && LV.lvl.depth > 0), 'cada nível tem o seu mapa (tema) e neve');
+  LV.setLevel(3);
 
   // liberação por nível e multiplicador
   replaceState({ lv: 1 });

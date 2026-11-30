@@ -16,7 +16,7 @@ import { spray } from './particles.js';
 import { lvl } from '../world/level.js';
 
 /** Ponto ao acaso no campo do nível (modo Níveis). */
-const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.side, lvl.z0 + (0.1 + 0.8 * Math.random()) * lvl.side];
+const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.W, lvl.z0 + (0.1 + 0.8 * Math.random()) * lvl.L];
 
 /* ---------- pessoa: tronco + cabeça numa peça só, pernas e braços articulados ---------- */
 const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];

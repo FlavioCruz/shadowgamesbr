@@ -6,7 +6,7 @@
  */
 import { clamp, lerp } from '../core/math.js';
 import { groundAt, snowBaseAt } from '../world/terrain.js';
-import { bankAt } from '../world/level.js';
+import { lvl, bankAt, levelGroundCol, iceCol } from '../world/level.js';
 import { FINE, COARSE, snowState, onSnowChanged } from '../world/snowField.js';
 import { scene } from './renderer.js';
 import { origin } from './origin.js';
@@ -35,17 +35,22 @@ float vno(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
 float snowM=smoothstep(.8,.92,min(vColor.r,vColor.b));float dCam=length(vWP-cameraPosition);vec2 q=vWP.xz;vec2 gr=vec2(0.);
+float iceM=smoothstep(.2,.28,vColor.b-vColor.r)*(1.-snowM);
 float f1=1.-smoothstep(12.,80.,dCam),f2=1.-smoothstep(60.,700.,dCam);
 if(f1>0.){float c0=vno(q*4.);gr+=vec2(vno((q+vec2(.06,0.))*4.)-c0,vno((q+vec2(0.,.06))*4.)-c0)/.06*.045*f1;}
 if(f2>0.){float c0=vno(q*.5+vec2(q.y*.15,0.));gr+=vec2(vno((q+vec2(.4,0.))*.5+vec2(q.y*.15,0.))-c0,vno((q+vec2(0.,.4))*.5+vec2((q.y+.4)*.15,0.))-c0)/.4*.3*f2;}
 normal=normalize(normal+(viewMatrix*vec4(-gr.x,0.,-gr.y,0.)).xyz*snowM);`
     )
+    .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,smoothstep(.2,.28,vColor.b-vColor.r)*(1.-smoothstep(.8,.92,min(vColor.r,vColor.b))));')
     .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
 {vec3 vd=normalize(cameraPosition-vWP);float r=hsh(floor(vWP.xz*9.)+vec2(7.,3.));float tw=fract(r*57.3+dot(vd,vec3(3.1,5.7,2.3))*1.4);
 float sp=step(.92,r)*smoothstep(.9,.975,tw)*(1.-smoothstep(3.,32.,dCam));totalEmissiveRadiance+=vec3(.9,.95,1.)*sp*snowM*uSun*1.8;
-totalEmissiveRadiance+=diffuseColor.rgb*vec3(.02,.04,.09)*snowM;}`
+totalEmissiveRadiance+=diffuseColor.rgb*vec3(.02,.04,.09)*snowM;
+if(iceM>0.){vec3 vd2=normalize(cameraPosition-vWP);float fres=pow(1.-max(vd2.y,0.),3.);
+float rs=pow(abs(sin(dot(q,vec2(.12,.05))+vno(q*.03)*5.+vd2.x*2.)),40.)+pow(abs(sin(dot(q,vec2(-.05,.17))*1.7+vno(q*.05+3.)*4.)),60.)*.6;
+totalEmissiveRadiance+=(vec3(.55,.72,.85)*fres*.45+vec3(.8,.9,1.)*rs*.35*(1.-smoothstep(60.,400.,dCam)))*iceM*uSun;}}`
     );
 };
 const LS = [0.5, 2, 8, 32, 128, 512, 2048],
@@ -185,6 +190,17 @@ function buildIdx(L) {
 }
 /* cores: neve fresca, neve antiga azulada, camadas nas paredes, chão variado onde não há neve */
 function groundCol(wx, wz, g, steep, out) {
+  if (lvl.on) {
+    levelGroundCol(wx, wz, out);
+    if (steep && lvl.theme !== 'geleira') {
+      // encostas íngremes: rocha
+      const v = 0.05 * Math.sin(wx * 0.11 + wz * 0.07);
+      out[0] = 0.44 + v;
+      out[1] = 0.44 + v;
+      out[2] = 0.47 + v;
+    }
+    return;
+  }
   const d2 = wx * wx + wz * wz;
   if (d2 < 2900) {
     const c = (Math.floor(wx / 1.6) + Math.floor(wz / 1.6)) & 1 ? 1 : 0,
@@ -205,11 +221,9 @@ function groundCol(wx, wz, g, steep, out) {
     b = Math.sin(wz * 0.017 - Math.cos(wx * 0.009) * 1.7),
     c = Math.sin((wx + wz) * 0.05) * 0.04;
   if (a > 0.55) {
-    out[0] = 0.62 + c;
-    out[1] = 0.8 + c;
-    out[2] = 0.9;
+    iceCol(wx, wz, out);
     return;
-  } // lago congelado
+  } // lago congelado (gelo de verdade: veios, riscos e reflexo, não uma mancha branca)
   if (b > 0.4) {
     out[0] = 0.48 + c;
     out[1] = 0.34 + c;

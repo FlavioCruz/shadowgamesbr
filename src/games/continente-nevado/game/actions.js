@@ -3,7 +3,6 @@ import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
 import { lvl } from '../world/level.js';
-import { FIELD_Z0 } from '../config/levels.js';
 import { isLevels } from '../config/mode.js';
 import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE, KEEP_ON_LEVEL } from './state.js';
 import { loadNow, sellStock, sellHopper, earnings, prestigeGain, incomeMult, applyPerks } from './economy.js';
@@ -36,16 +35,17 @@ export function goBase() {
   if (state.inV) {
     const V = VEHICLES[state.cur];
     ride.x = 0;
-    // no modo Níveis, na entrada do campo (atrás da fábrica); no Infinito, ao sul da base
-    ride.z = lvl.on ? -(FIELD_Z0 + V.len / 2 + 4) : 62 + V.len / 2 + (V.fly ? 0 : 20);
+    // no modo Níveis, na entrada do campo, de frente para a neve; no Infinito, ao sul da base
+    ride.z = lvl.on ? lvl.z1 - V.len / 2 - 2 : 62 + V.len / 2 + (V.fly ? 0 : 20);
     ride.yaw = 0;
     ride.speed = 0;
     ride.y = surfaceAt(ride.x, ride.z) + (V.fly ? ride.alt : 0);
     view.lookYaw = 0;
   } else {
-    player.x = 0;
-    player.z = 6;
-    player.y = surfaceAt(0, 6);
+    const sp = lvl.on ? lvl.spawn : { x: 0, z: 6 };
+    player.x = sp.x;
+    player.z = sp.z;
+    player.y = surfaceAt(sp.x, sp.z);
     player.vy = 0;
     view.yaw = 0;
     view.pitch = -0.12;

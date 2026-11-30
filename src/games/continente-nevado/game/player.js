@@ -69,6 +69,7 @@ export function walk(dt, ix, iz) {
     }
   }
   for (const c of [...colliders, ...state.postos.map(p => ({ x: p.x, z: p.z, r: 3.6 }))]) {
+    if (c.h && snowAt(c.x, c.z) > c.h * 0.6) continue; // objeto do cenário ainda enterrado na neve
     const dx = player.x - c.x,
       dz = player.z - c.z,
       d = Math.hypot(dx, dz);

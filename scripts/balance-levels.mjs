@@ -6,7 +6,7 @@
 // Uso: node scripts/balance-levels.mjs [ativo|meio|idle] [--detalhe N] [--json]
 import { makeSim, PROFILES, state, replaceState, E } from './sim/engine.mjs';
 import { mode } from '../src/games/continente-nevado/config/mode.js';
-import { LEVELS, LEVEL_DONE, FIELD_Z0 } from '../src/games/continente-nevado/config/levels.js';
+import { LEVELS, LEVEL_DONE } from '../src/games/continente-nevado/config/levels.js';
 import { setLevel } from '../src/games/continente-nevado/world/level.js';
 import { SNOWMAN_VOLUME } from '../src/games/continente-nevado/config/constants.js';
 import { UPGRADES as U, DECORATIONS, TOOLS, VEHICLES } from '../src/games/continente-nevado/config/catalog.js';
@@ -15,14 +15,13 @@ mode.id = 'niveis';
 const profileName = process.argv.find((a) => PROFILES[a]) || 'ativo';
 const detail = process.argv.includes('--detalhe') ? +process.argv[process.argv.indexOf('--detalhe') + 1] : 0;
 const DT = 1;
-const FACTORY_Z = -40;
 
 /** Joga o nível n. Devolve tempo, compras e o equipamento no fim. */
 export function playLevel(n, profile = profileName) {
   const L = setLevel(n);
   replaceState({ lv: n, started: true });
-  // distância média de uma viagem: da fábrica até o meio do campo (o robô cava primeiro perto, depois longe)
-  const digDist = FIELD_Z0 + FACTORY_Z * -1 - 40 + L.side / 2 + 10;
+  // distância média de uma viagem: da porta da fábrica até o meio do campo
+  const digDist = Math.abs(L.z1 - L.spawn.z) + L.L / 2;
   const sim = makeSim(profile, { digDist });
   const target = L.total * LEVEL_DONE;
   let t = 0, mined = 0, hop = 0;
@@ -53,7 +52,7 @@ export function playLevel(n, profile = profileName) {
   const tool = TOOLS[state.tool].n,
     vehs = VEHICLES.filter((V, i) => state.own[i]).map((V) => V.n),
     fleet = state.help.reduce((a, b) => a + b, 0);
-  return { n, name: L.def.n, side: L.side, total: L.total, t, log, tool, veh: vehs[vehs.length - 1] || '—', fleet, earned: state.earned, done: mined >= target };
+  return { n, name: L.def.n, side: L.W + '×' + L.L, total: L.total, t, log, tool, veh: vehs[vehs.length - 1] || '—', fleet, earned: state.earned, done: mined >= target };
 }
 
 const mmss = (s) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;

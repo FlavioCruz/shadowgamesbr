@@ -44,7 +44,7 @@ export function refreshStartMenu() {
     const n = i + 1,
       st = n < state.lv ? 'done' : n === state.lv ? 'cur' : 'lock',
       t = st === 'done' && done[i] ? ` · ${durationLabel(done[i])}` : '';
-    return `<li class="${st}"><b>${n}</b><span>${L.n}<small>${L.side} × ${L.side} m${t}</small></span><i>${st === 'done' ? '✓' : st === 'cur' ? '▶' : '🔒'}</i></li>`;
+    return `<li class="${st}"><b>${n}</b><span>${L.n}<small>${L.W} × ${L.L} m${t}</small></span><i>${st === 'done' ? '✓' : st === 'cur' ? '▶' : '🔒'}</i></li>`;
   }).join('');
   $('lvlSum').innerHTML = allLevelsDone()
     ? `<b>Você limpou os ${LEVELS.length} níveis!</b> Continue no último nível com dinheiro ${mult(levelMult())}, ou recomece pela loja.`
@@ -90,7 +90,7 @@ export function levelComplete() {
     ${
       last
         ? `<p>Esse era o último nível. <b>Você limpou todos!</b> Mais níveis em breve.</p>`
-        : `<p>O próximo nível, <b>${LEVELS[state.lv].n}</b> (${LEVELS[state.lv].side} × ${LEVELS[state.lv].side} m), começa do zero, com as mãos, mas todo o dinheiro vale <b>${mult(next)}</b> (era ${mult(levelMult())}).</p>`
+        : `<p>O próximo nível, <b>${LEVELS[state.lv].n}</b> (${LEVELS[state.lv].W} × ${LEVELS[state.lv].L} m), começa do zero, com as mãos, mas todo o dinheiro vale <b>${mult(next)}</b> (era ${mult(levelMult())}).</p>`
     }
     <div class="actions">
       <button class="btn" id="nextLvl">${last ? 'Ver os níveis' : `Ir para o nível ${state.lv + 1}`}</button>

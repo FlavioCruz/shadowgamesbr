@@ -221,8 +221,7 @@ const facBeacon = beacon(beaconY, 34);
 facBeacon.position.set(-11, 0, -6);
 fac.add(facBeacon);
 const statues = new THREE.Group();
-statues.position.set(FACTORY_POS.x, 0, FACTORY_POS.z);
-base.add(statues);
+fac.add(statues);
 /* hangar da frota: galpão em arco com contrafortes, porta de enrolar, claraboia, radar e biruta */
 const hang = new THREE.Group();
 hang.position.set(HANGAR_POS.x, 0, HANGAR_POS.z);
@@ -405,7 +404,7 @@ for (let i = 0; i < 18; i++) {
     SP(1.4, 10, 8),
     new THREE.MeshLambertMaterial({ color: 0xf0f4fa, transparent: true, opacity: 0.6 })
   );
-  base.add(m);
+  fac.add(m);
   smoke.push({ m, t: (i / 18) * 5, sx: Math.random() - 0.5, sz: Math.random() - 0.5 });
 }
 export const colliders = [
@@ -534,9 +533,9 @@ export function updateBase(dt, active, camW, facRateNow) {
     const k = p.t / 5,
       e = 1 - Math.pow(1 - k, 2);
     p.m.position.set(
-      FACTORY_POS.x + 8 + e * (5 + 8 * wind) + p.sx * 2 * k,
+      8 + e * (5 + 8 * wind) + p.sx * 2 * k,
       25.8 + e * 16 + Math.sin(t * 1.3 + p.sx * 5) * 0.4,
-      FACTORY_POS.z - 4 + e * 2 + p.sz * 3 * k
+      -4 + e * 2 + p.sz * 3 * k
     );
     p.m.scale.setScalar(0.5 + k * 3);
     p.m.material.opacity = 0.65 * Math.min(1, k * 6) * (1 - k);
@@ -566,6 +565,20 @@ export function updateBase(dt, active, camW, facRateNow) {
   });
   orbital.rotation.y += dt * 0.05;
   engRings.forEach((r, i) => (r.rotation.z += dt * (0.6 + i * 0.3)));
+}
+/**
+ * Modo Níveis: só a fábrica fica, pequena, na borda sul do mapa e de frente para a neve (o hangar, a
+ * árvore de Natal, postes e bandeiras da base do Infinito somem). A frota sai da própria fábrica.
+ */
+export function setupLevelBase(L) {
+  for (const c of base.children) if (c !== fac && c !== orbital && c !== engenho && c !== solart) c.visible = false;
+  fac.position.set(L.fac.x, 0, L.fac.z);
+  fac.rotation.y = L.fac.yaw;
+  fac.scale.setScalar(L.fac.s);
+  Object.assign(FACTORY_POS, { x: L.fac.x, z: L.fac.z, r: L.fac.r });
+  Object.assign(HANGAR_POS, { x: L.fac.x, z: L.fac.z - 10 * L.fac.s });
+  colliders.length = 0;
+  colliders.push({ x: L.fac.x, z: L.fac.z, r: 10 * L.fac.s });
 }
 export function resetStatues() {
   statueKey = '';

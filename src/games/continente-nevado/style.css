@@ -491,14 +491,30 @@ body.touch #prompt {
   color: #fff;
   background: #e5483d33;
 }
+/* menu principal: tela própria (fundo sólido de inverno com flocos caindo), não uma janela sobre o jogo */
 #start {
   inset: 0;
   display: grid;
   place-items: center;
-  background: linear-gradient(#13203bbb, #13203bee);
+  background:
+    radial-gradient(circle at 20% 15%, #ffffff14 0 2px, transparent 3px) 0 0 / 90px 90px,
+    radial-gradient(circle at 70% 60%, #ffffff10 0 1.5px, transparent 2.5px) 0 0 / 60px 60px,
+    radial-gradient(ellipse at 50% 120%, #9fd3ff33, transparent 60%),
+    linear-gradient(170deg, #0f1a33 0%, #18305c 55%, #24467f 100%);
+  animation: menuSnow 14s linear infinite;
   z-index: 6;
   padding: 16px;
   overflow: auto;
+}
+@keyframes menuSnow {
+  to {
+    background-position: 0 90px, 0 60px, 0 0, 0 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #start {
+    animation: none;
+  }
 }
 #start .box {
   max-width: 580px;

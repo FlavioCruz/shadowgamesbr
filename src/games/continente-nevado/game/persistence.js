@@ -302,8 +302,12 @@ export function load() {
   state.postos = state.postos.filter(p => p && Math.abs(p.x) < MAP_HALF && Math.abs(p.z) < MAP_HALF);
   if (state.cur >= 0 && !state.own[state.cur]) state.cur = -1;
   if (state.cur < 0) state.inV = false;
+  if (isLevels() && (state.lvT || 0) < 0.5 && !state.inV) {
+    Object.assign(state, { px: lvl.spawn.x, pz: lvl.spawn.z, yaw: lvl.spawn.yaw, pitch: -0.12 });
+    state.vp = { x: lvl.spawn.x + 4, z: lvl.z1 + 2, yaw: 0, alt: 25 };
+  }
   if (isLevels()) {
-    // dentro da área do nível (base + campo)
+    // dentro da área do nível
     const p = { x: state.px, z: state.pz };
     confine(p, 2);
     state.px = p.x;

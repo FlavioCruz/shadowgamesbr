@@ -38,7 +38,7 @@ function chestOf(i, j) {
   const x = (i + 0.15 + 0.7 * hash2(i, j + 11)) * CHC,
     z = (j + 0.15 + 0.7 * hash2(i + 11, j)) * CHC;
   if (x * x + z * z < 200 * 200) return null;
-  if (lvl.on && !inField(x, z)) return null; // modo Níveis: só no campo
+  if (lvl.on) return null; // modo Níveis: sem baús (o que aparece é o cenário enterrado)
   return { x, z, key, u: 0.15 + 0.75 * hash2(i + 5, j + 9) };
 }
 export function nearChests(Rr) {

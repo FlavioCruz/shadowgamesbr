@@ -2,7 +2,7 @@
 import { clamp, lerp, smoothstep } from '../core/math.js';
 import { n2, fbm } from '../core/noise.js';
 import { MAP_HALF } from '../config/constants.js';
-import { lvl, levelSnowAt } from './level.js';
+import { lvl, levelSnowAt, levelRelief } from './level.js';
 
 function groundRaw(x, z) {
   let h = 700 + 600 * fbm(x * 2.5e-6, z * 2.5e-6, 3);
@@ -16,6 +16,7 @@ function groundRaw(x, z) {
 }
 export const BASE_HEIGHT = groundRaw(0, 0);
 export function groundAt(x, z) {
+  if (lvl.on) return BASE_HEIGHT + levelRelief(x, z); // modo Níveis: o relevo do mapa do nível
   const h = groundRaw(x, z),
     d2 = x * x + z * z;
   if (d2 < 25600) return lerp(BASE_HEIGHT, h, smoothstep(50, 160, Math.sqrt(d2)));

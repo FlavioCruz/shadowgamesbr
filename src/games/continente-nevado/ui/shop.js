@@ -59,7 +59,15 @@ let tab = 'pe';
 const lockText = (kind, i) => '🔒 nível ' + unlockLevel(kind, i);
 const it = (k, title, desc, cost, st, lvl = '') => ({ k, title, desc, cost, st, lvl });
 const sec = text => ({ sec: text });
+/** Itens de uma aba. No modo Níveis, o que o nível ainda não libera nem aparece. */
 function tabItems(t) {
+  const out = tabItemsAll(t).filter(x => x.st !== 'lock');
+  // aba vazia no começo de um nível: avisa quando o primeiro item chega
+  const kind = { veic: 'veh', frota: 'fleet' }[t];
+  if (kind && !out.some(x => !x.sec)) return [sec(`Ainda não há ${t === 'veic' ? 'veículos' : 'frota'} neste nível: chegam a partir do nível ${unlockLevel(kind, 0)}.`)];
+  return out;
+}
+function tabItemsAll(t) {
   if (t === 'pe') {
     const ns = SLEDS[state.sled + 1],
       fMult = k => Math.pow(FU[k].mult, fLevel(k));

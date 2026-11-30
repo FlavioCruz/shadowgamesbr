@@ -293,6 +293,12 @@ function fenceLine(x, z, ang, n, c, seed) {
 const decoAt = { x: 1e12, z: 1e12, ox: NaN, oz: NaN };
 function regenDecor() {
   for (const k in D) D[k].n = 0;
+  if (lvl.on) {
+    // modo Níveis: o cenário vem de render/levelScene.js
+    for (const k in D) D[k].count = 0;
+    Object.assign(decoAt, { x: player.x, z: player.z, ox: origin.x, oz: origin.z });
+    return;
+  }
   const px = player.x,
     pz = player.z;
   const scat = (cs, R, fn) => {

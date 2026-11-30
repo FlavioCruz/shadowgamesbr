@@ -27,9 +27,14 @@ import { initModeMenu, refundNotice } from './ui/levels.js';
 import { measureLevel } from './game/levelProgress.js';
 import { isLevels } from './config/mode.js';
 import { pause } from './ui/pause.js';
+import { lvl } from './world/level.js';
+import { setupLevelBase } from './render/base.js';
+import { buildLevelScene } from './render/levelScene.js';
 
 load();
 if (isLevels()) {
+  setupLevelBase(lvl);
+  buildLevelScene(lvl);
   measureLevel();
   document.querySelectorAll('.infOnly').forEach(e => (e.hidden = true));
 }

@@ -5,10 +5,10 @@ Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto 
 Dois modos (escolhidos na tela inicial; cada um com o seu save):
 
 - **Infinito:** o continente inteiro, sem fim, com novos invernos e Cristais de Gelo.
-- **Níveis:** 10 mapas fechados (`config/levels.js`), cada um maior e mais fundo. O campo fica atrás da
-  fábrica, cercado por um barranco fixo (`world/level.js`); limpar 99,5% da neve conclui o nível
-  (`game/levelProgress.js`, que mede a neve no próprio terreno). Cada nível libera mais equipamento na loja
-  e multiplica o dinheiro dos seguintes. Não neva e os buracos do nível inteiro são salvos, comprimidos.
+- **Níveis:** 10 lugares (`config/levels.js`), cada um com mapa próprio: chão, relevo e limites do tema
+  (`world/level.js`) e o cenário (`render/levelScene.js`), com a fábrica pequena na borda sul. Limpar 99,5% da
+  neve conclui o nível (`game/levelProgress.js`, que mede a neve no próprio terreno). Cada nível libera mais
+  equipamento na loja e multiplica o dinheiro dos seguintes. Não neva e os buracos do nível inteiro são salvos, comprimidos.
 
 ## Como rodar
 
@@ -43,7 +43,7 @@ three-global.js       THREE global a partir do npm
   world/              o mundo como dados, sem gráficos
     terrain.js        relevo do chão e espessura natural da neve; volume total
     snowField.js      o que foi escavado (camadas esparsas), desmoronamento e rastros
-    level.js          modo Níveis: campo, barranco, limites da área
+    level.js          modo Níveis: mapa de cada nível (área, neve, relevo, chão do tema, limites)
   game/               regras do jogo
     state.js          estado salvo + jogador, veículo e câmera
     economy.js        produção da fábrica, preços, venda e renda
@@ -71,6 +71,7 @@ three-global.js       THREE global a partir do npm
     vehicleModels.js  modelos 3D dos 12 veículos
     driver.js         motorista sentado no veículo do jogador
     fleet.js          unidades da frota circulando pela base
+    levelScene.js     modo Níveis: o cenário de cada nível (casas, escola, lojas, porto, cabanas…)
     chests.js         baús enterrados
     snowman.js        modelo do boneco de neve
     viewmodel.js      braços e ferramentas animadas em primeira pessoa

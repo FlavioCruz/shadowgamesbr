@@ -26,6 +26,7 @@ import { env, updateDayCycle, updateSkyObjects } from '../render/sky.js';
 import { updateTerrain } from '../render/terrainMesh.js';
 import { updateDecor } from '../render/decor.js';
 import { updateBase } from '../render/base.js';
+import { updateLevelScene } from '../render/levelScene.js';
 import { stations, updatePostos } from '../render/postos.js';
 import { updateFleet } from '../render/fleet.js';
 import { updateChests } from '../render/chests.js';
@@ -78,7 +79,7 @@ function unloadAtStation(now, qx, qz, inV, V) {
       } else state.bag = 0;
       floatAt(
         near.x,
-        near.fac ? BASE_HEIGHT + 20 : surfaceAt(near.x, near.z) + 8,
+        near.fac ? BASE_HEIGHT + 20 * (lvl.on ? lvl.fac.s : 1) : surfaceAt(near.x, near.z) + 8,
         near.z,
         '+' + volume(l) + ' no funil',
         '#9fd3ff'
@@ -199,6 +200,7 @@ export function step(dt, now) {
   updateDecor();
   updateBase(dt, active, camW, facRate());
   updatePostos(camW, dt);
+  updateLevelScene(dt);
   updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
   updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);

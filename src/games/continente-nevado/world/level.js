@@ -1,85 +1,292 @@
 /**
- * Geometria do modo Níveis: a área jogável é a base (um círculo sem neve) mais o campo de neve, um
- * quadrado ao norte da base. Em volta de tudo, um barranco de neve que não se escava nem conta para a
- * limpeza (é "chão" coberto de neve, fixo). Fora do modo Níveis, nada aqui tem efeito.
+ * Geometria do modo Níveis: cada nível é um mapa retangular próprio. A área jogável vai de x0 a x1 e
+ * de z0 (norte, o fundo) a zs (sul): uma faixa sem neve junto à borda sul, com a fábrica de frente para
+ * a neve, e o campo de neve (z0…z1) no resto. Em volta, o relevo e o chão do tema e um barranco de neve
+ * fixa (não se escava, não conta para a limpeza). Fora do modo Níveis, nada aqui tem efeito.
  */
-import { clamp, smoothstep } from '../core/math.js';
-import { n2, fbm } from '../core/noise.js';
-import { LEVELS, BASE_R, FIELD_Z0 } from '../config/levels.js';
+import { clamp, smoothstep, lerp } from '../core/math.js';
+import { n2, fbm, hash2 } from '../core/noise.js';
+import { LEVELS } from '../config/levels.js';
 
-/** Nível em jogo (on = false no modo Infinito). Campo: x0..x1, z0..z1 (z1 é a borda junto à base). */
-export const lvl = { on: false, n: 0, def: null, x0: 0, x1: 0, z0: 0, z1: 0, side: 0, depth: 0, bankH: 0, bankW: 0, total: 0, area: 0 };
+/** Nível em jogo (on = false no modo Infinito). */
+export const lvl = {
+  on: false,
+  n: 0,
+  def: null,
+  theme: '',
+  W: 0,
+  L: 0,
+  x0: 0,
+  x1: 0,
+  z0: 0,
+  z1: 0,
+  zs: 0,
+  depth: 0,
+  bankH: 0,
+  bankW: 0,
+  total: 0,
+  area: 0,
+  fac: { x: 0, z: 0, s: 1, yaw: Math.PI, r: 24 },
+  spawn: { x: 0, z: 0, yaw: 0 }
+};
 
-/** Monta o nível n (1…LEVELS.length) e calcula o volume total de neve. */
+/** Monta o nível n (1…LEVELS.length): retângulo, fábrica, ponto de partida e profundidade da neve. */
 export function setLevel(n) {
   n = clamp(Math.round(n) || 1, 1, LEVELS.length);
   const d = LEVELS[n - 1],
-    S = d.side;
-  Object.assign(lvl, { on: true, n, def: d, side: S, depth: d.depth, x0: -S / 2, x1: S / 2, z1: -FIELD_Z0, z0: -FIELD_Z0 - S, area: S * S });
-  lvl.bankH = Math.max(2.2, d.depth * 1.6 + 1.6);
-  lvl.bankW = Math.max(3, lvl.bankH * 1.3);
-  // volume total por amostragem fina do campo
-  const N = 160,
-    cs = S / N;
-  let s = 0;
-  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) s += levelSnowAt(lvl.x0 + (i + 0.5) * cs, lvl.z0 + (j + 0.5) * cs);
-  lvl.total = s * cs * cs;
+    s = d.fac,
+    fd = 16 * s, // profundidade da fábrica (a do Infinito tem 16 m)
+    pad = fd + 6 + 2 * s;
+  Object.assign(lvl, { on: true, n, def: d, theme: d.theme, W: d.W, L: d.L, x0: -d.W / 2, x1: d.W / 2, zs: 0, z1: -pad, z0: -pad - d.L, area: d.W * d.L });
+  lvl.fac = { x: 0, z: -(fd / 2 + 1), s, yaw: Math.PI, r: 24 * s + 2 };
+  lvl.spawn = { x: 0, z: -(fd + 3 + s), yaw: 0 };
+  // profundidade: a que dá o volume do nível com o formato dos montes deste mapa
+  // (a rampa junto à fábrica depende da profundidade: algumas voltas para acertar o volume)
+  lvl.depth = 1;
+  for (let k = 0; k < 4; k++) lvl.depth *= d.vol / Math.max(1e-6, sampleTotal());
+  lvl.total = sampleTotal();
+  // barranco baixo: muros, prédios e montanhas da borda ficam à mostra
+  lvl.bankH = clamp(lvl.depth * 0.5 + 0.6, 0.6, 2.5);
+  lvl.bankW = Math.max(3, lvl.bankH * 3);
   return lvl;
 }
+function sampleTotal() {
+  const N = 160,
+    cx = lvl.W / N,
+    cz = lvl.L / N;
+  let s = 0;
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) s += levelSnowAt(lvl.x0 + (i + 0.5) * cx, lvl.z0 + (j + 0.5) * cz);
+  return s * cx * cz;
+}
 export const inField = (x, z) => x >= lvl.x0 && x <= lvl.x1 && z >= lvl.z0 && z <= lvl.z1;
-/** Neve natural do campo (m). Montes suaves que acompanham o tamanho do nível; zero fora do campo. */
+/**
+ * Neve natural do campo (m). Montes suaves do tamanho do mapa, mais neve acumulada pelo vento junto às
+ * bordas (muros, cercas, encostas) e nada na faixa da fábrica.
+ */
 export function levelSnowAt(x, z) {
   if (!inField(x, z)) return 0;
-  const S = lvl.side,
+  const S = Math.max(lvl.W, lvl.L),
     k = 2.6 / S,
     drift = 0.5 + 0.55 * fbm(x * k + 7.3, z * k - 3.1, 3),
     ripple = 0.5 + 0.5 * Math.sin(x * 0.27 + z * 0.11 + n2(x / 9, z / 9) * 3),
-    // a neve começa suave junto à base (dá para entrar no campo andando)
-    edge = smoothstep(0, Math.min(5, S * 0.12), lvl.z1 - z);
-  return Math.max(0, lvl.depth * (0.45 + 1.1 * drift) * edge + 0.04 * ripple * edge);
+    // junto às bordas (menos a da fábrica) o vento empilha mais neve
+    wd = Math.max(2, Math.min(lvl.W, lvl.L) * 0.07),
+    wall = 1 - smoothstep(0, wd, Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0)),
+    // a neve começa em rampa junto à faixa da fábrica (mais longa quanto mais funda: dá para subir e ver o mapa)
+    edge = smoothstep(0, clamp(lvl.depth * 2.5, 4, lvl.L * 0.2), lvl.z1 - z);
+  return Math.max(0, (lvl.depth * (0.45 + 1.1 * drift + 0.6 * wall) + 0.03 * ripple) * edge);
 }
-/** O campo avança um pouco para dentro da base, para os dois se emendarem sem degrau. */
-const NECK = 3;
-/** Distância (m) de fora até a área jogável (base ∪ campo); ≤ 0 dentro. */
+/** Distância (m) de fora até a área jogável; ≤ 0 dentro. */
 function outside(x, z) {
-  const zt = lvl.z1 + NECK,
-    od = Math.hypot(x, z) - BASE_R,
-    dx = Math.max(lvl.x0 - x, 0, x - lvl.x1),
-    dz = Math.max(lvl.z0 - z, 0, z - zt),
-    or = dx || dz ? Math.hypot(dx, dz) : -Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0, zt - z);
-  return Math.min(od, or);
+  const dx = Math.max(lvl.x0 - x, 0, x - lvl.x1),
+    dz = Math.max(lvl.z0 - z, 0, z - lvl.zs);
+  return dx || dz ? Math.hypot(dx, dz) : -Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0, lvl.zs - z);
 }
-/** Barranco fixo em volta da área jogável (m de neve que não se escava). */
+export const outsideDist = outside;
+/** Neve fixa em volta da área jogável (m): barranco junto à borda e cobertura do entorno. */
 export function bankAt(x, z) {
   if (!lvl.on) return 0;
   const o = outside(x, z);
   if (o <= 0) return 0;
+  if (lvl.theme === 'porto' && z < lvl.z0 - 25) return 0.15; // mar congelado: só uma camada fina
   return lvl.bankH * smoothstep(0, lvl.bankW, o) * (0.8 + 0.4 * (0.5 + 0.5 * n2(x / 14 + 3, z / 14 - 8)));
+}
+/**
+ * Relevo do mapa em relação à altura da base (m). As cidades são planas; o vale tem montanhas dos dois
+ * lados, o lago margens e morros, a planície serras no horizonte e a geleira paredões de gelo.
+ */
+export function levelRelief(x, z) {
+  const o = outside(x, z),
+    t = lvl.theme;
+  if (t === 'vale') {
+    const floor = Math.pow(Math.abs(x) / (lvl.W / 2), 2) * 6;
+    if (o <= 0) return floor;
+    const ridge = 0.5 + 0.5 * fbm(x / 420 + 3, z / 420 - 1, 4);
+    return floor + Math.min(o * 0.9, 160 + 260 * ridge) + fbm(x / 60, z / 60, 3) * 14 * smoothstep(0, 40, o);
+  }
+  if (t === 'lago') {
+    if (o <= 0) {
+      // o gelo fica um pouco abaixo da praia
+      if (z > lvl.z1) return 0;
+      return -0.8 * smoothstep(18, 30, Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0));
+    }
+    return o * 0.12 + Math.max(0, fbm(x / 300 + 1, z / 300 + 2, 3)) * 60 * smoothstep(0, 200, o);
+  }
+  if (t === 'planicie') {
+    const base = fbm(x / 400, z / 400, 2) * 3;
+    if (o <= 0) return base;
+    return base + Math.max(0, o - 1800) * 0.35 * (0.6 + 0.6 * (0.5 + 0.5 * fbm(x / 900, z / 900, 3)));
+  }
+  if (t === 'geleira') {
+    const swell = fbm(x / 700 + 5, z / 700 - 2, 3) * 18;
+    if (o <= 0) return swell;
+    return swell + Math.min(o * 2.2, 140 + 120 * (0.5 + 0.5 * fbm(x / 500, z / 500, 3)));
+  }
+  // cidades: plano; no porto, o mar congelado fica um pouco abaixo do cais
+  if (t === 'porto' && z < lvl.z0 - 25) return -1.6;
+  return 0;
 }
 /** Dentro da área jogável, a pelo menos `m` metros da borda. */
 export const inArea = (x, z, m = 0) => !lvl.on || outside(x, z) <= -m;
 /** Empurra o ponto {x, z} de volta para dentro da área jogável (margem m). Devolve se mexeu. */
 export function confine(p, m = 1) {
   if (!lvl.on || outside(p.x, p.z) <= -m) return false;
-  // candidatos: o ponto mais próximo dentro da base e dentro do campo
-  const r = Math.hypot(p.x, p.z),
-    rb = Math.max(1, BASE_R - m),
-    bx = r > rb ? (p.x / r) * rb : p.x,
-    bz = r > rb ? (p.z / r) * rb : p.z,
-    fx = clamp(p.x, lvl.x0 + m, Math.max(lvl.x0 + m, lvl.x1 - m)),
-    fz = clamp(p.z, lvl.z0 + m, Math.max(lvl.z0 + m, lvl.z1 + NECK - m));
-  if (Math.hypot(p.x - bx, p.z - bz) < Math.hypot(p.x - fx, p.z - fz)) {
-    p.x = bx;
-    p.z = bz;
-  } else {
-    p.x = fx;
-    p.z = fz;
-  }
+  const mx = Math.min(m, lvl.W / 2 - 0.5),
+    mz = Math.min(m, (lvl.zs - lvl.z0) / 2 - 0.5);
+  p.x = clamp(p.x, lvl.x0 + mx, lvl.x1 - mx);
+  p.z = clamp(p.z, lvl.z0 + mz, lvl.zs - mz);
   return true;
 }
-/** Centro e raio de um quadro que mostra o nível inteiro (base + campo), para o mapa. */
-export const levelView = () => ({
-  cx: 0,
-  cz: (lvl.z0 + BASE_R) / 2,
-  r: Math.max((BASE_R - lvl.z0) / 2, lvl.side / 2, BASE_R) + 8
-});
+/** Centro e raio de um quadro que mostra o nível inteiro (para o mapa). */
+export const levelView = () => ({ cx: 0, cz: (lvl.z0 + lvl.zs) / 2, r: Math.max(lvl.W, lvl.zs - lvl.z0) / 2 + 6 });
+
+/* ---------- chão de cada tema (cores do terreno onde não há neve) ---------- */
+const set = (out, r, g, b) => {
+  out[0] = r;
+  out[1] = g;
+  out[2] = b;
+};
+/** Gelo: azul-esverdeado com veios e riscos claros (o shader do terreno acrescenta o reflexo). */
+export function iceCol(x, z, out, k = 1) {
+  const streak = Math.pow(Math.abs(Math.sin(x * 0.21 + z * 0.08 + n2(x / 23, z / 23) * 2.5)), 18),
+    crack = Math.pow(1 - Math.abs(n2(x / 7 + 2, z / 7 - 1)), 30),
+    v = 0.04 * n2(x / 5, z / 5);
+  set(out, (0.4 + v + streak * 0.2 - crack * 0.1) * k, (0.58 + v + streak * 0.2 - crack * 0.08) * k, (0.72 + v + streak * 0.16) * k);
+}
+/** Faixa da fábrica: piso de concreto com juntas. */
+function padCol(x, z, out) {
+  const j = Math.abs(((x + 100) % 2) - 1) > 0.94 || Math.abs(((z + 100) % 2) - 1) > 0.94 ? -0.07 : 0;
+  set(out, 0.6 + j, 0.59 + j, 0.56 + j);
+}
+const line = (d, w) => Math.abs(d) < w;
+const mod = (a, b) => ((a % b) + b) % b;
+export function levelGroundCol(x, z, out) {
+  const t = lvl.theme,
+    o = outside(x, z),
+    inside = o <= 0,
+    grain = 0.025 * n2(x * 1.7, z * 1.7);
+  if (inside && z > lvl.z1) return padCol(x, z, out);
+  if (t === 'quintal') {
+    if (!inside) return set(out, 0.55 + grain, 0.55 + grain, 0.56 + grain); // calçada do vizinho
+    // caminho de pedras da porta até o fundo, canteiros junto à cerca, grama cortada em faixas
+    const px = Math.sin(z * 0.35) * 2.2;
+    if (Math.abs(x - px) < 0.7) {
+      const st = hash2(Math.floor(x / 0.6), Math.floor(z / 0.6)) * 0.08;
+      return set(out, 0.62 + st, 0.58 + st, 0.52 + st);
+    }
+    if (x - lvl.x0 < 1 || lvl.x1 - x < 1) return set(out, 0.38 + grain, 0.27 + grain, 0.2);
+    const stripe = Math.floor((x + 50) / 1.6) % 2 ? 0.03 : 0;
+    return set(out, 0.33 + grain + stripe, 0.5 + grain + stripe, 0.27 + grain);
+  }
+  if (t === 'escola') {
+    if (!inside) return set(out, 0.5 + grain, 0.5 + grain, 0.52 + grain);
+    const cz = lvl.z0 + lvl.L * 0.55;
+    // quadra poliesportiva no meio do pátio
+    if (Math.abs(x) < 11 && Math.abs(z - cz) < 8) {
+      const ax = Math.abs(x),
+        az = Math.abs(z - cz);
+      const white =
+        line(ax - 10.6, 0.08) || line(az - 7.6, 0.08) || line(x, 0.06) || line(Math.hypot(x, z - cz) - 1.8, 0.07) ||
+        (ax > 7.4 && ax < 10.6 && line(az - 2.5, 0.07)) || (az < 2.5 && line(ax - 7.4, 0.07));
+      return white ? set(out, 0.93, 0.93, 0.9) : set(out, 0.74 + grain, 0.38 + grain, 0.26);
+    }
+    const j = Math.abs(mod(x, 1.5) - 0.75) > 0.71 || Math.abs(mod(z, 1.5) - 0.75) > 0.71 ? -0.06 : 0;
+    const tint = hash2(Math.floor(x / 1.5), Math.floor(z / 1.5)) * 0.04;
+    return set(out, 0.66 + j + tint, 0.63 + j + tint, 0.58 + j + tint);
+  }
+  if (t === 'rua') {
+    const ax = Math.abs(x),
+      sw = lvl.W / 2 - 3.5;
+    if (!inside || ax > sw) {
+      if (line(ax - sw, 0.12)) return set(out, 0.72, 0.72, 0.72); // meio-fio
+      const j = Math.abs(mod(z, 1.2) - 0.6) > 0.56 ? -0.07 : 0;
+      return set(out, 0.6 + j + grain, 0.59 + j + grain, 0.6 + j + grain); // calçada de placas
+    }
+    // asfalto com faixa amarela tracejada no meio, faixas brancas nas bordas e faixa de pedestres
+    if (line(x, 0.12) && mod(z, 6) < 3) return set(out, 0.88, 0.72, 0.2);
+    if (line(ax - (sw - 0.4), 0.1)) return set(out, 0.85, 0.85, 0.85);
+    if (z > lvl.z1 - 7 && z < lvl.z1 - 3 && mod(x, 1.2) < 0.6) return set(out, 0.88, 0.88, 0.86);
+    return set(out, 0.25 + grain, 0.26 + grain, 0.29 + grain);
+  }
+  if (t === 'praca') {
+    if (!inside) return set(out, 0.5 + grain, 0.48 + grain, 0.46 + grain);
+    const cz = lvl.z0 + lvl.L / 2,
+      r = Math.hypot(x, z - cz);
+    // canteiros de grama nos quatro cantos, calçada de pedras portuguesas e anel em volta do chafariz
+    if (Math.abs(x) > lvl.W * 0.18 && Math.abs(z - cz) > lvl.L * 0.18 && r > lvl.W * 0.3) return set(out, 0.34 + grain, 0.48 + grain, 0.29 + grain);
+    if (r > 7.5 && r < 9) return set(out, 0.42, 0.4, 0.38);
+    const wave = Math.sin(x * 0.9 + Math.sin(z * 0.45) * 2) > 0.55 ? 0.22 : 0; // ondas pretas e brancas
+    const st = hash2(Math.floor(x / 0.4), Math.floor(z / 0.4)) * 0.06;
+    return set(out, 0.72 - wave + st, 0.7 - wave + st, 0.66 - wave + st);
+  }
+  if (t === 'campo') {
+    if (!inside) return set(out, 0.5 + grain, 0.32 + grain, 0.27 + grain); // pista de corrida
+    const m = 5,
+      fx0 = lvl.x0 + m,
+      fx1 = lvl.x1 - m,
+      fz0 = lvl.z0 + m,
+      fz1 = lvl.z1 - m,
+      cx = (fx0 + fx1) / 2,
+      cz = (fz0 + fz1) / 2,
+      w = 0.12;
+    if (x > fx0 - w && x < fx1 + w && z > fz0 - w && z < fz1 + w) {
+      const dx = Math.abs(x - cx),
+        hl = (fx1 - fx0) / 2,
+        dz = Math.abs(z - cz),
+        hw = (fz1 - fz0) / 2,
+        boxD = Math.min(16.5, hl * 0.3);
+      const white =
+        line(dx - hl, w) || line(dz - hw, w) || line(x - cx, w) || line(Math.hypot(x - cx, z - cz) - 9.15, w) ||
+        (dz < 20.15 && line(dx - (hl - boxD), w)) || (dx > hl - boxD && line(dz - 20.15, w)) ||
+        (dz < 9.16 && line(dx - (hl - 5.5), w)) || (dx > hl - 5.5 && line(dz - 9.16, w)) ||
+        Math.hypot(dx - (hl - 11), dz) < 0.25 || Math.hypot(x - cx, z - cz) < 0.25;
+      if (white) return set(out, 0.94, 0.95, 0.92);
+    }
+    const stripe = Math.floor((x - lvl.x0) / 6) % 2 ? 0.045 : 0;
+    return set(out, 0.24 + grain + stripe, 0.47 + grain + stripe, 0.23 + grain);
+  }
+  if (t === 'porto') {
+    if (z < lvl.z0 - 25) return iceCol(x, z, out, 0.95); // mar congelado
+    if (!inside) return set(out, 0.55 + grain, 0.54 + grain, 0.52 + grain); // cais de concreto
+    // vagas de estacionamento em blocos com corredores e faixa amarela
+    const bx = mod(x, 40),
+      bz = mod(z, 26);
+    if (bz < 0.6 && bx < 34) return set(out, 0.86, 0.72, 0.18);
+    if (bx < 34 && (bz < 5.5 || (bz > 13 && bz < 18.5)) && (line(mod(bx, 2.5), 0.07) || line(bz - 5.5, 0.07) || line(bz - 13, 0.07) || line(bz - 18.5, 0.07)))
+      return set(out, 0.86, 0.86, 0.84);
+    return set(out, 0.29 + grain, 0.3 + grain, 0.32 + grain);
+  }
+  if (t === 'vale') {
+    // rio congelado serpenteando pelo vale; prado no fundo, cascalho e rocha nas encostas
+    const rx = Math.sin(z / 140) * lvl.W * 0.12 + Math.sin(z / 47) * 8;
+    if (inside && Math.abs(x - rx) < 9) return iceCol(x, z, out);
+    if (!inside) {
+      const v = 0.05 * n2(x / 11, z / 11);
+      return set(out, 0.45 + v, 0.45 + v, 0.47 + v);
+    }
+    const g = 0.5 + 0.5 * n2(x / 40, z / 40);
+    return set(out, lerp(0.42, 0.5, g) + grain, lerp(0.47, 0.42, g) + grain, lerp(0.32, 0.36, g) + grain);
+  }
+  if (t === 'lago') {
+    const sh = inside ? Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0) : -o;
+    if (sh > 30) return iceCol(x, z, out);
+    if (sh > 18) return set(out, 0.62 + grain, 0.58 + grain, 0.5 + grain); // praia de cascalho
+    return set(out, 0.33 + grain, 0.37 + grain, 0.3 + grain); // chão de floresta
+  }
+  if (t === 'planicie') {
+    // tundra: capim seco com manchas de líquen e uma estrada de terra
+    if (inside && Math.abs(x - Math.sin(z / 300) * 120) < 4) return set(out, 0.5 + grain, 0.42 + grain, 0.33 + grain);
+    const p = 0.5 + 0.5 * n2(x / 35, z / 35);
+    return set(out, lerp(0.55, 0.47, p) + grain, lerp(0.53, 0.5, p) + grain, lerp(0.38, 0.34, p) + grain);
+  }
+  if (t === 'geleira') {
+    // gelo antigo, com fendas escuras
+    const crev = Math.pow(1 - Math.abs(n2(x / 60 + 4, z / 18 - 2)), 40);
+    iceCol(x, z, out, 1.08);
+    out[0] -= crev * 0.3;
+    out[1] -= crev * 0.25;
+    out[2] -= crev * 0.15;
+    return;
+  }
+  set(out, 0.5, 0.5, 0.5);
+}

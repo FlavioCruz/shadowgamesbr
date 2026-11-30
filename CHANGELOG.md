@@ -10,6 +10,27 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.3.0] — 2026-11-30
+
+Modo Níveis refeito: cada nível é um lugar.
+
+### Mudou
+- **Um mapa por nível**, em vez de um pedaço do continente do Infinito: Quintal (casa, cerca, balanço,
+  casinha de cachorro), Pátio da escola (prédio, quadra pintada, tabelas, muro), Rua do mercado (lojas,
+  barracas, carros, mercado municipal), Praça da vila (chafariz, coreto, igreja, casario), Campo de futebol
+  (gramado com as linhas, traves, arquibancadas, refletores), Estacionamento do porto (vagas, carros,
+  contêineres, guindastes, mar congelado com barcos e farol), Vale gelado (montanhas com pinheiros, rio
+  congelado, cabanas, pontes), Lago congelado (gelo, cabanas de pesca, píeres), Planície branca (turbinas
+  eólicas girando, linha de transmissão, celeiros) e Geleira eterna (torres de gelo, paredões, estação de
+  pesquisa). O que fica no campo nasce enterrado e aparece conforme a neve é limpa.
+- **Fábrica pequena na borda do mapa**, de frente para a neve, e o jogador começa na porta dela. A base do
+  Infinito (hangar, árvore de Natal, estátuas) não aparece nos níveis; a frota sai da fábrica.
+- Nos níveis fundos a neve começa em rampa (dá para subir e ver o mapa); o barranco da borda ficou baixo.
+- **Loja do modo Níveis:** o que o nível ainda não libera não aparece mais.
+- **Menu principal** é uma tela própria (fundo de inverno com flocos), não uma janela por cima do jogo.
+- **Gelo de verdade:** as manchas brancas do chão do Infinito, que pareciam neve, viraram lagos congelados com
+  veios, riscos de reflexo e brilho; o mesmo gelo está no lago, no rio, no mar do porto e na geleira.
+
 ## [2.2.0] — 2026-11-30
 
 ### Novo
