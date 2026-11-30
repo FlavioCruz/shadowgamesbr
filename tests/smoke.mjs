@@ -2,7 +2,9 @@
 // Uso: `npm run build && npm run preview` em um terminal; `npm test` em outro.
 // Variáveis: PREVIEW_URL (padrão http://localhost:4173/), HEADED=1 para ver o navegador.
 import { chromium, devices } from 'playwright';
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
 
 const URL = (process.env.PREVIEW_URL || 'http://localhost:4173/').replace(/\/?$/, '/');
 const SHOTS = 'tests/screenshots';
@@ -46,6 +48,8 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(status === 200, `inicial carrega (HTTP ${status})`);
     const cards = await page.locator('.card').count();
     ok(cards === 1, `inicial mostra 1 cartão (${cards})`);
+    const ver = (await page.textContent('footer .ver')).trim();
+    ok(ver === 'v' + VERSION, `rodapé mostra a versão (${ver})`);
     await page.$$eval('.card img', (imgs) => Promise.all(imgs.map((i) => i.decode().catch(() => {}))));
     const imgsOk = await page.$$eval('.card img', (imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0));
     ok(imgsOk, 'miniaturas dos cartões carregaram');
@@ -159,6 +163,48 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
   ok(saved.v === 2 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   await page.screenshot({ path: `${SHOTS}/continente-depois-do-inverno.png` });
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
+  await browser.close();
+}
+
+/* Continente: dirigindo (câmera em terceira pessoa, fixa) */
+{
+  console.log('\n=== Continente: dirigindo ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    const own = [false, true, false, false, false, false, false];
+    localStorage.setItem('continenteNevado.v1', JSON.stringify({
+      v: 2, t: Date.now(), s: { px: 0, pz: 300, started: true, own, cur: 1, inV: true, vp: { x: 0, z: 300, yaw: 0, alt: 25 }, lastSavedAt: Date.now() },
+    }));
+  });
+  const { page, errors } = await openPage(ctx, 'continente-nevado/');
+  ok((await page.textContent('#start .ver')).trim() === 'v' + VERSION, `tela do jogo mostra a versão v${VERSION}`);
+  await page.click('#play');
+  await page.waitForTimeout(1200);
+  ok(await page.evaluate(() => document.body.classList.contains('driving')), 'começa dirigindo o trator');
+  ok(await page.locator('#cross').isHidden(), 'mira do centro some enquanto dirige');
+  // arrastar o mouse não pode girar a câmera (ela é fixa atrás do veículo). A seta do HUD que aponta
+  // para o posto mais próximo gira junto com a câmera: se ela não muda, a câmera não girou.
+  const arrow = () => page.evaluate(() => document.getElementById('aSt').style.transform);
+  const a1 = await arrow();
+  await page.mouse.move(683, 400);
+  await page.mouse.down();
+  await page.mouse.move(1000, 300, { steps: 6 });
+  await page.mouse.up();
+  // o HUD lento atualiza a cada 0,3 s de jogo (~3 s reais a 2 quadros/s no navegador de teste)
+  await page.waitForTimeout(4500);
+  const a2 = await arrow();
+  ok(a1 && a1 === a2, `câmera não girou com o mouse (seta: ${a1} → ${a2})`);
+  await page.keyboard.down('w');
+  await page.waitForTimeout(2500);
+  await page.keyboard.up('w');
+  await page.screenshot({ path: `${SHOTS}/continente-dirigindo.png` });
+  await page.keyboard.press('e');
+  const left = await page.waitForFunction(() => !document.body.classList.contains('driving'), null, { timeout: 20000 }).then(() => true, () => false);
+  ok(left, 'E sai do veículo');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }

@@ -81,7 +81,7 @@ export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
     dg = digging,
     hit = digging;
   vm.visible = !inV;
-  dash.visible = inV;
+  dash.visible = false; // painel e volante eram da visão em primeira pessoa; o veículo agora é visto de fora
   wheelVM.rotation.z = -ix * 0.8;
   if (!inV) {
     const sw = Math.sin(walkT) * 0.03;

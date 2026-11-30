@@ -17,7 +17,8 @@ const E = await import(G + 'game/economy.js');
 const { applyOffline } = await import(G + 'game/offline.js');
 const P = await import(G + 'game/persistence.js');
 const { PRESTIGE, OFFLINE } = await import(G + 'config/catalog.js');
-const { STORAGE_KEY } = await import(G + 'config/constants.js');
+const { STORAGE_KEY, SNOW_REFILL, BLIZZARD_REFILL_MULT } = await import(G + 'config/constants.js');
+const { readFileSync } = await import('node:fs');
 
 let fails = 0;
 const eq = (got, want, msg) => {
@@ -84,7 +85,7 @@ console.log('\n=== save ===');
   P.save();
   ok(state.lastSavedAt >= before, 'o save grava a hora');
   const saved = JSON.parse(mem.get(STORAGE_KEY));
-  eq([saved.v, typeof saved.t], [P.SAVE_VERSION, 'number'], 'formato versionado com hora');
+  eq([saved.v, typeof saved.t, saved.app], [P.SAVE_VERSION, 'number', 'dev'], 'formato versionado com hora e versão do jogo');
   replaceState();
   P.load();
   eq([state.money, state.crystals, state.help[2]], [4.8e6, 12, 1], 'carrega o que foi salvo');
@@ -97,6 +98,16 @@ console.log('\n=== save ===');
 
   // chave antiga continua a mesma
   eq(STORAGE_KEY, 'continenteNevado.v1', 'a chave do save não mudou');
+}
+
+console.log('\n=== versão e neve ===');
+{
+  const pkg = JSON.parse(readFileSync('package.json', 'utf8')).version;
+  const top = (readFileSync('CHANGELOG.md', 'utf8').match(/^## \[([0-9]+\.[0-9]+\.[0-9]+)\]/m) || [])[1];
+  eq(top, pkg, `versão do package.json (${pkg}) é a mais recente do CHANGELOG`);
+  ok(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(pkg), 'versão no formato MAIOR.MENOR.CORREÇÃO');
+  near(SNOW_REFILL, 0.004 * 0.01, 'neve enche os buracos a 1% da taxa antiga');
+  eq(BLIZZARD_REFILL_MULT, 10, 'nevasca continua 10× a taxa normal');
 }
 
 console.log('\n=== curva (simulador) ===');

@@ -4,7 +4,7 @@
  */
 import { clamp, lerp } from '../core/math.js';
 import { volume } from '../core/format.js';
-import { SNOWMAN_VOLUME } from '../config/constants.js';
+import { SNOWMAN_VOLUME, SNOW_REFILL, BLIZZARD_REFILL_MULT } from '../config/constants.js';
 import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
@@ -12,7 +12,7 @@ import { state, player, ride, view } from './state.js';
 import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
-import { driveVehicle, placeVehicleModel, seatW } from './vehicleControl.js';
+import { driveVehicle, placeVehicleModel } from './vehicleControl.js';
 import { updateDigging, digState } from './digging.js';
 import { input, moveAxes } from '../input/inputState.js';
 import { camera, fog } from '../render/renderer.js';
@@ -37,7 +37,7 @@ let refillT = 0,
 /** A neve que cai enche os buracos aos poucos, e as paredes íngremes desmoronam. */
 function settleSnow(dt) {
   if ((refillT += dt) > 0.5) {
-    refill(0.004 * refillT * (weather.blizzard > 0 ? 10 : 1));
+    refill(SNOW_REFILL * refillT * (weather.blizzard > 0 ? BLIZZARD_REFILL_MULT : 1));
     refillT = 0;
     if (FINE.m.size || COARSE.m.size) markDirty(COARSE.m.size > 0);
   }
@@ -99,11 +99,35 @@ function runFactory(dt) {
   trackEarnings(dt);
   return use > 0;
 }
-function updateCamera(inV, ix, iz) {
-  if (inV) {
-    camera.position.set(seatW.x - origin.x, seatW.y, seatW.z - origin.z);
-    camera.rotation.set(ride.pitch + view.lookPitch, ride.yaw + view.lookYaw, -ride.roll * 0.6);
-  } else {
+/**
+ * Câmera do veículo em terceira pessoa, fixa atrás e acima dele (o mouse não gira).
+ * A distância cresce com o tamanho do veículo; nas curvas a câmera acompanha com um leve atraso.
+ */
+const chase = { yaw: 0, ready: false };
+function chaseCamera(dt) {
+  const V = VEHICLES[state.cur],
+    back = V.len * 1.15 + 6,
+    up = Math.max(V.seat[1], V.len * 0.3) + 3;
+  if (!chase.ready) {
+    chase.yaw = ride.yaw;
+    chase.ready = true;
+  }
+  let d = ride.yaw - chase.yaw;
+  d = Math.atan2(Math.sin(d), Math.cos(d));
+  chase.yaw += d * Math.min(1, dt * 5);
+  const fx = -Math.sin(chase.yaw),
+    fz = -Math.cos(chase.yaw),
+    cx = ride.x - fx * back,
+    cz = ride.z - fz * back,
+    cy = Math.max(ride.y + up, surfaceAt(cx, cz) + 2),
+    ty = ride.y + up * 0.45;
+  camera.position.set(cx - origin.x, cy, cz - origin.z);
+  camera.lookAt(ride.x + fx * V.len * 0.3 - origin.x, ty, ride.z + fz * V.len * 0.3 - origin.z);
+}
+function updateCamera(inV, ix, iz, dt) {
+  if (inV) chaseCamera(dt);
+  else {
+    chase.ready = false;
     const bob = player.ground && Math.hypot(ix, iz) > 0.1 ? Math.sin(gait.walkT) * 0.04 : 0;
     camera.position.set(player.x - origin.x, player.y + 1.62 + bob, player.z - origin.z);
     camera.rotation.set(view.pitch, view.yaw, 0);
@@ -138,7 +162,7 @@ export function step(dt, now) {
   updateDecor();
   updateBase(dt, active, camW, facRate());
   updatePostos(camW);
-  updateCamera(inV, ix, iz);
+  updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
   updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);
   updateParticles(dt, now);

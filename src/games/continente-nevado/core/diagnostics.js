@@ -2,6 +2,8 @@
  * Mostra erros na tela (para o jogador poder reportar) e detecta falhas de shader,
  * que fazem o terreno voltar para um material mais simples.
  */
+import { APP_VERSION } from '../../../shared/version.js';
+
 export const diag = { shaderFail: false };
 const box = document.createElement('div');
 box.style.cssText =
@@ -13,7 +15,7 @@ export function showErr(m) {
   if (seen.has(m)) return;
   seen.add(m);
   box.style.display = 'block';
-  box.textContent = 'Erro (me mande este texto):\n' + [...seen].slice(-3).join('\n');
+  box.textContent = `Erro (me mande este texto) · v${APP_VERSION}:\n` + [...seen].slice(-3).join('\n');
 }
 const originalError = console.error.bind(console);
 console.error = (...a) => {

@@ -5,3 +5,7 @@ export const SNOWMAN_VOLUME = 0.05; // m³ de neve por boneco
 export const FACTORY_POS = { x: 0, z: -40 };
 export const HANGAR_POS = { x: -38, z: -22 };
 export const DAY_LENGTH = 960; // segundos de um ciclo de dia e noite
+/** Neve caindo nos buracos escavados: metros de profundidade repostos por segundo.
+ *  Era 0,004 m/s; reduzido a 1% (v1.1.0) para os buracos durarem muito mais. */
+export const SNOW_REFILL = 0.00004;
+export const BLIZZARD_REFILL_MULT = 10; // durante a nevasca a neve repõe 10× mais rápido

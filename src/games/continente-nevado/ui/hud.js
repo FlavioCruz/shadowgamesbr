@@ -58,6 +58,8 @@ export function ui() {
   refreshShop();
 }
 export function hudSlow(info) {
+  // dirigindo, a câmera fica atrás do veículo: a mira do centro da tela não serve
+  document.body.classList.toggle('driving', state.inV);
   const inV = state.inV,
     x = inV ? ride.x : player.x,
     z = inV ? ride.z : player.z;
@@ -101,7 +103,7 @@ export function hudSlow(info) {
   else if (state.men >= 1 && !state.auto) {
     t = `${formatNumber(Math.floor(state.men))} bonecos prontos: aperte Vender`;
     w = true;
-  } else if (weather.blizzard > 0) t = 'Nevasca! Os buracos estão enchendo de novo';
+  } else if (weather.blizzard > 0) t = 'Nevasca! Pouca visibilidade: siga as setas do painel';
   else if (!input.locked && !input.lockFail && !document.body.classList.contains('touch'))
     t = 'Clique na tela para controlar a câmera com o mouse';
   else

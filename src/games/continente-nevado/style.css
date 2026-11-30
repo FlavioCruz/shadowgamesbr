@@ -816,3 +816,17 @@ a.btn {
   background: #25396a;
   margin: 2px 0 6px;
 }
+
+body.driving #cross {
+  display: none;
+}
+.ver {
+  color: var(--mut);
+  font-size: 12px;
+  opacity: 0.7;
+  margin-left: auto;
+}
+#shop .ver {
+  text-align: center;
+  margin: 0;
+}

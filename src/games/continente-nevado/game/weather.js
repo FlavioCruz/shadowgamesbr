@@ -8,6 +8,6 @@ export function updateWeather(dt) {
   } else if ((weather.next -= dt) <= 0) {
     weather.blizzard = 40;
     weather.next = 200 + Math.random() * 160;
-    toast('Nevasca! A neve vai encher os buracos depressa.', 'warn');
+    toast('Nevasca! A visibilidade caiu.', 'warn');
   }
 }

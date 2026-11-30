@@ -2,7 +2,9 @@
  * Salva e carrega o progresso no navegador, incluindo os buracos escavados perto do jogador.
  *
  * Robustez:
- * - formato versionado ({ v, t, s, f2, c2 }) com migração dos saves antigos (v1, sem "v");
+ * - formato versionado ({ v, app, t, s, f2, c2 }) com migração dos saves antigos (v1, sem "v");
+ *   "v" é a versão do FORMATO do save (só muda quando a estrutura muda); "app" é a versão do jogo
+ *   que gravou (a do package.json);
  * - t / state.lastSavedAt = hora do save, usada para calcular os ganhos offline;
  * - cópia de segurança só com a economia em outra chave; se o save principal estiver corrompido,
  *   o jogo carrega a cópia (perde só os buracos escavados, nunca o dinheiro);
@@ -14,6 +16,7 @@ import { STORAGE_KEY, MAP_HALF } from '../config/constants.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, TOTAL_SNOW } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
+import { APP_VERSION } from '../../../shared/version.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
 export const SAVE_VERSION = 2;
@@ -102,7 +105,7 @@ export function save() {
   state.pitch = view.pitch;
   state.vp = { x: ride.x, z: ride.z, yaw: ride.yaw, alt: ride.alt };
   state.lastSavedAt = Date.now();
-  const head = { v: SAVE_VERSION, t: state.lastSavedAt, s: state };
+  const head = { v: SAVE_VERSION, app: APP_VERSION, t: state.lastSavedAt, s: state };
   let eco;
   try {
     eco = JSON.stringify(head);

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
+import { readFileSync } from 'node:fs';
 import { games, site } from './games.config.js';
 
 // BASE_PATH: caminho onde o site fica publicado.
@@ -10,6 +11,9 @@ const base = `/${(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}/`.rep
 
 // SITE_URL: endereço completo do site (usado nas tags Open Graph, que exigem URL absoluta).
 const siteUrl = (process.env.SITE_URL || `http://localhost:4173${base}`).replace(/\/?$/, '/');
+
+// Versão única do site e do jogo: o "version" do package.json (ver CHANGELOG.md).
+const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -32,7 +36,7 @@ const gameCards = () =>
     )
     .join('');
 
-// Troca {{SITE_NAME}}, {{SITE_URL}}, {{BASE}} e <!--GAMES--> nos HTML antes de o Vite processá-los.
+// Troca {{SITE_NAME}}, {{VERSION}}, {{SITE_URL}}, {{BASE}} e <!--GAMES--> nos HTML antes de o Vite processá-los.
 const siteHtml = {
   name: 'site-html',
   transformIndexHtml: {
@@ -40,6 +44,7 @@ const siteHtml = {
     handler: (html) =>
       html
         .replaceAll('{{SITE_NAME}}', esc(site.name))
+        .replaceAll('{{VERSION}}', version)
         .replaceAll('{{SITE_URL}}', siteUrl)
         .replaceAll('{{BASE}}', base)
         .replace('<!--GAMES-->', gameCards()),
@@ -51,6 +56,7 @@ export default defineConfig({
   // site com várias páginas: caminhos inexistentes dão 404 (em vez de cair no index.html)
   appType: 'mpa',
   plugins: [siteHtml],
+  define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
     // three r128 inteiro tem ~600 kB minificado; o aviso padrão (500 kB) não ajuda aqui.
     chunkSizeWarningLimit: 700,

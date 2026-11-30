@@ -135,6 +135,29 @@ PREVIEW_URL=http://localhost:4173/jogos/ npm test
 
 ---
 
+## Versões e publicação
+
+O site e o jogo têm **uma versão só**: o `"version"` do `package.json` (hoje veja o topo do
+`CHANGELOG.md`). Ela aparece no rodapé do site, na tela inicial e na loja do jogo, na caixa de erros
+(para você saber de qual versão veio um erro reportado) e é gravada no save.
+
+Não confunda com o `SAVE_VERSION` em `game/persistence.js`: esse é a versão do **formato** do save e só
+muda quando a estrutura do save muda (com uma conversão em `migrate()`).
+
+Para publicar uma versão nova:
+
+1. Escreva o que mudou no topo do `CHANGELOG.md`.
+2. Rode os testes (`npm run test:unit`, e `npm run build` + `npm run preview` + `npm test`).
+3. Suba o número e crie a tag de uma vez (o npm faz o commit e a tag `vX.Y.Z`):
+   ```bash
+   npm version patch   # correção: 1.1.0 -> 1.1.1
+   npm version minor   # novidade:  1.1.0 -> 1.2.0
+   npm version major   # quebra:    1.1.0 -> 2.0.0
+   ```
+4. Envie o código e a tag: `git push --follow-tags`. O GitHub publica sozinho.
+
+---
+
 ## Trocar o domínio
 
 **Usar um domínio próprio (ex.: `shadowgames.gg`):**

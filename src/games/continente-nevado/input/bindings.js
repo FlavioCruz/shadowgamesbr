@@ -41,13 +41,10 @@ export function bindControls() {
     input.digKey = input.digMouse = input.digTouch = false;
   });
   function look(dx, dy) {
-    if (state.inV) {
-      view.lookYaw = clamp(view.lookYaw - dx * 0.0025, -2.6, 2.6);
-      view.lookPitch = clamp(view.lookPitch - dy * 0.0025, -1.2, 1);
-    } else {
-      view.yaw -= dx * 0.0025;
-      view.pitch = clamp(view.pitch - dy * 0.0025, -1.5, 1.5);
-    }
+    // no veículo a câmera é fixa, em terceira pessoa (game/simulation.js: chaseCamera)
+    if (state.inV) return;
+    view.yaw -= dx * 0.0025;
+    view.pitch = clamp(view.pitch - dy * 0.0025, -1.5, 1.5);
   }
   function tryLock() {
     if (document.body.classList.contains('touch') || input.lockFail) return;
