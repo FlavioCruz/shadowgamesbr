@@ -10,6 +10,17 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.3.1] — 2026-11-30
+
+### Corrigido
+- **Celular deitado (paisagem):** painéis, botões, minimapa, barra do nível, loja, pausa, configurações e menu
+  compactos para caber em ~400 px de altura; o joystick não fica mais em cima das informações, a barra do nível
+  não cobre a pausa e o som, e o botão Escavar não cobre o minimapa.
+- **Celular em pé:** botões do topo em duas linhas (não cobrem o dinheiro), barra do nível acima do aviso e dos
+  controles, linha do funil sem apertar.
+- **Menu principal:** Jogar e Configurações ficam sempre à vista no rodapé do menu; no toque, a lista de teclas
+  some.
+
 ## [2.3.0] — 2026-11-30
 
 Modo Níveis refeito: cada nível é um lugar.

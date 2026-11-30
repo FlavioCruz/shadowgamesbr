@@ -1174,3 +1174,255 @@ body.driving #cross {
 #start .actions {
   flex-wrap: wrap;
 }
+
+/* ---------- celular deitado (paisagem): tudo compacto para caber em ~400 px de altura ---------- */
+@media (orientation: landscape) and (max-height: 520px) {
+  #hud {
+    left: 6px;
+    top: 6px;
+    gap: 4px;
+    width: 196px;
+  }
+  .st {
+    padding: 3px 8px;
+    border-radius: 10px;
+  }
+  .st small {
+    font-size: 11px;
+  }
+  .num {
+    font-size: 15px;
+  }
+  .mini {
+    font-size: 11px;
+  }
+  .hideS {
+    display: none;
+  }
+  .btn.sm {
+    min-height: 28px;
+    padding: 0 8px;
+    font-size: 12px;
+    border-radius: 9px;
+  }
+  .bar {
+    height: 4px;
+  }
+  #right {
+    right: 6px;
+    top: 6px;
+    gap: 6px;
+  }
+  #right .btn {
+    min-height: 34px;
+    padding: 0 10px;
+    font-size: 13px;
+    border-radius: 10px;
+  }
+  #mapBox {
+    width: 96px;
+    padding: 4px;
+    border-radius: 10px;
+  }
+  #map {
+    width: 86px;
+    height: 86px;
+  }
+  #mapBox .row {
+    font-size: 10px;
+  }
+  #mapBox .ghost {
+    min-height: 24px !important;
+  }
+  #lvlBox {
+    top: 6px;
+    width: clamp(170px, calc(100vw - 520px), 360px);
+    padding: 3px 10px 5px;
+    border-radius: 10px;
+  }
+  #lvlBox b {
+    font-size: 13px;
+  }
+  #lvlBox small {
+    font-size: 10px;
+  }
+  #toasts {
+    top: 54px;
+    max-width: calc(100vw - 480px);
+  }
+  #joy {
+    left: 14px;
+    bottom: 14px;
+    width: 110px;
+    height: 110px;
+  }
+  #joy i {
+    width: 46px;
+    height: 46px;
+    margin: -23px;
+  }
+  #digBtn {
+    right: 14px;
+    bottom: 70px;
+    width: 76px;
+    height: 76px;
+    font-size: 14px;
+  }
+  #jumpBtn {
+    right: 100px;
+    bottom: 12px;
+    width: 58px;
+    height: 58px;
+    font-size: 12px;
+  }
+  #vehBtn {
+    right: 22px;
+    bottom: 8px;
+    width: 54px;
+    height: 54px;
+    font-size: 11px;
+  }
+  body.touch #prompt {
+    bottom: 10px;
+    font-size: 13px;
+    padding: 5px 12px;
+    max-width: calc(100vw - 360px);
+  }
+  #shop {
+    right: 6px;
+    top: 6px;
+    bottom: 6px;
+    padding: 10px;
+    gap: 6px;
+    border-radius: 14px;
+    width: min(420px, calc(100% - 12px));
+  }
+  #shop h2 {
+    font-size: 18px;
+  }
+  #shop .ghost {
+    min-height: 30px;
+  }
+  .tab {
+    min-height: 32px;
+    font-size: 12px;
+  }
+  #shop .back,
+  #shop .ver {
+    display: none;
+  }
+  #reset {
+    min-height: 30px;
+    font-size: 13px;
+  }
+  #pause .box,
+  #settings .box,
+  #lvlDone .box,
+  #welcome .box {
+    max-height: calc(100vh - 16px);
+    overflow: auto;
+    padding: 12px 18px;
+  }
+  #pause h2,
+  #settings h2 {
+    font-size: 22px;
+  }
+  #pause p {
+    margin-bottom: 8px;
+  }
+  #pause .actions {
+    gap: 6px;
+  }
+  #pause .btn,
+  #settings .btn {
+    min-height: 38px;
+  }
+  #settings h3 {
+    margin: 6px 0 2px;
+  }
+  #settings .slider {
+    margin: 2px 0;
+  }
+  #start {
+    padding: 8px;
+  }
+  #start .box {
+    padding: 14px 18px;
+    max-width: 720px;
+  }
+  #start h1 {
+    font-size: 26px;
+  }
+  .modes {
+    margin: 6px 0 2px;
+  }
+  .mode {
+    padding: 6px 10px;
+  }
+  .mode b {
+    font-size: 15px;
+  }
+  .mode small {
+    font-size: 12px;
+  }
+  #start p {
+    font-size: 14px;
+    margin: 4px 0;
+  }
+  .lvlList {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    max-height: none;
+  }
+}
+/* no toque, a lista de teclas da tela inicial não serve */
+body.touch #start ul {
+  display: none;
+}
+/* ---------- celular em pé (retrato) ---------- */
+@media (orientation: portrait) and (max-width: 760px) {
+  #right .row {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: calc(54vw - 16px);
+  }
+  #right .btn {
+    min-height: 38px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+  #hud .row {
+    flex-wrap: wrap;
+  }
+  #lvlBox {
+    top: auto;
+    bottom: 262px;
+    width: calc(100vw - 32px);
+    padding: 4px 10px 6px;
+  }
+  body.touch #prompt {
+    bottom: 196px;
+    max-width: calc(100vw - 32px);
+    font-size: 14px;
+  }
+  #toasts {
+    bottom: 290px;
+  }
+}
+
+/* o botão Jogar/Continuar fica sempre à vista no rodapé do menu (no celular deitado a lista é longa) */
+#start .actions {
+  position: sticky;
+  bottom: -24px;
+  margin: 0 -28px -24px;
+  padding: 12px 28px 14px;
+  background: linear-gradient(#13203b00, var(--panel) 30%);
+  border-radius: 0 0 22px 22px;
+  z-index: 1;
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #start .actions {
+    bottom: -14px;
+    margin: 0 -18px -14px;
+    padding: 8px 18px 10px;
+  }
+}
