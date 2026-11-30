@@ -13,99 +13,38 @@ export const SLEDS = [
   { n: 'Trenó de expedição', v: 15, c: 3000 },
   { n: 'Trenó polar', v: 50, c: 40000 }
 ];
+/**
+ * Veículos, do menor ao maior. `id` é fixo (o save guarda por id, não pela posição na lista).
+ * rate = m³/s coletados, cap = carga (m³), r = alcance (m), sp = velocidade (m/s), c = preço,
+ * len/w = tamanho, seat = onde fica o motorista, trk = profundidade do rastro, fly = voa.
+ * Cada etapa custa ~3× a anterior; as melhorias (VEHICLE_UPGRADES) preenchem o meio.
+ */
 export const VEHICLES = [
-  {
-    n: 'Moto de neve',
-    rate: 1.5,
-    cap: 15,
-    r: 1.7,
-    sp: 24,
-    c: 2500,
-    len: 3,
-    w: 1.4,
-    seat: [0, 1.5, 0.4],
-    trk: 0.12,
-    d: 'Rápida, com caçamba. Boa para explorar.'
-  },
-  {
-    n: 'Trator limpa-neve',
-    rate: 10,
-    cap: 100,
-    r: 3.2,
-    sp: 12,
-    c: 25000,
-    len: 6.5,
-    w: 3.6,
-    seat: [0, 3.2, 0.7],
-    trk: 0.3,
-    d: 'Lâmina larga que empurra a neve para a caçamba.'
-  },
-  {
-    n: 'Escavadeira de esteira',
-    rate: 60,
-    cap: 600,
-    r: 5.5,
-    sp: 8,
-    c: 250000,
-    len: 8,
-    w: 3.8,
-    seat: [-0.8, 4.5, -0.3],
-    trk: 0.4,
-    d: 'Cava fundo: abre poços de dezenas de metros.'
-  },
-  {
-    n: 'Fresadora ártica',
-    rate: 400,
-    cap: 4000,
-    r: 9,
-    sp: 18,
-    c: 2500000,
-    len: 13,
-    w: 4.6,
-    seat: [0, 4.1, -3],
-    trk: 0.5,
-    d: 'Um caminhão com tambor giratório que mói a neve.'
-  },
-  {
-    n: 'Draga de neve colossal',
-    rate: 3000,
-    cap: 30000,
-    r: 22,
-    sp: 10,
-    c: 30000000,
-    len: 34,
-    w: 18,
-    seat: [0, 15.5, -9.5],
-    trk: 1.2,
-    d: 'Abre trincheiras do tamanho de rios.'
-  },
-  {
-    n: 'Dirigível aspirador',
-    rate: 25000,
-    cap: 300000,
-    r: 55,
-    sp: 70,
-    c: 400000000,
-    len: 60,
-    w: 24,
-    seat: [0, 2.1, -4],
-    fly: 1,
-    trk: 0,
-    d: 'Voa e suga a neve por baixo. Espaço sobe, X desce.'
-  },
-  {
-    n: 'Fortaleza-mineradora polar',
-    rate: 200000,
-    cap: 3000000,
-    r: 130,
-    sp: 28,
-    c: 6000000000,
-    len: 95,
-    w: 60,
-    seat: [0, 38, -35],
-    trk: 2.5,
-    d: 'Uma cidade sobre esteiras que devora montanhas de neve.'
-  }
+  { id: 'moto', n: 'Moto de neve', rate: 1.5, cap: 15, r: 1.7, sp: 24, c: 2500, len: 3, w: 1.4, seat: [0, 1.5, 0.4], trk: 0.12, d: 'Rápida, com caçamba. Boa para explorar.' },
+  { id: 'quad', n: 'Quadriciclo com lâmina', rate: 4, cap: 40, r: 2.2, sp: 20, c: 8000, len: 3.4, w: 2, seat: [0, 1.6, 0.3], trk: 0.15, d: 'Quatro rodas balão e uma lâmina na frente.' },
+  { id: 'trator', n: 'Trator limpa-neve', rate: 10, cap: 100, r: 3.2, sp: 12, c: 2.5e4, len: 6.5, w: 3.6, seat: [0, 3.2, 0.7], trk: 0.3, d: 'Lâmina larga que empurra a neve para a caçamba.' },
+  { id: 'basculante', n: 'Caminhão basculante', rate: 25, cap: 300, r: 3, sp: 22, c: 8e4, len: 8.5, w: 3, seat: [0, 3.4, -2.6], trk: 0.25, d: 'Rápido na estrada e com uma caçamba enorme.' },
+  { id: 'escavadeira', n: 'Escavadeira de esteira', rate: 60, cap: 600, r: 5.5, sp: 8, c: 2.5e5, len: 8, w: 3.8, seat: [-0.8, 4.5, -0.3], trk: 0.4, d: 'Cava fundo: abre poços de dezenas de metros.' },
+  { id: 'carregadeira', n: 'Pá carregadeira gigante', rate: 160, cap: 1500, r: 6.5, sp: 14, c: 8e5, len: 12, w: 5, seat: [0, 6.2, 1.2], trk: 0.45, d: 'Rodas mais altas que uma pessoa e uma pá do tamanho de um carro.' },
+  { id: 'fresadora', n: 'Fresadora ártica', rate: 400, cap: 4000, r: 9, sp: 18, c: 2.5e6, len: 13, w: 4.6, seat: [0, 4.1, -3], trk: 0.5, d: 'Um caminhão com tambor giratório que mói a neve.' },
+  { id: 'tuneladora', n: 'Tuneladora de neve', rate: 1200, cap: 1.2e4, r: 12, sp: 9, c: 9e6, len: 22, w: 9, seat: [0, 8.5, 6], trk: 0.7, d: 'Uma cabeça de corte giratória que atravessa montanhas de neve.' },
+  { id: 'draga', n: 'Draga de neve colossal', rate: 3000, cap: 3e4, r: 22, sp: 10, c: 3e7, len: 34, w: 18, seat: [0, 15.5, -9.5], trk: 1.2, d: 'Abre trincheiras do tamanho de rios.' },
+  { id: 'rodacacambas', n: 'Escavadeira de roda de caçambas', rate: 9000, cap: 1e5, r: 34, sp: 6, c: 1.2e8, len: 60, w: 24, seat: [0, 20, 4], trk: 1.6, d: 'Uma roda de caçambas de prédio girando sem parar.' },
+  { id: 'dirigivel', n: 'Dirigível aspirador', rate: 2.5e4, cap: 3e5, r: 55, sp: 70, c: 4e8, len: 60, w: 24, seat: [0, 2.1, -4], fly: 1, trk: 0, d: 'Voa e suga a neve por baixo. Espaço sobe, X desce.' },
+  { id: 'fortaleza', n: 'Fortaleza-mineradora polar', rate: 2e5, cap: 3e6, r: 130, sp: 28, c: 6e9, len: 95, w: 60, seat: [0, 38, -35], trk: 2.5, d: 'Uma cidade sobre esteiras que devora montanhas de neve.' }
+];
+/** Índice de cada veículo pelo id. */
+export const VEH_INDEX = Object.fromEntries(VEHICLES.map((v, i) => [v.id, i]));
+/** Ordem dos veículos até o save v2 (antes dos veículos intermediários), para converter saves antigos. */
+export const LEGACY_VEHICLE_ORDER = ['moto', 'trator', 'escavadeira', 'fresadora', 'draga', 'dirigivel', 'fortaleza'];
+/**
+ * Melhorias de cada veículo: 5 níveis por trilha. O preço é uma fração do preço do veículo e cresce
+ * a cada nível: preço = veículo × c0 × g^nível.
+ */
+export const VEHICLE_UPGRADES = [
+  { id: 'motor', n: 'Motor', d: 'anda mais rápido', mult: 1.15, c0: 0.2, g: 1.9, max: 5 },
+  { id: 'cacamba', n: 'Caçamba', d: 'carrega mais neve', mult: 1.5, c0: 0.25, g: 1.9, max: 5 },
+  { id: 'ferramenta', n: 'Ferramenta', d: 'coleta mais rápido', mult: 1.3, c0: 0.3, g: 1.9, max: 5 }
 ];
 export const FLEET = [
   { n: 'Vizinhos com pás', k: 0.02, c: 35 },
@@ -134,7 +73,7 @@ export const DECORATIONS = [
 export const UPGRADES = {
   factoryBase: 0.15, // m³/s que a fábrica processa sem melhorias
   motor: { c0: 40, g: 1.45, mult: 1.1, max: 60 },
-  lines: { c0: 400, g: 15, mult: 2, max: 30 },
+  lines: { c0: 400, g: 14, mult: 2, max: 30 },
   boots: { c0: 90, g: 3, max: 5 },
   posto: { c0: 45, g: 2.5, max: 30 },
   fleetGrowth: 1.15, // cada unidade da mesma frota custa 15% a mais

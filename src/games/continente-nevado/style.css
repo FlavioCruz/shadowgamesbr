@@ -830,3 +830,8 @@ body.driving #cross {
   text-align: center;
   margin: 0;
 }
+
+/* itens da loja não encolhem dentro da lista com rolagem (antes o texto passava por cima do item seguinte) */
+.list > * {
+  flex-shrink: 0;
+}

@@ -10,6 +10,37 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [1.2.0] — 2026-11-30
+
+### Novo
+- **12 veículos em vez de 7:** entraram o Quadriciclo com lâmina, o Caminhão basculante, a Pá carregadeira
+  gigante, a Tuneladora de neve e a Escavadeira de roda de caçambas, entre os que já existiam. Cada etapa
+  custa ~3× a anterior (antes eram saltos de 10 a 15×).
+- **Melhorias de cada veículo:** Motor (+15% de velocidade), Caçamba (+50% de carga) e Ferramenta (+30% de
+  coleta), 5 níveis cada, na aba Veículos.
+- Vitrine de modelos para desenvolvimento (`npm run dev` → `/dev/vitrine.html`), fora do site publicado.
+
+### Mudou
+- **Modelos dos veículos refeitos**, com rodas de aro e porcas, esteiras com roda dentada e roletes, cabines
+  com colunas e retrovisores, grades, faróis cromados, escapamentos curvos, corrimãos, pistões e caçambas
+  com dentes.
+- **Construções com curvas e detalhes:** fábrica com telhado em abóbada, frontão com janela redonda, porta e
+  janelas em arco, colunas, marquise, chaminé com anéis e um boneco de neve mascote; hangar com arco,
+  contrafortes, porta de enrolar, claraboia, radar e biruta; postos de coleta em torre com cúpula; postes de
+  pescoço curvo com lanterna.
+- **Animações:** rodas e esteiras giram com a velocidade, suspensão, lâminas que descem ao coletar,
+  escavadeira e pá carregadeira em ciclo de cavar, caçamba basculante que levanta ao descarregar e neve
+  que aparece na caçamba; frota com pessoas que andam e cavam, robôs com braço, drones que inclinam e
+  veículos que aceleram e freiam; braços em primeira pessoa com pazada em quatro tempos, respiração e
+  balanço do passo; bandeiras ondulando, biruta e lanternas ao vento, fumaça da chaminé levada pelo vento,
+  enfeites piscando; a câmera desliza ao entrar e sair do veículo.
+- Save no formato 3: os veículos passam a ser guardados por identificador. Saves antigos são convertidos
+  sozinhos (os veículos que você tinha continuam seus).
+
+### Corrigido
+- Itens da loja encolhiam dentro da lista com rolagem e o texto passava por cima do item seguinte
+  (aparecia principalmente no celular).
+
 ## [1.1.1] — 2026-11-30
 
 ### Mudou

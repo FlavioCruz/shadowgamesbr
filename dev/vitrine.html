@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Vitrine de modelos · shadowgames (desenvolvimento)</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #cfe0f2; font: 14px/1.4 system-ui, sans-serif; overflow: hidden; }
+  #ui { position: fixed; left: 10px; top: 10px; background: #13203bdd; color: #fff; padding: 8px 12px; border-radius: 10px; }
+  #ui select, #ui label { font: inherit; }
+</style>
+</head>
+<body>
+<div id="ui">
+  <select id="pick"></select>
+  <label><input type="checkbox" id="dig" checked> coletando</label>
+  <label><input type="checkbox" id="move" checked> andando</label>
+</div>
+<script type="module" src="./vitrine.js"></script>
+</body>
+</html>

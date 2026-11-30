@@ -7,7 +7,7 @@
 //   - o robô compra sempre o item com melhor retorno (tempo de espera + tempo para se pagar).
 //
 // Uso: node scripts/balance.mjs [ativo|meio|idle] [minutos]
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U } from '../src/games/continente-nevado/config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, VEHICLE_UPGRADES as VU } from '../src/games/continente-nevado/config/catalog.js';
 import { SNOWMAN_VOLUME } from '../src/games/continente-nevado/config/constants.js';
 import { state, replaceState } from '../src/games/continente-nevado/game/state.js';
 import * as E from '../src/games/continente-nevado/game/economy.js';
@@ -37,8 +37,10 @@ function manualSupply(s = state) {
   // veículos que já tem
   VEHICLES.forEach((V, i) => {
     if (!s.own[i]) return;
-    const v = V.sp * 1.4 * 0.8;
-    const sup = V.cap / (V.cap / V.rate + (2 * Math.max(D, V.len)) / v + 3);
+    const v = E.vSpeed(i) * 1.4 * 0.8,
+      cap = E.vCap(i),
+      rate = E.vRate(i);
+    const sup = cap / (cap / rate + (2 * Math.max(D, V.len)) / v + 3);
     if (sup > best) best = sup;
   });
   return best * P.activity;
@@ -57,6 +59,8 @@ function candidates() {
   if (SLEDS[state.sled + 1]) add('Trenó: ' + SLEDS[state.sled + 1].n, SLEDS[state.sled + 1].c, () => state.sled++);
   if (state.boots < U.boots.max) add('Botas ' + (state.boots + 1), E.bootCost(), () => state.boots++);
   VEHICLES.forEach((V, i) => !state.own[i] && add('Veículo: ' + V.n, V.c, () => (state.own[i] = true)));
+  // melhorias dos veículos que já tem
+  VEHICLES.forEach((V, i) => state.own[i] && VU.forEach((u, k) => E.vLevel(i, k) < u.max && add(`${u.n} ${V.n} ${E.vLevel(i, k) + 1}`, E.vUpCost(i, k), () => state.vup[i * 3 + k]++)));
   FLEET.forEach((F, i) => add('Frota: ' + F.n + ' #' + (state.help[i] + 1), E.helpCost(i), () => state.help[i]++));
   if (DECORATIONS[state.deco + 1]) add('Decoração: ' + DECORATIONS[state.deco + 1].n, DECORATIONS[state.deco + 1].c, () => state.deco++);
   if (state.motor < U.motor.max) add('Motor ' + (state.motor + 1), E.motorCost(), () => state.motor++);

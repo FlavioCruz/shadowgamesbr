@@ -2,7 +2,7 @@
  * Salva e carrega o progresso no navegador, incluindo os buracos escavados perto do jogador.
  *
  * Robustez:
- * - formato versionado ({ v, app, t, s, f2, c2 }) com migração dos saves antigos (v1, sem "v");
+ * - formato versionado ({ v, app, t, s, f2, c2 }) com migração dos saves antigos (v1 sem "v", v2, v3…);
  *   "v" é a versão do FORMATO do save (só muda quando a estrutura muda); "app" é a versão do jogo
  *   que gravou (a do package.json);
  * - t / state.lastSavedAt = hora do save, usada para calcular os ganhos offline;
@@ -13,13 +13,14 @@
  */
 import { clamp } from '../core/math.js';
 import { STORAGE_KEY, MAP_HALF } from '../config/constants.js';
+import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER } from '../config/catalog.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, TOTAL_SNOW } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
 import { APP_VERSION } from '../../../shared/version.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 3;
 /** Cópia de segurança só com a economia (pequena), regravada a cada save. */
 export const BACKUP_KEY = STORAGE_KEY + '.bak';
 
@@ -70,6 +71,26 @@ export function migrate(d) {
     }
     d.s.lastSavedAt = 0;
     d.v = 2;
+  }
+  if (d.v < 3) {
+    // v2 → v3 (versão 1.2.0): entraram 5 veículos entre os antigos. own/vc/cur guardavam a posição na
+    // lista antiga de 7; passam para a lista nova. Se as listas já têm o tamanho novo (save novo que
+    // passou por uma versão antiga e voltou), já estão na ordem nova e não mexemos.
+    const s = d.s;
+    if (!Array.isArray(s.own) || s.own.length <= LEGACY_VEHICLE_ORDER.length) {
+      const remap = (arr, fill) => {
+        const out = Array(VEHICLES.length).fill(fill);
+        (Array.isArray(arr) ? arr : []).forEach((x, i) => {
+          const id = LEGACY_VEHICLE_ORDER[i];
+          if (id) out[VEH_INDEX[id]] = x;
+        });
+        return out;
+      };
+      s.own = remap(s.own, false);
+      s.vc = remap(s.vc, 0);
+      if (typeof s.cur === 'number' && s.cur >= 0) s.cur = VEH_INDEX[LEGACY_VEHICLE_ORDER[s.cur]] ?? -1;
+    }
+    d.v = 3;
   }
   return d;
 }

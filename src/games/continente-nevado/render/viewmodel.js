@@ -1,5 +1,4 @@
 /** O que aparece na frente da câmera: braços e ferramenta a pé, volante dentro do veículo. */
-import { lerp } from '../core/math.js';
 import { state } from '../game/state.js';
 import { vmScene, scene } from './renderer.js';
 import { mat, mesh, B, SP, CY, RB, VM } from './materials.js';
@@ -75,26 +74,60 @@ export const ring = new THREE.Mesh(
 );
 ring.rotation.x = -Math.PI / 2;
 scene.add(ring);
+/* Curva da pazada em quatro tempos (fase 0..1): prepara (sobe e recua), enfia a pá (desce rápido),
+   levanta a carga e joga para o lado. Cada chave: [fase, giro x, altura, avanço, giro z]. */
+const SCOOP = [
+  [0, -0.35, 0.02, 0.06, 0],
+  [0.3, 0.95, -0.12, -0.12, 0.05],
+  [0.5, 0.75, -0.1, -0.06, 0.05],
+  [0.72, -0.45, 0.08, 0.02, -0.25],
+  [1, -0.35, 0.02, 0.06, 0]
+];
+const ease = x => x * x * (3 - 2 * x);
+function scoop(c) {
+  let i = 0;
+  while (i < SCOOP.length - 2 && c > SCOOP[i + 1][0]) i++;
+  const [p0, ...v0] = SCOOP[i],
+    [p1, ...v1] = SCOOP[i + 1],
+    k = ease(Math.min(1, Math.max(0, (c - p0) / (p1 - p0))));
+  return v0.map((v, j) => v + (v1[j] - v) * k);
+}
+const vmState = { dig: 0, t: 0, sway: 0 };
 /** walkT = fase do passo, digT = fase da pazada, digging = mirando na neve e escavando. */
 export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
-  const ix = steer,
-    dg = digging,
-    hit = digging;
   vm.visible = !inV;
   dash.visible = false; // painel e volante eram da visão em primeira pessoa; o veículo agora é visto de fora
-  wheelVM.rotation.z = -ix * 0.8;
-  if (!inV) {
-    const sw = Math.sin(walkT) * 0.03;
-    if (dg && hit) {
-      const a = Math.abs(Math.sin(digT));
-      armR.rotation.x = -0.5 + a * 0.9;
-      armL.rotation.x = -0.4 + a * 0.8;
-      armR.position.y = -0.42 - a * 0.08;
-    } else {
-      armR.rotation.x = lerp(armR.rotation.x, 0, dt * 8);
-      armL.rotation.x = lerp(armL.rotation.x, 0, dt * 8);
-      armR.position.y = -0.42 + sw;
-    }
-    armL.visible = state.tool < 3;
+  if (inV) return;
+  const st = vmState;
+  st.t += dt;
+  st.dig += ((digging ? 1 : 0) - st.dig) * Math.min(1, dt * 7); // entra e sai da pazada suavemente
+  const k = st.dig;
+  // respiração e balanço do passo (um "oito": lado a lado e para cima nos passos)
+  const breathe = Math.sin(st.t * 1.7) * 0.006,
+    bobX = Math.sin(walkT) * 0.018,
+    bobY = -Math.abs(Math.cos(walkT)) * 0.022;
+  const blower = state.tool >= 3;
+  let rx = 0,
+    py = 0,
+    pz = 0,
+    rz = 0;
+  if (blower) {
+    // soprador: recuo leve e tremida do motor
+    rx = -0.15 + Math.sin(st.t * 47) * 0.015;
+    pz = 0.04 + Math.sin(st.t * 31) * 0.01;
+    py = Math.sin(st.t * 53) * 0.008;
+  } else {
+    [rx, py, pz, rz] = scoop((digT / (Math.PI * 2)) % 1);
   }
+  armR.rotation.x = rx * k;
+  armR.rotation.z = rz * k;
+  armR.position.set(0.42 + bobX * (1 - k), -0.42 + breathe + bobY * (1 - k) + py * k, -0.55 + pz * k);
+  // braço esquerdo acompanha com um pequeno atraso (segura o cabo)
+  const [lx, ly, lz] = blower ? [0, 0, 0] : scoop((digT / (Math.PI * 2) - 0.06 + 1) % 1);
+  armL.rotation.x = lx * 0.85 * k;
+  armL.position.set(-0.42 + bobX * (1 - k), -0.46 + breathe * 1.2 + bobY * (1 - k) + ly * 0.8 * k, -0.55 + lz * 0.8 * k);
+  armL.visible = state.tool < 3;
+  // inclinação leve ao virar a câmera/andar de lado (dá peso aos braços)
+  st.sway += (steer * 0.04 - st.sway) * Math.min(1, dt * 5);
+  vm.rotation.z = st.sway;
 }

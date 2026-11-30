@@ -1,7 +1,7 @@
 /** A loja: lista de itens por aba, o que acontece ao comprar cada um e os avisos de novidade. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber } from '../core/format.js';
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, OFFLINE } from '../config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, OFFLINE, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
 import { state, player, ride } from '../game/state.js';
 import {
   pay,
@@ -17,7 +17,12 @@ import {
   prestigeGain,
   crystalsFor,
   totalForCrystals,
-  nextCrystalAt
+  nextCrystalAt,
+  vLevel,
+  vSpeed,
+  vCap,
+  vRate,
+  vUpCost
 } from '../game/economy.js';
 import { save } from '../game/persistence.js';
 import { callVehicle, fwdXZ } from '../game/vehicleControl.js';
@@ -48,11 +53,29 @@ function tabItems(t) {
       it('boots', 'Botas de neve', 'Afunda menos e anda mais rápido na neve fofa.', bootCost(), state.boots >= U.boots.max ? 'max' : 'buy', 'nível ' + state.boots)
     ];
   }
-  if (t === 'veic')
-    return VEHICLES.map((v, i) => {
-      const d = `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · alcance ${formatNumber(v.r)} m`;
-      return state.own[i] ? it('call:' + i, v.n, d, 0, 'act', state.cur === i ? 'Chamar aqui' : 'Usar este') : it('veh:' + i, v.n, d, v.c, 'buy');
+  if (t === 'veic') {
+    const out = [];
+    // melhorias do veículo em uso (motor, caçamba, ferramenta), 5 níveis cada
+    if (state.cur >= 0) {
+      const i = state.cur,
+        V = VEHICLES[i];
+      out.push(sec(`Melhorias: ${V.n}`));
+      VU.forEach((u, k) => {
+        const lv = vLevel(i, k),
+          now = k === 0 ? formatNumber(vSpeed(i)) + ' m/s' : k === 1 ? volume(vCap(i)) : volume(vRate(i)) + '/s',
+          pct = Math.round((u.mult - 1) * 100);
+        out.push(it(`vup:${i}:${k}`, u.n, `+${pct}% por nível: ${u.d}. Hoje: ${now}.`, vUpCost(i, k), lv >= u.max ? 'max' : 'buy', `nível ${lv}/${u.max}`));
+      });
+      out.push(sec('Garagem'));
+    }
+    VEHICLES.forEach((v, i) => {
+      const d = state.own[i]
+        ? `${v.d} ${volume(vRate(i))}/s · carga ${volume(vCap(i))} · ${formatNumber(vSpeed(i))} m/s · alcance ${formatNumber(v.r)} m`
+        : `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · ${formatNumber(v.sp)} m/s · alcance ${formatNumber(v.r)} m`;
+      out.push(state.own[i] ? it('call:' + i, v.n, d, 0, 'act', state.cur === i ? 'Chamar aqui' : 'Usar este') : it('veh:' + i, v.n, d, v.c, 'buy'));
     });
+    return out;
+  }
   if (t === 'frota')
     return [
       sec('Saem do hangar da base e trabalham sozinhos, mandando a neve direto para a fábrica. Continuam trabalhando com o jogo fechado.'),
@@ -130,6 +153,8 @@ export function renderShop() {
 /* ---------- o que dá para comprar agora (selos e aviso de novidade) ---------- */
 const everAffordable = new Set();
 const LEVEL = { deco: () => state.deco, sled: () => state.sled, lines: () => state.lines };
+// melhoria de veículo: cada nível novo conta como novidade
+const levelOf = k => (LEVEL[k] ? LEVEL[k]() : k.startsWith('vup:') ? state.vup[+k.split(':')[1] * 3 + +k.split(':')[2]] : '');
 function affordableByTab() {
   const out = {};
   for (const t of TABS) {
@@ -160,7 +185,7 @@ export function refreshShop() {
     for (const k of keys) {
       // "novidade" = item que nunca tinha ficado ao alcance nesta sessão (um tier novo de frota,
       // a próxima decoração, trenó ou linha…). Comprar mais um do mesmo não toca o aviso.
-      const id = k + ':' + (LEVEL[k] ? LEVEL[k]() : '');
+      const id = k + ':' + levelOf(k);
       if (!everAffordable.has(id)) {
         everAffordable.add(id);
         fresh = true;
@@ -180,7 +205,7 @@ export function refreshShop() {
 // confirmação do novo inverno: fica armada até confirmar, trocar de aba ou fechar a loja (sem prazo)
 let winterArmed = false;
 export function buy(k, btn) {
-  const [a, b] = k.split(':'),
+  const [a, b, c] = k.split(':'),
     i = +b;
   if (a === 'tool') {
     if (i <= state.tool || !pay(TOOLS[i].c)) return;
@@ -199,6 +224,11 @@ export function buy(k, btn) {
     state.own[i] = true;
     callVehicle(i);
     toast(VEHICLES[i].n + ' chegou! Chegue perto e aperte E.', 'gold');
+  } else if (a === 'vup') {
+    const kk = +c;
+    if (!state.own[i] || !pay(vUpCost(i, kk))) return;
+    state.vup[i * 3 + kk]++;
+    toast(`${VEHICLES[i].n}: ${VU[kk].n} nível ${vLevel(i, kk)}`, 'gold');
   } else if (a === 'call') {
     callVehicle(i);
     toggleShop(false);

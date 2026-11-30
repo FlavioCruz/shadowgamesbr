@@ -52,6 +52,12 @@ npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogado
 O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em
 `src/games/continente-nevado/` para as metas e como ajustar os preços.
 
+### Vitrine de modelos (desenvolvimento)
+
+`npm run dev` e abra http://localhost:5173/dev/vitrine.html para ver cada veículo girando, com rodas,
+esteiras e braços animados (`?v=<id>` escolhe o veículo, `&a=0.7` fixa o ângulo). A vitrine não vai para o
+site publicado.
+
 ### Imagens
 
 `npm run assets` (com o preview rodando) gera de novo:

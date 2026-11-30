@@ -16,9 +16,11 @@ export const freshState = () => ({
   det: false,
   postos: [],
   help: Array(9).fill(0),
-  own: Array(7).fill(false),
+  own: Array(12).fill(false),
   cur: -1,
-  vc: Array(7).fill(0),
+  vc: Array(12).fill(0),
+  /* melhorias de cada veículo: vup[veículo * 3 + trilha] (trilhas em VEHICLE_UPGRADES) */
+  vup: Array(36).fill(0),
   vp: { x: 0, z: -12, yaw: 0, alt: 25 },
   inV: false,
   px: 0,

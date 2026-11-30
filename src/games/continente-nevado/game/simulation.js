@@ -9,10 +9,12 @@ import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
-import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult } from './economy.js';
+import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
-import { driveVehicle, placeVehicleModel } from './vehicleControl.js';
+import { driveVehicle, placeVehicleModel, vehicle } from './vehicleControl.js';
+import { animateVehicle } from '../render/vehicleModels.js';
+
 import { updateDigging, digState } from './digging.js';
 import { input, moveAxes } from '../input/inputState.js';
 import { camera, fog } from '../render/renderer.js';
@@ -66,8 +68,10 @@ function unloadAtStation(now, qx, qz, inV, V) {
       depT = now;
       state.hop += l;
       sfx.deposit();
-      if (inV) state.vc[state.cur] = 0;
-      else state.bag = 0;
+      if (inV) {
+        state.vc[state.cur] = 0;
+        if (vehicle.obj && vehicle.obj.anim) vehicle.obj.anim.dump = 1; // caçamba basculante levanta
+      } else state.bag = 0;
       floatAt(
         near.x,
         near.fac ? BASE_HEIGHT + 20 : surfaceAt(near.x, near.z) + 8,
@@ -124,13 +128,33 @@ function chaseCamera(dt) {
   camera.position.set(cx - origin.x, cy, cz - origin.z);
   camera.lookAt(ride.x + fx * V.len * 0.3 - origin.x, ty, ride.z + fz * V.len * 0.3 - origin.z);
 }
+/* Ao entrar/sair do veículo, a câmera desliza entre a primeira pessoa e a visão de trás em ~0,7 s,
+   em vez de pular. Guarda a pose de onde saiu (em coordenadas do mundo) e mistura até a nova. */
+const camBlend = { t: 1, inV: null, pos: new THREE.Vector3(), quat: new THREE.Quaternion() };
 function updateCamera(inV, ix, iz, dt) {
+  if (camBlend.inV !== null && camBlend.inV !== inV) {
+    camBlend.t = 0;
+    camBlend.pos.set(camera.position.x + origin.x, camera.position.y, camera.position.z + origin.z);
+    camBlend.quat.copy(camera.quaternion);
+  }
+  camBlend.inV = inV;
   if (inV) chaseCamera(dt);
   else {
     chase.ready = false;
     const bob = player.ground && Math.hypot(ix, iz) > 0.1 ? Math.sin(gait.walkT) * 0.04 : 0;
     camera.position.set(player.x - origin.x, player.y + 1.62 + bob, player.z - origin.z);
     camera.rotation.set(view.pitch, view.yaw, 0);
+  }
+  if (camBlend.t < 1) {
+    camBlend.t = Math.min(1, camBlend.t + dt / 0.7);
+    const k = camBlend.t * camBlend.t * (3 - 2 * camBlend.t);
+    camera.position.set(
+      camBlend.pos.x - origin.x + (camera.position.x - (camBlend.pos.x - origin.x)) * k,
+      camBlend.pos.y + (camera.position.y - camBlend.pos.y) * k,
+      camBlend.pos.z - origin.z + (camera.position.z - (camBlend.pos.z - origin.z)) * k
+    );
+    const target = camera.quaternion.clone(); // pose nova (já calculada acima)
+    camera.quaternion.copy(camBlend.quat).slerp(target, k);
   }
 }
 export function step(dt, now) {
@@ -147,6 +171,11 @@ export function step(dt, now) {
   input.jumpQ = false;
   placeVehicleModel();
   const { dg, hit } = updateDigging(dt, now);
+  if (vehicle.obj) {
+    // rodas, esteiras, suspensão, braços e lâminas (parados quando o jogador está a pé)
+    const fill = state.cur >= 0 ? state.vc[state.cur] / vCap(state.cur) : 0;
+    animateVehicle(vehicle.obj, dt, inV ? ride.speed : 0, inV && dg, inV ? ix : 0, now / 1000, fill);
+  }
   const qx = inV ? ride.x : player.x,
     qz = inV ? ride.z : player.z;
   unloadAtStation(now, qx, qz, inV, V);
@@ -158,7 +187,7 @@ export function step(dt, now) {
   updateTerrain(qx, qz, dt);
   updateDecor();
   updateBase(dt, active, camW, facRate());
-  updatePostos(camW);
+  updatePostos(camW, dt);
   updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
   updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);

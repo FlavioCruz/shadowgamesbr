@@ -161,7 +161,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1200);
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 2 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  ok(saved.v === 3 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
   await page.keyboard.press('b');
   await page.click('.tab[data-tab="inv"]');
@@ -185,14 +185,28 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     sessionStorage.setItem('seeded', '1');
     const own = [false, true, false, false, false, false, false];
     localStorage.setItem('continenteNevado.v1', JSON.stringify({
-      v: 2, t: Date.now(), s: { px: 0, pz: 300, started: true, own, cur: 1, inV: true, vp: { x: 0, z: 300, yaw: 0, alt: 25 }, lastSavedAt: Date.now() },
+      // save no formato antigo (v2, lista de 7 veículos): também testa a conversão para a lista nova
+      v: 2, t: Date.now(), s: { px: 0, pz: 300, started: true, money: 5e4, own, cur: 1, inV: true, vp: { x: 0, z: 300, yaw: 0, alt: 25 }, lastSavedAt: Date.now() },
     }));
   });
   const { page, errors } = await openPage(ctx, 'continente-nevado/');
   ok((await page.textContent('#start .ver')).trim() === 'v' + VERSION, `tela do jogo mostra a versão v${VERSION}`);
   await page.click('#play');
   await page.waitForTimeout(1200);
-  ok(await page.evaluate(() => document.body.classList.contains('driving')), 'começa dirigindo o trator');
+  ok(await page.evaluate(() => document.body.classList.contains('driving')), 'começa dirigindo');
+  ok((await page.textContent('#sLoadName')).trim() === 'Trator limpa-neve', 'save antigo convertido: o veículo continua sendo o trator');
+  // melhorias do veículo em uso
+  await page.keyboard.press('b');
+  await page.click('.tab[data-tab="veic"]');
+  ok(/Melhorias: Trator limpa-neve/.test(await page.textContent('#list .sec')), 'aba Veículos mostra as melhorias do trator');
+  const up = page.locator('#list .item[data-k="vup:2:1"]');
+  ok(/nível 0\/5/.test(await up.textContent()), 'caçamba começa no nível 0/5');
+  await up.click();
+  await page.waitForTimeout(500);
+  ok(/nível 1\/5/.test(await page.locator('#list .item[data-k="vup:2:1"]').textContent()), 'comprar sobe a caçamba para o nível 1/5');
+  ok((await page.textContent('#sLoad')).includes('/ 150 m³'), 'carga do trator sobe de 100 para 150 m³');
+  await page.screenshot({ path: `${SHOTS}/continente-melhorias-veiculo.png` });
+  await page.keyboard.press('Escape');
   ok(await page.locator('#cross').isHidden(), 'mira do centro some enquanto dirige');
   // arrastar o mouse não pode girar a câmera (ela é fixa atrás do veículo). A seta do HUD que aponta
   // para o posto mais próximo gira junto com a câmera: se ela não muda, a câmera não girou.

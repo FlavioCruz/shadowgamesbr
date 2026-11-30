@@ -7,6 +7,7 @@ import { state, ride } from './state.js';
 import { digging } from '../input/inputState.js';
 import { rayHit } from './player.js';
 import { vehicle } from './vehicleControl.js';
+import { vCap, vRate } from './economy.js';
 import { ring } from '../render/viewmodel.js';
 import { place } from '../render/origin.js';
 import { spray } from '../render/particles.js';
@@ -67,10 +68,10 @@ export function updateDigging(dt, now) {
       pz = ride.z + fz * o;
     }
     if (ok) {
-      const room = V.cap - state.vc[state.cur];
+      const room = vCap(state.cur) - state.vc[state.cur];
       if (room <= 1e-3) toast(`${V.n} cheio! Leve a carga até um posto ou a fábrica.`, 'warn', 'full');
       else {
-        const got = digAt(px, pz, V.r, V.rate * dt, room);
+        const got = digAt(px, pz, V.r, vRate(state.cur) * dt, room);
         state.vc[state.cur] += got;
         state.remP += got;
         digState.gotAcc += got;

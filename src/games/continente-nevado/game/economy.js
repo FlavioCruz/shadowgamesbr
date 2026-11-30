@@ -1,6 +1,6 @@
 /** Fórmulas de produção, preços e venda. Os números ficam em config/catalog.js. */
 import { state } from './state.js';
-import { VEHICLES, FLEET, DECORATIONS, SLEDS, UPGRADES as U, PRESTIGE } from '../config/catalog.js';
+import { VEHICLES, FLEET, DECORATIONS, SLEDS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
 
 export const facRate = () => U.factoryBase * Math.pow(U.motor.mult, state.motor) * Math.pow(U.lines.mult, state.lines);
 export const mval = () => DECORATIONS[state.deco].v;
@@ -10,7 +10,17 @@ export const lineCost = () => Math.round(U.lines.c0 * Math.pow(U.lines.g, state.
 export const helpCost = i => Math.round(FLEET[i].c * Math.pow(U.fleetGrowth, state.help[i]));
 export const bootCost = () => Math.round(U.boots.c0 * Math.pow(U.boots.g, state.boots));
 export const postoCost = () => Math.round(U.posto.c0 * Math.pow(U.posto.g, state.postos.length));
-export const loadCap = () => (state.inV ? VEHICLES[state.cur].cap : SLEDS[state.sled].v);
+/* ---------- veículos com melhorias ---------- */
+/** Nível da trilha `k` (0 motor, 1 caçamba, 2 ferramenta) do veículo `i`. */
+export const vLevel = (i, k) => state.vup[i * 3 + k] || 0;
+const vMult = (i, k) => Math.pow(VU[k].mult, vLevel(i, k));
+export const vSpeed = i => VEHICLES[i].sp * vMult(i, 0);
+export const vCap = i => VEHICLES[i].cap * vMult(i, 1);
+export const vRate = i => VEHICLES[i].rate * vMult(i, 2);
+/** Preço do próximo nível da trilha `k` do veículo `i` (Infinity no máximo). */
+export const vUpCost = (i, k) =>
+  vLevel(i, k) >= VU[k].max ? Infinity : Math.round(VEHICLES[i].c * VU[k].c0 * Math.pow(VU[k].g, vLevel(i, k)));
+export const loadCap = () => (state.inV ? vCap(state.cur) : SLEDS[state.sled].v);
 export const loadNow = () => (state.inV ? state.vc[state.cur] : state.bag);
 /** Multiplicador de renda dos Cristais de Gelo (prestígio). */
 export const incomeMult = () => 1 + (state.crystals || 0) * PRESTIGE.bonus;

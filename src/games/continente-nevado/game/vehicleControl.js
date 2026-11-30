@@ -10,6 +10,7 @@ import { scene } from '../render/renderer.js';
 import { place, origin } from '../render/origin.js';
 import { buildVeh } from '../render/vehicleModels.js';
 import { toast } from '../ui/toast.js';
+import { vSpeed } from './economy.js';
 
 /** O modelo 3D do veículo atual (ou null). */
 export const vehicle = { obj: null };
@@ -17,7 +18,7 @@ export function spawnVehicle() {
   if (vehicle.obj) scene.remove(vehicle.obj.g);
   vehicle.obj = null;
   if (state.cur < 0) return;
-  vehicle.obj = buildVeh(state.cur);
+  vehicle.obj = buildVeh(VEHICLES[state.cur].id);
   scene.add(vehicle.obj.g);
 }
 export const fwdXZ = () => [-Math.sin(view.yaw), -Math.cos(view.yaw)];
@@ -76,7 +77,7 @@ export function driveVehicle(dt, ix, iz) {
       rz = -Math.sin(ride.yaw);
     ride.speed = lerp(
       ride.speed,
-      iz * V.sp * (keys.ShiftLeft || keys.ShiftRight ? 1.4 : 1),
+      iz * vSpeed(state.cur) * (keys.ShiftLeft || keys.ShiftRight ? 1.4 : 1),
       Math.min(1, dt * (iz ? 0.9 : 1.6))
     );
     ride.yaw -=
@@ -95,7 +96,7 @@ export function driveVehicle(dt, ix, iz) {
       ride.alt = clamp(ride.alt, 6, 600);
       const s = surfaceAt(ride.x, ride.z);
       ride.y = lerp(ride.y, Math.max(s + ride.alt, s + 5), Math.min(1, dt * 1.5));
-      ride.pitch = lerp(ride.pitch, (-ride.speed / V.sp) * 0.05, dt * 2);
+      ride.pitch = lerp(ride.pitch, (-ride.speed / vSpeed(state.cur)) * 0.05, dt * 2);
       ride.roll = lerp(ride.roll, ix * 0.08, dt * 2);
     } else {
       const h = V.len / 2,

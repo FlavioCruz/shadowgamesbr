@@ -1,73 +1,139 @@
-/** A frota visível: unidades saem do hangar e trabalham ao redor da base (efeito visual). */
+/**
+ * A frota visível: unidades saem do hangar e trabalham ao redor da base (efeito visual).
+ * Cada tipo tem animação própria: pessoas andam e cavam com a pá, robôs cavam com o braço,
+ * drones inclinam na direção do voo, veículos giram rodas e esteiras. Todos aceleram, freiam e
+ * fazem curvas suaves.
+ */
 import { HANGAR_POS } from '../config/constants.js';
 import { state } from '../game/state.js';
 import { surfaceAt } from '../world/snowField.js';
 import { scene } from './renderer.js';
 import { place } from './origin.js';
-import { merge, B, SP, CY, RB, vcMat } from './materials.js';
-import { buildVeh } from './vehicleModels.js';
+import { merge, B, SP, CY, CO, RB, vcMat, mesh, VM } from './materials.js';
+import { buildVeh, animateVehicle } from './vehicleModels.js';
 import { orbital, engenho, solart } from './base.js';
 import { spray } from './particles.js';
 
-const personG = c =>
-  merge([
-    [B(0.22, 0.75, 0.24), 0x2a3f75, -0.13, 0.45, 0],
-    [B(0.22, 0.75, 0.24), 0x2a3f75, 0.13, 0.45, 0],
-    [B(0.26, 0.16, 0.34), 0x3a2a1e, -0.13, 0.08, 0.04],
-    [B(0.26, 0.16, 0.34), 0x3a2a1e, 0.13, 0.08, 0.04],
-    [CY(0.28, 0.33, 0.85, 12), c, 0, 1.22, 0],
-    [CY(0.08, 0.08, 0.65, 8), c, -0.36, 1.2, 0, 0, 0, 0.3],
-    [CY(0.08, 0.08, 0.65, 8), c, 0.36, 1.2, 0.1, -0.6, 0, -0.2],
-    [SP(0.09, 8, 6), 0x2f5fb3, -0.46, 0.92, 0],
-    [SP(0.09, 8, 6), 0x2f5fb3, 0.42, 1.05, 0.35],
-    [new THREE.TorusGeometry(0.2, 0.07, 6, 14), 0xffc93c, 0, 1.62, 0, Math.PI / 2, 0, 0],
-    [SP(0.22, 12, 10), 0xf2c9a0, 0, 1.85, 0],
-    [SP(0.235, 12, 8), 0xe5483d, 0, 1.95, 0, 0, 0, 0, 1, 0.55, 1],
-    [SP(0.08, 8, 6), 0xffffff, 0, 2.13, 0],
-    [SP(0.025, 5, 4), 0x111111, -0.07, 1.88, 0.2],
-    [SP(0.025, 5, 4), 0x111111, 0.07, 1.88, 0.2],
-    [CY(0.03, 0.03, 1.3, 5), 0x8a5a32, 0.38, 1.1, 0.45, 0.55, 0, 0],
-    [B(0.34, 0.04, 0.38), 0x8d97a8, 0.38, 0.52, 0.85, 0.55, 0, 0]
+/* ---------- pessoa: tronco + cabeça numa peça só, pernas e braços articulados ---------- */
+const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];
+function person(coat) {
+  const g = new THREE.Group();
+  g.add(
+    new THREE.Mesh(
+      merge([
+        [CY(0.28, 0.33, 0.85, 14), coat, 0, 1.22, 0],
+        [new THREE.TorusGeometry(0.2, 0.07, 6, 14), 0xffc93c, 0, 1.62, 0, Math.PI / 2, 0, 0],
+        [B(0.12, 0.35, 0.07), 0xffc93c, 0.12, 1.45, 0.22],
+        [SP(0.22, 14, 10), 0xf2c9a0, 0, 1.85, 0],
+        [SP(0.235, 14, 8), coat === 0xe5483d ? 0x2f5fb3 : 0xe5483d, 0, 1.95, 0, 0, 0, 0, 1, 0.55, 1],
+        [SP(0.08, 8, 6), 0xffffff, 0, 2.13, 0],
+        [SP(0.025, 5, 4), 0x111111, -0.07, 1.88, 0.2],
+        [SP(0.025, 5, 4), 0x111111, 0.07, 1.88, 0.2],
+        [SP(0.035, 6, 4), 0xf29a8a, 0, 1.83, 0.22]
+      ]),
+      vcMat
+    )
+  );
+  const limb = (x, y, parts) => {
+    const p = new THREE.Group();
+    p.position.set(x, y, 0);
+    p.add(new THREE.Mesh(merge(parts), vcMat));
+    g.add(p);
+    return p;
+  };
+  const legPart = [[RB(0.2, 0.72, 0.22, 0.06), 0x2a3f75, 0, -0.36, 0], [RB(0.24, 0.16, 0.34, 0.06), 0x3a2a1e, 0, -0.74, 0.05]];
+  const legL = limb(-0.13, 0.82, legPart),
+    legR = limb(0.13, 0.82, legPart);
+  const armPart = [[CY(0.08, 0.08, 0.62, 8), coat, 0, -0.3, 0], [SP(0.09, 8, 6), 0x2f5fb3, 0, -0.62, 0]];
+  const armL = limb(-0.38, 1.48, armPart);
+  const armR = limb(0.38, 1.48, [
+    ...armPart,
+    // pá na mão direita
+    [CY(0.03, 0.03, 1.3, 6), 0x8a5a32, 0, -0.7, 0.35, 1.1, 0, 0],
+    [RB(0.34, 0.05, 0.38, 0.02), 0x8d97a8, 0, -0.98, 0.95, 1.1, 0, 0]
   ]);
-const robotG = merge([
-  [B(0.9, 0.35, 1.1), 0x2a2d33, -0.35, 0.2, 0],
-  [B(0.9, 0.35, 1.1), 0x2a2d33, 0.35, 0.2, 0],
-  [B(0.8, 0.75, 0.7), 0x8d97a8, 0, 0.85, 0],
-  [B(0.82, 0.12, 0.72), 0xffc93c, 0, 0.55, 0],
-  [B(0.55, 0.45, 0.5), 0xb0b8c4, 0, 1.5, 0],
-  [B(0.4, 0.1, 0.05), 0x7df9ff, 0, 1.53, 0.26],
-  [CY(0.02, 0.02, 0.4, 4), 0x1e1f24, 0, 1.95, 0],
-  [SP(0.07, 6, 4), 0xe5483d, 0, 2.17, 0],
-  [CY(0.06, 0.06, 0.7, 8), 0x5f6b80, 0.5, 1, 0.3, 1.1, 0, 0],
-  [B(0.5, 0.06, 0.55), 0x5f6b80, 0.5, 0.55, 0.75, 0.3, 0, 0]
-]);
-const droneG = merge([
-  [RB(0.8, 0.25, 0.8, 0.1), 0x2f5fb3, 0, 0, 0],
-  [B(2, 0.06, 0.08), 0x1e1f24, 0, 0.05, 0, 0, 0.785, 0],
-  [B(2, 0.06, 0.08), 0x1e1f24, 0, 0.05, 0, 0, -0.785, 0],
-  ...[
-    [0.7, 0.7],
-    [-0.7, 0.7],
-    [0.7, -0.7],
-    [-0.7, -0.7]
-  ].flatMap(([x, z]) => [
-    [CY(0.4, 0.4, 0.03, 14), 0xdde4ee, x, 0.12, z],
-    [new THREE.TorusGeometry(0.45, 0.03, 4, 18), 0x1e1f24, x, 0.12, z, Math.PI / 2, 0, 0],
-    [CY(0.05, 0.05, 0.12, 6), 0x1e1f24, x, 0.08, z]
-  ]),
-  [CY(0.3, 0.6, 0.8, 12), 0x9fd3ff, 0, -0.45, 0],
-  [SP(0.06, 6, 4), 0x7dff9a, 0, 0.05, 0.42]
-]);
-const FT = { tgt: [150, 240, 420, 700, 950, 1300], sp: [2.5, 4, 9, 16, 7, 13] };
+  g.userData.rig = { legL, legR, armL, armR };
+  return g;
+}
+
+/* ---------- robô de esteira com braço escavador ---------- */
+function robot() {
+  const g = new THREE.Group();
+  g.add(
+    new THREE.Mesh(
+      merge([
+        [RB(0.45, 0.35, 1.15, 0.12), 0x2a2d33, -0.36, 0.2, 0],
+        [RB(0.45, 0.35, 1.15, 0.12), 0x2a2d33, 0.36, 0.2, 0],
+        ...[-0.4, 0, 0.4].flatMap(z => [[CY(0.13, 0.13, 0.95, 10), 0x8d97a8, 0, 0.18, z, 0, 0, Math.PI / 2]])
+      ]),
+      vcMat
+    )
+  );
+  const top = new THREE.Group();
+  top.position.y = 0.4;
+  g.add(top);
+  top.add(
+    new THREE.Mesh(
+      merge([
+        [RB(0.8, 0.75, 0.7, 0.15), 0x8d97a8, 0, 0.45, 0],
+        [RB(0.82, 0.12, 0.72, 0.05), 0xffc93c, 0, 0.15, 0],
+        [RB(0.55, 0.45, 0.5, 0.15), 0xb0b8c4, 0, 1.1, 0],
+        [RB(0.42, 0.12, 0.06, 0.03), 0x7df9ff, 0, 1.13, 0.26],
+        [CY(0.02, 0.02, 0.4, 4), 0x1e1f24, 0, 1.55, 0],
+        [SP(0.07, 8, 6), 0xe5483d, 0, 1.77, 0]
+      ]),
+      vcMat
+    )
+  );
+  const arm = new THREE.Group();
+  arm.position.set(0.48, 0.6, 0.2);
+  arm.add(new THREE.Mesh(merge([[CY(0.06, 0.06, 0.75, 8), 0x5f6b80, 0, 0, 0.35, Math.PI / 2, 0, 0], [RB(0.5, 0.08, 0.5, 0.03), 0x5f6b80, 0, -0.1, 0.8]]), vcMat));
+  top.add(arm);
+  g.userData.rig = { top, arm };
+  return g;
+}
+
+/* ---------- drone com quatro hélices que giram ---------- */
+function drone() {
+  const g = new THREE.Group(),
+    tilt = new THREE.Group();
+  g.add(tilt);
+  tilt.add(
+    new THREE.Mesh(
+      merge([
+        [RB(0.8, 0.25, 0.8, 0.12), 0x2f5fb3, 0, 0, 0],
+        [B(2, 0.06, 0.08), 0x1e1f24, 0, 0.05, 0, 0, 0.785, 0],
+        [B(2, 0.06, 0.08), 0x1e1f24, 0, 0.05, 0, 0, -0.785, 0],
+        [CY(0.3, 0.6, 0.8, 14), 0x9fd3ff, 0, -0.45, 0],
+        [SP(0.06, 6, 4), 0x7dff9a, 0, 0.05, 0.42]
+      ]),
+      vcMat
+    )
+  );
+  const rotors = [];
+  for (const [x, z] of [[0.7, 0.7], [-0.7, 0.7], [0.7, -0.7], [-0.7, -0.7]]) {
+    tilt.add(mesh(new THREE.TorusGeometry(0.45, 0.03, 4, 20), VM.dark, x, 0.12, z, false).rotateX(Math.PI / 2));
+    const r = new THREE.Group();
+    r.position.set(x, 0.14, z);
+    r.add(mesh(B(0.85, 0.02, 0.08), VM.white, 0, 0, 0, false), mesh(B(0.08, 0.02, 0.85), VM.white, 0, 0, 0, false));
+    tilt.add(r);
+    rotors.push(r);
+  }
+  g.userData.rig = { tilt, rotors };
+  return g;
+}
+
+const FT = { tgt: [150, 240, 420, 700, 950, 1300], sp: [2.5, 4, 9, 16, 7, 13], acc: [3, 3, 4, 10, 2, 3] };
 export const units = [];
 function unitMesh(t) {
-  if (t === 0)
-    return new THREE.Mesh(personG([0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24][units.length % 4]), vcMat);
-  if (t === 1) return new THREE.Mesh(robotG, vcMat);
-  if (t === 3) return new THREE.Mesh(droneG, vcMat);
-  const v = buildVeh(t === 2 ? 1 : t === 4 ? 4 : 3).g;
-  v.scale.setScalar(t === 4 ? 0.35 : t === 5 ? 0.9 : 0.9);
-  return v;
+  if (t === 0) return person(COATS[units.length % 4]);
+  if (t === 1) return robot();
+  if (t === 3) return drone();
+  // tratores autônomos, dragas e comboio usam os modelos dos veículos (com rodas/esteiras animadas)
+  const o = buildVeh(t === 2 ? 'trator' : t === 4 ? 'draga' : 'fresadora');
+  o.g.scale.setScalar(t === 4 ? 0.35 : 0.9);
+  o.g.userData.veh = o;
+  return o.g;
 }
 function newTarget(u) {
   for (let n = 0; n < 10; n++) {
@@ -89,16 +155,7 @@ export function syncFleet(fromDoor) {
         o.castShadow = true;
       });
       scene.add(g);
-      const u = {
-        t,
-        g,
-        x: HANGAR_POS.x,
-        z: HANGAR_POS.z + 12,
-        tx: 0,
-        tz: 0,
-        timer: 0,
-        ph: Math.random() * 6
-      };
+      const u = { t, g, x: HANGAR_POS.x, z: HANGAR_POS.z + 12, tx: 0, tz: 0, timer: 0, ph: Math.random() * 6, v: 0, yaw: 0, walk: 0, dig: 0 };
       if (!fromDoor) {
         const a = Math.random() * 6.28,
           r = 100 + Math.random() * FT.tgt[t];
@@ -106,6 +163,7 @@ export function syncFleet(fromDoor) {
         u.z = Math.sin(a) * r;
       }
       newTarget(u);
+      u.yaw = Math.atan2(-(u.tx - u.x), -(u.tz - u.z));
       units.push(u);
       have++;
     }
@@ -119,26 +177,61 @@ export function clearFleet() {
   units.length = 0;
 }
 export function updateFleet(dt, now, camW) {
+  const t = now / 1000;
   for (const u of units) {
     const dx = u.tx - u.x,
       dz = u.tz - u.z,
       d = Math.hypot(dx, dz),
       sp = FT.sp[u.t];
     u.timer -= dt;
-    if (d > 1) {
-      u.x += (dx / d) * Math.min(d, sp * dt);
-      u.z += (dz / d) * Math.min(d, sp * dt);
-      u.g.rotation.y = Math.atan2(-dx, -dz);
-    } else if (Math.random() < dt * 4 && Math.hypot(u.x - camW.x, u.z - camW.z) < 350)
-      spray(
-        u.x + Math.sin(u.g.rotation.y) * -2,
-        surfaceAt(u.x, u.z),
-        u.z + Math.cos(u.g.rotation.y) * -2,
-        1,
-        u.t >= 4 ? 2 : 0.6
-      );
-    if (u.timer <= 0 && d <= 1) newTarget(u);
-    const y = surfaceAt(u.x, u.z);
-    place(u.g, u.x, u.t === 3 ? y + 5 + Math.sin(now * 0.002 + u.ph) * 0.5 : y, u.z);
+    // acelera até a velocidade de cruzeiro e freia ao chegar (sem trancos)
+    const want = d > 1 ? Math.min(sp, d * 0.8) : 0;
+    u.v += Math.sign(want - u.v) * Math.min(Math.abs(want - u.v), FT.acc[u.t] * dt);
+    if (d > 0.05 && u.v > 0) {
+      const step = Math.min(d, u.v * dt);
+      u.x += (dx / d) * step;
+      u.z += (dz / d) * step;
+      // curva suave até a direção do alvo
+      let dy = Math.atan2(-dx, -dz) - u.yaw;
+      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      u.yaw += dy * Math.min(1, dt * 3);
+      u.walk += step;
+    }
+    const working = d <= 1;
+    u.dig += ((working ? 1 : 0) - u.dig) * Math.min(1, dt * 3);
+    if (working && Math.random() < dt * 4 && Math.hypot(u.x - camW.x, u.z - camW.z) < 350)
+      spray(u.x - Math.sin(u.yaw) * 2, surfaceAt(u.x, u.z), u.z - Math.cos(u.yaw) * 2, 1, u.t >= 4 ? 2 : 0.6);
+    if (u.timer <= 0 && working) newTarget(u);
+    u.g.rotation.y = u.yaw;
+    const y = surfaceAt(u.x, u.z),
+      rig = u.g.userData.rig;
+    if (u.t === 0) {
+      // passo: pernas e braço esquerdo balançam; ao chegar, cava com a pá (embalo, golpe, joga)
+      const sw = Math.sin(u.walk * 2.4) * Math.min(1, u.v / 1.5);
+      rig.legL.rotation.x = sw * 0.7;
+      rig.legR.rotation.x = -sw * 0.7;
+      rig.armL.rotation.x = -sw * 0.5;
+      const c = (t * 1.1 + u.ph) % 1,
+        dig = c < 0.4 ? -0.3 + 1.6 * (c / 0.4) : c < 0.6 ? 1.3 : 1.3 - 2 * ((c - 0.6) / 0.4);
+      rig.armR.rotation.x = sw * 0.5 * (1 - u.dig) + dig * u.dig;
+      place(u.g, u.x, y + Math.abs(sw) * 0.06, u.z);
+      u.g.rotation.x = u.dig * Math.max(0, Math.sin(c * Math.PI * 2)) * 0.15;
+    } else if (u.t === 1) {
+      const c = t * 1.6 + u.ph;
+      rig.arm.rotation.x = u.dig * (0.4 + Math.sin(c) * 0.6);
+      rig.top.rotation.y = u.dig * Math.sin(c * 0.5) * 0.4;
+      rig.top.position.y = 0.4 + Math.sin(t * 9 + u.ph) * 0.015 * (u.v > 0.2 ? 1 : 0.3);
+      place(u.g, u.x, y, u.z);
+    } else if (u.t === 3) {
+      // drone: inclina para a frente ao acelerar, balança ao pairar; hélices sempre girando
+      rig.rotors.forEach((r, i) => (r.rotation.y += dt * (28 + i)));
+      rig.tilt.rotation.x = -Math.min(0.35, u.v / FT.sp[3]) * 0.35 + Math.sin(t * 1.7 + u.ph) * 0.04;
+      rig.tilt.rotation.z = Math.sin(t * 1.3 + u.ph) * 0.05;
+      place(u.g, u.x, y + 5 + Math.sin(t * 2 + u.ph) * 0.5 - u.dig * 1.5, u.z);
+    } else {
+      animateVehicle(u.g.userData.veh, dt, u.v, working, 0, t);
+      if (working) u.g.userData.veh.spin.forEach(([o]) => (o.rotation.y += dt * 9));
+      place(u.g, u.x, y, u.z);
+    }
   }
 }
