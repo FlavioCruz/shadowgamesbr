@@ -47,6 +47,7 @@ links internos. Os screenshots ficam em
 ```bash
 npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio e a curva do Continente Nevado
 npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogador (ativo, meio-termo, idle)
+npm run balance:long # várias temporadas seguidas, com novo inverno (onde a progressão trava?)
 ```
 
 O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em

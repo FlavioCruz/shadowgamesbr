@@ -9,7 +9,7 @@ import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
-import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
+import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap, exportShare, exportBuffer } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
 import { driveVehicle, placeVehicleModel, vehicle } from './vehicleControl.js';
@@ -90,6 +90,16 @@ function runFactory(dt) {
     state.remH += v;
     state.hop += v;
     snowState.gf = state.remH / TOTAL_SNOW;
+  }
+  // exportação: o que passa da reserva do funil é vendido a granel, aos poucos
+  const share = exportShare();
+  if (share > 0) {
+    const extra = state.hop - exportBuffer();
+    if (extra > 0) {
+      const out = Math.min(extra * Math.min(1, dt * 0.5), facRate() * dt); // cais: até o volume da fábrica
+      state.hop -= out;
+      addIncome((out / SNOWMAN_VOLUME) * mval() * incomeMult() * share);
+    }
   }
   const use = Math.min(state.hop, facRate() * dt);
   state.hop -= use;

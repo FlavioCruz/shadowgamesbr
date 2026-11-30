@@ -3,7 +3,7 @@ import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
 import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE } from './state.js';
-import { loadNow, sellStock, earnings, prestigeGain, incomeMult } from './economy.js';
+import { loadNow, sellStock, earnings, prestigeGain, incomeMult, applyPerks } from './economy.js';
 import { save, clearSave, persistence } from './persistence.js';
 import { vehicle } from './vehicleControl.js';
 import { scene } from '../render/renderer.js';
@@ -113,6 +113,10 @@ export function newWinter() {
   keep.crystals = (state.crystals || 0) + gain;
   keep.prestiges = (state.prestiges || 0) + 1;
   resetWorld(keep);
+  applyPerks(); // lembranças: começa com vendedor, ferramentas, detector… conforme os cristais
+  buildTool();
+  renderShop();
+  ui();
   sfx.prestige();
   const [x, y] = centerOf(document.body);
   burst(x, y, { n: 36, color: '#9fd3ff', spread: 260 });

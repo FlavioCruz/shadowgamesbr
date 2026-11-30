@@ -835,3 +835,25 @@ body.driving #cross {
 .list > * {
   flex-shrink: 0;
 }
+/* lembranças do inverno */
+.perks {
+  margin-top: 10px;
+  font-size: 14px;
+}
+.perk {
+  display: flex;
+  gap: 8px;
+  padding: 3px 0;
+  color: var(--mut);
+}
+.perk span {
+  min-width: 64px;
+  color: var(--ice);
+  font-weight: 700;
+}
+.perk.on {
+  color: var(--ink);
+}
+.perk.on span {
+  color: #7dff9a;
+}

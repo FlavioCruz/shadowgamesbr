@@ -17,10 +17,11 @@ import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER } from '../config/catalog.js'
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, TOTAL_SNOW } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
+import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
 import { APP_VERSION } from '../../../shared/version.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 3;
+export const SAVE_VERSION = 4;
 /** Cópia de segurança só com a economia (pequena), regravada a cada save. */
 export const BACKUP_KEY = STORAGE_KEY + '.bak';
 
@@ -91,6 +92,14 @@ export function migrate(d) {
       if (typeof s.cur === 'number' && s.cur >= 0) s.cur = VEH_INDEX[LEGACY_VEHICLE_ORDER[s.cur]] ?? -1;
     }
     d.v = 3;
+  }
+  if (d.v < 4) {
+    // v3 → v4 (versão 1.3.0): os cristais passaram a vir de (ganho total)^0,2 em vez de √. Quem já tem
+    // cristais pela conta antiga não perde nenhum: o ganho total vira o equivalente na conta nova, para o
+    // próximo cristal continuar exigindo mais do que já foi feito.
+    const s = d.s;
+    if ((s.crystals || 0) > crystalsFor(s.totalEarned || 0)) s.totalEarned = totalForCrystals(s.crystals);
+    d.v = 4;
   }
   return d;
 }
@@ -205,6 +214,7 @@ export function load() {
   ride.y = groundAt(ride.x, ride.z) + snowAt(ride.x, ride.z);
   chestSet.clear();
   state.chests.forEach(k => chestSet.add(k));
+  applyPerks(); // lembranças do inverno já conquistadas
 }
 export const clearSave = () => {
   try {

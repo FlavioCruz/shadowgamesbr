@@ -10,6 +10,7 @@ export const freshState = () => ({
   boots: 0,
   motor: 0,
   lines: 0,
+  export: 0,
   deco: 0,
   auto: false,
   tele: false,

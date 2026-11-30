@@ -45,12 +45,12 @@ eq([45, 600, 3 * 3600 + 5 * 60].map(durationLabel), ['45 s', '10 min', '3 h 05 m
 console.log('\n=== prestígio ===');
 eq(E.prestigeGain(PRESTIGE.min * 0.99), 0, 'abaixo do mínimo não dá cristais');
 eq(E.prestigeGain(PRESTIGE.min), PRESTIGE.k, `no mínimo dá ${PRESTIGE.k} cristais`);
-eq(E.prestigeGain(PRESTIGE.min * 4), PRESTIGE.k * 2, '4× o mínimo dá o dobro (raiz quadrada)');
+eq(E.prestigeGain(PRESTIGE.min * 32), PRESTIGE.k * 2, '32× o mínimo dá o dobro (expoente 0,2)');
 // progressivo: os cristais vêm do ganho TOTAL e o inverno dá só os que faltam
-eq(E.prestigeGain(PRESTIGE.min * 4, PRESTIGE.k), PRESTIGE.k, 'com 10 cristais e 4× o mínimo no total, o inverno dá só os 10 que faltam');
+eq(E.prestigeGain(PRESTIGE.min * 32, PRESTIGE.k), PRESTIGE.k, 'com 10 cristais e 32× o mínimo no total, o inverno dá só os 10 que faltam');
 eq(E.prestigeGain(PRESTIGE.min, PRESTIGE.k), 0, 'logo depois do 1º inverno não há cristal novo (precisa ganhar mais)');
 eq(E.prestigeGain(PRESTIGE.min, 30), 0, 'quem tem mais cristais do que a conta daria não perde nenhum (ganho nunca é negativo)');
-eq([E.totalForCrystals(10), E.totalForCrystals(20), E.totalForCrystals(30)], [PRESTIGE.min, PRESTIGE.min * 4, PRESTIGE.min * 9], 'limiares sobem: 10, 20, 30 cristais com 1×, 4×, 9× o mínimo');
+eq([E.totalForCrystals(10), E.totalForCrystals(20), E.totalForCrystals(30)].map(Math.round), [PRESTIGE.min, PRESTIGE.min * 32, PRESTIGE.min * 243], 'limiares sobem: 10, 20, 30 cristais com 1×, 32×, 243× o mínimo');
 replaceState({ crystals: 10, totalEarned: PRESTIGE.min });
 near(E.nextCrystalAt(), E.totalForCrystals(11), 'depois do 1º inverno, o próximo cristal vem com mais ganho total');
 ok(E.prestigeGain(E.nextCrystalAt()) === 1 && E.prestigeGain(E.nextCrystalAt() * 0.999) === 0, 'o limiar mostrado é exatamente onde nasce o próximo cristal');
@@ -92,7 +92,7 @@ console.log('\n=== save ===');
   // v2 → v3: veículos novos entraram no meio da lista; os que o jogador tinha continuam os mesmos
   const v2 = { v: 2, s: { ...freshState(), own: [true, false, false, true, false, false, false], vc: [5, 0, 0, 9, 0, 0, 0], cur: 3 } };
   const m3 = P.migrate(JSON.parse(JSON.stringify(v2)));
-  eq([m3.v, ownedIds(m3.s.own), curId(m3.s.own, m3.s.cur), m3.s.vc[VEHICLES.findIndex((v) => v.id === 'fresadora')]], [3, 'moto,fresadora', 'fresadora', 9], 'v2 → v3: moto e fresadora continuam suas, com a carga e o veículo em uso');
+  eq([m3.v, ownedIds(m3.s.own), curId(m3.s.own, m3.s.cur), m3.s.vc[VEHICLES.findIndex((v) => v.id === 'fresadora')]], [P.SAVE_VERSION, 'moto,fresadora', 'fresadora', 9], 'v2 → v3: moto e fresadora continuam suas, com a carga e o veículo em uso');
   // save novo que passou por uma versão antiga e voltou como v2, já com 12 veículos: não converte de novo
   const back = { v: 2, s: { ...freshState(), own: VEHICLES.map((v) => v.id === 'quad'), cur: 1 } };
   const mb = P.migrate(JSON.parse(JSON.stringify(back)));
@@ -131,7 +131,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
     eq(
@@ -154,6 +154,49 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
   delete trip.v; delete trip.t; delete trip.app;
   loadRaw(trip);
   eq([state.crystals, state.prestiges, state.earned], [15, 1, 7e6], 'save novo que passou pelo jogo original mantém cristais e temporada');
+}
+
+console.log('\n=== economia sem teto ===');
+{
+  replaceState();
+  // decorações: as 10 com nome e depois ✦1, ✦2… (valor ×2 por nível)
+  eq([E.decoName(9), E.decoName(10), E.decoName(12)], ['Cristal brilhante', 'Cristal brilhante ✦1', 'Cristal brilhante ✦3'], 'decorações continuam depois da última (✦)');
+  eq([E.decoValue(10), E.decoValue(11)], [E.decoValue(9) * 2, E.decoValue(9) * 4], 'cada ✦ dobra o valor do boneco');
+  ok(E.decoCost(11) > E.decoCost(10) && isFinite(E.decoCost(60)), 'decoração tem preço para qualquer nível');
+  // marcos da frota: a cada 25 unidades do mesmo tipo, a produção dobra
+  replaceState({ help: [24, 0, 0, 0, 0, 0, 0, 0, 0] });
+  const r24 = E.fleetRate(0);
+  replaceState({ help: [25, 0, 0, 0, 0, 0, 0, 0, 0] });
+  near(E.fleetRate(0), (r24 / 24) * 25 * 2, 'a 25ª unidade dobra a produção daquele tipo');
+  // motor, linhas e melhorias de veículo sem teto
+  replaceState({ motor: 500, lines: 80 });
+  ok(isFinite(E.motorCost()) && isFinite(E.lineCost()) && E.facRate() > 0, 'motor e linhas têm preço em qualquer nível');
+  replaceState({ vup: Array(36).fill(40) });
+  ok(isFinite(E.vUpCost(0, 0)) && E.vCap(0) > 1e6, 'melhorias de veículo continuam depois do nível 5');
+  // exportação: tende a 50% e o cais despacha no máximo o volume da fábrica
+  eq([0, 1, 5, 10].map((l) => Math.round(E.exportShare(l) * 1000) / 10), [0, 7.5, 27.8, 40.2], 'exportação: 0%, 7,5%, 28%, 40%…');
+  ok(E.exportShare(500) <= 0.5, 'exportação nunca passa de 50% do preço');
+  replaceState({ help: [0, 0, 0, 0, 0, 30, 0, 0, 0], export: 3 });
+  const ip = E.idleProduction(3600);
+  ok(ip.exported > 0 && ip.exported <= E.facRate() * 3600 + 1e-6, 'offline: excesso do funil é exportado, até o volume da fábrica');
+}
+
+console.log('\n=== lembranças do inverno ===');
+{
+  replaceState({ crystals: 19 });
+  E.applyPerks();
+  eq([state.auto, E.offlineHours()], [false, OFFLINE.hours], 'com 19 cristais ainda não há lembranças');
+  replaceState({ crystals: 85 });
+  E.applyPerks();
+  eq([state.auto, E.offlineHours(), state.tool, state.sled, state.det], [true, 12, 2, 2, false], 'com 85 cristais: vendedor, offline 12 h, Pá larga e Trenó grande');
+  replaceState({ crystals: 1500 });
+  E.applyPerks();
+  eq([state.det, state.tele, E.offlineHours(), ownedIds(state.own)], [true, true, 24, 'moto'], 'com 1.500 cristais: detector, teletransporte, offline 24 h e moto');
+  // save v3 com cristais da conta antiga (√): o ganho total vira o equivalente na conta nova
+  const v3 = { v: 3, s: { ...freshState(), crystals: 200, totalEarned: 1.6e9 } };
+  const m4 = P.migrate(JSON.parse(JSON.stringify(v3)));
+  eq([m4.v, m4.s.crystals, E.prestigeGain(m4.s.totalEarned, m4.s.crystals)], [P.SAVE_VERSION, 200, 0], 'v3 → v4: mantém os 200 cristais, sem cristal de graça');
+  ok(m4.s.totalEarned >= E.totalForCrystals(200) * 0.999, 'v3 → v4: o próximo cristal exige mais do que os 200 já exigiram');
 }
 
 console.log('\n=== versão e neve ===');
@@ -179,6 +222,17 @@ for (const p of ['ativo', 'meio', 'idle']) {
     ok(maxGap <= 90, `${p}: nos primeiros 15 min nenhuma pausa sem compra passa de 90 s (${Math.round(maxGap)} s)`);
     ok(n >= 30, `${p}: pelo menos 30 compras nos primeiros 15 min (${n})`);
   }
+}
+
+console.log('\n=== longo prazo (6 temporadas, simulador) ===');
+{
+  const long = JSON.parse(execFileSync(process.execPath, ['scripts/balance-long.mjs', 'ativo', '6', '3', '--json']).toString());
+  const rows = long.rows;
+  ok(rows.length === 6 && rows.every((r) => r.reached), 'as 6 temporadas chegam ao próximo inverno');
+  ok(rows.slice(1).every((r) => r.t >= 15 * 60), `nenhuma temporada encolhe abaixo de 15 min (${rows.map((r) => Math.round(r.t / 60)).join(', ')} min)`);
+  ok(rows.every((r) => r.t <= 90 * 60), 'nenhuma temporada passa de 1h30 (o jogo não estagna)');
+  ok(rows.every((r) => r.maxed.filter((m) => /motor|linhas|decora|no máx/.test(m)).length === 0), 'nenhuma linha de melhoria chega a um teto');
+  ok(rows.every((r, i) => i === 0 || r.income > rows[i - 1].income * 2), 'a renda máxima cresce a cada temporada');
 }
 
 console.log(fails ? `\n${fails} teste(s) falharam.` : '\nTudo certo.');

@@ -42,9 +42,9 @@ export const LEGACY_VEHICLE_ORDER = ['moto', 'trator', 'escavadeira', 'fresadora
  * a cada nível: preço = veículo × c0 × g^nível.
  */
 export const VEHICLE_UPGRADES = [
-  { id: 'motor', n: 'Motor', d: 'anda mais rápido', mult: 1.15, c0: 0.2, g: 1.9, max: 5 },
-  { id: 'cacamba', n: 'Caçamba', d: 'carrega mais neve', mult: 1.5, c0: 0.25, g: 1.9, max: 5 },
-  { id: 'ferramenta', n: 'Ferramenta', d: 'coleta mais rápido', mult: 1.3, c0: 0.3, g: 1.9, max: 5 }
+  { id: 'motor', n: 'Motor', d: 'anda mais rápido', mult: 1.15, c0: 0.2, g: 1.9, max: Infinity },
+  { id: 'cacamba', n: 'Caçamba', d: 'carrega mais neve', mult: 1.5, c0: 0.25, g: 1.9, max: Infinity },
+  { id: 'ferramenta', n: 'Ferramenta', d: 'coleta mais rápido', mult: 1.3, c0: 0.3, g: 1.9, max: Infinity }
 ];
 export const FLEET = [
   { n: 'Vizinhos com pás', k: 0.02, c: 35 },
@@ -72,19 +72,46 @@ export const DECORATIONS = [
 /** Melhorias com vários níveis: preço inicial (c0), crescimento do preço (g), efeito e máximo. */
 export const UPGRADES = {
   factoryBase: 0.15, // m³/s que a fábrica processa sem melhorias
-  motor: { c0: 40, g: 1.45, mult: 1.1, max: 60 },
-  lines: { c0: 400, g: 14, mult: 2, max: 30 },
+  motor: { c0: 40, g: 1.45, mult: 1.1, max: Infinity },
+  lines: { c0: 400, g: 14, mult: 2, max: Infinity },
   boots: { c0: 90, g: 3, max: 5 },
   posto: { c0: 45, g: 2.5, max: 30 },
   fleetGrowth: 1.15, // cada unidade da mesma frota custa 15% a mais
+  // exportação: a neve que sobra no funil é vendida a granel por uma fração do preço do boneco.
+  // fração(nível) = cap · (1 − (1 − k)^nível): 7,5% no 1, 19% no 3, 28% no 5, 40% no 10 → tende a 50%.
+  // O cais exporta no máximo o mesmo volume que a fábrica processa (a fábrica segue sendo o motor).
+  export: { c0: 1500, g: 2.6, cap: 0.5, k: 0.15, buffer: 20 },
+  // marcos da frota: a cada `every` unidades do mesmo tipo, a produção daquele tipo é multiplicada por `mult`
+  fleetMilestone: { every: 25, mult: 2 },
+  // depois da última decoração, níveis ✦1, ✦2…: valor ×mult e preço ×g por nível
+  decoExtra: { mult: 2, g: 20 },
   auto: 300,
   det: 5000,
   tele: 2e6
 };
 /**
  * Novo inverno (prestígio): recomeça o continente e ganha Cristais de Gelo, que aumentam
- * toda a renda para sempre. Cristais = floor(k · √(ganho na temporada / min)).
+ * toda a renda para sempre. Cristais possíveis = floor(k · (ganho total / min)^exp).
  */
-export const PRESTIGE = { min: 4000000, k: 10, bonus: 0.1 };
+/*
+ * Expoente dos cristais (exp): o ganho de uma temporada de duração fixa cresce como M^4, sendo M o bônus
+ * de renda dos cristais (medido com scripts/sim/elasticity.mjs). Com cristais ∝ total^exp e M ∝ cristais,
+ * o ganho fica ∝ total^(4·exp): com exp = 0,2 (<1/4) cada temporada é um pouco mais longa que a anterior,
+ * em vez de encolher (com √, exp = 0,5, as temporadas caíam para menos de 1 minuto).
+ */
+export const PRESTIGE = { min: 4000000, k: 10, exp: 0.2, bonus: 0.1 };
+/**
+ * Lembranças do inverno: benefícios permanentes liberados ao juntar Cristais de Gelo (não se gastam).
+ * São de conforto: não mudam a curva da economia, só poupam as primeiras compras e ampliam o offline.
+ */
+export const PERKS = [
+  { at: 20, id: 'auto', n: 'Vendedor automático desde o início' },
+  { at: 40, id: 'offline12', n: 'Ganhos offline de até 12 h' },
+  { at: 80, id: 'kit', n: 'Começa com Pá larga e Trenó grande' },
+  { at: 150, id: 'det', n: 'Começa com o Detector de baús' },
+  { at: 300, id: 'tele', n: 'Começa com o Teletransporte de carga' },
+  { at: 600, id: 'offline24', n: 'Ganhos offline de até 24 h' },
+  { at: 1200, id: 'moto', n: 'Começa com a Moto de neve' }
+];
 /** Ganhos enquanto o jogo está fechado: a frota e a fábrica continuam, até um limite de horas. */
 export const OFFLINE = { hours: 8, minSeconds: 60 };

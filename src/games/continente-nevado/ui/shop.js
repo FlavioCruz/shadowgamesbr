@@ -1,7 +1,7 @@
 /** A loja: lista de itens por aba, o que acontece ao comprar cada um e os avisos de novidade. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber } from '../core/format.js';
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, OFFLINE, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS } from '../config/catalog.js';
 import { state, player, ride } from '../game/state.js';
 import {
   pay,
@@ -22,7 +22,15 @@ import {
   vSpeed,
   vCap,
   vRate,
-  vUpCost
+  vUpCost,
+  decoName,
+  decoCost,
+  decoValue,
+  fleetRate,
+  fleetMilestoneMult,
+  exportShare,
+  exportCost,
+  offlineHours
 } from '../game/economy.js';
 import { save } from '../game/persistence.js';
 import { callVehicle, fwdXZ } from '../game/vehicleControl.js';
@@ -55,7 +63,7 @@ function tabItems(t) {
   }
   if (t === 'veic') {
     const out = [];
-    // melhorias do veículo em uso (motor, caçamba, ferramenta), 5 níveis cada
+    // melhorias do veículo em uso (motor, caçamba, ferramenta), sem teto
     if (state.cur >= 0) {
       const i = state.cur,
         V = VEHICLES[i];
@@ -64,7 +72,7 @@ function tabItems(t) {
         const lv = vLevel(i, k),
           now = k === 0 ? formatNumber(vSpeed(i)) + ' m/s' : k === 1 ? volume(vCap(i)) : volume(vRate(i)) + '/s',
           pct = Math.round((u.mult - 1) * 100);
-        out.push(it(`vup:${i}:${k}`, u.n, `+${pct}% por nível: ${u.d}. Hoje: ${now}.`, vUpCost(i, k), lv >= u.max ? 'max' : 'buy', `nível ${lv}/${u.max}`));
+        out.push(it(`vup:${i}:${k}`, u.n, `+${pct}% por nível: ${u.d}. Hoje: ${now}.`, vUpCost(i, k), lv >= u.max ? 'max' : 'buy', isFinite(u.max) ? `nível ${lv}/${u.max}` : `nível ${lv}`));
       });
       out.push(sec('Garagem'));
     }
@@ -79,14 +87,25 @@ function tabItems(t) {
   if (t === 'frota')
     return [
       sec('Saem do hangar da base e trabalham sozinhos, mandando a neve direto para a fábrica. Continuam trabalhando com o jogo fechado.'),
-      ...FLEET.map((f, i) => it('help:' + i, f.n, `+${volume(f.k)}/s cada`, helpCost(i), 'buy', state.help[i] ? '× ' + state.help[i] : ''))
+      ...FLEET.map((f, i) => {
+        // marcos: a cada 25 unidades do mesmo tipo, a produção dele dobra
+        const n = state.help[i],
+          ev = U.fleetMilestone.every,
+          left = ev - (n % ev),
+          m = fleetMilestoneMult(i);
+        const d = n
+          ? `${volume(fleetRate(i))}/s no total${m > 1 ? ` (×${formatNumber(m)} pelos marcos)` : ''}. Faltam ${left} para produção ×${formatNumber(U.fleetMilestone.mult)}.`
+          : `+${volume(f.k)}/s cada. A cada ${ev} unidades, a produção deste tipo dobra.`;
+        return it('help:' + i, f.n, d, helpCost(i), 'buy', n ? '× ' + n : '');
+      })
     ];
   if (t === 'fab') {
-    const nd = DECORATIONS[state.deco + 1];
+    const nd = state.deco + 1;
     return [
-      it('deco', nd ? nd.n : 'Decoração', nd ? `Cada boneco passa a valer ${money(nd.v)} (hoje: ${money(mval())}).` : 'Bonecos lendários.', nd ? nd.c : 0, nd ? 'buy' : 'max', DECORATIONS[state.deco].n),
+      it('deco', decoName(nd), `Cada boneco passa a valer ${money(decoValue(nd))} (hoje: ${money(mval())}).`, decoCost(nd), 'buy', decoName(state.deco)),
       it('motor', 'Motor turbo', `+${Math.round((U.motor.mult - 1) * 100)}% de velocidade na fábrica. Hoje: ${volume(facRate())}/s.`, motorCost(), state.motor >= U.motor.max ? 'max' : 'buy', 'nível ' + state.motor),
       it('lines', 'Nova linha de produção', `Multiplica por ${formatNumber(U.lines.mult)} a neve que a fábrica processa.`, lineCost(), state.lines >= U.lines.max ? 'max' : 'buy', state.lines + 1 + ' linha' + (state.lines ? 's' : '')),
+      it('export', 'Exportação de neve', `Vende a granel a neve que sobra no funil (até o volume que a fábrica processa). Hoje: ${Math.round(exportShare() * 100)}% do preço do boneco → ${Math.round(exportShare((state.export || 0) + 1) * 100)}%.`, exportCost(), 'buy', 'nível ' + (state.export || 0)),
       it('auto', 'Vendedor automático', 'Vende os bonecos assim que ficam prontos (também com o jogo fechado).', U.auto, state.auto ? 'own' : 'buy'),
       it('posto', 'Posto de coleta aqui', 'Constrói um posto onde você está. Descarregue nele de qualquer lugar do continente.', postoCost(), state.postos.length >= U.posto.max ? 'max' : 'buy', state.postos.length + ' postos'),
       it('det', 'Detector de baús', 'Mostra a direção do baú enterrado mais próximo.', U.det, state.det ? 'own' : 'buy'),
@@ -114,7 +133,9 @@ function winterItems() {
         <div class="wrow"><span>Invernos completados</span><b>${formatNumber(state.prestiges || 0)}</b></div>
         <p>Um novo inverno soterra o continente de novo e recomeça tudo (dinheiro, ferramentas, veículos, frota e fábrica). Você fica com os Cristais de Gelo: cada um soma +${Math.round(PRESTIGE.bonus * 100)}% a toda a renda, para sempre.</p>
         <p>Os cristais vêm de tudo o que você já ganhou, somando todos os invernos: ${formatNumber(PRESTIGE.k)} com ${money(PRESTIGE.min)}, ${formatNumber(PRESTIGE.k * 2)} com ${money(totalForCrystals(PRESTIGE.k * 2))}, ${formatNumber(PRESTIGE.k * 3)} com ${money(totalForCrystals(PRESTIGE.k * 3))}… Cada novo inverno dá os que ainda faltam.</p>
-        <p class="mut">A frota e a fábrica continuam trabalhando com o jogo fechado, por até ${OFFLINE.hours} h.</p>
+        <p class="mut">A frota e a fábrica continuam trabalhando com o jogo fechado, por até ${offlineHours()} h.</p>
+        <div class="perks"><b>Lembranças do inverno</b> <span class="mut">(permanentes, liberadas pelos cristais)</span>
+        ${PERKS.map(p => `<div class="perk ${(state.crystals || 0) >= p.at ? 'on' : ''}"><span>${(state.crystals || 0) >= p.at ? '✔' : '❄ ' + formatNumber(p.at)}</span> ${p.n}</div>`).join('')}</div>
       </div>`
     }
   ];
@@ -239,10 +260,12 @@ export function buy(k, btn) {
     syncFleet(true);
     if (state.help[i] === 1) toast(FLEET[i].n + (i < 6 ? ' saiu do hangar da base!' : ' entrou em operação sobre a base!'), 'gold');
   } else if (a === 'deco') {
-    const d = DECORATIONS[state.deco + 1];
-    if (!d || !pay(d.c)) return;
+    if (!pay(decoCost(state.deco + 1))) return;
     state.deco++;
-    toast('Novo modelo: ' + d.n, 'gold');
+    toast('Novo modelo: ' + decoName(state.deco), 'gold');
+  } else if (a === 'export') {
+    if (!pay(exportCost())) return;
+    state.export = (state.export || 0) + 1;
   } else if (a === 'motor') {
     if (state.motor >= U.motor.max || !pay(motorCost())) return;
     state.motor++;

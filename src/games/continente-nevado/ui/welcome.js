@@ -1,18 +1,19 @@
 /** "Enquanto você estava fora…": resumo dos ganhos offline. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber, durationLabel } from '../core/format.js';
-import { OFFLINE } from '../config/catalog.js';
+import { offlineHours } from '../game/economy.js';
 import { sfx } from './sound.js';
 import { burst, floatFrom, centerOf } from './juice.js';
 
 function summaryHtml(off) {
   const away = durationLabel(off.seconds),
-    cap = off.capped ? ` <span class="mut">(contam até ${OFFLINE.hours} h)</span>` : '';
+    cap = off.capped ? ` <span class="mut">(contam até ${offlineHours()} h)</span>` : '';
   const what = `A frota tirou <b>${volume(off.mined)}</b> de neve e a fábrica moldou <b>${formatNumber(off.made)}</b> bonecos.`;
   const got = off.auto
     ? `<div class="gain">+${money(off.value)}</div>`
     : `<div class="gain">${money(off.value)}</div><p class="mut">em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).</p>`;
-  return `<h3>Enquanto você estava fora</h3><p>Você ficou fora <b>${away}</b>${cap}. ${what}</p>${got}`;
+  const exp = off.exportValue > 0 ? `<p class="mut">A neve que sobrou foi exportada: <b>+${money(off.exportValue)}</b>.</p>` : '';
+  return `<h3>Enquanto você estava fora</h3><p>Você ficou fora <b>${away}</b>${cap}. ${what}</p>${got}${exp}`;
 }
 /** Comemora a coleta (som, partículas e o valor subindo do dinheiro). */
 function celebrate(off) {

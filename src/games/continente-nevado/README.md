@@ -88,16 +88,33 @@ three-global.js       THREE global a partir do npm
 
 ## Idle: economia, offline e prestígio
 
-- **Todos os números da economia** ficam em `config/catalog.js` (`TOOLS`, `SLEDS`, `VEHICLES`, `FLEET`,
-  `DECORATIONS`, `UPGRADES`, `PRESTIGE`, `OFFLINE`). As fórmulas estão em `game/economy.js`.
-- **Curva:** foi ajustada com o simulador `scripts/balance.mjs` (na raiz do site), que usa estes mesmos
-  arquivos. Rode `npm run balance` depois de mexer em qualquer preço. Metas atuais, conferidas também por
-  `npm run test:unit`: compras a cada poucos segundos e nenhuma pausa maior que 90 s nos primeiros 15 min,
-  e o primeiro novo inverno entre 20 e 45 min.
-- **Offline:** o save guarda a hora (`lastSavedAt`). Ao abrir o jogo, ou ao voltar de outra aba, a frota e a
-  fábrica produzem o tempo de ausência (até `OFFLINE.hours`) com as mesmas taxas do jogo aberto
-  (`idleProduction` em `economy.js`). Escavar à mão não conta.
-- **Novo inverno:** cristais = ⌊`k` · √(ganho na temporada / `min`)⌋; cada cristal dá +`bonus` de renda.
-  Ficam `crystals`, `prestiges`, `totalEarned` (veja `KEEP_ON_PRESTIGE` em `game/state.js`).
-- **Save:** formato `{ v, t, s, f2, c2 }`. Ao mudar o formato, suba `SAVE_VERSION` e acrescente a conversão
-  em `migrate()` (`game/persistence.js`). A cópia de segurança (`continenteNevado.v1.bak`) guarda só a economia.
+- **Todos os números da economia** ficam em `config/catalog.js` (`TOOLS`, `SLEDS`, `VEHICLES`,
+  `VEHICLE_UPGRADES`, `FLEET`, `DECORATIONS`, `UPGRADES`, `PRESTIGE`, `PERKS`, `OFFLINE`). As fórmulas
+  estão em `game/economy.js`.
+- **Nada tem teto** na economia principal: motor, linhas de produção, decorações (depois da 10ª vêm ✦1, ✦2…),
+  frota (com marcos: ×2 a cada 25 unidades do mesmo tipo), melhorias de veículo e exportação de neve. Só
+  itens do começo (ferramentas, trenós, botas, postos) têm fim.
+- **A regra que mantém tudo equilibrado.** Uma melhoria que multiplica a renda por *m* e cujo preço sobe
+  *g* vezes por nível contribui com ln *m* / ln *g* para o crescimento. Se a soma passa de 1, a economia
+  dispara; abaixo de 1, a renda cresce como uma potência do tempo, previsível. Motor (×1,1 por ×1,45), linhas
+  (×2 por ×14), decorações ✦ (×2 por ×20) e frota (marcos) ficam todos na mesma faixa, por isso a renda vem de
+  várias fontes ao mesmo tempo (fábrica ~58%, valor do boneco ~28%, cristais ~15% em ordens de grandeza).
+- **Fábrica × frota.** A fábrica processa no máximo `facRate`. O que a frota manda a mais fica no funil; com
+  a **Exportação de neve**, o excesso é vendido a granel por até 50% do preço do boneco, limitado ao volume
+  que a fábrica processa (a fábrica segue sendo o motor, mas comprar frota nunca é inútil).
+- **Cristais (novo inverno):** possíveis = ⌊10 · (ganho total / R$ 4M)^0,2⌋; cada inverno dá os que faltam,
+  e cada cristal soma +10% à renda. O expoente 0,2 vem de uma medida: com o bônus M, o ganho de uma temporada
+  de duração fixa cresce como M⁴ (`node scripts/sim/elasticity.mjs`). Com cristais ∝ total^0,2, o ganho fica
+  ∝ total^0,8 (< 1): cada temporada é um pouco mais longa que a anterior. Com √ (0,5) as temporadas
+  encolhiam até menos de 1 minuto. **Se mudar preços, meça o γ de novo e ajuste o expoente** (≈ 0,8/γ).
+- **Lembranças do inverno** (`PERKS`): benefícios de conforto liberados pelos cristais (vendedor desde o
+  início, offline de 12 h/24 h, ferramentas iniciais, detector, teletransporte, moto). Não mudam a curva.
+- **Simuladores** (na raiz do site): `npm run balance` (começo do jogo, 3 perfis) e `npm run balance:long`
+  (várias temporadas seguidas, com novo inverno; `--detalhe N` mostra as compras da temporada N).
+  `npm run test:unit` confere as metas: primeiro inverno entre 20 e 45 min, compras frequentes nos primeiros
+  15 min, temporadas que não encolhem abaixo de 15 min nem passam de 1h30 e nenhuma linha com teto.
+- **Offline:** o save guarda a hora (`lastSavedAt`). Ao abrir o jogo, ou ao voltar de outra aba, a frota, a
+  fábrica e a exportação produzem o tempo de ausência (8 h, ou 12/24 h com as lembranças).
+- **Save:** formato `{ v, app, t, s, f2, c2 }`. Ao mudar o formato, suba `SAVE_VERSION` e acrescente a
+  conversão em `migrate()` (`game/persistence.js`). A cópia de segurança (`continenteNevado.v1.bak`) guarda
+  só a economia.

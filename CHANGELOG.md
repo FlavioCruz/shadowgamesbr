@@ -10,6 +10,28 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [1.3.0] — 2026-11-30
+
+Economia refeita para o jogo ter objetivo depois de muitos invernos.
+
+### Mudou
+- **Nada tem teto:** motor, linhas de produção, decorações (depois da Cristal brilhante vêm os níveis ✦1, ✦2…)
+  e melhorias de veículo continuam para sempre, com preço geométrico. Antes motor (60), linhas (30),
+  decorações (10) e melhorias (5) acabavam, a renda parava de subir e o dinheiro sobrava sem destino.
+- **Cristais:** passam a vir de 10 · (ganho total / R$ 4M)^0,2 (antes √). O primeiro inverno é igual (10
+  cristais com R$ 4M); depois, 20 com R$ 128M, 30 com R$ 972M, 100 com R$ 400B, 1.000 com R$ 40AA. Antes as
+  temporadas encolhiam até menos de 1 minuto; agora ficam entre 20 min e ~1 h, crescendo devagar.
+- Quem já tem cristais não perde nenhum: o ganho total é ajustado para o equivalente na conta nova.
+
+### Novo
+- **Marcos da frota:** a cada 25 unidades do mesmo tipo, a produção daquele tipo dobra.
+- **Exportação de neve:** a neve que sobra no funil é vendida a granel (7,5% do preço do boneco no nível 1,
+  até perto de 50%), limitada ao volume que a fábrica processa. Comprar frota nunca é inútil.
+- **Lembranças do inverno:** benefícios permanentes liberados pelos cristais (vendedor automático desde o
+  início, offline de 12 h e 24 h, Pá larga e Trenó grande, detector, teletransporte, moto).
+- Simulador de várias temporadas (`npm run balance:long`) e testes que garantem que as temporadas não
+  encolhem nem estagnam.
+
 ## [1.2.0] — 2026-11-30
 
 ### Novo
