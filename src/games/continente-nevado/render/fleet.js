@@ -13,6 +13,10 @@ import { merge, B, SP, CY, CO, RB, vcMat, mesh, VM } from './materials.js';
 import { buildVeh, animateVehicle } from './vehicleModels.js';
 import { orbital, engenho, solart } from './base.js';
 import { spray } from './particles.js';
+import { lvl } from '../world/level.js';
+
+/** Ponto ao acaso no campo do nível (modo Níveis). */
+const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.side, lvl.z0 + (0.1 + 0.8 * Math.random()) * lvl.side];
 
 /* ---------- pessoa: tronco + cabeça numa peça só, pernas e braços articulados ---------- */
 const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];
@@ -141,6 +145,7 @@ function newTarget(u) {
       r = 90 + Math.random() * FT.tgt[u.t];
     u.tx = Math.cos(a) * r;
     u.tz = Math.sin(a) * r;
+    if (lvl.on) [u.tx, u.tz] = fieldPoint(); // modo Níveis: trabalham no campo
     if (Math.hypot(u.tx - HANGAR_POS.x, u.tz - HANGAR_POS.z) > 80) break;
   }
   u.timer = 8 + Math.random() * 10;
@@ -161,6 +166,7 @@ export function syncFleet(fromDoor) {
           r = 100 + Math.random() * FT.tgt[t];
         u.x = Math.cos(a) * r;
         u.z = Math.sin(a) * r;
+        if (lvl.on) [u.x, u.z] = fieldPoint();
       }
       newTarget(u);
       u.yaw = Math.atan2(-(u.tx - u.x), -(u.tz - u.z));

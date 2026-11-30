@@ -10,6 +10,29 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.0.0] — 2026-11-30
+
+Modos de jogo: o continente infinito de sempre e um modo novo com níveis.
+
+### Novo
+- **Escolha de modo** na tela inicial: **Infinito** (o jogo de sempre, com invernos e cristais) ou
+  **Níveis**. Cada modo tem o seu save; o progresso de quem já jogava fica no Infinito.
+- **Modo Níveis:** 10 mapas fechados, do Quintal (16 × 16 m) à Geleira eterna (3,8 × 3,8 km, 56 m de neve).
+  Cada nível é um campo de neve atrás da fábrica, cercado por um barranco; o objetivo é limpar **toda** a neve
+  (o painel do topo mostra quanto falta). Todo nível começa do zero, com as mãos.
+  - Cada nível libera equipamentos maiores na loja: o Quintal é só na pá, a moto chega no nível 2, o trator
+    no 4… e a Fortaleza-mineradora só no 10.
+  - Cada nível limpo multiplica o dinheiro dos seguintes por 1,5 (×38 no último).
+  - Sem nevasca: o que foi limpo fica limpo, mesmo fechando o jogo. A frota continua limpando offline.
+  - Duração medida no simulador (`npm run balance:niveis`): de ~6 min no nível 1 a ~32 min no 10.
+- **Vender funil:** um botão no painel da fábrica vende de uma vez toda a neve do funil, como neve crua
+  (metade do preço de um boneco sem decoração).
+- **Velocidade máxima:** cada veículo tem a sua (2,5× a de fábrica); o Motor para ao chegar nela (nível 7).
+
+### Mudou
+- A melhoria **Exportação de neve** saiu (virou o botão Vender funil). O dinheiro gasto nela, e no Motor
+  dos veículos acima do nível 7, volta para o jogador ao abrir a versão nova (save no formato 6).
+
 ## [1.4.0] — 2026-11-30
 
 A pé ganha uma linha de evolução própria e os veículos ganham motorista.

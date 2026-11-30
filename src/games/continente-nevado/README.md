@@ -2,6 +2,14 @@
 
 Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto por 1,7 milhão de km³ de neve. Você escava, leva a neve até a fábrica, vende bonecos de neve e compra ferramentas, veículos e uma frota automática.
 
+Dois modos (escolhidos na tela inicial; cada um com o seu save):
+
+- **Infinito:** o continente inteiro, sem fim, com novos invernos e Cristais de Gelo.
+- **Níveis:** 10 mapas fechados (`config/levels.js`), cada um maior e mais fundo. O campo fica atrás da
+  fábrica, cercado por um barranco fixo (`world/level.js`); limpar 99,5% da neve conclui o nível
+  (`game/levelProgress.js`, que mede a neve no próprio terreno). Cada nível libera mais equipamento na loja
+  e multiplica o dinheiro dos seguintes. Não neva e os buracos do nível inteiro são salvos, comprimidos.
+
 ## Como rodar
 
 Este jogo faz parte do site shadowgames. Na raiz do projeto rode `npm run dev` e abra
@@ -30,15 +38,19 @@ three-global.js       THREE global a partir do npm
   config/
     constants.js      tamanho do mapa, posições da base, duração do dia
     catalog.js        ferramentas, trenós, veículos, frota e decorações (preços e atributos)
+    mode.js           modo de jogo (Infinito ou Níveis), pelo endereço ou pelo último jogado
+    levels.js         os 10 níveis: tamanho, profundidade e o que cada um libera
   world/              o mundo como dados, sem gráficos
     terrain.js        relevo do chão e espessura natural da neve; volume total
     snowField.js      o que foi escavado (camadas esparsas), desmoronamento e rastros
+    level.js          modo Níveis: campo, barranco, limites da área
   game/               regras do jogo
     state.js          estado salvo + jogador, veículo e câmera
     economy.js        produção da fábrica, preços, venda e renda
     persistence.js    salvar/carregar no localStorage (versão, cópia de segurança, migração)
     offline.js        ganhos com o jogo fechado ou a aba em segundo plano
-    weather.js        nevascas
+    weather.js        nevascas (só no Infinito)
+    levelProgress.js  modo Níveis: neve que falta, frota afinando o nível, nível limpo
     player.js         andar, afundar, pular, colidir, pegadas
     vehicleControl.js entrar, sair, chamar e dirigir veículos
     digging.js        escavar a pé e com veículos
@@ -56,11 +68,12 @@ three-global.js       THREE global a partir do npm
     decor.js          árvores, cercas, vilarejos, acampamentos, gelo (instanciados)
     base.js           fábrica, hangar, árvore de Natal, estátuas, estruturas da frota
     postos.js         postos de coleta
-    vehicleModels.js  modelos 3D dos 7 veículos
+    vehicleModels.js  modelos 3D dos 12 veículos
+    driver.js         motorista sentado no veículo do jogador
     fleet.js          unidades da frota circulando pela base
     chests.js         baús enterrados
     snowman.js        modelo do boneco de neve
-    viewmodel.js      braços, ferramenta e volante na frente da câmera
+    viewmodel.js      braços e ferramentas animadas em primeira pessoa
     particles.js      neve espirrada e flocos caindo
   ui/
     toast.js          avisos e números flutuantes

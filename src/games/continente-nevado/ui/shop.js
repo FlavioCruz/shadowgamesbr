@@ -20,6 +20,7 @@ import {
   nextCrystalAt,
   vLevel,
   vSpeed,
+  vTopSpeed,
   vCap,
   vRate,
   vUpCost,
@@ -28,11 +29,11 @@ import {
   decoValue,
   fleetRate,
   fleetMilestoneMult,
-  exportShare,
-  exportCost,
   offlineHours,
   fLevel,
   fUpCost,
+  unlocked,
+  unlockLevel,
   toolRate,
   sledCap
 } from '../game/economy.js';
@@ -47,11 +48,15 @@ import { ui } from './hud.js';
 import { sfx } from './sound.js';
 import { burst, pop } from './juice.js';
 import { newWinter } from '../game/actions.js';
+import { isLevels } from '../config/mode.js';
 
-const TABS = ['pe', 'veic', 'frota', 'fab', 'inv'];
+/* o modo Níveis não tem inverno (o prêmio é o multiplicador de cada nível) */
+const TABS = isLevels() ? ['pe', 'veic', 'frota', 'fab'] : ['pe', 'veic', 'frota', 'fab', 'inv'];
 let tab = 'pe';
 
 /* ---------- itens de cada aba (dados) ---------- */
+/** Modo Níveis: item que só é liberado num nível mais adiante. */
+const lockText = (kind, i) => '🔒 nível ' + unlockLevel(kind, i);
 const it = (k, title, desc, cost, st, lvl = '') => ({ k, title, desc, cost, st, lvl });
 const sec = text => ({ sec: text });
 function tabItems(t) {
@@ -68,11 +73,13 @@ function tabItems(t) {
       // a atual e as próximas (as antigas somem para a lista não crescer)
       ...TOOLS.map((x, i) =>
         i >= Math.max(1, state.tool)
-          ? it('tool:' + i, x.n, `${x.d} ${volume(x.rate * fMult(0))}/s · raio ${formatNumber(x.r)} m`, x.c, i <= state.tool ? 'own' : 'buy')
+          ? it('tool:' + i, x.n, `${x.d} ${volume(x.rate * fMult(0))}/s · raio ${formatNumber(x.r)} m`, x.c, i <= state.tool ? 'own' : unlocked('tool', i) ? 'buy' : 'lock', unlocked('tool', i) ? '' : lockText('tool', i))
           : null
       ).filter(Boolean),
       sec('Carga e roupa'),
-      it('sled', ns ? ns.n : 'Trenó', ns ? `Carrega ${volume(ns.v * fMult(1))} de neve (hoje: ${volume(sledCap())}).` : 'O maior trenó que existe.', ns ? ns.c : 0, ns ? 'buy' : 'max', SLEDS[state.sled].n),
+      ns && !unlocked('sled', state.sled + 1)
+        ? it('sled', ns.n, `Carrega ${volume(ns.v * fMult(1))} de neve (hoje: ${volume(sledCap())}).`, ns.c, 'lock', lockText('sled', state.sled + 1))
+        : it('sled', ns ? ns.n : 'Trenó', ns ? `Carrega ${volume(ns.v * fMult(1))} de neve (hoje: ${volume(sledCap())}).` : 'O maior trenó que existe.', ns ? ns.c : 0, ns ? 'buy' : 'max', SLEDS[state.sled].n),
       it('boots', 'Botas de neve', 'Afunda menos e anda mais rápido na neve fofa.', bootCost(), state.boots >= U.boots.max ? 'max' : 'buy', 'nível ' + state.boots)
     ];
   }
@@ -85,9 +92,10 @@ function tabItems(t) {
       out.push(sec(`Melhorias: ${V.n}`));
       VU.forEach((u, k) => {
         const lv = vLevel(i, k),
-          now = k === 0 ? formatNumber(vSpeed(i)) + ' m/s' : k === 1 ? volume(vCap(i)) : volume(vRate(i)) + '/s',
-          pct = Math.round((u.mult - 1) * 100);
-        out.push(it(`vup:${i}:${k}`, u.n, `+${pct}% por nível: ${u.d}. Hoje: ${now}.`, vUpCost(i, k), lv >= u.max ? 'max' : 'buy', isFinite(u.max) ? `nível ${lv}/${u.max}` : `nível ${lv}`));
+          now = k === 0 ? `${formatNumber(vSpeed(i))} m/s (máxima: ${formatNumber(vTopSpeed(i))} m/s)` : k === 1 ? volume(vCap(i)) : volume(vRate(i)) + '/s',
+          pct = Math.round((u.mult - 1) * 100),
+          desc = lv >= u.max ? `Na velocidade máxima: ${formatNumber(vSpeed(i))} m/s.` : `+${pct}% por nível: ${u.d}. Hoje: ${now}.`;
+        out.push(it(`vup:${i}:${k}`, u.n, desc, vUpCost(i, k), lv >= u.max ? 'max' : 'buy', isFinite(u.max) ? `nível ${lv}/${u.max}` : `nível ${lv}`));
       });
       out.push(sec('Garagem'));
     }
@@ -95,7 +103,11 @@ function tabItems(t) {
       const d = state.own[i]
         ? `${v.d} ${volume(vRate(i))}/s · carga ${volume(vCap(i))} · ${formatNumber(vSpeed(i))} m/s · alcance ${formatNumber(v.r)} m`
         : `${v.d} ${volume(v.rate)}/s · carga ${volume(v.cap)} · ${formatNumber(v.sp)} m/s · alcance ${formatNumber(v.r)} m`;
-      out.push(state.own[i] ? it('call:' + i, v.n, d, 0, 'act', state.cur === i ? 'Chamar aqui' : 'Usar este') : it('veh:' + i, v.n, d, v.c, 'buy'));
+      out.push(
+        state.own[i]
+          ? it('call:' + i, v.n, d, 0, 'act', state.cur === i ? 'Chamar aqui' : 'Usar este')
+          : it('veh:' + i, v.n, d, v.c, unlocked('veh', i) ? 'buy' : 'lock', unlocked('veh', i) ? '' : lockText('veh', i))
+      );
     });
     return out;
   }
@@ -111,7 +123,7 @@ function tabItems(t) {
         const d = n
           ? `${volume(fleetRate(i))}/s no total${m > 1 ? ` (×${formatNumber(m)} pelos marcos)` : ''}. Faltam ${left} para produção ×${formatNumber(U.fleetMilestone.mult)}.`
           : `+${volume(f.k)}/s cada. A cada ${ev} unidades, a produção deste tipo dobra.`;
-        return it('help:' + i, f.n, d, helpCost(i), 'buy', n ? '× ' + n : '');
+        return it('help:' + i, f.n, d, helpCost(i), unlocked('fleet', i) ? 'buy' : 'lock', unlocked('fleet', i) ? (n ? '× ' + n : '') : lockText('fleet', i));
       })
     ];
   if (t === 'fab') {
@@ -120,7 +132,6 @@ function tabItems(t) {
       it('deco', decoName(nd), `Cada boneco passa a valer ${money(decoValue(nd))} (hoje: ${money(mval())}).`, decoCost(nd), 'buy', decoName(state.deco)),
       it('motor', 'Motor turbo', `+${Math.round((U.motor.mult - 1) * 100)}% de velocidade na fábrica. Hoje: ${volume(facRate())}/s.`, motorCost(), state.motor >= U.motor.max ? 'max' : 'buy', 'nível ' + state.motor),
       it('lines', 'Nova linha de produção', `Multiplica por ${formatNumber(U.lines.mult)} a neve que a fábrica processa.`, lineCost(), state.lines >= U.lines.max ? 'max' : 'buy', state.lines + 1 + ' linha' + (state.lines ? 's' : '')),
-      it('export', 'Exportação de neve', `Vende a granel a neve que sobra no funil (até o volume que a fábrica processa). Hoje: ${Math.round(exportShare() * 100)}% do preço do boneco → ${Math.round(exportShare((state.export || 0) + 1) * 100)}%.`, exportCost(), 'buy', 'nível ' + (state.export || 0)),
       it('auto', 'Vendedor automático', 'Vende os bonecos assim que ficam prontos (também com o jogo fechado).', U.auto, state.auto ? 'own' : 'buy'),
       it('posto', 'Posto de coleta aqui', 'Constrói um posto onde você está. Descarregue nele de qualquer lugar do continente.', postoCost(), state.postos.length >= U.posto.max ? 'max' : 'buy', state.postos.length + ' postos'),
       it('det', 'Detector de baús', 'Mostra a direção do baú enterrado mais próximo.', U.det, state.det ? 'own' : 'buy'),
@@ -176,9 +187,9 @@ function winterItems() {
 function itemHtml(x) {
   if (x.sec) return `<div class="sec">${x.sec}</div>`;
   if (x.html) return x.html;
-  const p = x.st === 'own' ? 'Comprado' : x.st === 'max' ? 'Máximo' : x.st === 'act' ? x.lvl : money(x.cost);
-  const cls = [x.st === 'own' || x.st === 'max' ? 'owned' : '', x.st === 'act' ? 'act' : '', x.k === 'winter' ? 'prestige' : ''].join(' ');
-  return `<button class="item ${cls}" data-k="${x.k}" data-cost="${x.st === 'buy' ? x.cost : x.st === 'act' ? 0 : -1}"><span><b>${x.title}</b>${x.lvl && x.st !== 'act' ? `<span class="lvl">${x.lvl}</span>` : ''}</span><span class="price">${p}</span><small>${x.desc}</small></button>`;
+  const p = x.st === 'own' ? 'Comprado' : x.st === 'max' ? 'Máximo' : x.st === 'act' || x.st === 'lock' ? x.lvl : money(x.cost);
+  const cls = [x.st === 'own' || x.st === 'max' || x.st === 'lock' ? 'owned' : '', x.st === 'lock' ? 'locked' : '', x.st === 'act' ? 'act' : '', x.k === 'winter' ? 'prestige' : ''].join(' ');
+  return `<button class="item ${cls}" data-k="${x.k}" data-cost="${x.st === 'buy' ? x.cost : x.st === 'act' ? 0 : -1}"><span><b>${x.title}</b>${x.lvl && x.st !== 'act' && x.st !== 'lock' ? `<span class="lvl">${x.lvl}</span>` : ''}</span><span class="price">${p}</span><small>${x.desc}</small></button>`;
 }
 export function renderShop() {
   winterArmed = false; // redesenhar a loja (outra aba, abrir de novo) desarma a confirmação
@@ -244,6 +255,7 @@ let winterArmed = false;
 export function buy(k, btn) {
   const [a, b, c] = k.split(':'),
     i = +b;
+  if ((a === 'tool' && !unlocked('tool', i)) || (a === 'veh' && !unlocked('veh', i)) || (a === 'help' && !unlocked('fleet', i)) || (a === 'sled' && !unlocked('sled', state.sled + 1))) return;
   if (a === 'tool') {
     if (i <= state.tool || !pay(TOOLS[i].c)) return;
     state.tool = i;
@@ -284,9 +296,7 @@ export function buy(k, btn) {
     if (!pay(decoCost(state.deco + 1))) return;
     state.deco++;
     toast('Novo modelo: ' + decoName(state.deco), 'gold');
-  } else if (a === 'export') {
-    if (!pay(exportCost())) return;
-    state.export = (state.export || 0) + 1;
+  } else if (a === 'export-removido') {
   } else if (a === 'motor') {
     if (state.motor >= U.motor.max || !pay(motorCost())) return;
     state.motor++;

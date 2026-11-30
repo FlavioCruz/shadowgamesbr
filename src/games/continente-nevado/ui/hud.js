@@ -5,12 +5,15 @@ import { VEHICLES, SLEDS } from '../config/catalog.js';
 import { TOTAL_SNOW } from '../world/terrain.js';
 import { snowAt } from '../world/snowField.js';
 import { state, player, ride, view } from '../game/state.js';
-import { facRate, loadCap, loadNow, earnings, prestigeGain } from '../game/economy.js';
+import { facRate, loadCap, loadNow, earnings, prestigeGain, hopperValue } from '../game/economy.js';
 import { weather } from '../game/weather.js';
 import { input } from '../input/inputState.js';
 import { clock } from '../render/sky.js';
 import { chestInfo } from '../render/chests.js';
 import { refreshShop } from './shop.js';
+import { levelHud } from './levels.js';
+import { lvl } from '../world/level.js';
+import { progress } from '../game/levelProgress.js';
 import { counter, pop } from './juice.js';
 import { toast } from './toast.js';
 import { sfx } from './sound.js';
@@ -36,7 +39,7 @@ export function ui() {
   if (state.money - lastMoney > Math.max(earnings.rate * 2, lastMoney * 0.04) + 1) pop($('sMoney'));
   lastMoney = state.money;
   // avisa toda vez que um novo inverno volta a dar cristais (depois de cada inverno, zera)
-  const gain = prestigeGain();
+  const gain = lvl.on ? 0 : prestigeGain(); // no modo Níveis não há inverno
   if (gain < 1) winterHinted = false;
   else if (!winterHinted) {
     winterHinted = true;
@@ -54,8 +57,12 @@ export function ui() {
   $('sellBtn').disabled = state.men < 1;
   $('sellBtn').textContent = state.men >= 1 ? 'Vender ' + money(state.stock) : 'Vender';
   $('sHop').textContent = volume(state.hop);
+  $('hopBtn').disabled = state.hop < 1e-3;
+  $('hopBtn').textContent = state.hop >= 1e-3 ? 'Vender funil ' + money(hopperValue()) : 'Vender funil';
   $('sFac').textContent = volume(facRate()) + '/s';
-  const rem = Math.max(0, TOTAL_SNOW - state.remH - state.remP);
+  const rem = lvl.on ? progress.rem : Math.max(0, TOTAL_SNOW - state.remH - state.remP);
+  if (lvl.on) $('sContL').textContent = 'Neve no nível';
+  levelHud();
   // em m³ por extenso, de propósito: os últimos dígitos descem a cada pazada (em km³ só mudava a
   // cada milhão de m³). O total (~1,7 quatrilhão) cabe exato num inteiro do JavaScript.
   $('sCont').textContent = Math.floor(rem).toLocaleString('en-US') + ' m³';

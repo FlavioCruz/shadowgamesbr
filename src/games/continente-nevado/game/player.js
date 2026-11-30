@@ -6,6 +6,7 @@ import { snowAt, surfaceAt, compress, FINE } from '../world/snowField.js';
 import { state, player, view } from './state.js';
 import { keys, input, digging } from '../input/inputState.js';
 import { colliders } from '../render/base.js';
+import { confine } from '../world/level.js';
 
 /** Fase do passo (balanço da câmera e dos braços) e controle das pegadas. */
 export const gait = { walkT: 0, stepDist: 0, footSide: 1 };
@@ -76,6 +77,7 @@ export function walk(dt, ix, iz) {
       player.z = c.z + (dz / d) * c.r;
     }
   }
+  confine(player, 0.8); // modo Níveis: não sai da base + campo
   const fl = surfaceAt(player.x, player.z) - sink;
   player.vy -= 22 * dt;
   player.y += player.vy * dt;

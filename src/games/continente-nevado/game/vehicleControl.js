@@ -11,6 +11,7 @@ import { place, origin } from '../render/origin.js';
 import { buildVeh } from '../render/vehicleModels.js';
 import { toast } from '../ui/toast.js';
 import { vSpeed } from './economy.js';
+import { confine } from '../world/level.js';
 
 /** O modelo 3D do veículo atual (ou null). */
 export const vehicle = { obj: null };
@@ -32,6 +33,7 @@ export function callVehicle(i) {
   ride.z = player.z + fz * d;
   ride.yaw = view.yaw;
   ride.speed = 0;
+  confine(ride, V.w * 0.45);
   ride.y = surfaceAt(ride.x, ride.z);
   spawnVehicle();
 }
@@ -91,6 +93,7 @@ export function driveVehicle(dt, ix, iz) {
     if (V.fly) {
       ride.x = nx;
       ride.z = nz;
+      confine(ride, V.w * 0.3);
       if (keys.Space) ride.alt += 20 * dt;
       if (keys.KeyX) ride.alt -= 20 * dt;
       ride.alt = clamp(ride.alt, 6, 600);
@@ -110,6 +113,7 @@ export function driveVehicle(dt, ix, iz) {
         ride.x = nx;
         ride.z = nz;
       }
+      if (confine(ride, V.w * 0.45)) ride.speed *= 0.5; // modo Níveis: o barranco segura o veículo
       const cf = surfaceAt(ride.x + fx * h, ride.z + fz * h),
         cb = surfaceAt(ride.x - fx * h, ride.z - fz * h),
         cl = surfaceAt(ride.x - (rx * V.w) / 2, ride.z - (rz * V.w) / 2),

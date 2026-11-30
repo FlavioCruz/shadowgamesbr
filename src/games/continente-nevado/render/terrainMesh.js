@@ -6,6 +6,7 @@
  */
 import { clamp, lerp } from '../core/math.js';
 import { groundAt, snowBaseAt } from '../world/terrain.js';
+import { bankAt } from '../world/level.js';
 import { FINE, COARSE, snowState, onSnowChanged } from '../world/snowField.js';
 import { scene } from './renderer.js';
 import { origin } from './origin.js';
@@ -89,6 +90,8 @@ const levels = LS.map((s, li) => {
     B: new Float32Array(NL),
     G2: new Float64Array(NL),
     B2: new Float32Array(NL),
+    F: new Float32Array(NL),
+    F2: new Float32Array(NL),
     step: s * 16,
     dirty: true,
     idxDirty: true,
@@ -115,10 +118,12 @@ function snapLevel(L, px, pz) {
         const o = oj * VQ + oi;
         L.G2[k] = L.G[o];
         L.B2[k] = L.B[o];
+        L.F2[k] = L.F[o];
       } else {
         const wx = nx + (i - 64) * s;
         L.G2[k] = groundAt(wx, wz);
         L.B2[k] = snowBaseAt(wx, wz);
+        L.F2[k] = bankAt(wx, wz);
       }
     }
   }
@@ -128,6 +133,9 @@ function snapLevel(L, px, pz) {
   t = L.B;
   L.B = L.B2;
   L.B2 = t;
+  t = L.F;
+  L.F = L.F2;
+  L.F2 = t;
   L.cx = nx;
   L.cz = nz;
   L.dirty = true;
@@ -235,7 +243,7 @@ function updGeom(L) {
         wx = L.cx + (i - 64) * s,
         base = Bv[k] * gf;
       const dug = li < 2 ? FINE.sample(wx, wz) + COARSE.sample(wx, wz) : li === 2 ? COARSE.sample(wx, wz) : 0,
-        sn = Math.max(0, base - dug),
+        sn = Math.max(0, base - dug) + L.F[k],
         g = G[k],
         y = g + sn;
       pos[k * 3 + 1] = y - drop;

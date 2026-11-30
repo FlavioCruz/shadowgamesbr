@@ -161,7 +161,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1200);
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 5 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  ok(saved.v === 6 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
   await page.keyboard.press('b');
   await page.click('.tab[data-tab="inv"]');
@@ -171,6 +171,83 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.screenshot({ path: `${SHOTS}/continente-proximo-cristal.png` });
   await page.keyboard.press('Escape');
   await page.screenshot({ path: `${SHOTS}/continente-depois-do-inverno.png` });
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
+  await browser.close();
+}
+
+/* 2.0: venda do funil e dinheiro devolvido da Exportação (save da 1.4) */
+{
+  console.log('\n=== Continente: Vender funil e devolução (save da 1.4) ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('continenteNevado.v1', JSON.stringify({ v: 5, t: Date.now(), s: { px: 0, pz: 150, started: true, money: 100, hop: 10, export: 2, lastSavedAt: Date.now() } }));
+  });
+  const { page, errors } = await openPage(ctx, 'continente-nevado/');
+  const notice = (await page.textContent('#start .box')).replace(/\s+/g, ' ');
+  ok(/Novidades da versão 2\.0/.test(notice) && /\+R\$ 5\.40K/.test(notice), 'tela inicial avisa da devolução da Exportação (+R$ 5.40K)');
+  ok(await page.locator('#start .mode[data-mode="infinito"][aria-pressed="true"]').count() === 1, 'save antigo abre no modo Infinito');
+  await page.click('#play');
+  await page.waitForTimeout(600);
+  const m0 = kg((await page.textContent('#sMoney')).replace('R$ ', ''));
+  ok(/Vender funil R\$ 1[0-9][0-9]/.test(await page.textContent('#hopBtn')), `botão mostra quanto vale o funil (${(await page.textContent('#hopBtn')).trim()})`);
+  await page.evaluate(() => document.exitPointerLock()); // como o jogador: Esc solta o mouse para clicar no painel
+  await page.waitForTimeout(300);
+  await page.click('#hopBtn');
+  await page.waitForTimeout(1500);
+  await page.evaluate(() => dispatchEvent(new Event('pagehide'))); // o jogo grava no pagehide
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
+  ok(saved.v === 6 && saved.s.hop < 1 && saved.s.export === undefined, `funil vendido e save no formato 6 (funil ${saved.s.hop.toFixed(2)} m³)`);
+  ok(kg((await page.textContent('#sMoney')).replace('R$ ', '')) > m0, 'dinheiro subiu com a venda');
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
+  await browser.close();
+}
+
+/* 2.0: modo Níveis */
+{
+  console.log('\n=== Continente: modo Níveis ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const { page, errors } = await openPage(ctx, 'continente-nevado/?modo=niveis');
+  ok(await page.locator('#start .mode[data-mode="niveis"][aria-pressed="true"]').count() === 1, 'tela inicial marca o modo Níveis');
+  ok(await page.locator('#lvlList li').count() === 10 && await page.locator('#lvlList li.cur').count() === 1, 'lista mostra os 10 níveis, com o atual');
+  ok((await page.textContent('#play')).trim() === 'Jogar nível 1', 'botão: Jogar nível 1');
+  await page.screenshot({ path: `${SHOTS}/niveis-inicio.png` });
+  await page.click('#play');
+  await page.waitForTimeout(1500);
+  ok(await page.locator('#lvlBox').isVisible() && /Quintal/.test(await page.textContent('#lvlName')), 'painel do nível aparece (Quintal)');
+  await page.keyboard.press('b');
+  ok(!(await page.locator('.tab[data-tab="inv"]').isVisible()), 'sem aba Inverno no modo Níveis');
+  await page.click('.tab[data-tab="veic"]');
+  ok(/nível 2/.test(await page.textContent('#list .item[data-k="veh:0"]')), 'moto bloqueada até o nível 2');
+  await page.screenshot({ path: `${SHOTS}/niveis-loja.png` });
+  ok(await page.evaluate(() => localStorage.getItem('continenteNevado.v1') === null), 'jogar os níveis não cria nem mexe no save do Infinito');
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
+  await browser.close();
+}
+{
+  console.log('\n=== Continente: nível limpo e próximo nível ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  await ctx.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    // nível 1 com a frota tendo afinado 99,6% da neve: fica limpo assim que o jogo começa
+    localStorage.setItem('continenteNevado.niveis.v1', JSON.stringify({ v: 6, t: Date.now(), s: { px: 0, pz: -50, started: true, lv: 1, lgf: 0.996, lvT: 300, money: 999, tool: 2, lastSavedAt: Date.now() } }));
+  });
+  const { page, errors } = await openPage(ctx, 'continente-nevado/?modo=niveis');
+  await page.click('#play');
+  await page.waitForSelector('#lvlDone', { timeout: 30000 });
+  ok(/Nível 1 limpo/.test(await page.textContent('#lvlDone')), 'comemoração do nível limpo');
+  await page.screenshot({ path: `${SHOTS}/niveis-limpo.png` });
+  await page.click('#nextLvl');
+  await page.waitForLoadState('networkidle');
+  await page.waitForSelector('#play');
+  const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.niveis.v1')).s);
+  ok(sv.lv === 2 && sv.money === 0 && sv.tool === 0 && sv.lvTimes.length === 1, 'nível 2 começa do zero (com as mãos), guardando o tempo do 1');
+  ok((await page.textContent('#play')).trim() === 'Jogar nível 2' && /×1,5/.test(await page.textContent('#lvlSum')), 'tela inicial: Jogar nível 2, dinheiro ×1,5');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }

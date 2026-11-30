@@ -2,8 +2,11 @@
 import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
-import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE } from './state.js';
-import { loadNow, sellStock, earnings, prestigeGain, incomeMult, applyPerks } from './economy.js';
+import { lvl } from '../world/level.js';
+import { FIELD_Z0 } from '../config/levels.js';
+import { isLevels } from '../config/mode.js';
+import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE, KEEP_ON_LEVEL } from './state.js';
+import { loadNow, sellStock, sellHopper, earnings, prestigeGain, incomeMult, applyPerks } from './economy.js';
 import { save, clearSave, persistence } from './persistence.js';
 import { vehicle } from './vehicleControl.js';
 import { scene } from '../render/renderer.js';
@@ -33,7 +36,8 @@ export function goBase() {
   if (state.inV) {
     const V = VEHICLES[state.cur];
     ride.x = 0;
-    ride.z = 62 + V.len / 2 + (V.fly ? 0 : 20);
+    // no modo Níveis, na entrada do campo (atrás da fábrica); no Infinito, ao sul da base
+    ride.z = lvl.on ? -(FIELD_Z0 + V.len / 2 + 4) : 62 + V.len / 2 + (V.fly ? 0 : 20);
     ride.yaw = 0;
     ride.speed = 0;
     ride.y = surfaceAt(ride.x, ride.z) + (V.fly ? ride.alt : 0);
@@ -52,6 +56,16 @@ export function sellAction() {
   const r = sellStock();
   if (r) {
     toast(`Vendeu ${formatNumber(r.count)} bonecos por ${money(r.value)}`, 'gold');
+    sfx.coin();
+    floatFrom($('sMoney'), '+' + money(r.value));
+  }
+  ui();
+}
+/** Vende toda a neve do funil pela metade do preço dos bonecos que ela daria. */
+export function sellHopperAction() {
+  const r = sellHopper();
+  if (r) {
+    toast(`Vendeu ${volume(r.vol)} do funil por ${money(r.value)}`, 'gold');
     sfx.coin();
     floatFrom($('sMoney'), '+' + money(r.value));
   }
@@ -95,11 +109,38 @@ function resetWorld(keep = {}) {
   persistence.disabled = false;
   save();
 }
-/** Apaga o save e devolve tudo ao estado inicial. */
+/** Apaga o save e devolve tudo ao estado inicial (no modo Níveis, volta ao nível 1). */
 export function hardReset() {
   clearSave();
+  if (isLevels()) {
+    persistence.disabled = true; // o nível muda: recarrega a página para montar o nível 1
+    location.reload();
+    return;
+  }
   resetWorld();
   toast('Jogo recomeçado do zero.', 'gold');
+}
+/**
+ * Modo Níveis: passa para o próximo nível. Tudo recomeça (com as mãos), menos o número do nível e os
+ * tempos; o multiplicador de dinheiro vem do número do nível. Recarrega a página para montar o mapa.
+ */
+export function advanceLevel(reload = true) {
+  const keep = {};
+  for (const k of KEEP_ON_LEVEL) keep[k] = state[k];
+  keep.lvTimes = [...(state.lvTimes || []), Math.round(state.lvT)];
+  keep.lv = (state.lv || 1) + 1;
+  persistence.disabled = true;
+  replaceState(keep);
+  FINE.m.clear();
+  COARSE.m.clear();
+  snowState.gf = 0;
+  Object.assign(player, { x: 0, z: 6, vy: 0 });
+  Object.assign(view, { yaw: 0, pitch: -0.12 });
+  Object.assign(ride, { x: 0, z: -12, yaw: 0, alt: 25 });
+  persistence.disabled = false;
+  save();
+  persistence.disabled = true;
+  if (reload) location.reload();
 }
 /**
  * Novo inverno (prestígio): o continente volta a ficar soterrado e tudo recomeça,

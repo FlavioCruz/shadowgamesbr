@@ -8,7 +8,9 @@ import { SNOWMAN_VOLUME } from '../config/constants.js';
 import { TOTAL_SNOW } from '../world/terrain.js';
 import { snowState } from '../world/snowField.js';
 import { state } from './state.js';
-import { idleProduction, mval, incomeMult, exportShare, offlineHours } from './economy.js';
+import { idleProduction, mval, incomeMult, offlineHours } from './economy.js';
+import { lvl } from '../world/level.js';
+import { measureLevel, levelFleet, progress } from './levelProgress.js';
 
 /**
  * Aplica `seconds` de produção ausente. Devolve um resumo para a tela de boas-vindas,
@@ -19,20 +21,17 @@ export function applyOffline(seconds) {
   const cap = offlineHours() * 3600,
     used = Math.min(seconds, cap);
   if (used < OFFLINE.minSeconds) return null;
-  const r = idleProduction(used, TOTAL_SNOW - state.remH - state.remP);
-  if (r.mined <= 0 && r.processed <= 0 && r.exported <= 0) return null;
+  if (lvl.on) measureLevel();
+  const r = idleProduction(used, lvl.on ? progress.rem : TOTAL_SNOW - state.remH - state.remP);
+  if (r.mined <= 0 && r.processed <= 0) return null;
   state.remH += r.mined;
   state.hop = r.hopLeft;
-  snowState.gf = state.remH / TOTAL_SNOW;
+  if (lvl.on) {
+    levelFleet(r.mined);
+    measureLevel();
+  } else snowState.gf = state.remH / TOTAL_SNOW;
   const made = r.processed / SNOWMAN_VOLUME,
-    exportValue = (r.exported / SNOWMAN_VOLUME) * mval() * incomeMult() * exportShare(),
     value = made * mval() * incomeMult();
-  // exportação entra direto no dinheiro, com ou sem vendedor automático
-  if (exportValue > 0) {
-    state.money += exportValue;
-    state.earned += exportValue;
-    state.totalEarned += exportValue;
-  }
   if (state.auto) {
     // entra direto no dinheiro (sem passar pela média de renda do HUD, que ficaria distorcida)
     state.money += value;
@@ -42,5 +41,5 @@ export function applyOffline(seconds) {
     state.men += made;
     state.stock += value;
   }
-  return { seconds, used, capped: seconds > cap, mined: r.mined, made, value, auto: state.auto, exportValue };
+  return { seconds, used, capped: seconds > cap, mined: r.mined, made, value, auto: state.auto, hop: state.hop };
 }

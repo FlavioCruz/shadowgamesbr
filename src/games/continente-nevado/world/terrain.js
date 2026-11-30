@@ -2,6 +2,7 @@
 import { clamp, lerp, smoothstep } from '../core/math.js';
 import { n2, fbm } from '../core/noise.js';
 import { MAP_HALF } from '../config/constants.js';
+import { lvl, levelSnowAt } from './level.js';
 
 function groundRaw(x, z) {
   let h = 700 + 600 * fbm(x * 2.5e-6, z * 2.5e-6, 3);
@@ -22,6 +23,7 @@ export function groundAt(x, z) {
 }
 /* neve-base: rasa na base, centenas de metros a poucos km, quilômetros no interior e uma muralha de gelo na borda */
 export function snowBaseAt(x, z) {
+  if (lvl.on) return levelSnowAt(x, z); // modo Níveis: só o campo do nível tem neve que conta
   const d = Math.sqrt(x * x + z * z);
   if (d < 55) return 0;
   const R = 0.5 + 0.5 * fbm(x * 1.5e-5 + 4, z * 1.5e-5 - 3, 2),
@@ -41,8 +43,11 @@ export function snowBaseAt(x, z) {
   if (d < 130) b *= smoothstep(55, 130, d);
   return b;
 }
-/** Volume total de neve do continente (m³), estimado por amostragem. */
+/** Volume total de neve do continente (m³), estimado por amostragem; no modo Níveis, o do nível. */
 export let TOTAL_SNOW = 0;
+export const setTotalSnow = v => {
+  TOTAL_SNOW = v;
+};
 {
   let s = 0;
   const n = 220;

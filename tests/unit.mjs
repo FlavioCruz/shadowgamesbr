@@ -16,7 +16,7 @@ const { state, replaceState, freshState } = await import(G + 'game/state.js');
 const E = await import(G + 'game/economy.js');
 const { applyOffline } = await import(G + 'game/offline.js');
 const P = await import(G + 'game/persistence.js');
-const { PRESTIGE, OFFLINE, VEHICLES, LEGACY_VEHICLE_ORDER, TOOLS, SLEDS, LEGACY_TOOL_ORDER, FOOT_UPGRADES } = await import(G + 'config/catalog.js');
+const { PRESTIGE, OFFLINE, VEHICLES, LEGACY_VEHICLE_ORDER, TOOLS, SLEDS, LEGACY_TOOL_ORDER, FOOT_UPGRADES, VEHICLE_TOP_SPEED } = await import(G + 'config/catalog.js');
 // veículos possuídos, por id (saves até o formato 2 guardavam a posição numa lista de 7)
 const ownedIds = (own) => own.map((x, i) => (x ? (own.length <= LEGACY_VEHICLE_ORDER.length ? LEGACY_VEHICLE_ORDER : VEHICLES.map((v) => v.id))[i] : null)).filter(Boolean).join();
 const curId = (own, cur) => (cur < 0 ? '-' : (own.length <= LEGACY_VEHICLE_ORDER.length ? LEGACY_VEHICLE_ORDER : VEHICLES.map((v) => v.id))[cur]);
@@ -131,7 +131,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0', 'v2.0.0']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
     const toolId = (d.v || 1) < 5 ? LEGACY_TOOL_ORDER[o.tool | 0] : TOOLS[o.tool | 0].id;
@@ -197,13 +197,117 @@ console.log('\n=== economia sem teto ===');
   replaceState({ motor: 500, lines: 80 });
   ok(isFinite(E.motorCost()) && isFinite(E.lineCost()) && E.facRate() > 0, 'motor e linhas têm preço em qualquer nível');
   replaceState({ vup: Array(36).fill(40) });
-  ok(isFinite(E.vUpCost(0, 0)) && E.vCap(0) > 1e6, 'melhorias de veículo continuam depois do nível 5');
-  // exportação: tende a 50% e o cais despacha no máximo o volume da fábrica
-  eq([0, 1, 5, 10].map((l) => Math.round(E.exportShare(l) * 1000) / 10), [0, 7.5, 27.8, 40.2], 'exportação: 0%, 7,5%, 28%, 40%…');
-  ok(E.exportShare(500) <= 0.5, 'exportação nunca passa de 50% do preço');
-  replaceState({ help: [0, 0, 0, 0, 0, 30, 0, 0, 0], export: 3 });
+  ok(isFinite(E.vUpCost(0, 1)) && isFinite(E.vUpCost(0, 2)) && E.vCap(0) > 1e6, 'caçamba e ferramenta dos veículos continuam depois do nível 5');
+}
+
+console.log('\n=== velocidade máxima e venda do funil (2.0) ===');
+{
+  // cada veículo tem a sua velocidade máxima; o Motor para nela
+  replaceState({ vup: Array(36).fill(0) });
+  ok(VEHICLES.every((V, i) => E.vTopSpeed(i) === V.sp * VEHICLE_TOP_SPEED), 'velocidade máxima de cada veículo = 2,5× a de fábrica');
+  replaceState({ vup: Array(36).fill(7) });
+  ok(VEHICLES.every((V, i) => E.vSpeed(i) === E.vTopSpeed(i)) && E.vUpCost(0, 0) === Infinity, 'Motor no nível 7 chega na máxima e para');
+  replaceState({ vup: Array(36).fill(40) });
+  ok(VEHICLES.every((V, i) => E.vSpeed(i) <= E.vTopSpeed(i)), 'nenhum veículo passa da máxima');
+  // vender o funil: tudo de uma vez, pela metade do preço dos bonecos
+  replaceState({ hop: 10, deco: 2 });
+  near(E.hopperValue(), (10 / 0.05) * 2 * 0.5, 'funil de 10 m³ vale metade de 200 bonecos sem decoração (neve crua)');
+  const r = E.sellHopper();
+  eq([state.hop, state.money, Math.round(r.vol)], [0, r.value, 10], 'Vender funil esvazia o funil e paga');
+  eq(E.sellHopper(), null, 'funil vazio: nada a vender');
+  // offline: a frota enche o funil e o que a fábrica não processa fica esperando a venda
+  replaceState({ help: [0, 0, 0, 0, 0, 30, 0, 0, 0] });
   const ip = E.idleProduction(3600);
-  ok(ip.exported > 0 && ip.exported <= E.facRate() * 3600 + 1e-6, 'offline: excesso do funil é exportado, até o volume da fábrica');
+  near(ip.hopLeft, ip.mined - ip.processed, 'offline: o excesso fica no funil');
+  // save v5 → v6: devolve o gasto com Exportação e com Motor acima do nível 7
+  const m6 = P.migrate({ v: 5, s: { ...freshState(), money: 100, export: 2, vup: Array(36).fill(0).map((x, i) => (i === 0 ? 9 : 0)) } });
+  const back = 1500 + 3900 + Math.round(VEHICLES[0].c * 0.2 * 1.9 ** 7) + Math.round(VEHICLES[0].c * 0.2 * 1.9 ** 8);
+  eq([m6.v, m6.s.export, m6.s.vup[0], m6.s.money, m6.s.refund], [P.SAVE_VERSION, undefined, 7, 100 + back, back], 'v5 → v6: devolve Exportação e Motor acima do 7, Motor fica no 7');
+}
+
+console.log('\n=== modo Níveis (2.0) ===');
+{
+  const { mode } = await import(G + 'config/mode.js');
+  const { LEVELS, LEVEL_MULT, LEVEL_DONE } = await import(G + 'config/levels.js');
+  const LV = await import(G + 'world/level.js');
+  const T = await import(G + 'world/terrain.js');
+  const SF = await import(G + 'world/snowField.js');
+  const LP = await import(G + 'game/levelProgress.js');
+  const { LEVELS_KEY } = await import(G + 'config/constants.js');
+  const total0 = T.TOTAL_SNOW;
+  mode.id = 'niveis';
+
+  // geometria: o volume cresce a cada nível; neve só no campo; barranco em volta; ninguém sai da área
+  const vols = LEVELS.map((L, i) => LV.setLevel(i + 1).total);
+  ok(vols.every((v, i) => v > 0 && (i === 0 || v > vols[i - 1] * 2)), `cada nível tem bem mais neve que o anterior (${vols.map((v) => v.toPrecision(2)).join(', ')} m³)`);
+  LV.setLevel(3);
+  const L = LV.lvl, mid = [0, (L.z0 + L.z1) / 2];
+  ok(T.snowBaseAt(...mid) > 0 && T.snowBaseAt(0, 0) === 0 && T.snowBaseAt(L.x1 + 30, mid[1]) === 0, 'neve que conta só no campo (nem na base, nem fora)');
+  ok(LV.bankAt(L.x1 + 30, mid[1]) > 1 && LV.bankAt(...mid) === 0 && LV.bankAt(0, 0) === 0, 'barranco fixo em volta da área, nada dentro');
+  const p = { x: L.x1 + 50, z: mid[1] };
+  LV.confine(p, 1);
+  ok(LV.inArea(p.x, p.z, 0.5), `quem sai do campo volta para dentro (${p.x.toFixed(1)}, ${p.z.toFixed(1)})`);
+  const q = { x: 0, z: 80 };
+  LV.confine(q, 1);
+  ok(Math.hypot(q.x, q.z) <= 60, 'quem sai da base pelo outro lado volta para a base');
+
+  // liberação por nível e multiplicador
+  replaceState({ lv: 1 });
+  eq([E.unlocked('tool', 2), E.unlocked('tool', 3), E.unlocked('veh', 0), E.unlocked('fleet', 1)], [true, false, false, false], 'nível 1: só pás e vizinhos (sem veículos)');
+  replaceState({ lv: 2 });
+  eq([E.unlocked('veh', 0), E.unlocked('veh', 1), E.unlockLevel('veh', VEHICLES.length - 1)], [true, false, LEVELS.length], 'nível 2 libera a moto; a fortaleza só no último');
+  ok(LEVELS.every((Lv, i) => i === 0 || ['tool', 'sled', 'veh', 'fleet'].every((k) => Lv.unlock[k] >= LEVELS[i - 1].unlock[k])), 'cada nível libera pelo menos o que o anterior liberava');
+  replaceState({ lv: 4, crystals: 500 });
+  near(E.incomeMult(), LEVEL_MULT ** 3, 'nível 4: dinheiro × 1,5³ (cristais não contam no modo Níveis)');
+  E.applyPerks();
+  eq([state.auto, state.tool], [false, 0], 'sem lembranças do inverno: todo nível começa com as mãos');
+
+  // progresso: medido no terreno; a frota afina a neve por igual; termina em 99,5%
+  replaceState({ lv: 2 });
+  LV.setLevel(2);
+  SF.snowState.gf = 0;
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  LP.measureLevel();
+  ok(LP.progress.frac < 0.01 && Math.abs(LP.progress.rem / LV.lvl.total - 1) < 0.02, `começo: nada limpo, faltam ${Math.round(LP.progress.rem)} de ${Math.round(LV.lvl.total)} m³`);
+  const took = LP.levelFleet(LV.lvl.total * 0.5);
+  LP.measureLevel();
+  ok(Math.abs(took / LV.lvl.total - 0.5) < 0.01 && Math.abs(LP.progress.frac - 0.5) < 0.03, `a frota tirou metade: ${(LP.progress.frac * 100).toFixed(1)}% limpo`);
+  LP.progress.done = false;
+  LP.levelFleet(LV.lvl.total);
+  LP.progress.t = 1;
+  ok(LP.updateLevel(0.1) && LP.progress.done && LP.progress.frac >= LEVEL_DONE, 'nível limpo: avisa uma vez');
+  ok(!LP.updateLevel(0.1), '… e não avisa de novo');
+
+  // save do modo Níveis: chave própria (o do Infinito fica intocado) e buracos comprimidos
+  mem.clear();
+  replaceState({ lv: 2, money: 77, started: true });
+  LV.setLevel(2);
+  SF.snowState.gf = 0.2;
+  SF.FINE.m.clear();
+  const zz = LV.lvl.z0 + 5;
+  SF.digAt(0, zz, 3, 1e9, 1e9); // um buraco limpo até o chão
+  SF.digAt(6, zz, 2, 0.4, 1e9); // e uma pazada parcial ao lado
+  const before = [[0, zz], [6, zz], [1.5, zz + 1], [12, zz + 9]].map(([x, z]) => SF.snowAt(x, z));
+  P.save();
+  ok(mem.has(LEVELS_KEY) && !mem.has(STORAGE_KEY), 'modo Níveis grava na chave dele, sem tocar no save do Infinito');
+  const raw = mem.get(LEVELS_KEY);
+  SF.FINE.m.clear();
+  replaceState();
+  P.load();
+  const after = [[0, zz], [6, zz], [1.5, zz + 1], [12, zz + 9]].map(([x, z]) => SF.snowAt(x, z));
+  ok(after.every((v, i) => Math.abs(v - before[i]) < 0.02), `buracos voltam iguais (${before.map((v) => v.toFixed(2))} → ${after.map((v) => v.toFixed(2))})`);
+  eq([state.lv, state.money, +SF.snowState.gf.toFixed(3)], [2, 77, 0.2], 'nível, dinheiro e neve afinada pela frota voltam');
+  ok(raw.length < 60000, `save do nível pequeno (${(raw.length / 1024).toFixed(1)} KB)`);
+
+  // de volta ao Infinito para os próximos testes
+  mode.id = 'infinito';
+  LV.lvl.on = false;
+  T.setTotalSnow(total0);
+  SF.snowState.gf = 0;
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  replaceState();
 }
 
 console.log('\n=== lembranças do inverno ===');
@@ -247,6 +351,17 @@ for (const p of ['ativo', 'meio', 'idle']) {
     ok(maxGap <= 90, `${p}: nos primeiros 15 min nenhuma pausa sem compra passa de 90 s (${Math.round(maxGap)} s)`);
     ok(n >= 30, `${p}: pelo menos 30 compras nos primeiros 15 min (${n})`);
   }
+}
+
+console.log('\n=== curva do modo Níveis (simulador, perfil ativo) ===');
+{
+  const rows = JSON.parse(execFileSync(process.execPath, ['scripts/balance-levels.mjs', 'ativo', '--json'], { encoding: 'utf8', maxBuffer: 1 << 24 }));
+  const min = rows.map((r) => r.t / 60);
+  ok(rows.every((r) => r.done), 'os 10 níveis ficam limpos');
+  ok(min[0] >= 3 && min[0] <= 9, `nível 1 é curto (${min[0].toFixed(1)} min)`);
+  ok(min.every((m, i) => i === 0 || m > min[i - 1]), `cada nível demora mais que o anterior (${min.map((m) => m.toFixed(0)).join(', ')} min)`);
+  ok(min[min.length - 1] <= 45, `nem o último passa de 45 min (${min[min.length - 1].toFixed(1)} min)`);
+  ok(rows[0].veh === '—', 'nível 1 é limpo sem veículo');
 }
 
 console.log('\n=== longo prazo (6 temporadas, simulador) ===');

@@ -7,9 +7,12 @@ import { volume } from '../core/format.js';
 import { SNOWMAN_VOLUME, SNOW_REFILL, BLIZZARD_REFILL_MULT, BLIZZARD_FOG } from '../config/constants.js';
 import { VEHICLES } from '../config/catalog.js';
 import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
+import { lvl } from '../world/level.js';
+import { updateLevel, levelFleet } from './levelProgress.js';
+import { levelComplete } from '../ui/levels.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
-import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap, exportShare, exportBuffer } from './economy.js';
+import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
 import { driveVehicle, placeVehicleModel, vehicle } from './vehicleControl.js';
@@ -38,7 +41,8 @@ let refillT = 0,
 
 /** A neve que cai enche os buracos aos poucos, e as paredes íngremes desmoronam. */
 function settleSnow(dt) {
-  if ((refillT += dt) > 0.5) {
+  if (!lvl.on && (refillT += dt) > 0.5) {
+    // (no modo Níveis não cai neve nova: o que foi limpo fica limpo)
     refill(SNOW_REFILL * refillT * (weather.blizzard > 0 ? BLIZZARD_REFILL_MULT : 1));
     refillT = 0;
     if (FINE.m.size || COARSE.m.size) markDirty(COARSE.m.size > 0);
@@ -85,21 +89,16 @@ function unloadAtStation(now, qx, qz, inV, V) {
 /** A frota tira neve do continente inteiro; a fábrica transforma o funil em bonecos. Devolve se a fábrica trabalhou. */
 function runFactory(dt) {
   const hr = helpRate();
-  if (hr > 0) {
+  if (hr > 0 && lvl.on) {
+    // modo Níveis: a frota afina por igual a neve que ainda existe no nível (acaba quando o nível acaba)
+    const v = levelFleet(hr * dt);
+    state.remH += v;
+    state.hop += v;
+  } else if (hr > 0) {
     const v = Math.min(hr * dt, Math.max(0, TOTAL_SNOW - state.remH - state.remP));
     state.remH += v;
     state.hop += v;
     snowState.gf = state.remH / TOTAL_SNOW;
-  }
-  // exportação: o que passa da reserva do funil é vendido a granel, aos poucos
-  const share = exportShare();
-  if (share > 0) {
-    const extra = state.hop - exportBuffer();
-    if (extra > 0) {
-      const out = Math.min(extra * Math.min(1, dt * 0.5), facRate() * dt); // cais: até o volume da fábrica
-      state.hop -= out;
-      addIncome((out / SNOWMAN_VOLUME) * mval() * incomeMult() * share);
-    }
   }
   const use = Math.min(state.hop, facRate() * dt);
   state.hop -= use;
@@ -191,6 +190,7 @@ export function step(dt, now) {
     qz = inV ? ride.z : player.z;
   unloadAtStation(now, qx, qz, inV, V);
   const active = runFactory(dt);
+  if (updateLevel(dt)) levelComplete();
   const camW = { x: camera.position.x + origin.x, z: camera.position.z + origin.z };
   updateFleet(dt, now, camW);
   updateChests(dt, qx, qz, inV, V);

@@ -8,8 +8,16 @@ import { snowState, snowAt } from '../world/snowField.js';
 import { state, player, ride, view } from '../game/state.js';
 import { stations } from '../render/postos.js';
 import { chestInfo } from '../render/chests.js';
+import { lvl, levelView } from '../world/level.js';
 
 const MAPR = [1000, 10000, 100000, 5e5];
+/** No modo Níveis, a primeira escala mostra o nível inteiro (para achar a neve que falta). */
+export function levelMapScales() {
+  if (!lvl.on) return;
+  const r = Math.ceil(levelView().r / 10) * 10;
+  MAPR.splice(0, MAPR.length, r, Math.max(1000, r * 4));
+  $('mapScale').textContent = 'raio ' + distanceLabel(MAPR[mapI]);
+}
 let mapI = 0;
 export const mapTimer = { t: 9 };
 export const nextMap = () => {
@@ -22,8 +30,10 @@ const mctx = $('map').getContext('2d'),
   mimg = mctx.createImageData(64, 64);
 export function drawMap() {
   const Rm = MAPR[mapI],
-    cx = state.inV ? ride.x : player.x,
-    cz = state.inV ? ride.z : player.z,
+    // no modo Níveis, a escala do nível fica parada no centro do nível (o mapa todo aparece)
+    fixed = lvl.on && mapI === 0,
+    cx = fixed ? levelView().cx : state.inV ? ride.x : player.x,
+    cz = fixed ? levelView().cz : state.inV ? ride.z : player.z,
     g = new Float32Array(4096),
     sn = new Float32Array(4096);
   for (let j = 0; j < 64; j++)
@@ -73,7 +83,9 @@ export function drawMap() {
   if (state.cur >= 0 && !state.inV) dot(ride.x, ride.z, '#2f5fb3', 3);
   if (state.det && chestInfo.nearest) dot(chestInfo.nearest.x, chestInfo.nearest.z, '#ff9f1c', 2);
   mctx.save();
-  mctx.translate(32, 32);
+  // o jogador fica no centro, menos na escala parada do nível
+  const me = [state.inV ? ride.x : player.x, state.inV ? ride.z : player.z];
+  mctx.translate(((me[0] - cx) / Rm) * 32 + 32, ((me[1] - cz) / Rm) * 32 + 32);
   mctx.rotate(-(state.inV ? ride.yaw + view.lookYaw : view.yaw));
   mctx.fillStyle = '#e5483d';
   mctx.beginPath();

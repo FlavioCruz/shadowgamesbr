@@ -47,7 +47,10 @@
           <div class="num" id="sMen">0 bonecos</div>
           <button class="btn sm" id="sellBtn" disabled>Vender</button>
         </div>
-        <div class="mini">Funil <b id="sHop">0 m³</b> · processa <b id="sFac">0</b></div>
+        <div class="row">
+          <div class="mini">Funil <b id="sHop">0 m³</b> · processa <b id="sFac">0</b></div>
+          <button class="btn sm alt" id="hopBtn" disabled title="Vende toda a neve do funil pela metade do preço dos bonecos">Vender funil</button>
+        </div>
       </div>
       <div class="st hideS">
         <div class="mini">
@@ -57,7 +60,7 @@
         <div class="mini" id="chestRow" hidden>
           <span class="arrow" id="aCh">↑</span>Baú enterrado: <b id="sChest">-</b>
         </div>
-        <div class="mini">Neve no continente: <b id="sCont">0 m³</b></div>
+        <div class="mini"><span id="sContL">Neve no continente</span>: <b id="sCont">0 m³</b></div>
         <div class="mini">Você já tirou: <b id="sDug">0 m³</b></div>
       </div>
     </div>
@@ -75,6 +78,12 @@
           ><button class="ghost" id="mapBtn" style="min-height: 30px; padding: 0 8px">M</button>
         </div>
       </div>
+    </div>
+
+    <div class="ui" id="lvlBox" hidden>
+      <b id="lvlName">Nível 1</b>
+      <div class="bar"><i></i></div>
+      <small id="lvlInfo"></small>
     </div>
 
     <div class="ui" id="toasts" aria-live="polite"></div>
@@ -98,7 +107,7 @@
         <button class="tab" data-tab="veic" aria-selected="false">Veículos</button>
         <button class="tab" data-tab="frota" aria-selected="false">Frota</button>
         <button class="tab" data-tab="fab" aria-selected="false">Fábrica</button>
-        <button class="tab" data-tab="inv" aria-selected="false">Inverno</button>
+        <button class="tab infOnly" data-tab="inv" aria-selected="false">Inverno</button>
       </div>
       <div class="list" id="list"></div>
       <button class="ghost" id="reset">Recomeçar do zero</button>
@@ -109,7 +118,24 @@
     <div class="ui" id="start">
       <div class="box">
         <h1>Continente <span>Nevado</span></h1>
-        <p>
+        <div class="modes" role="group" aria-label="Modo de jogo">
+          <button class="mode" data-mode="infinito" aria-pressed="true">
+            <b>∞ Infinito</b><small>O continente inteiro, sem fim, com invernos e cristais</small>
+          </button>
+          <button class="mode" data-mode="niveis" aria-pressed="false">
+            <b>🏁 Níveis</b><small>Limpe mapas cada vez maiores, sempre começando com as mãos</small>
+          </button>
+        </div>
+        <div id="introLv" hidden>
+          <p>
+            Cada nível é um campo de neve atrás da fábrica, cercado por um barranco. Comece com as mãos,
+            compre ferramentas, veículos e frota, e limpe <b>toda</b> a neve. Cada nível limpo libera o próximo,
+            maior e mais fundo, e multiplica o dinheiro dos seguintes. Aqui não neva: o que você limpa fica limpo.
+          </p>
+          <p class="lvlSum" id="lvlSum"></p>
+          <ol class="lvlList" id="lvlList"></ol>
+        </div>
+        <p id="introInf">
           Um continente de 1.000 × 1.000 km sumiu debaixo de 1,7 milhão de quilômetros cúbicos de neve. Perto
           da base são centímetros; a poucos quilômetros, centenas de metros; no interior, montanhas de neve de
           1 a 3 km, e na borda uma muralha de gelo de 5 km. Comece com as mãos, compre veículos cada vez
@@ -123,7 +149,8 @@
           </li>
           <li>Leve a carga até a fábrica ou um posto de coleta. <kbd>H</kbd> leva você de volta à base</li>
           <li><kbd>B</kbd> abre a loja, <kbd>M</kbd> muda a escala do mapa</li>
-          <li>A frota continua trabalhando com o jogo fechado (até 8 h). Na aba <b>Inverno</b>, recomece com Cristais de Gelo que aumentam a renda para sempre</li>
+          <li>A frota continua trabalhando com o jogo fechado (até 8 h). O funil cheio? <b>Vender funil</b> vende a neve crua de uma vez</li>
+          <li class="infOnly">Na aba <b>Inverno</b>, recomece com Cristais de Gelo que aumentam a renda para sempre</li>
         </ul>
         <div class="actions">
           <button class="btn" id="play">Jogar</button>

@@ -7,6 +7,7 @@ import { smoothstep } from '../core/math.js';
 import { n2, hash2 } from '../core/noise.js';
 import { groundAt, snowBaseAt } from '../world/terrain.js';
 import { snowState, dugAt, snowAt, surfaceAt } from '../world/snowField.js';
+import { lvl, inArea } from '../world/level.js';
 import { player } from '../game/state.js';
 import { scene } from './renderer.js';
 import { origin } from './origin.js';
@@ -244,6 +245,7 @@ const D = {
 const dm = new THREE.Object3D();
 function put(m, x, y, z, ry, sx, sy, sz, r = 1, g = 1, b = 1) {
   if (m.n >= m.max) return;
+  if (lvl.on && inArea(x, z, -4)) return; // modo Níveis: nada no campo (só no barranco em volta)
   dm.position.set(x - origin.x, y, z - origin.z);
   dm.rotation.set(0, ry, 0);
   dm.scale.set(sx, sy, sz);

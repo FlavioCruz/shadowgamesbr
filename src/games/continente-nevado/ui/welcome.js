@@ -1,7 +1,7 @@
 /** "Enquanto você estava fora…": resumo dos ganhos offline. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber, durationLabel } from '../core/format.js';
-import { offlineHours } from '../game/economy.js';
+import { offlineHours, hopperValue } from '../game/economy.js';
 import { sfx } from './sound.js';
 import { burst, floatFrom, centerOf } from './juice.js';
 
@@ -12,7 +12,7 @@ function summaryHtml(off) {
   const got = off.auto
     ? `<div class="gain">+${money(off.value)}</div>`
     : `<div class="gain">${money(off.value)}</div><p class="mut">em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).</p>`;
-  const exp = off.exportValue > 0 ? `<p class="mut">A neve que sobrou foi exportada: <b>+${money(off.exportValue)}</b>.</p>` : '';
+  const exp = off.hop > 1 ? `<p class="mut">A neve que a fábrica não deu conta está no funil (<b>${volume(off.hop)}</b>): aperte <b>Vender funil</b> para ganhar <b>${money(hopperValue(off.hop))}</b> por ela.</p>` : '';
   return `<h3>Enquanto você estava fora</h3><p>Você ficou fora <b>${away}</b>${cap}. ${what}</p>${got}${exp}`;
 }
 /** Comemora a coleta (som, partículas e o valor subindo do dinheiro). */

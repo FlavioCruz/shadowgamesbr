@@ -12,17 +12,22 @@
  * - números inválidos (NaN, infinito, negativos) voltam ao valor inicial em vez de quebrar o jogo.
  */
 import { clamp } from '../core/math.js';
-import { STORAGE_KEY, MAP_HALF } from '../config/constants.js';
-import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER } from '../config/catalog.js';
+import { STORAGE_KEY, LEVELS_KEY, MAP_HALF } from '../config/constants.js';
+import { isLevels } from '../config/mode.js';
+import { lvl, setLevel, confine } from '../world/level.js';
+import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
-import { groundAt, TOTAL_SNOW } from '../world/terrain.js';
+import { groundAt, snowBaseAt, TOTAL_SNOW, setTotalSnow } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
 import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
 import { APP_VERSION } from '../../../shared/version.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 5;
-/** Cópia de segurança só com a economia (pequena), regravada a cada save. */
+export const SAVE_VERSION = 6;
+/** Chave do save do modo atual (cada modo tem o seu) e da cópia de segurança só com a economia. */
+export const saveKey = () => (isLevels() ? LEVELS_KEY : STORAGE_KEY);
+export const backupKey = () => saveKey() + '.bak';
+/** Mantido para quem lia a constante (modo Infinito). */
 export const BACKUP_KEY = STORAGE_KEY + '.bak';
 
 function enc(a) {
@@ -52,6 +57,75 @@ function dumpLayer(L, cs) {
   out.sort((a, b) => a[0] - b[0]);
   return out.slice(0, 90).map(o => [o[1], enc(o[2])]);
 }
+/*
+ * Modo Níveis: o nível inteiro precisa ficar salvo (o que foi limpo não volta). Cada célula vira
+ * "intocada", "limpa", a fração escavada da neve dela (1 byte) ou, se não couber, o valor em metros;
+ * sequências do mesmo tipo são comprimidas (um trecho limpo de 64×64 células ocupa poucos bytes).
+ * Byte de cabeçalho: 2 bits de tipo (0 intocada, 1 limpa, 2 frações, 3 metros) e 6 bits = quantidade − 1.
+ */
+const cellXZ = (k, n, res) => {
+  const cx = Math.floor(k / 6e5) - 3e5,
+    cz = (k % 6e5) - 3e5;
+  return [(cx * 64 + (n & 63)) * res, (cz * 64 + (n >> 6)) * res];
+};
+export function encLevel(k, a, res) {
+  const out = [],
+    kind = new Uint8Array(4096),
+    frac = new Uint8Array(4096),
+    keep = 1 - snowState.gf;
+  for (let n = 0; n < 4096; n++) {
+    const v = a[n];
+    if (v === 0) continue;
+    const [x, z] = cellXZ(k, n, res),
+      b = snowBaseAt(x, z) * keep;
+    if (v > 0 && v >= b - 0.003) kind[n] = 1;
+    else if (v > 0 && b > 0.01) {
+      kind[n] = 2;
+      frac[n] = Math.min(255, Math.round((v / b) * 255));
+    } else kind[n] = 3;
+  }
+  for (let n = 0; n < 4096; ) {
+    const t = kind[n];
+    let c = 1;
+    while (n + c < 4096 && c < 64 && kind[n + c] === t) c++;
+    out.push((t << 6) | (c - 1));
+    for (let q = 0; q < c; q++)
+      if (t === 2) out.push(frac[n + q]);
+      else if (t === 3) {
+        const v = clamp(Math.round(a[n + q] * 20), -32767, 32767) & 0xffff;
+        out.push(v & 255, v >> 8);
+      }
+    n += c;
+  }
+  let str = '';
+  for (let i = 0; i < out.length; i += 4096) str += String.fromCharCode.apply(null, out.slice(i, i + 4096));
+  return btoa(str);
+}
+export function decLevel(k, str, res) {
+  const bin = atob(str),
+    a = new Float32Array(4096),
+    keep = 1 - snowState.gf;
+  let n = 0;
+  for (let i = 0; i < bin.length && n < 4096; ) {
+    const h = bin.charCodeAt(i++),
+      t = h >> 6,
+      c = (h & 63) + 1;
+    for (let q = 0; q < c && n < 4096; q++, n++) {
+      if (t === 0) continue;
+      const [x, z] = t === 3 ? [0, 0] : cellXZ(k, n, res);
+      if (t === 1) a[n] = snowBaseAt(x, z) * keep + 0.01;
+      else if (t === 2) a[n] = (bin.charCodeAt(i++) / 255) * snowBaseAt(x, z) * keep;
+      else {
+        let v = bin.charCodeAt(i) | (bin.charCodeAt(i + 1) << 8);
+        if (v > 32767) v -= 65536;
+        a[n] = v / 20;
+        i += 2;
+      }
+    }
+  }
+  return a;
+}
+const dumpAll = (L, res) => [...L.m].map(([k, a]) => [k, encLevel(k, a, res)]);
 export const persistence = { disabled: false, lastOk: true, loadedFrom: null };
 
 /** Converte saves antigos para o formato atual. Devolve null se não for um save válido. */
@@ -107,6 +181,25 @@ export function migrate(d) {
     if (id) d.s.tool = TOOLS.findIndex(t => t.id === id);
     d.v = 5;
   }
+  if (d.v < 6) {
+    // v5 → v6 (versão 2.0.0): a Exportação de neve virou o botão Vender funil e o Motor dos veículos
+    // passou a parar na velocidade máxima (nível 7). O dinheiro gasto no que saiu volta para o jogador.
+    const s = d.s;
+    let back = 0;
+    for (let l = 0; l < (s.export | 0); l++) back += Math.round(1500 * Math.pow(2.6, l)); // preço antigo
+    delete s.export;
+    if (Array.isArray(s.vup))
+      VEHICLES.forEach((V, i) => {
+        const lv = s.vup[i * 3] | 0;
+        for (let l = VU[0].max; l < lv; l++) back += Math.round(V.c * VU[0].c0 * Math.pow(VU[0].g, l));
+        if (lv > VU[0].max) s.vup[i * 3] = VU[0].max;
+      });
+    if (back > 0 && isFinite(back)) {
+      s.money = (s.money || 0) + back;
+      s.refund = back; // mostrado uma vez na tela inicial
+    }
+    d.v = 6;
+  }
   return d;
 }
 
@@ -150,19 +243,21 @@ export function save() {
   state.pitch = view.pitch;
   state.vp = { x: ride.x, z: ride.z, yaw: ride.yaw, alt: ride.alt };
   state.lastSavedAt = Date.now();
+  if (isLevels()) state.lgf = snowState.gf;
   const head = { v: SAVE_VERSION, app: APP_VERSION, t: state.lastSavedAt, s: state };
   let eco;
   try {
     eco = JSON.stringify(head);
-    localStorage.setItem(BACKUP_KEY, eco);
+    localStorage.setItem(backupKey(), eco);
   } catch (e) {}
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...head, f2: dumpLayer(FINE, 64), c2: dumpLayer(COARSE, 256) }));
+    const holes = isLevels() ? { f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4) } : { f2: dumpLayer(FINE, 64), c2: dumpLayer(COARSE, 256) };
+    localStorage.setItem(saveKey(), JSON.stringify({ ...head, ...holes }));
     persistence.lastOk = true;
   } catch (e) {
     // cota cheia ou navegador recusando: guarda pelo menos a economia no save principal
     try {
-      localStorage.setItem(STORAGE_KEY, eco);
+      localStorage.setItem(saveKey(), eco);
       persistence.lastOk = true;
     } catch (e2) {
       persistence.lastOk = false;
@@ -171,24 +266,32 @@ export function save() {
 }
 /** Lê o save (ou a cópia de segurança) e posiciona jogador, veículo e câmera. */
 export function load() {
-  let d = read(STORAGE_KEY);
+  let d = read(saveKey());
   persistence.loadedFrom = d ? 'principal' : null;
   if (!d) {
-    d = read(BACKUP_KEY);
+    d = read(backupKey());
     if (d) persistence.loadedFrom = 'cópia de segurança';
   }
+  if (d) replaceState(sanitize(d.s));
+  if (isLevels()) {
+    // o nível precisa existir antes de ler os buracos (as células limpas dependem da neve do nível)
+    setLevel(state.lv);
+    state.lv = lvl.n;
+    setTotalSnow(lvl.total);
+    snowState.gf = clamp(state.lgf || 0, 0, 1);
+  } else snowState.gf = state.remH / TOTAL_SNOW;
   try {
     if (d) {
-      replaceState(sanitize(d.s));
       if (!state.lastSavedAt && d.t) state.lastSavedAt = d.t;
       (d.f2 || []).forEach(([k, s]) => FINE.m.set(k, dec(s)));
       (d.c2 || []).forEach(([k, s]) => COARSE.m.set(k, dec(s)));
+      (d.f3 || []).forEach(([k, s]) => FINE.m.set(k, decLevel(k, s, 1)));
+      (d.c3 || []).forEach(([k, s]) => COARSE.m.set(k, decLevel(k, s, 4)));
     }
   } catch (e) {
     FINE.m.clear();
     COARSE.m.clear();
   }
-  snowState.gf = state.remH / TOTAL_SNOW;
   if (Math.abs(state.px) > MAP_HALF - 100 || Math.abs(state.pz) > MAP_HALF - 100) {
     state.px = 0;
     state.pz = 6;
@@ -199,6 +302,14 @@ export function load() {
   state.postos = state.postos.filter(p => p && Math.abs(p.x) < MAP_HALF && Math.abs(p.z) < MAP_HALF);
   if (state.cur >= 0 && !state.own[state.cur]) state.cur = -1;
   if (state.cur < 0) state.inV = false;
+  if (isLevels()) {
+    // dentro da área do nível (base + campo)
+    const p = { x: state.px, z: state.pz };
+    confine(p, 2);
+    state.px = p.x;
+    state.pz = p.z;
+    confine(state.vp, 4);
+  }
   Object.assign(player, {
     x: state.px,
     z: state.pz,
@@ -224,7 +335,7 @@ export function load() {
 }
 export const clearSave = () => {
   try {
-    localStorage.removeItem(STORAGE_KEY);
-    localStorage.removeItem(BACKUP_KEY);
+    localStorage.removeItem(saveKey());
+    localStorage.removeItem(backupKey());
   } catch (e) {}
 };

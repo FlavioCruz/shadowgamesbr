@@ -13,7 +13,7 @@ export const games = [
     title: 'Continente Nevado',
     badge: '3D',
     description:
-      'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve.',
+      'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível por nível.',
     controls: 'Teclado e mouse ou toque',
     image: 'img/continente-nevado.jpg',
   }

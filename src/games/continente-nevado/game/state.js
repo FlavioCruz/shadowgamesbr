@@ -12,7 +12,6 @@ export const freshState = () => ({
   fup: [0, 0],
   motor: 0,
   lines: 0,
-  export: 0,
   deco: 0,
   auto: false,
   tele: false,
@@ -43,8 +42,16 @@ export const freshState = () => ({
   /* ganho do jogo original (economia antiga): guardado como histórico, não conta para cristais */
   legacyEarned: 0,
   /* momento do último save (ms desde 1970), para os ganhos offline */
-  lastSavedAt: 0
+  lastSavedAt: 0,
+  /* modo Níveis: nível atual (1…10), tempos dos níveis concluídos (s), tempo no nível atual (s) e
+     quanto da neve do nível a frota já afinou por igual (0…1) */
+  lv: 1,
+  lvTimes: [],
+  lvT: 0,
+  lgf: 0
 });
+/** Campos que passam de um nível para o próximo (o resto recomeça: sempre com as mãos). */
+export const KEEP_ON_LEVEL = ['lv', 'lvTimes', 'started', 'day'];
 /** Campos que um novo inverno (prestígio) mantém. */
 export const KEEP_ON_PRESTIGE = ['crystals', 'prestiges', 'totalEarned', 'legacyEarned', 'started', 'day'];
 /** Progresso salvo. Nunca é substituído, só alterado, para que todos os módulos vejam a mesma instância. */

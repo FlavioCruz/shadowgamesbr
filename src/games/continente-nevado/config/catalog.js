@@ -63,11 +63,16 @@ export const VEH_INDEX = Object.fromEntries(VEHICLES.map((v, i) => [v.id, i]));
 /** Ordem dos veículos até o save v2 (antes dos veículos intermediários), para converter saves antigos. */
 export const LEGACY_VEHICLE_ORDER = ['moto', 'trator', 'escavadeira', 'fresadora', 'draga', 'dirigivel', 'fortaleza'];
 /**
- * Melhorias de cada veículo: 5 níveis por trilha. O preço é uma fração do preço do veículo e cresce
- * a cada nível: preço = veículo × c0 × g^nível.
+ * Velocidade máxima de cada veículo: VEHICLE_TOP_SPEED × a velocidade de fábrica (sp). O Motor chega
+ * lá em 7 níveis (1,15^7 ≈ 2,66, cortado em 2,5×) e para.
+ */
+export const VEHICLE_TOP_SPEED = 2.5;
+/**
+ * Melhorias de cada veículo. O preço é uma fração do preço do veículo e cresce a cada nível:
+ * preço = veículo × c0 × g^nível. Caçamba e Ferramenta não têm teto; o Motor para na velocidade máxima.
  */
 export const VEHICLE_UPGRADES = [
-  { id: 'motor', n: 'Motor', d: 'anda mais rápido', mult: 1.15, c0: 0.2, g: 1.9, max: Infinity },
+  { id: 'motor', n: 'Motor', d: 'anda mais rápido', mult: 1.15, c0: 0.2, g: 1.9, max: 7 },
   { id: 'cacamba', n: 'Caçamba', d: 'carrega mais neve', mult: 1.5, c0: 0.25, g: 1.9, max: Infinity },
   { id: 'ferramenta', n: 'Ferramenta', d: 'coleta mais rápido', mult: 1.3, c0: 0.3, g: 1.9, max: Infinity }
 ];
@@ -102,10 +107,9 @@ export const UPGRADES = {
   boots: { c0: 90, g: 3, max: 5 },
   posto: { c0: 45, g: 2.5, max: 30 },
   fleetGrowth: 1.15, // cada unidade da mesma frota custa 15% a mais
-  // exportação: a neve que sobra no funil é vendida a granel por uma fração do preço do boneco.
-  // fração(nível) = cap · (1 − (1 − k)^nível): 7,5% no 1, 19% no 3, 28% no 5, 40% no 10 → tende a 50%.
-  // O cais exporta no máximo o mesmo volume que a fábrica processa (a fábrica segue sendo o motor).
-  export: { c0: 1500, g: 2.6, cap: 0.5, k: 0.15, buffer: 20 },
+  // venda do funil: o botão vende toda a neve do funil, de uma vez, por esta fração do preço de um boneco
+  // sem decoração (neve crua; ver hopperValue em economy.js)
+  hopperSale: 0.5,
   // marcos da frota: a cada `every` unidades do mesmo tipo, a produção daquele tipo é multiplicada por `mult`
   fleetMilestone: { every: 25, mult: 2 },
   // depois da última decoração, níveis ✦1, ✦2…: valor ×mult e preço ×g por nível

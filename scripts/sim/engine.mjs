@@ -10,6 +10,7 @@
 import { SNOWMAN_VOLUME } from '../../src/games/continente-nevado/config/constants.js';
 import { state, replaceState } from '../../src/games/continente-nevado/game/state.js';
 import * as E from '../../src/games/continente-nevado/game/economy.js';
+import { UPGRADES as U, DECORATIONS } from '../../src/games/continente-nevado/config/catalog.js';
 import { candidates as gameCandidates, manualSupply as gameManualSupply } from './model.mjs';
 
 export const PROFILES = {
@@ -20,16 +21,17 @@ export const PROFILES = {
 };
 export { state, replaceState, E };
 
-export function makeSim(profileName = 'ativo') {
+export function makeSim(profileName = 'ativo', { digDist } = {}) {
   const P = PROFILES[profileName];
-  const manualSupply = () => gameManualSupply(state, P.activity);
+  const manualSupply = () => gameManualSupply(state, P.activity, digDist);
   const candidates = () => gameCandidates(state);
   const mult = () => E.incomeMult();
   const supplyNow = () => manualSupply() + E.helpRate();
-  // renda = bonecos (limitado pela fábrica) + excesso exportado a granel
+  // renda = bonecos (limitado pela fábrica) + o excesso do funil, vendido pelo botão como neve crua
+  // (metade do preço de um boneco sem decoração)
   const incomeRate = () => {
     const s = supplyNow(), f = E.facRate();
-    return ((Math.min(s, f) + Math.min(Math.max(0, s - f), f) * E.exportShare()) / SNOWMAN_VOLUME) * E.mval() * mult();
+    return ((Math.min(s, f) * E.mval() + Math.max(0, s - f) * DECORATIONS[0].v * U.hopperSale) / SNOWMAN_VOLUME) * mult();
   };
   const snapshot = () => JSON.stringify(state);
   const restore = (s) => replaceState(JSON.parse(s));
@@ -164,5 +166,5 @@ export function makeSim(profileName = 'ativo') {
     }
     return { log, t, stalled };
   }
-  return { incomeRate, choose, runSeason, candidates, manualSupply };
+  return { incomeRate, choose, runSeason, candidates, manualSupply, supplyNow };
 }

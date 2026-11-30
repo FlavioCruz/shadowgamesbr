@@ -22,9 +22,16 @@ import { ui, hudSlow, hudTick, hudSnap } from './ui/hud.js';
 import { applyOffline } from './game/offline.js';
 import { showOffline } from './ui/welcome.js';
 import { unlockAudio } from './ui/sound.js';
-import { drawMap, mapTimer } from './ui/minimap.js';
+import { drawMap, mapTimer, levelMapScales } from './ui/minimap.js';
+import { initModeMenu, refundNotice } from './ui/levels.js';
+import { measureLevel } from './game/levelProgress.js';
+import { isLevels } from './config/mode.js';
 
 load();
+if (isLevels()) {
+  measureLevel();
+  document.querySelectorAll('.infOnly').forEach(e => (e.hidden = true));
+}
 // ganhos do tempo em que o jogo ficou fechado (desde o último save)
 const offline = state.lastSavedAt ? applyOffline((Date.now() - state.lastSavedAt) / 1000) : null;
 recenterOrigin(player.x, player.z, true);
@@ -37,7 +44,10 @@ renderShop();
 ui();
 hudSnap();
 if (state.started) $('play').textContent = 'Continuar';
+initModeMenu();
+levelMapScales();
 showOffline(offline);
+refundNotice();
 // o navegador só deixa tocar som depois de um clique ou tecla
 ['pointerdown', 'keydown'].forEach(ev => addEventListener(ev, unlockAudio, { capture: true }));
 

@@ -7,9 +7,9 @@ const DIG_DIST = 90; // m da fábrica até neve boa
 const POSTO_DIST = 10; // com um posto construído onde se cava
 
 /** m³/s que o jogador coleta (a pé ou no melhor veículo), já multiplicado pela fração de tempo ativo. */
-export function manualSupply(s, activity) {
+export function manualSupply(s, activity, digDist = DIG_DIST) {
   let best = 0;
-  const D = s.tele ? 0 : s.postos.length ? POSTO_DIST : DIG_DIST;
+  const D = s.tele ? 0 : s.postos.length ? Math.min(POSTO_DIST, digDist) : digDist;
   {
     const r = E.toolRate(), cap = E.sledCap();
     const v = 0.5 * 8 + (0.5 * 8) / (1 + 1.1 * Math.pow(0.7, s.boots));
@@ -28,17 +28,17 @@ export function manualSupply(s, activity) {
 export function candidates(state) {
   const c = [];
   const add = (k, cost, apply, util = false) => cost != null && isFinite(cost) && c.push({ k, cost, apply, util });
-  if (TOOLS[state.tool + 1]) add('Ferramenta: ' + TOOLS[state.tool + 1].n, TOOLS[state.tool + 1].c, () => state.tool++);
-  if (SLEDS[state.sled + 1]) add('Trenó: ' + SLEDS[state.sled + 1].n, SLEDS[state.sled + 1].c, () => state.sled++);
+  // (no modo Níveis, só o que o nível já liberou)
+  if (TOOLS[state.tool + 1] && E.unlocked('tool', state.tool + 1)) add('Ferramenta: ' + TOOLS[state.tool + 1].n, TOOLS[state.tool + 1].c, () => state.tool++);
+  if (SLEDS[state.sled + 1] && E.unlocked('sled', state.sled + 1)) add('Trenó: ' + SLEDS[state.sled + 1].n, SLEDS[state.sled + 1].c, () => state.sled++);
   FU.forEach((u, k) => add(`${u.n} ${E.fLevel(k) + 1}`, E.fUpCost(k), () => { state.fup = [...(state.fup || [0, 0])]; state.fup[k]++; }));
   if (state.boots < U.boots.max) add('Botas ' + (state.boots + 1), E.bootCost(), () => state.boots++);
-  VEHICLES.forEach((V, i) => !state.own[i] && add('Veículo: ' + V.n, V.c, () => (state.own[i] = true)));
+  VEHICLES.forEach((V, i) => !state.own[i] && E.unlocked('veh', i) && add('Veículo: ' + V.n, V.c, () => (state.own[i] = true)));
   VEHICLES.forEach((V, i) => state.own[i] && VU.forEach((u, k) => E.vLevel(i, k) < u.max && add(`${u.n} ${V.n} ${E.vLevel(i, k) + 1}`, E.vUpCost(i, k), () => state.vup[i * 3 + k]++)));
-  FLEET.forEach((F, i) => add('Frota: ' + F.n + ' #' + (state.help[i] + 1), E.helpCost(i), () => state.help[i]++));
+  FLEET.forEach((F, i) => E.unlocked('fleet', i) && add('Frota: ' + F.n + ' #' + (state.help[i] + 1), E.helpCost(i), () => state.help[i]++));
   add('Decoração: ' + E.decoName(state.deco + 1), E.decoCost(state.deco + 1), () => state.deco++);
   if (state.motor < U.motor.max) add('Motor ' + (state.motor + 1), E.motorCost(), () => state.motor++);
   if (state.lines < U.lines.max) add('Linha ' + (state.lines + 2), E.lineCost(), () => state.lines++);
-  add('Exportação ' + ((state.export || 0) + 1), E.exportCost(), () => (state.export = (state.export || 0) + 1));
   if (!state.auto) add('Vendedor automático', U.auto, () => (state.auto = true), true);
   if (state.postos.length < U.posto.max) add('Posto #' + (state.postos.length + 1), E.postoCost(), () => state.postos.push({ x: 0, z: 0 }), state.postos.length > 0);
   if (!state.det) add('Detector de baús', U.det, () => (state.det = true), true);

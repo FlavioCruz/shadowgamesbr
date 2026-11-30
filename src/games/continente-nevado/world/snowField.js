@@ -5,6 +5,7 @@
  */
 import { lerp } from '../core/math.js';
 import { groundAt, snowBaseAt } from './terrain.js';
+import { lvl, bankAt } from './level.js';
 
 const CK = (cx, cz) => (cx + 3e5) * 6e5 + (cz + 3e5);
 function Layer(res) {
@@ -55,7 +56,9 @@ export const FINE = new Layer(1),
 /** gf: fração da neve do continente já removida pela frota automática. */
 export const snowState = { gf: 0 };
 export const dugAt = (x, z) => FINE.sample(x, z) + COARSE.sample(x, z);
-export const snowAt = (x, z) => Math.max(0, snowBaseAt(x, z) * (1 - snowState.gf) - dugAt(x, z));
+/** Neve que se pode escavar (a do barranco do modo Níveis fica de fora). */
+export const looseSnowAt = (x, z) => Math.max(0, snowBaseAt(x, z) * (1 - snowState.gf) - dugAt(x, z));
+export const snowAt = (x, z) => looseSnowAt(x, z) + bankAt(x, z);
 export const surfaceAt = (x, z) => groundAt(x, z) + snowAt(x, z);
 /** Quem desenha o terreno se inscreve aqui para saber quando a neve mudou. */
 let dirtyListener = () => {};
@@ -89,6 +92,7 @@ function touchRegion(L, x, z, r) {
       D: new Float32Array(N),
       D0: new Float32Array(N),
       H: new Float32Array(N),
+      F: new Float32Array(N),
       life: 3
     },
     other = L === FINE ? COARSE : FINE;
@@ -100,6 +104,7 @@ function touchRegion(L, x, z, r) {
       g.G[k] = groundAt(wx, wz);
       g.Bs[k] = snowBaseAt(wx, wz) * (1 - snowState.gf);
       g.Ot[k] = other.sample(wx, wz);
+      g.F[k] = bankAt(wx, wz); // barranco fixo: parede que a neve não atravessa
     }
   REG.push(g);
   if (REG.length > 6) REG.shift();
@@ -121,7 +126,7 @@ export function slump(g, dt) {
       g.D0[k] = v;
     }
   for (let it = 0; it < 2; it++) {
-    for (let k = 0; k < N; k++) H[k] = g.G[k] + Math.max(0, g.Bs[k] - g.Ot[k] - D[k]);
+    for (let k = 0; k < N; k++) H[k] = g.G[k] + g.F[k] + Math.max(0, g.Bs[k] - g.Ot[k] - D[k]);
     for (let j = 0; j < n; j++)
       for (let i = 0; i < n; i++) {
         const k = j * n + i;
@@ -204,6 +209,7 @@ export function digAt(x, z, r, vol, limit) {
 /* rastros: neve compactada por pés e esteiras (não é coletada) */
 export const trackLast = {};
 export function compress(id, x, z, amt, L) {
+  if (lvl.on) return; // no modo Níveis, pisar não pode "limpar" a neve
   const ix = Math.round(x / L.res),
     iz = Math.round(z / L.res),
     k = ix * 1e7 + iz;

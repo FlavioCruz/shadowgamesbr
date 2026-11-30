@@ -1,6 +1,9 @@
 /** Fórmulas de produção, preços e venda. Os números ficam em config/catalog.js. */
 import { state } from './state.js';
-import { TOOLS, VEHICLES, FLEET, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
+import { TOOLS, VEHICLES, FLEET, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, VEHICLE_TOP_SPEED, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
+import { SNOWMAN_VOLUME } from '../config/constants.js';
+import { isLevels } from '../config/mode.js';
+import { LEVEL_MULT, LEVELS } from '../config/levels.js';
 
 export const facRate = () => U.factoryBase * Math.pow(U.motor.mult, state.motor) * Math.pow(U.lines.mult, state.lines);
 /* decorações: as 10 com nome e, depois delas, níveis ✦1, ✦2… sem fim */
@@ -14,11 +17,6 @@ export const fleetMilestoneMult = i => Math.pow(U.fleetMilestone.mult, Math.floo
 /** m³/s de um tipo de frota. */
 export const fleetRate = i => FLEET[i].k * state.help[i] * fleetMilestoneMult(i);
 export const helpRate = () => FLEET.reduce((a, h, i) => a + fleetRate(i), 0);
-/** Fração do preço do boneco paga pela neve exportada (0 sem a melhoria). */
-export const exportShare = (lvl = state.export || 0) => U.export.cap * (1 - Math.pow(1 - U.export.k, lvl));
-export const exportCost = () => Math.round(U.export.c0 * Math.pow(U.export.g, state.export || 0));
-/** Quanto de neve o funil guarda antes de começar a exportar (segundos de trabalho da fábrica). */
-export const exportBuffer = () => facRate() * U.export.buffer + 1;
 export const motorCost = () => Math.round(U.motor.c0 * Math.pow(U.motor.g, state.motor));
 export const lineCost = () => Math.round(U.lines.c0 * Math.pow(U.lines.g, state.lines));
 export const helpCost = i => Math.round(FLEET[i].c * Math.pow(U.fleetGrowth, state.help[i]));
@@ -28,7 +26,9 @@ export const postoCost = () => Math.round(U.posto.c0 * Math.pow(U.posto.g, state
 /** Nível da trilha `k` (0 motor, 1 caçamba, 2 ferramenta) do veículo `i`. */
 export const vLevel = (i, k) => state.vup[i * 3 + k] || 0;
 const vMult = (i, k) => Math.pow(VU[k].mult, vLevel(i, k));
-export const vSpeed = i => VEHICLES[i].sp * vMult(i, 0);
+/** Velocidade máxima do veículo i (m/s): o Motor não passa daqui. */
+export const vTopSpeed = i => VEHICLES[i].sp * VEHICLE_TOP_SPEED;
+export const vSpeed = i => Math.min(VEHICLES[i].sp * vMult(i, 0), vTopSpeed(i));
 export const vCap = i => VEHICLES[i].cap * vMult(i, 1);
 export const vRate = i => VEHICLES[i].rate * vMult(i, 2);
 /** Preço do próximo nível da trilha `k` do veículo `i` (Infinity no máximo). */
@@ -41,8 +41,8 @@ export const sledCap = () => SLEDS[state.sled].v * Math.pow(FU[1].mult, fLevel(1
 export const fUpCost = k => Math.round(FU[k].c0 * Math.pow(FU[k].g, fLevel(k)));
 export const loadCap = () => (state.inV ? vCap(state.cur) : sledCap());
 export const loadNow = () => (state.inV ? state.vc[state.cur] : state.bag);
-/** Multiplicador de renda dos Cristais de Gelo (prestígio). */
-export const incomeMult = () => 1 + (state.crystals || 0) * PRESTIGE.bonus;
+/** Multiplicador de renda: Cristais de Gelo no Infinito; no modo Níveis, ×LEVEL_MULT por nível concluído. */
+export const incomeMult = () => (isLevels() ? Math.pow(LEVEL_MULT, Math.max(0, (state.lv || 1) - 1)) : 1 + (state.crystals || 0) * PRESTIGE.bonus);
 /**
  * Cristais de Gelo vêm de TUDO o que já foi ganho, em todos os invernos (totalEarned):
  * possíveis = ⌊k · (total / min)^exp⌋ — com exp = 0,2: 10 com R$ 4M, 20 com R$ 128M, 30 com R$ 972M…
@@ -66,6 +66,7 @@ export const hasPerk = id => {
 export const offlineHours = () => (hasPerk('offline24') ? 24 : hasPerk('offline12') ? 12 : OFFLINE.hours);
 /** Aplica as lembranças no começo de um inverno (ou num save que acabou de ganhá-las). */
 export function applyPerks() {
+  if (isLevels()) return; // no modo Níveis todo nível começa com as mãos
   if (hasPerk('auto')) state.auto = true;
   if (hasPerk('kit')) {
     state.tool = Math.max(state.tool, 2);
@@ -75,6 +76,13 @@ export function applyPerks() {
   if (hasPerk('tele')) state.tele = true;
   if (hasPerk('moto')) state.own[VEH_INDEX.moto] = true;
 }
+/**
+ * Modo Níveis: o item i do tipo kind ('tool', 'sled', 'veh', 'fleet') já foi liberado no nível atual?
+ * (No Infinito tudo está liberado.)
+ */
+export const unlocked = (kind, i) => !isLevels() || i <= LEVELS[Math.min(state.lv || 1, LEVELS.length) - 1].unlock[kind];
+/** Em que nível o item é liberado. */
+export const unlockLevel = (kind, i) => LEVELS.findIndex(L => i <= L.unlock[kind]) + 1;
 /** Desconta o preço se houver dinheiro. */
 export const pay = c => {
   if (state.money < c) return false;
@@ -88,6 +96,20 @@ export function addIncome(v) {
   earnings.acc += v;
   state.earned += v;
   state.totalEarned = (state.totalEarned || 0) + v;
+}
+/**
+ * Quanto rende vender agora toda a neve do funil: neve crua, a metade do preço de um boneco SEM decoração
+ * (com os cristais). Pagar pelo boneco decorado deixava a frota virar dinheiro sem passar pela fábrica e as
+ * temporadas encolhiam até 3 min no simulador; assim a fábrica continua sendo o que multiplica a renda.
+ */
+export const hopperValue = (hop = state.hop) => (hop / SNOWMAN_VOLUME) * DECORATIONS[0].v * incomeMult() * U.hopperSale;
+/** Vende toda a neve do funil. Devolve o volume e o valor (ou null se o funil estava vazio). */
+export function sellHopper() {
+  if (state.hop < 1e-3) return null;
+  const sold = { vol: state.hop, value: hopperValue() };
+  addIncome(sold.value);
+  state.hop = 0;
+  return sold;
 }
 /** Vende os bonecos prontos. Devolve quantos e por quanto (ou null se não havia). */
 export function sellStock() {
@@ -114,12 +136,6 @@ export function trackEarnings(dt) {
 export function idleProduction(seconds, snowLeft = Infinity) {
   const mined = Math.min(helpRate() * seconds, Math.max(0, snowLeft));
   const processed = Math.min(state.hop + mined, facRate() * seconds);
-  let hopLeft = state.hop + mined - processed,
-    exported = 0;
-  // com exportação, o que passa da reserva do funil foi vendido a granel
-  if (exportShare() > 0) {
-    exported = Math.min(Math.max(0, hopLeft - exportBuffer()), facRate() * seconds);
-    hopLeft -= exported;
-  }
-  return { mined, processed, hopLeft, exported };
+  // o que a fábrica não deu conta fica no funil, esperando o jogador vender (botão Vender funil)
+  return { mined, processed, hopLeft: state.hop + mined - processed };
 }

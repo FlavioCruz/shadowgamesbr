@@ -5,7 +5,8 @@ import { distanceLabel } from '../core/format.js';
 import { state, view } from '../game/state.js';
 import { keys, input, isTouch } from './inputState.js';
 import { toggleVehicle } from '../game/vehicleControl.js';
-import { teleport, goBase, sellAction, hardReset } from '../game/actions.js';
+import { isLevels } from '../config/mode.js';
+import { teleport, goBase, sellAction, sellHopperAction, hardReset } from '../game/actions.js';
 import { cvs } from '../render/renderer.js';
 import { toggleShop } from '../ui/shop.js';
 import { nextMap } from '../ui/minimap.js';
@@ -168,6 +169,7 @@ export function bindControls() {
   $('closeShop').addEventListener('click', () => toggleShop(false));
   $('baseBtn').addEventListener('click', () => goBase());
   $('sellBtn').addEventListener('click', sellAction);
+  $('hopBtn').addEventListener('click', sellHopperAction);
   $('mapBtn').addEventListener('click', nextMap);
   const muteBtn = $('muteBtn'),
     showMute = () => {
@@ -183,21 +185,24 @@ export function bindControls() {
     sfx.buy();
   });
   let armed = -1e9;
+  // no modo Níveis, recomeçar apaga só o progresso dos níveis (volta ao nível 1)
+  const resetLabel = isLevels() ? 'Recomeçar do nível 1' : 'Recomeçar do zero';
+  $('reset').textContent = resetLabel;
   $('reset').addEventListener('click', () => {
     const r = $('reset');
     if (performance.now() - armed < 3000) {
       hardReset();
       r.classList.remove('arm');
-      r.textContent = 'Recomeçar do zero';
+      r.textContent = resetLabel;
       armed = -1e9;
       return;
     }
     armed = performance.now();
     r.classList.add('arm');
-    r.textContent = 'Clique de novo para apagar tudo';
+    r.textContent = isLevels() ? 'Clique de novo para voltar ao nível 1' : 'Clique de novo para apagar tudo';
     setTimeout(() => {
       r.classList.remove('arm');
-      r.textContent = 'Recomeçar do zero';
+      r.textContent = resetLabel;
     }, 3000);
   });
 }

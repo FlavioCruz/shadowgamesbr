@@ -6,6 +6,7 @@ import { groundAt, snowBaseAt } from '../world/terrain.js';
 import { snowState, snowAt } from '../world/snowField.js';
 import { state, player, chestSet } from '../game/state.js';
 import { earnings } from '../game/economy.js';
+import { lvl, inField } from '../world/level.js';
 import { toast, floatAt } from '../ui/toast.js';
 import { sfx } from '../ui/sound.js';
 import { floatFrom } from '../ui/juice.js';
@@ -37,6 +38,7 @@ function chestOf(i, j) {
   const x = (i + 0.15 + 0.7 * hash2(i, j + 11)) * CHC,
     z = (j + 0.15 + 0.7 * hash2(i + 11, j)) * CHC;
   if (x * x + z * z < 200 * 200) return null;
+  if (lvl.on && !inField(x, z)) return null; // modo Níveis: só no campo
   return { x, z, key, u: 0.15 + 0.75 * hash2(i + 5, j + 9) };
 }
 export function nearChests(Rr) {
