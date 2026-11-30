@@ -21,6 +21,12 @@ Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão 
 
 ### Novo
 - Número de versão visível no site e no jogo, guardado também no save (campo `app`).
+- Saves reais de cada versão em `tests/fixtures/` e testes de retrocompatibilidade.
+
+### Corrigido
+- Save vindo do **jogo original** (antes da 1.0.0) trazia o "ganho na temporada" da economia antiga, o que
+  daria centenas de Cristais de Gelo no primeiro novo inverno. Agora a temporada recomeça na conversão
+  (o histórico fica no total de ganhos); dinheiro e compras continuam intactos.
 
 ## [1.0.0] — 2026-11-29
 

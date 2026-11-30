@@ -57,8 +57,15 @@ export function migrate(d) {
   if (!d || typeof d !== 'object' || !d.s || typeof d.s !== 'object') return null;
   const v = d.v || 1;
   if (v < 2) {
-    // v1: sem hora do save (não há ganho offline na primeira abertura) e sem prestígio
-    d.s.totalEarned = d.s.totalEarned ?? d.s.earned ?? 0;
+    // v1 (jogo original): sem hora do save (não há ganho offline na primeira abertura) e sem prestígio.
+    // O "ganho na temporada" de lá veio da economia antiga, muito mais generosa: levado para cá, ele
+    // daria centenas de cristais no primeiro novo inverno. A temporada recomeça do zero na conversão;
+    // o histórico fica em totalEarned. Dinheiro e compras continuam como estavam.
+    // (Um save novo que passou pelo jogo original volta sem "v", mas mantém totalEarned: esse não zera.)
+    if (d.s.totalEarned === undefined) {
+      d.s.totalEarned = d.s.earned ?? 0;
+      d.s.earned = 0;
+    }
     d.s.lastSavedAt = 0;
     d.v = 2;
   }

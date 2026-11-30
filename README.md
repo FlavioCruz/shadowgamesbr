@@ -156,6 +156,17 @@ Para publicar uma versão nova:
    ```
 4. Envie o código e a tag: `git push --follow-tags`. O GitHub publica sozinho.
 
+**Saves de todas as versões continuam funcionando.** Em `tests/fixtures/` há saves reais, gravados pelo
+código de cada versão (o jogo original, a v1.0.0, a v1.1.0…), e `npm run test:unit` confere que a versão
+atual carrega todos sem perder dinheiro, compras, frota, veículos, postos, baús nem buracos escavados.
+A cada versão que mexer no save, guarde também um save dela (com o `npm run preview` rodando):
+
+```bash
+node scripts/make-save-fixture.mjs http://localhost:4173/continente-nevado/ tests/fixtures/save-vX.Y.Z.json
+```
+
+e acrescente o nome na lista de `tests/unit.mjs` (seção "retrocompatibilidade").
+
 ---
 
 ## Trocar o domínio

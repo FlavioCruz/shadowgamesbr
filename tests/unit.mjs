@@ -73,7 +73,7 @@ console.log('\n=== save ===');
   const v1 = { s: { ...freshState(), money: 1234, motor: 4, help: [3, 1, 0, 0, 0, 0, 0, 0, 0], earned: 5000 } };
   delete v1.s.crystals; delete v1.s.totalEarned; delete v1.s.lastSavedAt;
   const m = P.migrate(JSON.parse(JSON.stringify(v1)));
-  eq([m.v, m.s.money, m.s.totalEarned, m.s.lastSavedAt], [2, 1234, 5000, 0], 'v1 → v2 mantém o dinheiro e cria os campos novos');
+  eq([m.v, m.s.money, m.s.totalEarned, m.s.lastSavedAt, m.s.earned], [2, 1234, 5000, 0, 0], 'v1 → v2 mantém o dinheiro, cria os campos novos e recomeça a temporada');
   eq(P.migrate({ nada: 1 }), null, 'lixo não é save');
   const s = P.sanitize({ ...freshState(), money: NaN, hop: -5, cur: -1, help: [1, 'x'], own: [1] });
   eq([s.money, s.hop, s.cur, s.help.length, s.help[1], s.own[0], s.own.length], [0, 0, -1, 9, 0, true, 7], 'números inválidos voltam ao padrão (sem estragar o resto)');
@@ -98,6 +98,42 @@ console.log('\n=== save ===');
 
   // chave antiga continua a mesma
   eq(STORAGE_KEY, 'continenteNevado.v1', 'a chave do save não mudou');
+}
+
+console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/fixtures) ===');
+{
+  const { FINE } = await import(G + 'world/snowField.js');
+  const fixture = (name) => JSON.parse(readFileSync(`tests/fixtures/save-${name}.json`, 'utf8'));
+  const loadRaw = (d) => {
+    mem.clear();
+    FINE.m.clear();
+    mem.set(STORAGE_KEY, JSON.stringify(d));
+    replaceState();
+    P.load();
+  };
+  for (const name of ['original', 'v1.0.0', 'v1.1.0']) {
+    const d = fixture(name), o = d.s;
+    loadRaw(d);
+    eq(
+      [state.money, state.motor, state.lines, state.deco, state.help.join(), state.own.join(), state.cur, state.postos.length, state.chests.join()],
+      [o.money, o.motor, o.lines, o.deco, o.help.join(), o.own.join(), o.cur, o.postos.length, o.chests.join()],
+      `save ${name}: dinheiro, melhorias, frota, veículos, postos e baús`
+    );
+    ok(FINE.m.size === (d.f2 || []).length && FINE.m.size > 0, `save ${name}: buracos escavados voltam (${FINE.m.size} trechos)`);
+    P.save();
+    const again = JSON.parse(mem.get(STORAGE_KEY));
+    eq([again.v, (again.f2 || []).length], [P.SAVE_VERSION, (d.f2 || []).length], `save ${name}: regravado no formato atual sem perder os buracos`);
+  }
+  // jogo original: a temporada da economia antiga não vira cristais
+  loadRaw(fixture('original'));
+  eq([state.earned, E.prestigeGain()], [0, 0], 'save do jogo original: temporada recomeça (sem cristais de graça)');
+  ok(state.totalEarned >= 1e9, 'save do jogo original: o histórico de ganhos fica em totalEarned');
+  // save novo que passou pelo jogo original (perdeu "v" e "t", mas manteve os campos novos)
+  const trip = fixture('v1.1.0');
+  Object.assign(trip.s, { crystals: 15, prestiges: 1, earned: 7e6, totalEarned: 9e6 });
+  delete trip.v; delete trip.t; delete trip.app;
+  loadRaw(trip);
+  eq([state.crystals, state.prestiges, state.earned], [15, 1, 7e6], 'save novo que passou pelo jogo original mantém cristais e temporada');
 }
 
 console.log('\n=== versão e neve ===');
