@@ -1,6 +1,7 @@
 /** Renderizador, cena, câmeras, luzes e pós-processamento (brilho, cor e vinheta). */
 import { $ } from '../core/dom.js';
 import { showErr } from '../core/diagnostics.js';
+import { gfx } from '../core/settings.js';
 
 const wrap = $('game');
 export let renderer;
@@ -10,7 +11,7 @@ try {
   $('prompt').textContent = 'Seu navegador não conseguiu abrir o modo 3D (WebGL).';
   throw e;
 }
-renderer.setPixelRatio(Math.min(1.75, devicePixelRatio || 1));
+renderer.setPixelRatio(Math.min(gfx().pixel, devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.autoClear = false;
@@ -36,8 +37,8 @@ vmScene.add(vmHemi);
 export const hemi = new THREE.HemisphereLight(0xe6f1ff, 0x8090a8, 0.7);
 scene.add(hemi);
 export const sun = new THREE.DirectionalLight(0xffe9cc, 0.85);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.castShadow = gfx().shadow > 0;
+sun.shadow.mapSize.set(gfx().shadow || 1024, gfx().shadow || 1024);
 Object.assign(sun.shadow.camera, { left: -55, right: 55, top: 55, bottom: -55, near: 1, far: 500 });
 sun.shadow.bias = -0.0004;
 scene.add(sun, sun.target);
@@ -99,12 +100,13 @@ gl_FragColor=vec4(clamp(c,0.,1.),1.);}`
   composer = null;
   showErr('pós-processamento desligado: ' + e.message);
 }
-const ro = new ResizeObserver(() => {
+function resize() {
   const w = wrap.clientWidth,
     h = wrap.clientHeight;
   renderer.setSize(w, h, false);
   if (composer) {
     try {
+      composer.setPixelRatio?.(renderer.getPixelRatio());
       composer.setSize(w, h);
       bloom.resolution.set(w / 2, h / 2);
       grade.uniforms.uTexel.value.set(1 / Math.max(2, w), 1 / Math.max(2, h));
@@ -113,13 +115,28 @@ const ro = new ResizeObserver(() => {
   camera.aspect = vmCam.aspect = w / h;
   camera.updateProjectionMatrix();
   vmCam.updateProjectionMatrix();
-});
+}
+const ro = new ResizeObserver(resize);
 ro.observe(wrap);
+/** Aplica o nível de gráfico escolhido nas Configurações (resolução, sombras, pós-processamento), na hora. */
+export function applyGraphics() {
+  const g = gfx();
+  renderer.setPixelRatio(Math.min(g.pixel, devicePixelRatio || 1));
+  sun.castShadow = g.shadow > 0;
+  if (g.shadow && sun.shadow.mapSize.x !== g.shadow) {
+    sun.shadow.mapSize.set(g.shadow, g.shadow);
+    if (sun.shadow.map) {
+      sun.shadow.map.dispose();
+      sun.shadow.map = null;
+    }
+  }
+  resize();
+}
 /** Desenha a cena e as mãos/painel por cima. Cai para o caminho simples se o pós-processamento falhar.
  *  haze (0 a 1) deixa a imagem turva durante a nevasca. */
 export function renderFrame(t, dt, night, haze = 0) {
   let done = false;
-  if (composer) {
+  if (composer && gfx().post) {
     try {
       grade.uniforms.uTime.value = (t / 1000) % 100;
       grade.uniforms.uNight.value = night;

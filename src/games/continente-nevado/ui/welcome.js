@@ -30,7 +30,7 @@ function celebrate(off) {
 export function showOffline(off) {
   if (!off) return;
   const start = $('start');
-  if (start && !start.querySelector('.offline')) {
+  if (start && !start.hidden && !start.querySelector('.offline')) {
     const box = start.querySelector('.box'),
       d = document.createElement('div');
     d.className = 'offline';

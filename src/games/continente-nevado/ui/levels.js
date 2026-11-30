@@ -12,6 +12,11 @@ import { progress, levelMult, allLevelsDone } from '../game/levelProgress.js';
 import { sfx } from './sound.js';
 import { burst, centerOf } from './juice.js';
 
+/** A tela inicial está fechada (jogando)? */
+const startHidden = () => {
+  const s = document.getElementById('start');
+  return !s || s.hidden;
+};
 const pct = f => (Math.floor(f * 1000) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 }) + '%';
 const mult = m => '×' + (m < 100 ? m.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : Math.round(m).toLocaleString('pt-BR'));
 
@@ -24,6 +29,10 @@ export function initModeMenu() {
       if (!on) switchMode(b.dataset.mode);
     });
   });
+  refreshStartMenu();
+}
+/** Atualiza o conteúdo da tela inicial (ao abrir o jogo e ao voltar pelo Menu principal). */
+export function refreshStartMenu() {
   $('introInf').hidden = isLevels();
   $('introLv').hidden = !isLevels();
   document.querySelectorAll('#start .infOnly').forEach(e => (e.hidden = isLevels()));
@@ -47,7 +56,8 @@ export function initModeMenu() {
 /** Painel do nível no topo (modo Níveis): nome, barra de limpeza e multiplicador. */
 export function levelHud() {
   if (!lvl.on) return;
-  if (pending && !document.getElementById('start')) levelComplete();
+  if (pending && !startHidden()) return;
+  if (pending) levelComplete();
   const box = $('lvlBox');
   box.hidden = false;
   $('lvlName').textContent = `Nível ${Math.min(state.lv, LEVELS.length)} · ${lvl.def.n}`;
@@ -58,7 +68,7 @@ export function levelHud() {
 /** O nível ficou limpo: comemoração e botão para o próximo (espera a tela inicial sair). */
 let pending = false;
 export function levelComplete() {
-  if (document.getElementById('start')) {
+  if (!startHidden()) {
     pending = true;
     return;
   }

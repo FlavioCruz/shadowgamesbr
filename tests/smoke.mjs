@@ -224,23 +224,41 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   ok(/nível 2/.test(await page.textContent('#list .item[data-k="veh:0"]')), 'moto bloqueada até o nível 2');
   await page.screenshot({ path: `${SHOTS}/niveis-loja.png` });
   ok(await page.evaluate(() => localStorage.getItem('continenteNevado.v1') === null), 'jogar os níveis não cria nem mexe no save do Infinito');
-  // menu de pausa: Esc pausa (o mundo para), Continuar volta, Menu principal leva à tela inicial
+  // menu de pausa: Esc pausa (o mundo para), Continuar volta, Menu principal leva à tela inicial.
+  // O relógio na tela anda devagar no WebGL por software; o tempo de jogo do nível (lvT, no save) é exato.
+  const lvT = () => page.evaluate(() => { dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage.getItem('continenteNevado.niveis.v1')).s.lvT; });
   await page.keyboard.press('Escape'); // fecha a loja
   await page.waitForTimeout(300);
   await page.keyboard.press('Escape');
   await page.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
-  const clock0 = await page.textContent('#sClock');
+  const t0 = await lvT();
   await page.waitForTimeout(3000);
-  ok(await page.locator('#pause').isVisible() && (await page.textContent('#sClock')) === clock0, 'Esc pausa o jogo (o relógio para)');
+  ok(await page.locator('#pause').isVisible() && (await lvT()) === t0, 'Esc pausa o jogo (o tempo de jogo para)');
   await page.screenshot({ path: `${SHOTS}/pausa.png` });
+  // Configurações a partir da pausa: gráficos e volume ficam salvos; Esc volta para a pausa
+  await page.click('#pauseSettings');
+  await page.click('#settings [data-gfx="baixo"]');
+  await page.fill('#volMusic', '30');
+  const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.settings')));
+  ok(prefs.gfx === 'baixo' && prefs.music === 0.3, 'Configurações salvam gráficos e volume da música');
+  await page.keyboard.press('Escape');
+  ok((await page.locator('#settings').isHidden()) && (await page.locator('#pause').isVisible()), 'Esc fecha as Configurações e volta para a pausa');
   await page.click('#resumeBtn');
   ok(await page.locator('#pause').isHidden(), 'Continuar fecha a pausa');
   await page.keyboard.press('Escape');
   await page.waitForSelector('#pause:not([hidden])', { timeout: 10000 });
+  await page.evaluate(() => (window.semRecarregar = true));
   await page.click('#menuBtn');
-  await page.waitForLoadState('networkidle');
-  await page.waitForSelector('#start .mode', { timeout: 30000 });
-  ok((await page.textContent('#play')).trim() === 'Continuar', 'Menu principal volta à tela inicial (com Continuar e a escolha de modo)');
+  await page.waitForSelector('#start:not([hidden]) .mode', { timeout: 10000 });
+  ok((await page.textContent('#play')).trim() === 'Continuar' && (await page.evaluate(() => window.semRecarregar)), 'Menu principal abre a tela inicial na hora, sem recarregar a página');
+  ok(await page.locator('#lvlList li').count() === 10, 'menu mostra a lista de níveis');
+  await page.screenshot({ path: `${SHOTS}/menu-principal.png` });
+  const tM = await lvT();
+  await page.waitForTimeout(2500);
+  ok((await lvT()) === tM, 'com o menu aberto o jogo continua parado');
+  await page.click('#play');
+  await page.waitForTimeout(3000);
+  ok((await page.locator('#start').isHidden()) && (await lvT()) > tM, 'Continuar volta ao jogo, que anda de novo');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }

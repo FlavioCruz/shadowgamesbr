@@ -10,6 +10,17 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.2.0] — 2026-11-30
+
+### Novo
+- **Configurações** (na pausa e na tela inicial): volume geral, de efeitos e de música, sem som, e gráficos
+  Baixo / Médio / Alto (resolução, sombras e brilho), aplicados na hora e guardados no navegador.
+- **Música:** uma trilha ambiente de inverno, gerada no próprio navegador (acordes lentos e sininhos).
+
+### Corrigido
+- **Menu principal** da pausa: abre a tela inicial na hora, por cima do jogo parado (antes recarregava a
+  página e voltava direto ao jogo). Dali dá para continuar, abrir as Configurações ou trocar de modo.
+
 ## [2.1.0] — 2026-11-30
 
 ### Novo

@@ -9,7 +9,8 @@ import { isLevels } from '../config/mode.js';
 import { teleport, goBase, sellAction, sellHopperAction, hardReset } from '../game/actions.js';
 import { cvs } from '../render/renderer.js';
 import { toggleShop } from '../ui/shop.js';
-import { pause, openPause, closePause, toMainMenu } from '../ui/pause.js';
+import { pause, openPause, closePause, toMainMenu, startOpen } from '../ui/pause.js';
+import { openSettings, closeSettings, settingsOpen, bindSettings } from '../ui/settingsPanel.js';
 import { nextMap } from '../ui/minimap.js';
 import { isMuted, setMuted, unlockAudio, sfx } from '../ui/sound.js';
 
@@ -26,7 +27,9 @@ export function bindControls() {
     }
     if (e.code === 'Escape') {
       // Esc: fecha a loja; senão pausa / continua (o navegador às vezes entrega o mesmo Esc
-      // que soltou o mouse, que já abriu a pausa: ignora esse eco)
+      // que soltou o mouse, que já abriu a pausa: ignora esse eco). Na tela inicial não faz nada.
+      if (settingsOpen()) return void closeSettings();
+      if (startOpen()) return;
       if ($('shop').classList.contains('open')) toggleShop(false);
       else if (pause.on) {
         if (performance.now() - pause.at > 300) resume();
@@ -74,7 +77,7 @@ export function bindControls() {
     if (!input.locked) {
       input.digMouse = false;
       // o mouse foi solto sem ser pela loja ou por uma janela do jogo: foi o Esc do navegador → pausa
-      if (!$('shop').classList.contains('open') && !document.getElementById('lvlDone') && !document.getElementById('welcome') && !document.hidden) openPause();
+      if (!startOpen() && !$('shop').classList.contains('open') && !document.getElementById('lvlDone') && !document.getElementById('welcome') && !document.hidden) openPause();
     }
   });
   /** Continua o jogo e tenta prender o mouse de novo (se o navegador recusar, um clique na tela prende). */
@@ -90,6 +93,15 @@ export function bindControls() {
   }
   $('resumeBtn').addEventListener('click', resume);
   $('menuBtn').addEventListener('click', toMainMenu);
+  // Configurações: da pausa (some a pausa enquanto o painel está aberto) e da tela inicial
+  $('pauseSettings').addEventListener('click', () => {
+    $('pause').hidden = true;
+    openSettings(() => {
+      $('pause').hidden = false;
+      $('resumeBtn').focus();
+    });
+  });
+  $('startSettings').addEventListener('click', () => openSettings(() => $('play').focus()));
   $('pauseBtn').addEventListener('click', () => openPause());
   document.addEventListener('pointerlockerror', () => {
     input.lockFail = true;
@@ -191,7 +203,9 @@ export function bindControls() {
   );
   $('vehBtn').addEventListener('click', () => toggleVehicle());
   $('play').addEventListener('click', () => {
-    $('start').remove();
+    $('start').hidden = true; // fica guardada: o Menu principal da pausa reabre
+    toggleShop(false);
+    closePause();
     state.started = true;
     tryLock();
     cvs.focus();
@@ -210,6 +224,7 @@ export function bindControls() {
       muteBtn.setAttribute('aria-pressed', String(isMuted()));
     };
   showMute();
+  bindSettings(showMute);
   muteBtn.addEventListener('click', () => {
     setMuted(!isMuted());
     unlockAudio();

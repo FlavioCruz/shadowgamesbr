@@ -1067,3 +1067,94 @@ body.driving #cross {
   margin-top: 12px;
   color: var(--mut);
 }
+
+#start[hidden] {
+  display: none;
+}
+/* ---------- configurações ---------- */
+#settings {
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #13203bcc;
+  z-index: 9;
+  padding: 16px;
+}
+#settings[hidden] {
+  display: none;
+}
+#settings .box {
+  width: min(420px, 100%);
+  max-height: calc(100vh - 32px);
+  overflow: auto;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  padding: 20px 24px;
+}
+#settings h2 {
+  margin: 0 0 6px;
+  font:
+    700 28px Fredoka,
+    sans-serif;
+}
+#settings h3 {
+  margin: 14px 0 6px;
+  font:
+    600 16px Fredoka,
+    sans-serif;
+  color: var(--ice);
+}
+#settings .slider {
+  display: grid;
+  grid-template-columns: 110px 1fr 46px;
+  align-items: center;
+  gap: 10px;
+  margin: 6px 0;
+}
+#settings input[type='range'] {
+  width: 100%;
+  accent-color: var(--ice);
+}
+#settings output {
+  text-align: right;
+  color: var(--mut);
+  font-variant-numeric: tabular-nums;
+}
+#settings .check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+#settings .seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+#settings .seg button {
+  min-height: 40px;
+  border-radius: 12px;
+  border: 2px solid var(--line);
+  background: #ffffff0d;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+#settings .seg button[aria-checked='true'] {
+  border-color: var(--ice);
+  background: #9fd3ff22;
+}
+#settings .mut {
+  color: var(--mut);
+  font-size: 14px;
+  min-height: 2.6em;
+}
+#settings #closeSettings {
+  width: 100%;
+  margin-top: 8px;
+}
+#start .actions {
+  flex-wrap: wrap;
+}

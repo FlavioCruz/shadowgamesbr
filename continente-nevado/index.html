@@ -93,9 +93,29 @@
         <p>O jogo está parado. Seu progresso fica salvo.</p>
         <div class="actions">
           <button class="btn" id="resumeBtn">Continuar</button>
+          <button class="btn alt" id="pauseSettings">Configurações</button>
           <button class="btn blue" id="menuBtn">Menu principal</button>
         </div>
         <small>Esc também continua</small>
+      </div>
+    </div>
+
+    <div class="ui" id="settings" role="dialog" aria-modal="true" aria-labelledby="setTitle" hidden>
+      <div class="box">
+        <h2 id="setTitle">Configurações</h2>
+        <h3>Som</h3>
+        <label class="slider">Volume geral <input type="range" min="0" max="100" step="5" id="volMaster" /><output id="volMasterV"></output></label>
+        <label class="slider">Efeitos <input type="range" min="0" max="100" step="5" id="volFx" /><output id="volFxV"></output></label>
+        <label class="slider">Música <input type="range" min="0" max="100" step="5" id="volMusic" /><output id="volMusicV"></output></label>
+        <label class="check"><input type="checkbox" id="setMute" /> Sem som</label>
+        <h3>Gráficos</h3>
+        <div class="seg" role="radiogroup" aria-label="Qualidade dos gráficos">
+          <button role="radio" data-gfx="baixo">Baixo</button
+          ><button role="radio" data-gfx="medio">Médio</button
+          ><button role="radio" data-gfx="alto">Alto</button>
+        </div>
+        <p class="mut" id="gfxInfo"></p>
+        <button class="btn" id="closeSettings">Voltar</button>
       </div>
     </div>
 
@@ -167,6 +187,7 @@
         </ul>
         <div class="actions">
           <button class="btn" id="play">Jogar</button>
+          <button class="btn alt" id="startSettings">Configurações</button>
           <a class="back" href="../">← Outros jogos</a>
           <span class="ver">v{{VERSION}}</span>
         </div>

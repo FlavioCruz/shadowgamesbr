@@ -1,24 +1,27 @@
 /**
- * Efeitos sonoros curtos, sintetizados com Web Audio (nenhum arquivo para baixar).
- * O áudio só liga depois de um clique ou toque (regra dos navegadores): unlockAudio().
- * A preferência de mudo fica salva no navegador, separada do save do jogo.
+ * Som sintetizado com Web Audio (nenhum arquivo para baixar): efeitos curtos e uma trilha ambiente
+ * de inverno gerada na hora. O áudio só liga depois de um clique ou toque (regra dos navegadores):
+ * unlockAudio(). Volumes (geral, efeitos, música) e mudo ficam em core/settings.js.
+ *
+ * Caminho do som: efeitos → fxBus ┐
+ *                 música  → musBus ┴→ master → alto-falante
  */
-const SETTINGS_KEY = 'continenteNevado.settings';
-let ctx = null,
-  master = null;
-const settings = (() => {
-  try {
-    return { muted: false, ...JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') };
-  } catch (e) {
-    return { muted: false };
-  }
-})();
-const store = () => {
-  try {
-    localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
-  } catch (e) {}
-};
+import { settings, storeSettings } from '../core/settings.js';
 
+let ctx = null,
+  master = null,
+  fxBus = null,
+  musBus = null;
+const MASTER_LEVEL = 0.6; // volume geral no máximo (deixa folga para não distorcer)
+
+/** Aplica os volumes atuais (chamado ao mudar qualquer controle). */
+export function applyVolumes() {
+  if (!ctx) return;
+  const t = ctx.currentTime;
+  master.gain.setTargetAtTime(settings.muted ? 0 : settings.master * MASTER_LEVEL, t, 0.03);
+  fxBus.gain.setTargetAtTime(settings.fx, t, 0.03);
+  musBus.gain.setTargetAtTime(settings.music, t, 0.08);
+}
 export function unlockAudio() {
   try {
     if (!ctx) {
@@ -26,8 +29,14 @@ export function unlockAudio() {
       if (!AC) return;
       ctx = new AC();
       master = ctx.createGain();
-      master.gain.value = settings.muted ? 0 : 0.5;
+      fxBus = ctx.createGain();
+      musBus = ctx.createGain();
+      fxBus.connect(master);
+      musBus.connect(master);
       master.connect(ctx.destination);
+      master.gain.value = 0;
+      applyVolumes();
+      startMusic();
     }
     if (ctx.state === 'suspended') ctx.resume();
   } catch (e) {}
@@ -35,26 +44,73 @@ export function unlockAudio() {
 export const isMuted = () => settings.muted;
 export function setMuted(m) {
   settings.muted = !!m;
-  store();
-  if (master) master.gain.value = settings.muted ? 0 : 0.5;
+  storeSettings();
+  applyVolumes();
 }
 
 /** Uma nota com envelope rápido. f = frequência (Hz), d = duração (s), at = atraso (s). */
-function note(f, d, { at = 0, type = 'sine', vol = 0.2, to = 0 } = {}) {
+function note(f, d, { at = 0, type = 'sine', vol = 0.2, to = 0, bus = fxBus, attack = 0.012, when = null } = {}) {
   if (!ctx || settings.muted) return;
-  const t = ctx.currentTime + at,
+  const t = when ?? ctx.currentTime + at,
     o = ctx.createOscillator(),
     g = ctx.createGain();
   o.type = type;
   o.frequency.setValueAtTime(f, t);
   if (to) o.frequency.exponentialRampToValueAtTime(to, t + d);
   g.gain.setValueAtTime(0.0001, t);
-  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
   g.gain.exponentialRampToValueAtTime(0.0001, t + d);
-  o.connect(g).connect(master);
+  o.connect(g).connect(bus);
   o.start(t);
-  o.stop(t + d + 0.02);
+  o.stop(t + d + 0.05);
 }
+
+/* ---------- trilha ambiente: acordes lentos e sininhos de neve ---------- */
+// Lá menor → Fá → Dó → Sol, um acorde a cada 8 passos de ~0,42 s (uns 3,4 s por acorde)
+const CHORDS = [
+  [57, 60, 64],
+  [53, 57, 60],
+  [48, 52, 55],
+  [55, 59, 62]
+];
+const SCALE = [57, 60, 62, 64, 67, 69, 72, 74, 76]; // lá menor pentatônica
+const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+const STEP = 0.42;
+let step = 0,
+  nextAt = 0,
+  timer = null,
+  lastBell = 0;
+function scheduleMusic() {
+  if (!ctx || settings.muted || settings.music <= 0 || document.hidden || ctx.state !== 'running') {
+    if (ctx) nextAt = ctx.currentTime + 0.1;
+    return;
+  }
+  while (nextAt < ctx.currentTime + 0.8) {
+    const ch = CHORDS[Math.floor(step / 8) % CHORDS.length];
+    if (step % 8 === 0) {
+      // camada de fundo: o acorde grave, entrando e saindo devagar
+      ch.forEach((m, i) => note(hz(m - 12), STEP * 8.6, { when: nextAt + i * 0.05, vol: 0.05, attack: 1.2, bus: musBus }));
+      note(hz(ch[0] - 24), STEP * 8.4, { when: nextAt, vol: 0.06, attack: 0.8, bus: musBus });
+    }
+    // sininhos: notas da escala que combinam com o acorde, nem sempre (deixa respirar)
+    const r = Math.random();
+    if (r < 0.42 || (step % 8 === 4 && r < 0.8)) {
+      let m = Math.random() < 0.6 ? ch[Math.floor(Math.random() * 3)] + 12 : SCALE[Math.floor(Math.random() * SCALE.length)];
+      if (m === lastBell) m += 12;
+      lastBell = m;
+      note(hz(m), 1.8, { when: nextAt + (Math.random() - 0.5) * 0.04, type: 'triangle', vol: 0.045, attack: 0.006, bus: musBus });
+      if (Math.random() < 0.18) note(hz(m + 12), 1.2, { when: nextAt + STEP / 2, vol: 0.02, attack: 0.004, bus: musBus });
+    }
+    nextAt += STEP;
+    step++;
+  }
+}
+function startMusic() {
+  if (timer) return;
+  nextAt = ctx.currentTime + 0.3;
+  timer = setInterval(scheduleMusic, 200);
+}
+
 const last = {};
 /** Evita o mesmo som repetido em menos de `ms` (ex.: várias compras seguidas). */
 const gate = (k, ms) => {
@@ -105,5 +161,10 @@ export const sfx = {
   nope() {
     if (!gate('nope', 300)) return;
     note(196, 0.12, { type: 'square', vol: 0.05, to: 147 });
+  },
+  /** teste do controle de volume dos efeitos */
+  test() {
+    if (!gate('test', 150)) return;
+    note(784, 0.12, { type: 'triangle', vol: 0.15 });
   }
 };
