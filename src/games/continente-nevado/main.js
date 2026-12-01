@@ -27,14 +27,38 @@ import { initModeMenu, refundNotice } from './ui/levels.js';
 import { measureLevel } from './game/levelProgress.js';
 import { isLevels, isMulti, isMapMode } from './config/mode.js';
 import { initMultiMenu } from './ui/multiMenu.js';
+import { collapseHooks, applyCollapse } from './world/snowField.js';
+import { collapseFx } from './render/iceRender.js';
+import { feel } from './game/feel.js';
+import { netCollapse, onNet } from './net/session.js';
+import { sfx } from './ui/sound.js';
 import { pause } from './ui/pause.js';
 import { lvl } from './world/level.js';
 import { setupLevelBase } from './render/base.js';
 import { buildLevelScene } from './render/levelScene.js';
 
 load();
+// desabamento: a parede cai dentro do buraco (efeito, som, tremor e, no multijogador, para todos)
+const collapseFeel = e => {
+  collapseFx({ ...e, top: e.h0 + e.h, floor: e.h0 });
+  feel.shake = Math.max(feel.shake, Math.min(0.45, 0.12 + e.h * 0.03));
+  sfx.crash();
+  toast('A parede de neve desabou: a neve solta sai bem mais rápido!', '', 'collapse');
+};
+collapseHooks.onCollapse = e => {
+  collapseFeel(e);
+  netCollapse(e);
+};
+onNet(ev => {
+  if (ev.type !== 'collapse') return;
+  applyCollapse(ev.e);
+  collapseFeel(ev.e);
+});
 // (só em desenvolvimento: acesso ao estado para os testes de várias janelas; não vai para o site)
-if (import.meta.env.DEV) import('./net/session.js').then(n => import('./world/snowField.js').then(sf => (window.__cn = { state, player, view, net: n.net, snowAt: sf.snowAt })));
+if (import.meta.env.DEV)
+  Promise.all([import('./net/session.js'), import('./world/snowField.js'), import('./world/ice.js'), import('./game/iceGame.js'), import('./render/fleet.js')]).then(
+    ([n, sf, ic, ig, fl]) => (window.__cn = { state, player, view, ride, net: n.net, snowAt: sf.snowAt, surfaceAt: sf.surfaceAt, sf, ice: ic.ice, iceMod: ic, chunks: ig.chunks, units: fl.units })
+  );
 if (isMapMode()) {
   setupLevelBase(lvl);
   buildLevelScene(lvl);

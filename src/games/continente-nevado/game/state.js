@@ -48,7 +48,16 @@ export const freshState = () => ({
   lv: 1,
   lvTimes: [],
   lvT: 0,
-  lgf: 0
+  lgf: 0,
+  /* gelo: formações mexidas (chave → pedaços quebrados), gelo na carga ainda não entregue (valor extra
+     em m³ de neve), achados congelados encontrados */
+  ice: {},
+  iceCarry: 0,
+  iceFinds: 0,
+  /* áreas descobertas (Infinito), camadas de neve alcançadas (bits) e áreas limpas (mapas) */
+  areas: [],
+  layersSeen: 0,
+  zonesDone: []
 });
 /** Campos que passam de um nível para o próximo (o resto recomeça: sempre com as mãos). */
 export const KEEP_ON_LEVEL = ['lv', 'lvTimes', 'started', 'day'];

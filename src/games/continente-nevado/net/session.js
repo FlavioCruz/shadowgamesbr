@@ -15,7 +15,7 @@ import { hostRoom, joinRoom } from './transport.js';
 import { PLAYER_KEY } from '../config/constants.js';
 import { MULTI } from '../config/levels.js';
 import { state, player, ride, view, replaceState, freshState } from '../game/state.js';
-import { digAt, snowState, FINE, COARSE } from '../world/snowField.js';
+import { digAt, snowState, FINE, COARSE, collapseHooks } from '../world/snowField.js';
 import { exportWorld, importWorld } from '../game/persistence.js';
 import { earnings } from '../game/economy.js';
 
@@ -166,7 +166,11 @@ function hostMsg(c, m) {
     state.hop += Math.max(0, +m.v || 0);
     state.remP += Math.max(0, +m.v || 0);
   } else if (m.t === 'buy') emit({ type: 'buy', from: c.pid, k: m.k, cost: m.cost, at: m.at, reply: r => c.send(r) });
-  else if (m.t === 'act') emit({ type: 'act', a: m.a });
+  else if (m.t === 'act') emit({ type: 'act', a: m.a, v: m.v });
+  else if (m.t === 'ice') {
+    emit({ type: 'ice', op: m.op, key: m.key, v: m.v });
+    sendAll(m, c.pid);
+  }
   else if (m.t === 'loadout') {
     state.mp = state.mp || {};
     state.mp[c.pid] = m.l;
@@ -186,6 +190,7 @@ export function joinRoomCode(code, name) {
       new Promise((resolve, reject) => {
         Object.assign(net, { role: 'client', code, conn, peer });
         snowState.noSlump = true;
+        collapseHooks.enabled = false; // quem decide os desabamentos é o anfitrião
         conn.on('data', m => {
           tk.heard = performance.now();
           if (m.t === 'bye') return hostGone();
@@ -232,6 +237,8 @@ function clientMsg(m) {
   } else if (m.t === 'grant') emit({ type: 'grant', k: m.k });
   else if (m.t === 'deny') emit({ type: 'deny', k: m.k });
   else if (m.t === 'done') emit({ type: 'done' });
+  else if (m.t === 'ice') emit({ type: 'ice', op: m.op, key: m.key, v: m.v });
+  else if (m.t === 'collapse') emit({ type: 'collapse', e: m.e });
 }
 /** A sala acabou (o anfitrião saiu, fechou a página ou parou de responder). */
 function hostGone() {
@@ -243,7 +250,16 @@ function hostGone() {
 /** (jogador) pede ao anfitrião: descarregar neve no funil, comprar, vender. */
 export const netUnload = v => net.conn?.open && net.conn.send({ t: 'unload', v });
 export const netBuy = (k, cost, at) => net.conn?.open && net.conn.send({ t: 'buy', k, cost, at });
-export const netAct = a => net.conn?.open && net.conn.send({ t: 'act', a });
+export const netAct = (a, v) => net.conn?.open && net.conn.send({ t: 'act', a, v });
+/** Gelo: quebrei um pedaço / peguei um pedaço solto (o anfitrião repassa aos outros). */
+export function netIce(op, key, v) {
+  if (!net.role) return;
+  const m = { t: 'ice', op, key, v };
+  if (net.role === 'host') sendAll(m);
+  else if (net.conn?.open) net.conn.send(m);
+}
+/** (anfitrião) um desabamento aconteceu: todos aplicam as mesmas mudanças. */
+export const netCollapse = e => net.role === 'host' && sendAll({ t: 'collapse', e });
 /** (anfitrião) avisa todos que a sala limpou o mapa. */
 export const netDone = () => sendAll({ t: 'done' });
 

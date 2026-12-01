@@ -63,6 +63,12 @@ function sampleTotal() {
   return s * cx * cz;
 }
 export const inField = (x, z) => x >= lvl.x0 && x <= lvl.x1 && z >= lvl.z0 && z <= lvl.z1;
+/** Área do mapa (0…3) do ponto: quadrantes, ou quatro faixas nos mapas compridos; -1 fora do campo. */
+export function zoneAt(x, z) {
+  if (!lvl.on || !inField(x, z)) return -1;
+  if (lvl.L > lvl.W * 2) return Math.max(0, Math.min(3, Math.floor(((lvl.z1 - z) / lvl.L) * 4)));
+  return (z > (lvl.z0 + lvl.z1) / 2 ? 0 : 2) + (x < 0 ? 0 : 1);
+}
 /**
  * Neve natural do campo (m). Montes suaves do tamanho do mapa, mais neve acumulada pelo vento junto às
  * bordas (muros, cercas, encostas) e nada na faixa da fábrica.

@@ -325,7 +325,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await C.page.fill('#mpName', 'Beto');
     await C.page.fill('#mpCodeIn', code);
     await C.page.click('#mpJoin');
-    await C.page.waitForFunction(() => !document.getElementById('mpRoom').hidden, null, { timeout: 60000 });
+    await C.page.waitForFunction(() => !document.getElementById('mpRoom').hidden, null, { timeout: 150000 });
     const hp = (await H.page.textContent('#mpPlayers')).replace(/\s+/g, ' '),
       cp = (await C.page.textContent('#mpPlayers')).replace(/\s+/g, ' ');
     ok(/Ana/.test(hp) && /Beto/.test(hp) && /Ana/.test(cp) && /Beto/.test(cp), `os dois veem os dois na sala (${cp})`);

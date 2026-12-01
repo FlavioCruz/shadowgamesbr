@@ -22,6 +22,8 @@ import { state, replaceState, freshState, player, ride, view, chestSet } from '.
 import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
 import { APP_VERSION } from '../../../shared/version.js';
 import { isClient } from '../net/session.js';
+import { bindIceSave, resetIce } from '../world/ice.js';
+import { LOOSE_F, LOOSE_C } from '../world/snowField.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
 export const SAVE_VERSION = 6;
@@ -130,7 +132,7 @@ export function decLevel(k, str, res) {
 const dumpAll = (L, res) => [...L.m].map(([k, a]) => [k, encLevel(k, a, res)]);
 export const persistence = { disabled: false, lastOk: true, loadedFrom: null };
 /** Multijogador: o mapa escavado inteiro, comprimido, para mandar a quem entra na sala. */
-export const exportWorld = () => ({ gf: snowState.gf, f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4) });
+export const exportWorld = () => ({ gf: snowState.gf, f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4), ice: state.ice });
 export function importWorld(w) {
   FINE.m.clear();
   COARSE.m.clear();
@@ -139,6 +141,9 @@ export function importWorld(w) {
   snowState.gf = w.gf || 0;
   (w.f3 || []).forEach(([k, s]) => FINE.m.set(k, decLevel(k, s, 1)));
   (w.c3 || []).forEach(([k, s]) => COARSE.m.set(k, decLevel(k, s, 4)));
+  state.ice = w.ice && typeof w.ice === 'object' ? w.ice : {};
+  resetIce();
+  bindIceSave(state.ice);
 }
 
 /** Converte saves antigos para o formato atual. Devolve null se não for um save válido. */
@@ -351,6 +356,11 @@ export function load() {
   ride.y = groundAt(ride.x, ride.z) + snowAt(ride.x, ride.z);
   chestSet.clear();
   state.chests.forEach(k => chestSet.add(k));
+  if (!state.ice || typeof state.ice !== 'object' || Array.isArray(state.ice)) state.ice = {};
+  resetIce();
+  bindIceSave(state.ice); // formações de gelo já mexidas
+  LOOSE_F.m.clear();
+  LOOSE_C.m.clear();
   applyPerks(); // lembranças do inverno já conquistadas
 }
 export const clearSave = () => {

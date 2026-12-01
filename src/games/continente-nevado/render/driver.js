@@ -85,8 +85,12 @@ export function makeDriver(parent, x, y, z, s = 1, opts = {}) {
   // cabeça com gorro e pompom
   const head = grp(torso, 0, 0.78, 0);
   put(head, SP(0.17, 18, 14), skinM, 0, 0, 0);
-  const eyes = grp(head, 0, 0.02, -0.155);
-  for (const sd of [-1, 1]) put(eyes, SP(0.022, 8, 6), eyeM, sd * 0.06, 0, 0);
+  // olhos de desenho: brancos grandes com pupila (piscam juntos)
+  const eyes = grp(head, 0, 0.03, -0.14);
+  for (const sd of [-1, 1]) {
+    put(eyes, SP(0.05, 12, 10), woolM, sd * 0.062, 0, 0).scale.set(1, 1.15, 0.6);
+    put(eyes, SP(0.024, 8, 6), eyeM, sd * 0.058, -0.004, -0.028);
+  }
   for (const sd of [-1, 1]) put(head, SP(0.035, 8, 6), cheekM, sd * 0.1, -0.05, -0.12).scale.set(1, 0.6, 0.5);
   put(head, SP(0.03, 8, 6), cheekM, 0, -0.02, -0.17);
   put(head, new THREE.SphereGeometry(0.18, 18, 10, 0, Math.PI * 2, 0, P2 * 0.95), hatM, 0, 0.03, 0).scale.set(1, 1.05, 1);

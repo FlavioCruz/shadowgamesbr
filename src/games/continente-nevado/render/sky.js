@@ -90,8 +90,8 @@ export const K = {
   nh: new THREE.Color(0x1a2848),
   tz: new THREE.Color(0x2c4a86),
   th: new THREE.Color(0xf2a07a),
-  dz: new THREE.Color(0x4a8bd6),
-  dh: new THREE.Color(0xd3e3f3),
+  dz: new THREE.Color(0x2a7fe6),
+  dh: new THREE.Color(0xc9e5fb),
   warm: new THREE.Color(0xffb27a)
 };
 /** Luz do dia (dayF: 0 noite, 1 dia pleno) e escuridão (night), usadas por vários sistemas. */
@@ -150,9 +150,10 @@ export function updateDayCycle(dt) {
     sun.userData.d = sunDir.clone().negate();
   }
   const solar = state.help[8] > 0 ? 0.25 : 0;
-  hemi.color.setRGB(lerp(0.28, 0.92, env.dayF), lerp(0.34, 0.96, env.dayF), lerp(0.55, 1, env.dayF));
-  hemi.groundColor.setRGB(lerp(0.15, 0.5, env.dayF), lerp(0.18, 0.56, env.dayF), lerp(0.3, 0.66, env.dayF));
-  hemi.intensity = 0.32 + 0.42 * env.dayF + solar;
+  // luz ambiente puxada para o lilás-azulado (as sombras da neve ficam coloridas, como num desenho)
+  hemi.color.setRGB(lerp(0.28, 0.84, env.dayF), lerp(0.34, 0.86, env.dayF), lerp(0.55, 1, env.dayF));
+  hemi.groundColor.setRGB(lerp(0.15, 0.6, env.dayF), lerp(0.18, 0.52, env.dayF), lerp(0.3, 0.7, env.dayF));
+  hemi.intensity = 0.3 + 0.36 * env.dayF + solar;
   vmHemi.intensity = 0.35 + 0.55 * env.dayF;
   lamp.intensity = env.night * 1.6 * (state.inV ? 1.4 : 1);
   lamp.distance = state.inV ? 80 + VEHICLES[state.cur].r * 4 : 60;
@@ -178,24 +179,44 @@ export const clock = () => {
   const h = state.day * 24;
   return String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.floor((h % 1) * 60)).padStart(2, '0');
 };
+/* nuvens fofas (cúmulos de desenho): bolhas de borda bem definida, topo branco e base lilás */
 const cloudTex = (() => {
   const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 128;
-  const x = c.getContext('2d');
-  for (let i = 0; i < 34; i++) {
-    const cx = 40 + Math.random() * 176,
-      cy = 50 + Math.random() * 40 - Math.abs(cx - 128) * 0.15,
-      r = 18 + Math.random() * 30,
-      g = x.createRadialGradient(cx, cy, 0, cx, cy, r);
-    g.addColorStop(0, 'rgba(255,255,255,.55)');
-    g.addColorStop(0.6, 'rgba(255,255,255,.25)');
-    g.addColorStop(1, 'rgba(255,255,255,0)');
-    x.fillStyle = g;
-    x.beginPath();
-    x.arc(cx, cy, r, 0, 7);
-    x.fill();
+  c.width = 512;
+  c.height = 256;
+  const x = c.getContext('2d'),
+    blobs = [];
+  const base = 170;
+  for (let i = 0; i < 16; i++) {
+    const cx = 90 + Math.random() * 332,
+      r = 28 + Math.random() * 46 * (1 - Math.abs(cx - 256) / 300),
+      cy = base - r * (0.45 + Math.random() * 0.5);
+    blobs.push([cx, cy, r]);
   }
+  blobs.push([256, base - 70, 78], [190, base - 40, 55], [330, base - 45, 60]);
+  const draw = (fill, dy, k) => {
+    x.fillStyle = fill;
+    for (const [cx, cy, r] of blobs) {
+      x.beginPath();
+      x.arc(cx, cy + dy, r * k, 0, 7);
+      x.fill();
+    }
+  };
+  x.filter = 'blur(2px)';
+  draw('#b9b6e0', 6, 1); // sombra da base (lilás)
+  draw('#ffffff', -4, 0.94); // corpo branco
+  x.filter = 'blur(6px)';
+  x.globalAlpha = 0.6;
+  draw('#ffffff', -12, 0.7); // brilho no topo
+  x.globalAlpha = 1;
+  x.filter = 'none';
+  // corta a base reta (nuvens de desenho têm a base plana)
+  x.globalCompositeOperation = 'destination-out';
+  const g = x.createLinearGradient(0, base + 2, 0, base + 22);
+  g.addColorStop(0, 'rgba(0,0,0,0)');
+  g.addColorStop(1, 'rgba(0,0,0,1)');
+  x.fillStyle = g;
+  x.fillRect(0, base + 2, 512, 60);
   return new THREE.CanvasTexture(c);
 })();
 const clouds = [];
@@ -208,8 +229,8 @@ for (let i = 0; i < 46; i++) {
     opacity: 0.85
   });
   const sp = new THREE.Sprite(m);
-  const s = 4000 + Math.random() * 7000;
-  sp.scale.set(s, s * 0.42, 1);
+  const s = 5000 + Math.random() * 8000;
+  sp.scale.set(s, s * 0.5, 1);
   sp.renderOrder = -1;
   scene.add(sp);
   clouds.push({
@@ -275,7 +296,7 @@ export function updateSkyObjects(dt, camW) {
       else if (c.z - camW.z < -40000) c.z += 80000;
       place(c.sp, c.x, camera.position.y + c.h, c.z);
       c.sp.material.color.copy(cloudCol);
-      c.sp.material.opacity = (weather.blizzard > 0 ? 0.95 : 0.8) * (1 - env.night * 0.55);
+      c.sp.material.opacity = (weather.blizzard > 0 ? 0.95 : 0.92) * (1 - env.night * 0.55);
     }
     halo.position.copy(sunDisc.position);
     halo.visible = sunDisc.visible;

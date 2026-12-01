@@ -1,7 +1,9 @@
 /** Ações de alto nível disparadas pelo jogador: voltar à base, teletransportar, vender, recomeçar, novo inverno. */
 import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
-import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
+import { FINE, COARSE, REG, snowState, trackLast, surfaceAt, LOOSE_F, LOOSE_C } from '../world/snowField.js';
+import { resetIce, bindIceSave } from '../world/ice.js';
+import { unloadIceBonus } from './iceGame.js';
 import { lvl } from '../world/level.js';
 import { isLevels } from '../config/mode.js';
 import { isClient, netUnload, netAct } from '../net/session.js';
@@ -27,8 +29,9 @@ export function teleport() {
   if (!state.tele) return;
   const l = loadNow();
   if (l <= 0) return;
-  if (isClient()) netUnload(l);
-  else state.hop += l;
+  const extra = unloadIceBonus(); // gelo vale mais que a neve
+  if (isClient()) netUnload(l + extra);
+  else state.hop += l + extra;
   if (state.inV) state.vc[state.cur] = 0;
   else state.bag = 0;
   toast(`${volume(l)} teletransportados para a fábrica`, 'gold');
@@ -85,9 +88,13 @@ function resetWorld(keep = {}) {
   state.started = true;
   FINE.m.clear();
   COARSE.m.clear();
+  LOOSE_F.m.clear();
+  LOOSE_C.m.clear();
   FINE.lk = COARSE.lk = NaN;
   FINE.la = COARSE.la = null;
   REG.length = 0;
+  resetIce();
+  bindIceSave(state.ice);
   snowState.gf = 0;
   chestSet.clear();
   for (const k in trackLast) delete trackLast[k];

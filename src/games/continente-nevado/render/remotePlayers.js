@@ -38,7 +38,7 @@ function make(pid) {
     col = PLAYER_COLORS[info.color % 4],
     g = person(col),
     tag = nameTag(info.name, col);
-  tag.position.y = 2.7;
+  tag.position.y = 3;
   g.add(tag);
   scene.add(g);
   const o = { g, rig: g.userData.rig, tag, veh: null, vehId: -1, s: null, walk: 0, dig: 0, name: info.name };
@@ -64,7 +64,7 @@ export function updateRemotePlayers(dt, t) {
       // trocou de nome: refaz a etiqueta
       o.g.remove(o.tag);
       o.tag = nameTag(info.name, PLAYER_COLORS[info.color % 4]);
-      o.tag.position.y = 2.7;
+      o.tag.position.y = 3;
       o.g.add(o.tag);
       o.name = info.name;
     }

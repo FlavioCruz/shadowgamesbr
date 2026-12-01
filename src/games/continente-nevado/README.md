@@ -40,17 +40,22 @@ three-global.js       THREE global a partir do npm
     catalog.js        ferramentas, trenós, veículos, frota e decorações (preços e atributos)
     mode.js           modo de jogo (Infinito ou Níveis), pelo endereço ou pelo último jogado
     levels.js         os 10 níveis: tamanho, profundidade e o que cada um libera
+    areas.js          nomes: camadas da neve, regiões do continente, áreas de cada mapa
   world/              o mundo como dados, sem gráficos
     terrain.js        relevo do chão e espessura natural da neve; volume total
-    snowField.js      o que foi escavado (camadas esparsas), desmoronamento e rastros
+    snowField.js      o que foi escavado (camadas esparsas), desmoronamento, neve solta e desabamentos, rastros
     level.js          modo Níveis: mapa de cada nível (área, neve, relevo, chão do tema, limites)
+    ice.js            formações de gelo em pedaços: onde ficam, golpes, colunas que caem, o que foi quebrado
   game/               regras do jogo
     state.js          estado salvo + jogador, veículo e câmera
     economy.js        produção da fábrica, preços, venda e renda
     persistence.js    salvar/carregar no localStorage (versão, cópia de segurança, migração)
     offline.js        ganhos com o jogo fechado ou a aba em segundo plano
     weather.js        nevascas (só no Infinito)
-    levelProgress.js  modo Níveis: neve que falta, frota afinando o nível, nível limpo
+    levelProgress.js  modo Níveis: neve que falta (por área), frota afinando o nível, nível limpo
+    iceGame.js        golpes no gelo, pedaços soltos e coleta, achados congelados, veículos triturando
+    areas.js          marcos: região nova, camada nova, área do mapa limpa
+    feel.js           tremor da câmera e lascas
     player.js         andar, afundar, pular, colidir, pegadas
     vehicleControl.js entrar, sair, chamar e dirigir veículos
     digging.js        escavar a pé e com veículos
@@ -75,6 +80,7 @@ three-global.js       THREE global a partir do npm
     driver.js         motorista sentado no veículo do jogador
     fleet.js          unidades da frota circulando pela base
     levelScene.js     modo Níveis: o cenário de cada nível (casas, escola, lojas, porto, cabanas…)
+    iceRender.js      gelo (material estilizado, rachaduras), pedaços, lascas, achados, neve desabando
     chests.js         baús enterrados
     snowman.js        modelo do boneco de neve
     viewmodel.js      braços e ferramentas animadas em primeira pessoa

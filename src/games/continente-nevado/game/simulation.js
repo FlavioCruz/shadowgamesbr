@@ -12,6 +12,10 @@ import { updateLevel, levelFleet } from './levelProgress.js';
 import { levelComplete } from '../ui/levels.js';
 import { isClient, isHost, netUnload, netTick, netDone } from '../net/session.js';
 import { updateRemotePlayers } from '../render/remotePlayers.js';
+import { updateChunks, unloadIceBonus, strike } from './iceGame.js';
+import { updateIceRender } from '../render/iceRender.js';
+import { feel } from './feel.js';
+import { updateAreas, checkZones } from './areas.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
 import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
@@ -73,8 +77,9 @@ function unloadAtStation(now, qx, qz, inV, V) {
     const l = loadNow();
     if (l > 1e-4) {
       depT = now;
-      if (isClient()) netUnload(l); // o funil é da sala: quem soma é o anfitrião
-      else state.hop += l;
+      const extra = unloadIceBonus(); // o gelo entregue vale mais que a neve
+      if (isClient()) netUnload(l + extra); // o funil é da sala: quem soma é o anfitrião
+      else state.hop += l + extra;
       sfx.deposit();
       if (inV) {
         state.vc[state.cur] = 0;
@@ -158,6 +163,14 @@ function updateCamera(inV, ix, iz, dt) {
     camera.position.set(player.x - origin.x, player.y + 1.62 + bob, player.z - origin.z);
     camera.rotation.set(view.pitch, view.yaw, 0);
   }
+  // tremor de impacto (golpe no gelo, desabamento), que passa rápido
+  if (feel.shake > 0.001) {
+    const k = feel.shake * feel.shake;
+    camera.position.x += (Math.random() - 0.5) * k;
+    camera.position.y += (Math.random() - 0.5) * k;
+    camera.rotation.z += (Math.random() - 0.5) * k * 0.05;
+    feel.shake = Math.max(0, feel.shake - dt * 2.2);
+  }
   if (camBlend.t < 1) {
     camBlend.t = Math.min(1, camBlend.t + dt / 0.7);
     const k = camBlend.t * camBlend.t * (3 - 2 * camBlend.t);
@@ -195,6 +208,8 @@ export function step(dt, now) {
   unloadAtStation(now, qx, qz, inV, V);
   // a fábrica, a frota e o caixa rodam no anfitrião; quem entrou na sala só recebe o resultado
   const active = isClient() ? state.hop > 0.01 : runFactory(dt);
+  updateAreas(dt);
+  if (lvl.on) checkZones();
   if (updateLevel(dt) && !isClient()) {
     if (isHost()) netDone();
     levelComplete();
@@ -211,7 +226,9 @@ export function step(dt, now) {
   updateLevelScene(dt);
   updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
-  updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);
+  updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit, strike);
   updateParticles(dt, now);
   updateRemotePlayers(dt, now / 1000);
+  updateChunks(dt);
+  updateIceRender(dt);
 }

@@ -9,7 +9,7 @@ import { MULTI } from '../config/levels.js';
 import { state, player, view, ride } from '../game/state.js';
 import { lvl } from '../world/level.js';
 import { surfaceAt } from '../world/snowField.js';
-import { pay } from '../game/economy.js';
+import { pay, addIncome } from '../game/economy.js';
 import { sellAction, sellHopperAction } from '../game/actions.js';
 import { net, onNet, createRoom, joinRoomCode, isHost, PLAYER_COLORS, setMyName } from '../net/session.js';
 import { syncFleet } from '../render/fleet.js';
@@ -124,6 +124,7 @@ onNet(ev => {
     ui();
   } else if (ev.type === 'act') {
     if (ev.a === 'sell') sellAction();
+    else if (ev.a === 'bonus') addIncome(Math.max(0, Math.min(+ev.v || 0, 1e30)));
     else if (ev.a === 'sellHop') sellHopperAction();
   } else if (ev.type === 'grant') {
     grantBuy(ev.k);

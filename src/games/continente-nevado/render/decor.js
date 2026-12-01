@@ -85,6 +85,11 @@ const rock = merge([
   [new THREE.DodecahedronGeometry(1, 0), 0xffffff, 0, 0.4, 0, 0, 0, 0, 1.3, 0.8, 1],
   [new THREE.DodecahedronGeometry(0.6, 0), 0xffffff, 0.9, 0.25, 0.4]
 ]);
+/* chapéu de neve das pedras (desenhado à parte para não pegar a cor da pedra) */
+const rockCap = merge([
+  [new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), 0xf6f8ff, 0, 0.78, 0, 0, 0, 0, 1.22, 0.42, 0.92],
+  [new THREE.SphereGeometry(0.55, 10, 5, 0, Math.PI * 2, 0, Math.PI / 2), 0xf6f8ff, 0.9, 0.6, 0.4, 0, 0, 0, 1, 0.45, 1]
+]);
 export const fenceSeg = merge([
   [B(0.14, 1.5, 0.14), 0xffffff, 0, 0.75, 0],
   [B(3, 0.12, 0.07), 0xffffff, 1.5, 0.55, 0],
@@ -233,6 +238,7 @@ const D = {
   seq: IM(sequoia, 700),
   bush: IM(bush, 1400),
   rock: IM(rock, 1100),
+  rockCap: IM(rockCap, 1100),
   fence: IM(fenceSeg, 3200),
   wall: IM(cabinWall, 260, new THREE.MeshLambertMaterial({ vertexColors: true, map: TX.plank })),
   roof: IM(cabinRoof, 260),
@@ -275,11 +281,11 @@ const FENCEC = [
     [0.92, 0.92, 0.9]
   ],
   ROCKC = [
-    [0.55, 0.55, 0.58],
-    [0.52, 0.43, 0.35],
-    [0.62, 0.36, 0.28],
-    [0.42, 0.47, 0.57],
-    [0.66, 0.56, 0.36]
+    [0.62, 0.47, 0.38],
+    [0.56, 0.42, 0.34],
+    [0.7, 0.5, 0.36],
+    [0.5, 0.46, 0.52],
+    [0.66, 0.54, 0.42]
   ];
 function fenceLine(x, z, ang, n, c, seed) {
   for (let s = 0; s < n; s++) {
@@ -382,6 +388,7 @@ function regenDecor() {
     if (buried(x, z, 1.4 * sc)) return;
     const c = ROCKC[Math.floor(hash2(j, i + 2) * 5)];
     put(D.rock, x, g - 0.2 * sc, z, h * 30, sc, sc * (0.7 + h), sc, ...c);
+    put(D.rockCap, x, g - 0.2 * sc, z, h * 30, sc, sc * (0.7 + h), sc);
   });
   scat(160, 720, (i, j, cs) => {
     const h = hash2(i + 202, j - 11);

@@ -87,8 +87,8 @@ if(uHaze>.001){
    +texture2D(tDiffuse,vUv+vec2(o.x,-o.y)).rgb+texture2D(tDiffuse,vUv+vec2(-o.x,o.y)).rgb;
   c=mix(c,b*.125,.6*uHaze);c=mix(c,uHazeCol,.14*uHaze);}
 float l=dot(c,vec3(.299,.587,.114));
-c=mix(vec3(l),c,1.14-.4*uHaze);c=(c-.5)*(1.07-.17*uHaze)+.5;
-c+=vec3(.025,.012,-.012)*smoothstep(.45,1.,l)*(1.-uNight)+vec3(-.012,.0,.03)*(1.-smoothstep(0.,.45,l));
+c=mix(vec3(l),c,1.22-.45*uHaze);c=(c-.5)*(1.06-.16*uHaze)+.5;
+c+=vec3(.02,.012,-.014)*smoothstep(.5,1.,l)*(1.-uNight)+vec3(.006,-.004,.02)*(1.-smoothstep(0.,.55,l));
 c=c/(1.+max(c-1.,0.)*.6);
 vec2 d=vUv-.5;c*=1.-dot(d,d)*(.5+uNight*.35);
 c+=(fract(sin(dot(vUv*913.+uTime,vec2(12.9898,78.233)))*43758.5453)-.5)*.012;

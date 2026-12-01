@@ -7,6 +7,7 @@
 import { clamp, lerp } from '../core/math.js';
 import { groundAt, snowBaseAt } from '../world/terrain.js';
 import { lvl, bankAt, levelGroundCol, iceCol } from '../world/level.js';
+import { LAYERS, layerAt } from '../config/areas.js';
 import { FINE, COARSE, snowState, onSnowChanged } from '../world/snowField.js';
 import { scene } from './renderer.js';
 import { origin } from './origin.js';
@@ -42,6 +43,17 @@ if(f2>0.){float c0=vno(q*.5+vec2(q.y*.15,0.));gr+=vec2(vno((q+vec2(.4,0.))*.5+ve
 normal=normalize(normal+(viewMatrix*vec4(-gr.x,0.,-gr.y,0.)).xyz*snowM);`
     )
     .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,smoothstep(.2,.28,vColor.b-vColor.r)*(1.-smoothstep(.8,.92,min(vColor.r,vColor.b))));')
+    .replace(
+      'gl_FragColor = vec4( outgoingLight, diffuseColor.a );',
+      `{float L=dot(outgoingLight,vec3(.299,.587,.114));
+// neve com cara de desenho: o lado na sombra puxa para o lilás, o lado no sol fica levemente quente,
+// e a luz forte é contida (a neve não estoura em branco puro e o relevo aparece)
+float sh=1.-smoothstep(.42,1.05,L);
+outgoingLight=mix(outgoingLight,outgoingLight*vec3(.92,.9,1.05),sh*snowM);
+outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.03,1.,.95),(1.-sh)*snowM*.6);
+outgoingLight=mix(outgoingLight,outgoingLight/(1.+max(L-.82,0.)*1.1),snowM);}
+gl_FragColor = vec4( outgoingLight, diffuseColor.a );`
+    )
     .replace(
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
@@ -266,12 +278,20 @@ function updGeom(L) {
         const df = base > 0 ? clamp(dug / base) : 0,
           big = Math.sin(wx * 0.0021 + Math.sin(wz * 0.0017) * 2) * 0.5 + 0.5;
         if (df > 0.03) {
-          const st = Math.sin(y * 2.1),
-            fine = Math.sin(y * 9.7 + wx * 0.03),
-            dust = st > 0.93 ? 1 : 0;
-          r = 0.86 + 0.05 * st + 0.02 * fine - df * 0.12 - dust * 0.1;
-          gg = 0.91 + 0.04 * st + 0.02 * fine - df * 0.08 - dust * 0.12;
-          b = 0.99 - dust * 0.14;
+          // paredes e fundo do buraco: a cor da camada alcançada, com faixas finas de anos de neve
+          // (como as rochas em camadas de um cânion) e linhas de poeira de tempos em tempos
+          const depth = Math.max(0, dug),
+            li = layerAt(depth),
+            A = LAYERS[li].col,
+            Bn = LAYERS[Math.min(LAYERS.length - 1, li + 1)].col,
+            span = (LAYERS[li + 1] ? LAYERS[li + 1].d : depth + 100) - LAYERS[li].d,
+            u = Math.min(1, Math.max(0, (depth - LAYERS[li].d) / span)) * 0.35,
+            st = Math.sin(y * 1.7 + Math.sin(wx * 0.05 + wz * 0.04) * 1.5),
+            band = st > 0.55 ? 0.035 : st < -0.6 ? -0.03 : 0,
+            dust = Math.sin(y * 0.61 + 1.3) > 0.985 ? 1 : 0;
+          r = A[0] + (Bn[0] - A[0]) * u + band - dust * 0.12;
+          gg = A[1] + (Bn[1] - A[1]) * u + band - dust * 0.12;
+          b = A[2] + (Bn[2] - A[2]) * u + band * 0.5 - dust * 0.08;
         } else if (dug < -0.05) {
           r = 0.97;
           gg = 0.985;

@@ -18,22 +18,39 @@ import { lvl } from '../world/level.js';
 /** Ponto ao acaso no campo do nível (modo Níveis). */
 const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.W, lvl.z0 + (0.1 + 0.8 * Math.random()) * lvl.L];
 
-/* ---------- pessoa: tronco + cabeça numa peça só, pernas e braços articulados ---------- */
+/* ---------- pessoa: boneco fofo de cabeça grande e olhos de desenho, gorro com pompom, cachecol ---------- */
 const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];
+const HATS = { 0xe5483d: 0x2f5fb3, 0x3f9b56: 0xe5483d, 0x2f5fb3: 0xf2c230, 0xf08a24: 0x3f9b56 };
 export function person(coat) {
-  const g = new THREE.Group();
+  const g = new THREE.Group(),
+    hat = HATS[coat] ?? 0xe5483d,
+    skin = 0xf6cfa4;
   g.add(
     new THREE.Mesh(
       merge([
-        [CY(0.28, 0.33, 0.85, 14), coat, 0, 1.22, 0],
-        [new THREE.TorusGeometry(0.2, 0.07, 6, 14), 0xffc93c, 0, 1.62, 0, Math.PI / 2, 0, 0],
-        [B(0.12, 0.35, 0.07), 0xffc93c, 0.12, 1.45, 0.22],
-        [SP(0.22, 14, 10), 0xf2c9a0, 0, 1.85, 0],
-        [SP(0.235, 14, 8), coat === 0xe5483d ? 0x2f5fb3 : 0xe5483d, 0, 1.95, 0, 0, 0, 0, 1, 0.55, 1],
-        [SP(0.08, 8, 6), 0xffffff, 0, 2.13, 0],
-        [SP(0.025, 5, 4), 0x111111, -0.07, 1.88, 0.2],
-        [SP(0.025, 5, 4), 0x111111, 0.07, 1.88, 0.2],
-        [SP(0.035, 6, 4), 0xf29a8a, 0, 1.83, 0.22]
+        // corpo arredondado (casaco), barra e cinto
+        [CY(0.3, 0.36, 0.62, 16), coat, 0, 1.12, 0],
+        [SP(0.31, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), coat, 0, 1.42, 0, 0, 0, 0, 1, 0.45, 1],
+        [CY(0.37, 0.37, 0.07, 16), 0x3a2a1e, 0, 0.96, 0],
+        [B(0.12, 0.1, 0.05), 0xffd166, 0, 0.96, 0.36],
+        [B(0.04, 0.4, 0.03), 0x13203b, 0, 1.2, 0.33],
+        // cachecol com a ponta caída
+        [new THREE.TorusGeometry(0.22, 0.08, 8, 16), 0xffc93c, 0, 1.5, 0, Math.PI / 2, 0, 0],
+        [B(0.13, 0.36, 0.06), 0xffc93c, 0.13, 1.33, 0.25, 0.2, 0, 0.15],
+        // cabeça grande
+        [SP(0.4, 18, 14), skin, 0, 1.98, 0],
+        [SP(0.09, 10, 8), 0xf2a38a, -0.22, 1.88, 0.3, 0, 0, 0, 1, 0.7, 0.5],
+        [SP(0.09, 10, 8), 0xf2a38a, 0.22, 1.88, 0.3, 0, 0, 0, 1, 0.7, 0.5],
+        // olhos de desenho: brancos grandes com pupila
+        [SP(0.12, 12, 10), 0xffffff, -0.13, 2.04, 0.32, 0, 0, 0, 1, 1.15, 0.6],
+        [SP(0.12, 12, 10), 0xffffff, 0.13, 2.04, 0.32, 0, 0, 0, 1, 1.15, 0.6],
+        [SP(0.055, 8, 6), 0x111111, -0.12, 2.03, 0.39],
+        [SP(0.055, 8, 6), 0x111111, 0.12, 2.03, 0.39],
+        [SP(0.045, 8, 6), 0x5a2a20, 0, 1.86, 0.38, 0, 0, 0, 1, 0.8, 0.5],
+        // gorro com borda e pompom
+        [new THREE.SphereGeometry(0.42, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), hat, 0, 2.06, -0.02, -0.12, 0, 0, 1, 0.95, 1],
+        [new THREE.TorusGeometry(0.39, 0.07, 8, 20), 0xf4f6fa, 0, 2.1, -0.01, Math.PI / 2 - 0.12, 0, 0],
+        [SP(0.12, 10, 8), 0xf4f6fa, 0, 2.5, -0.08]
       ]),
       vcMat
     )
@@ -45,18 +62,23 @@ export function person(coat) {
     g.add(p);
     return p;
   };
-  const legPart = [[RB(0.2, 0.72, 0.22, 0.06), 0x2a3f75, 0, -0.36, 0], [RB(0.24, 0.16, 0.34, 0.06), 0x3a2a1e, 0, -0.74, 0.05]];
-  const legL = limb(-0.13, 0.82, legPart),
-    legR = limb(0.13, 0.82, legPart);
-  const armPart = [[CY(0.08, 0.08, 0.62, 8), coat, 0, -0.3, 0], [SP(0.09, 8, 6), 0x2f5fb3, 0, -0.62, 0]];
-  const armL = limb(-0.38, 1.48, armPart);
-  const armR = limb(0.38, 1.48, [
+  const legPart = [[RB(0.2, 0.62, 0.22, 0.08), 0x2a3f75, 0, -0.32, 0], [RB(0.26, 0.18, 0.36, 0.08), 0x3a2a1e, 0, -0.66, 0.05]];
+  const legL = limb(-0.14, 0.78, legPart),
+    legR = limb(0.14, 0.78, legPart);
+  const armPart = [[CY(0.09, 0.08, 0.56, 8), coat, 0, -0.27, 0], [SP(0.11, 10, 8), 0x2f5fb3, 0, -0.58, 0]];
+  const armL = limb(-0.4, 1.42, armPart);
+  const armR = limb(0.4, 1.42, [
     ...armPart,
     // pá na mão direita
     [CY(0.03, 0.03, 1.3, 6), 0x8a5a32, 0, -0.7, 0.35, 1.1, 0, 0],
     [RB(0.34, 0.05, 0.38, 0.02), 0x8d97a8, 0, -0.98, 0.95, 1.1, 0, 0]
   ]);
   g.userData.rig = { legL, legR, armL, armR };
+  // o boneco é montado olhando para +z; no jogo a frente é -z (como a câmera): vira o conteúdo
+  const inner = new THREE.Group();
+  inner.add(...g.children);
+  inner.rotation.y = Math.PI;
+  g.add(inner);
   return g;
 }
 

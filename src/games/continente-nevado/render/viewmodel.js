@@ -326,23 +326,33 @@ const SCOOP = [
   [1, -0.35, 0.02, 0.06, 0]
 ];
 const ease = x => x * x * (3 - 2 * x);
-function scoop(c) {
+function scoop(c, K = SCOOP) {
   let i = 0;
-  while (i < SCOOP.length - 2 && c > SCOOP[i + 1][0]) i++;
-  const [p0, ...v0] = SCOOP[i],
-    [p1, ...v1] = SCOOP[i + 1],
+  while (i < K.length - 2 && c > K[i + 1][0]) i++;
+  const [p0, ...v0] = K[i],
+    [p1, ...v1] = K[i + 1],
     k = ease(Math.min(1, Math.max(0, (c - p0) / (p1 - p0))));
   return v0.map((v, j) => v + (v1[j] - v) * k);
 }
+/* Golpe no gelo (fase 0..1, o impacto é em 0,45): ergue e recua, desce rápido, bate e volta.
+   Cada chave: [fase, giro x, altura, avanço, giro z]. */
+const STRIKE = [
+  [0, -0.2, 0, 0.04, 0],
+  [0.32, -1.05, 0.16, 0.12, 0.12],
+  [0.45, 1.05, -0.14, -0.2, -0.05],
+  [0.56, 0.8, -0.1, -0.15, -0.04],
+  [1, -0.2, 0, 0.04, 0]
+];
 const vmState = { dig: 0, t: 0, sway: 0, spin: 0, emitT: 0 };
 /** walkT = fase do passo, digT = fase da pazada, digging = mirando na neve e escavando. */
-export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
+export function updateViewmodel(dt, inV, steer, walkT, digT, digging, strike = null) {
   vm.visible = !inV;
   updatePuffs(dt);
   if (inV) return;
   const st = vmState;
   st.t += dt;
-  st.dig += ((digging ? 1 : 0) - st.dig) * Math.min(1, dt * 7); // entra e sai da ação suavemente
+  const hitting = !!strike?.on;
+  st.dig += ((digging || hitting ? 1 : 0) - st.dig) * Math.min(1, dt * 7); // entra e sai da ação suavemente
   const k = st.dig,
     breathe = Math.sin(st.t * 1.7) * 0.006,
     bobX = Math.sin(walkT) * 0.018,
@@ -364,13 +374,15 @@ export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
       T.beam.visible = k > 0.2;
       T.beam.material.opacity = 0.12 + 0.18 * k * (0.7 + 0.3 * Math.sin(st.t * 40));
     }
-    const vib = T.vib * (0.2 + k);
+    const vib = T.vib * (0.2 + k),
+      // no gelo, a ferramenta dá trancos para a frente no ritmo dos golpes
+      jab = hitting ? Math.max(0, Math.sin(Math.min(1, strike.phase / 0.5) * Math.PI)) * 0.22 : 0;
     pw.position.set(
       0.3 + bobX * 0.6 + Math.sin(st.t * 47) * vib * 0.5,
       -0.29 + breathe + bobY * 0.6 + Math.sin(st.t * 53) * vib * 0.4,
-      -0.8 + 0.05 * k + Math.sin(st.t * 31) * vib * 0.6
+      -0.8 + 0.05 * k + Math.sin(st.t * 31) * vib * 0.6 - jab
     );
-    pw.rotation.x = 0.12 - 0.08 * k + Math.sin(st.t * 37) * vib * 0.5;
+    pw.rotation.x = 0.12 - 0.08 * k + Math.sin(st.t * 37) * vib * 0.5 + jab * 0.6;
     // partículas: sopradores e aspirador puxam flocos para o bocal; lança solta vapor; raio, faíscas
     if (k > 0.3 && T.tip && (st.emitT += dt) > 0.05) {
       st.emitT = 0;
@@ -383,17 +395,17 @@ export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
     return;
   }
   // pás e mãos: pazada em quatro tempos; o braço esquerdo acompanha com um pequeno atraso
-  const [rx, py, pz, rz] = scoop(phase);
+  const [rx, py, pz, rz] = hitting ? scoop(strike.phase, STRIKE) : scoop(phase);
   const lift = T.kind === 'shovel' ? 0.08 : 0; // com pá, a mão fica mais alta para a lâmina aparecer
   R.g.rotation.set(rx * k, 0, rz * k);
   R.g.position.set(REST_R[0] - lift * 0.6 + bobX * (1 - k), REST_R[1] + lift + breathe + bobY * (1 - k) + py * k, REST_R[2] + pz * k);
-  const [lx, ly, lz] = scoop((phase - 0.06 + 1) % 1);
+  const [lx, ly, lz] = hitting ? scoop((strike.phase + 0.96) % 1, STRIKE) : scoop((phase - 0.06 + 1) % 1);
   const twoHands = T.kind === 'hands' || T.double;
   L.g.visible = true;
   L.g.rotation.set(lx * (twoHands ? 1 : 0.85) * k, 0, 0);
   L.g.position.set(REST_L[0] + (twoHands ? 0.12 * k : 0) + bobX * (1 - k), REST_L[1] + breathe * 1.2 + bobY * (1 - k) + ly * 0.8 * k, REST_L[2] + lz * 0.8 * k);
   // luvas fecham ao pegar a neve; a neve aparece na lâmina entre enfiar e jogar
-  const holding = k > 0.5 && phase > 0.3 && phase < 0.74;
+  const holding = !hitting && k > 0.5 && phase > 0.3 && phase < 0.74;
   const grip = T.kind === 'hands' ? (holding ? 0.6 : 1) : 0.75;
   R.fingers.scale.y += (grip - R.fingers.scale.y) * Math.min(1, dt * 12);
   L.fingers.scale.y += (grip - L.fingers.scale.y) * Math.min(1, dt * 12);
@@ -403,7 +415,7 @@ export function updateViewmodel(dt, inV, steer, walkT, digT, digging) {
   }
   if (holding && T.kind === 'hands' && Math.random() < dt * 3) emit(R.hand, 0xffffff, new THREE.Vector3(0, -0.2, 0), 0.4, 0.02, 0.01);
   // ao jogar a neve, um punhado de flocos voa para o lado
-  if (k > 0.5 && phase > 0.7 && phase < 0.76 && (st.emitT += dt) > 0.03) {
+  if (!hitting && k > 0.5 && phase > 0.7 && phase < 0.76 && (st.emitT += dt) > 0.03) {
     st.emitT = 0;
     emit(T.load || R.hand, 0xffffff, new THREE.Vector3(-0.5 + Math.random() * 0.2, 0.3, -0.2), 0.5, 0.02, 0.012);
   }

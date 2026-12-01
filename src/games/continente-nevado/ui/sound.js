@@ -111,6 +111,31 @@ function startMusic() {
   timer = setInterval(scheduleMusic, 200);
 }
 
+/** Ruído filtrado (estalos do gelo, estrondo da neve caindo). */
+let noiseBuf = null;
+function noise(d, { f = 1000, q = 1, vol = 0.2, at = 0, type = 'bandpass', to = 0 } = {}) {
+  if (!ctx || settings.muted) return;
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 1.5, ctx.sampleRate);
+    const a = noiseBuf.getChannelData(0);
+    for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1;
+  }
+  const t = ctx.currentTime + at,
+    src = ctx.createBufferSource(),
+    fl = ctx.createBiquadFilter(),
+    g = ctx.createGain();
+  src.buffer = noiseBuf;
+  fl.type = type;
+  fl.frequency.setValueAtTime(f, t);
+  if (to) fl.frequency.exponentialRampToValueAtTime(to, t + d);
+  fl.Q.value = q;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+  src.connect(fl).connect(g).connect(fxBus);
+  src.start(t, Math.random() * 0.5);
+  src.stop(t + d + 0.05);
+}
 const last = {};
 /** Evita o mesmo som repetido em menos de `ms` (ex.: várias compras seguidas). */
 const gate = (k, ms) => {
@@ -161,6 +186,20 @@ export const sfx = {
   nope() {
     if (!gate('nope', 300)) return;
     note(196, 0.12, { type: 'square', vol: 0.05, to: 147 });
+  },
+  /** golpe no gelo: estalo seco; quando solta pedaço, um tilintar de cristal */
+  ice(broke) {
+    if (!gate('ice', 60)) return;
+    noise(0.09, { f: 2600 + Math.random() * 900, q: 1.4, vol: 0.32 });
+    note(1700 + Math.random() * 300, 0.12, { type: 'triangle', vol: 0.05 });
+    if (broke) [2093, 2637, 3136].forEach((f, i) => note(f, 0.35, { at: 0.04 + i * 0.05, type: 'sine', vol: 0.05 }));
+  },
+  /** neve desabando / gelo se espatifando: estrondo grave que se arrasta */
+  crash() {
+    if (!gate('crash', 250)) return;
+    noise(0.9, { f: 500, to: 120, q: 0.7, vol: 0.4, type: 'lowpass' });
+    noise(0.4, { f: 1800, to: 600, q: 0.8, vol: 0.12, at: 0.05 });
+    note(70, 0.6, { type: 'sine', vol: 0.12, to: 45 });
   },
   /** teste do controle de volume dos efeitos */
   test() {

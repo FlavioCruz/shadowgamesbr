@@ -12,6 +12,9 @@ import { clock } from '../render/sky.js';
 import { chestInfo } from '../render/chests.js';
 import { refreshShop } from './shop.js';
 import { levelHud } from './levels.js';
+import { strike } from '../game/iceGame.js';
+import { here, zonePct, zoneName } from '../game/areas.js';
+import { LAYERS } from '../config/areas.js';
 import { lvl } from '../world/level.js';
 import { progress } from '../game/levelProgress.js';
 import { counter, pop } from './juice.js';
@@ -76,6 +79,8 @@ export function hudSlow(info) {
     x = inV ? ride.x : player.x,
     z = inV ? ride.z : player.z;
   $('sHere').textContent = depthLabel(snowAt(x, z));
+  $('sArea').textContent = lvl.on ? (here.zone >= 0 ? `${zoneName(here.zone)} · ${Math.floor(zonePct(here.zone) * 100)}% limpa` : lvl.def.n) : here.region ? here.region.n : '-';
+  $('sLayer').textContent = here.depth > 0.05 ? `${LAYERS[here.layer].n} · ${depthLabel(here.depth)}` : LAYERS[0].n;
   $('sAlt').textContent = Math.round(inV ? ride.y : player.y) + ' m';
   $('sClock').textContent = clock();
   const cy = inV ? ride.yaw + view.lookYaw : view.yaw,
@@ -100,7 +105,9 @@ export function hudSlow(info) {
   const l = loadNow(),
     c = loadCap(),
     V = state.cur >= 0 ? VEHICLES[state.cur] : null;
-  if (l >= c * 0.98) {
+  if (!inV && strike.target) {
+    t = strike.target.b.weak.has(strike.target.v) ? 'Ponto fraco! Segure para bater: racha 3× mais rápido' : 'Segure para bater no gelo · quebre a base e a coluna inteira cai';
+  } else if (l >= c * 0.98) {
     t =
       (inV ? V.n : 'Trenó') +
       ' cheio! Siga a seta até um posto ou a fábrica' +

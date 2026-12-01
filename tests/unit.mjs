@@ -131,7 +131,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0', 'v2.0.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0', 'v2.0.0', 'v2.5.0']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
     const toolId = (d.v || 1) < 5 ? LEGACY_TOOL_ORDER[o.tool | 0] : TOOLS[o.tool | 0].id;
@@ -372,6 +372,82 @@ console.log('\n=== multijogador ===');
   SF.snowState.gf = 0;
   SF.FINE.m.clear();
   SF.COARSE.m.clear();
+  replaceState();
+}
+
+console.log('\n=== gelo, desabamento, camadas e áreas (2.5) ===');
+{
+  const SF = await import(G + 'world/snowField.js');
+  const I = await import(G + 'world/ice.js');
+  const A = await import(G + 'config/areas.js');
+  const LV = await import(G + 'world/level.js');
+  const { MAP_HALF } = await import(G + 'config/constants.js');
+  replaceState();
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  SF.LOOSE_F.m.clear();
+  // desabamento: cavar a base de uma parede funda derruba neve no buraco, sem criar nem sumir neve
+  const x = 3000, z = 3000,
+    region = () => { let t = 0; for (let j = -40; j <= 40; j++) for (let i = -40; i <= 40; i++) t += SF.snowAt(x + i, z + j); return t; };
+  const t0 = region();
+  let cols = 0;
+  SF.collapseHooks.onCollapse = () => cols++;
+  let got = 0, effort = 0;
+  for (let k = 0; k < 1500; k++) {
+    effort += 0.012;
+    got += SF.digAt(x, z, 1, 0.012, 1e9);
+  }
+  SF.collapseHooks.onCollapse = null;
+  ok(cols > 0, `cavar por baixo derruba a parede (${cols} desabamentos)`);
+  near(t0 - region(), got, 'a neve que saiu da região é só a que foi coletada (o desabamento só muda a neve de lugar)', 1e-4);
+  ok(got > effort * 1.2, `neve solta rende mais: ${got.toFixed(1)} m³ com esforço de ${effort.toFixed(1)} m³`);
+  SF.FINE.m.clear();
+  SF.LOOSE_F.m.clear();
+
+  // gelo: bater na base derruba a coluna inteira; ponto fraco racha 3× mais rápido; o achado sai
+  I.resetIce();
+  const saved = {};
+  I.bindIceSave(saved);
+  I.streamIce(800, 800);
+  const bl = [...I.ice.blocks.values()].find((b) => b.ny >= 3);
+  ok(I.ice.blocks.size > 0 && bl, `formações de gelo aparecem no Infinito (${I.ice.blocks.size} perto)`);
+  let fell = 0;
+  I.iceHooks.onBreak = (b, v, f) => f && fell++;
+  const base = [...Array(bl.n).keys()].find((v) => I.vCoords(bl, v)[1] === 0 && !bl.weak.has(v));
+  const hp = I.vHp(bl, base);
+  eq(I.hitVoxel(bl, base, hp * 0.5), 0, 'meio golpe não solta o pedaço');
+  const broke = I.hitVoxel(bl, base, hp);
+  eq([broke, fell], [bl.ny, bl.ny - 1], `quebrar a base solta a coluna toda (${bl.ny} pedaços, ${bl.ny - 1} caíram sem golpe)`);
+  const weak = [...bl.weak][0];
+  ok(weak !== undefined && I.hitVoxel(bl, weak, I.vHp(bl, weak) / 2.9) > 0, 'ponto fraco solta com um terço do dano');
+  // o que quebrou fica salvo e volta igual
+  const left = bl.left;
+  I.resetIce();
+  I.bindIceSave(saved);
+  I.streamIce(800, 800);
+  eq(I.ice.blocks.get(bl.key).left, left, 'formação mexida volta do save com os mesmos pedaços');
+  I.iceHooks.onBreak = null;
+  // achado: sai quando o miolo quebra
+  const withItem = [...I.ice.blocks.values()].find((b) => b.item >= 0);
+  if (withItem) {
+    let item = 0;
+    I.iceHooks.onItem = () => item++;
+    I.hitVoxel(withItem, withItem.core, 1e9);
+    eq(item, 1, 'quebrar o miolo libera o achado congelado');
+    I.iceHooks.onItem = null;
+  }
+  I.resetIce();
+
+  // camadas, regiões e áreas
+  eq([A.LAYERS[A.layerAt(0)].n, A.LAYERS[A.layerAt(7)].n, A.LAYERS[A.layerAt(1000)].n], ['Neve fresca', 'Neve antiga', 'Gelo milenar'], 'camadas pela profundidade');
+  const r1 = A.regionAt(5000, -7000, MAP_HALF), r2 = A.regionAt(5000, -7000, MAP_HALF);
+  ok(r1.key === r2.key && r1.n === r2.n && / /.test(r1.n), `região com nome fixo (${r1.n})`);
+  eq([A.regionAt(10, 10, MAP_HALF).n, A.regionAt(500, 0, MAP_HALF).n], ['Base', 'Arredores da base'], 'base e arredores');
+  LV.setLevel(2);
+  const zs = new Set();
+  for (let k = 0; k < 400; k++) zs.add(LV.zoneAt(LV.lvl.x0 + ((k % 20) + 0.5) * (LV.lvl.W / 20), LV.lvl.z0 + (Math.floor(k / 20) + 0.5) * (LV.lvl.L / 20)));
+  ok(zs.size === 4 && !zs.has(-1) && Object.values(A.ZONES).every((n) => n.length === 4), 'cada mapa tem 4 áreas com nome, cobrindo o campo');
+  LV.lvl.on = false;
   replaceState();
 }
 

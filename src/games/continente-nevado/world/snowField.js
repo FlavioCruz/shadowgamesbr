@@ -162,6 +162,126 @@ export function slump(g, dt) {
     markDirty(L === COARSE);
   } else g.life -= dt;
 }
+/* ---------- neve solta e desabamento ----------
+ * Cavar a base de uma parede alta (por baixo) faz a neve de cima desabar dentro do buraco. A neve que
+ * caiu fica solta (camada LOOSE) e se coleta COLLAPSE.mult vezes mais rápido: derrubar paredes é mais
+ * eficiente que raspar por cima. Nada é criado nem perdido: a neve só muda de lugar. */
+export const LOOSE_F = new Layer(1),
+  LOOSE_C = new Layer(4);
+const looseOf = L => (L === FINE ? LOOSE_F : LOOSE_C);
+export const looseAt = (x, z) => LOOSE_F.sample(x, z) + LOOSE_C.sample(x, z);
+/** slope: inclinação que sobra na parede depois do desabamento; mult: neve solta rende mais. */
+export const COLLAPSE = { slope: 0.75, mult: 2 };
+/** enabled = este jogo decide desabamentos (no multijogador só o anfitrião); onCollapse = efeitos e rede. */
+export const collapseHooks = { enabled: true, onCollapse: null };
+const stress = new Map();
+const avail = (px, pz) => snowBaseAt(px, pz) * (1 - snowState.gf) - dugAt(px, pz);
+/** A escavação em (x, z) cortou a base de uma parede? Acumula e, passando do limite, derruba. */
+function checkUndercut(L, x, z, r, got) {
+  if (!collapseHooks.enabled || got <= 0) return;
+  const h0 = surfaceAt(x, z),
+    need = Math.max(1.4, r * 0.8);
+  let best = 0,
+    ba = 0;
+  for (let k = 0; k < 8; k++) {
+    const a = (k / 8) * Math.PI * 2,
+      c = Math.cos(a),
+      s = Math.sin(a),
+      d1 = r + Math.max(0.8, r * 0.3),
+      d2 = d1 + Math.max(1, r * 0.6),
+      hw = Math.max(surfaceAt(x + c * d1, z + s * d1), surfaceAt(x + c * d2, z + s * d2)) - h0;
+    if (hw > best) {
+      best = hw;
+      ba = a;
+    }
+  }
+  if (best < need) return;
+  const key = Math.round(x / (r + 2)) + ',' + Math.round(z / (r + 2)) + ',' + Math.round((ba / Math.PI) * 4);
+  const acc = (stress.get(key) || 0) + got;
+  if (acc < 0.35 * r * r * r + 0.02) {
+    stress.set(key, acc);
+    if (stress.size > 64) stress.delete(stress.keys().next().value);
+    return;
+  }
+  // a parede ainda não tem neve bastante para cair: segura a tensão (até 2× o limite) e tenta de novo
+  if (collapse(L, x, z, r, ba, best, h0)) stress.delete(key);
+  else stress.set(key, Math.min(acc, 2 * (0.35 * r * r * r + 0.02)));
+}
+/** Derruba a parede na direção a: corta o topo até uma rampa e joga a neve dentro do buraco. */
+function collapse(L, x, z, r, a, hw, h0) {
+  const res = L.res,
+    Lo = looseOf(L),
+    c = Math.cos(a),
+    s = Math.sin(a),
+    len = Math.min(hw * 1.3, 3 * r + 5),
+    w = r + 1,
+    reach = r + len,
+    deltas = [];
+  let V = 0;
+  const i0 = Math.floor((x - reach - w) / res),
+    i1 = Math.ceil((x + reach + w) / res),
+    j0 = Math.floor((z - reach - w) / res),
+    j1 = Math.ceil((z + reach + w) / res);
+  for (let j = j0; j <= j1; j++)
+    for (let i = i0; i <= i1; i++) {
+      const px = i * res,
+        pz = j * res,
+        u = (px - x) * c + (pz - z) * s,
+        v = -(px - x) * s + (pz - z) * c;
+      if (u < r * 0.4 || u > reach || Math.abs(v) > w) continue;
+      const target = h0 + Math.max(0, u - r * 0.6) * COLLAPSE.slope,
+        cur = surfaceAt(px, pz),
+        edge = 1 - Math.pow(Math.abs(v) / w, 3),
+        drop = Math.min(Math.max(0, avail(px, pz)), Math.max(0, cur - target) * edge);
+      if (drop < 0.01) continue;
+      deltas.push(i, j, drop, 0);
+      V += drop * res * res;
+    }
+  // só desaba de verdade um bloco que valha a pena (senão vira um chuvisco de desabamentos pequenos)
+  if (V < 0.6 * r * r * r + 0.6) return false;
+  for (let n = 0; n < deltas.length; n += 4) L.add(deltas[n], deltas[n + 1], deltas[n + 2]);
+  // a neve cai no buraco, solta (mais funda no meio)
+  const cells = [];
+  let sw = 0;
+  const rr = Math.max(r, res),
+    k0 = Math.floor((x - rr) / res),
+    k1 = Math.ceil((x + rr) / res),
+    l0 = Math.floor((z - rr) / res),
+    l1 = Math.ceil((z + rr) / res);
+  for (let j = l0; j <= l1; j++)
+    for (let i = k0; i <= k1; i++) {
+      const d = Math.hypot(i * res - x, j * res - z);
+      if (d > rr) continue;
+      const wt = 1 - (0.7 * d) / rr;
+      cells.push(i, j, wt);
+      sw += wt;
+    }
+  if (!sw) {
+    cells.push(Math.round(x / res), Math.round(z / res), 1);
+    sw = 1;
+  }
+  for (let n = 0; n < cells.length; n += 3) {
+    const dep = (V * cells[n + 2]) / sw / (res * res);
+    L.add(cells[n], cells[n + 1], -dep);
+    Lo.add(cells[n], cells[n + 1], dep);
+    deltas.push(cells[n], cells[n + 1], -dep, dep);
+  }
+  if (!snowState.noSlump) touchRegion(L, x, z, reach);
+  markDirty(L === COARSE);
+  const ev = { coarse: L === COARSE, x, z, a, h: hw, h0, len, w, V, d: deltas };
+  collapseHooks.onCollapse?.(ev);
+  return true;
+}
+/** Aplica um desabamento recebido (multijogador): as mesmas mudanças, célula por célula. */
+export function applyCollapse(ev) {
+  const L = ev.coarse ? COARSE : FINE,
+    Lo = looseOf(L);
+  for (let n = 0; n < ev.d.length; n += 4) {
+    L.add(ev.d[n], ev.d[n + 1], ev.d[n + 2]);
+    if (ev.d[n + 3]) Lo.add(ev.d[n], ev.d[n + 1], ev.d[n + 3]);
+  }
+  markDirty(ev.coarse);
+}
 export function digAt(x, z, r, vol, limit) {
   if (vol <= 0 || limit <= 0) return 0;
   const L = r <= 6 ? FINE : COARSE,
@@ -195,15 +315,42 @@ export function digAt(x, z, r, vol, limit) {
   }
   if (!sw) return 0;
   const V = Math.min(vol, limit),
-    A = res * res;
-  let got = 0;
-  for (let n = 0; n < cells.length; n += 4) {
-    const dep = Math.min(cells[n + 2], (V * cells[n + 3]) / sw / A);
-    L.add(cells[n], cells[n + 1], dep);
-    got += dep * A;
+    A = res * res,
+    Lo = looseOf(L);
+  let got = 0,
+    budget = V;
+  // neve solta (de um desabamento) sai primeiro e rende COLLAPSE.mult vezes mais
+  if (Lo.m.size) {
+    let looseSum = 0;
+    const lo = [];
+    for (let n = 0; n < cells.length; n += 4) {
+      const v = Math.min(Math.max(0, Lo.get(cells[n], cells[n + 1])), cells[n + 2]);
+      lo.push(v);
+      looseSum += v * A;
+    }
+    if (looseSum > 1e-6) {
+      const take = Math.min(looseSum, V * COLLAPSE.mult, limit),
+        k = take / looseSum;
+      for (let n = 0, q = 0; n < cells.length; n += 4, q++) {
+        if (!lo[q]) continue;
+        const dep = lo[q] * k;
+        L.add(cells[n], cells[n + 1], dep);
+        Lo.add(cells[n], cells[n + 1], -dep);
+        cells[n + 2] -= dep;
+        got += dep * A;
+      }
+      budget = Math.max(0, Math.min(V - take / COLLAPSE.mult, limit - got));
+    }
   }
+  if (budget > 0)
+    for (let n = 0; n < cells.length; n += 4) {
+      const dep = Math.min(Math.max(0, cells[n + 2]), (budget * cells[n + 3]) / sw / A);
+      L.add(cells[n], cells[n + 1], dep);
+      got += dep * A;
+    }
   if (!snowState.noSlump) touchRegion(L, x, z, r); // (no multijogador não desmorona: os mapas ficam iguais)
   markDirty(L === COARSE);
+  checkUndercut(L, x, z, r, got);
   return got;
 }
 /* rastros: neve compactada por pés e esteiras (não é coletada) */

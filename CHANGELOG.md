@@ -10,6 +10,41 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.5.0] — 2026-12-01
+
+Gelo, neve que desaba, lugares com nome e um visual novo.
+
+### Novo
+- **Gelo que quebra em pedaços:** formações de gelo (blocos, pilares e seracs) presas na neve, no Infinito e em
+  todos os mapas. Mire nelas e segure para **bater**: a cada golpe aparecem rachaduras, e o pedaço solta.
+  - **Golpe tático:** quebrar um pedaço da base derruba a coluna inteira de cima. Cada formação tem pontos
+    fracos (com rachadura à mostra) que racham 3× mais rápido.
+  - Os pedaços caem, quicam e são coletados ao passar perto (ou encostando o veículo). O gelo entregue na
+    fábrica **vale o dobro** da neve. Veículos trituram o gelo direto para a caçamba.
+  - Tirar a neve de baixo de uma formação faz ela **despencar e se espatifar**.
+  - Algumas formações guardam um **achado congelado** no miolo (brilho dourado por dentro): peixe, trenó
+    antigo, pinguim, moeda de ouro, mamute bebê…
+- **Neve que desaba:** cavar a base de uma parede de neve (por baixo) faz a parte de cima **desabar** dentro do
+  buraco, com blocos caindo, estrondo e tremor. A neve que caiu fica solta e sai **2× mais rápido**: derrubar
+  paredes rende mais que raspar por cima.
+- **Camadas da neve:** Neve fresca, Neve compactada, Neve antiga, Firn, Gelo azul e Gelo milenar. Cada uma tem
+  cor própria nas paredes do buraco (com faixas, como um cânion), e chegar numa camada nova é um marco com
+  letreiro e prêmio.
+- **Regiões com nome no Infinito** ("Vale do Urso Branco", "Colinas de Cristal"…): descobrir uma região nova dá
+  letreiro e prêmio. O painel mostra a região e a camada.
+- **Áreas de cada mapa** (Quadra, Parquinho, Chafariz, Cais…): o painel mostra a área e quanto dela está limpo;
+  limpar uma área inteira dá letreiro e prêmio.
+
+### Mudou
+- **Visual novo, inspirado nos jogos do mana.gs** (feito do zero, sem usar arte deles): céu azul mais saturado,
+  nuvens fofas de desenho com a base lilás, neve com sombras lilás-azuladas que mostram o relevo, pedras
+  marrons com chapéu grosso de neve, cores mais vivas.
+- Os bonecos (frota e outros jogadores) ficaram fofos: cabeça grande, olhos de desenho, bochechas, gorro com
+  pompom e cachecol. O motorista também ganhou olhos de desenho.
+
+### Corrigido
+- Os bonecos da frota e os outros jogadores do multijogador andavam de costas.
+
 ## [2.4.0] — 2026-12-01
 
 ### Novo

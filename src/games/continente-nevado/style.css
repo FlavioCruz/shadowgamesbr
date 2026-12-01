@@ -1087,6 +1087,66 @@ body.driving #cross {
 #start[hidden] {
   display: none;
 }
+/* ---------- letreiro de marcos (região, camada, área) ---------- */
+#banner {
+  left: 50%;
+  top: 92px;
+  transform: translateX(-50%);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 3;
+  padding: 14px 70px 16px;
+  background: radial-gradient(ellipse at center, #13203be0 0%, #13203b99 45%, #13203b00 72%);
+  text-shadow:
+    0 2px 0 #13203b,
+    0 0 18px #13203baa;
+}
+#banner small {
+  font:
+    700 14px Fredoka,
+    sans-serif;
+  letter-spacing: 0.25em;
+  text-transform: uppercase;
+  color: var(--ice);
+}
+#banner b {
+  font:
+    700 clamp(26px, 4.6vw, 46px) / 1.05 Fredoka,
+    sans-serif;
+  color: #fff;
+}
+#banner span {
+  margin-top: 4px;
+  font-weight: 800;
+  font-size: 15px;
+  color: var(--gold);
+}
+#banner.show {
+  animation: bannerIn 3.4s ease both;
+}
+@keyframes bannerIn {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -14px) scale(0.92);
+  }
+  12%,
+  80% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -8px) scale(1);
+  }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  #banner {
+    top: 56px;
+  }
+}
 /* ---------- configurações ---------- */
 #settings {
   inset: 0;

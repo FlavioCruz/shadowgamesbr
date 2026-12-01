@@ -4,7 +4,7 @@
  */
 import { LEVEL_DONE, LEVEL_MULT, LEVELS, MULTI } from '../config/levels.js';
 import { isMulti } from '../config/mode.js';
-import { lvl } from '../world/level.js';
+import { lvl, zoneAt } from '../world/level.js';
 import { snowBaseAt } from '../world/terrain.js';
 import { snowState, dugAt } from '../world/snowField.js';
 import { state } from './state.js';
@@ -19,17 +19,24 @@ export function measureLevel() {
     k = 1 - snowState.gf;
   let rem = 0,
     live = 0;
+  const zr = [0, 0, 0, 0],
+    zt = [0, 0, 0, 0];
   for (let j = 0; j < N; j++)
     for (let i = 0; i < N; i++) {
       const x = lvl.x0 + (i + 0.5) * cx,
         z = lvl.z0 + (j + 0.5) * cz,
         b = snowBaseAt(x, z),
-        s = b * k - dugAt(x, z);
+        s = b * k - dugAt(x, z),
+        zk = zoneAt(x, z);
+      if (zk >= 0) zt[zk] += b;
       if (s > 0.002) {
         rem += s;
         live += b;
+        if (zk >= 0) zr[zk] += s;
       }
     }
+  progress.zoneRem = zr;
+  progress.zoneTot = zt;
   progress.rem = rem * cx * cz;
   progress.live = live * cx * cz;
   progress.frac = lvl.total > 0 ? Math.min(1, Math.max(0, 1 - progress.rem / lvl.total)) : 1;

@@ -13,6 +13,9 @@ import { place } from '../render/origin.js';
 import { spray } from '../render/particles.js';
 import { toast, floatAt } from '../ui/toast.js';
 import { netDig } from '../net/session.js';
+import { updateStrike, crushIce } from './iceGame.js';
+import { noteDig } from './areas.js';
+import { player } from './state.js';
 
 export const digState = { digT: 0, gotAcc: 0, gotT: 0 };
 /** Devolve se está escavando e o ponto mirado (a pé). */
@@ -26,6 +29,12 @@ export function updateDigging(dt, now) {
   if (!inV) {
     const T = TOOLS[state.tool];
     hit = rayHit(4.5 + T.r);
+    // gelo na mira (antes da neve): golpes em vez de pazadas
+    const snowT = hit ? Math.hypot(hit.x - player.x, hit.y - player.y - 1.62, hit.z - player.z) : Infinity;
+    if (updateStrike(dt, dg, 4.5 + T.r, snowT, T)) {
+      if (dg) digState.digT += dt * 9;
+      return { dg, hit: null, ice: true };
+    }
     if (hit) {
       ring.visible = true;
       place(ring, hit.x, hit.y + 0.04, hit.z);
@@ -44,6 +53,7 @@ export function updateDigging(dt, now) {
           netDig(hit.x, hit.z, T.r, vol, room);
           state.bag += got;
           state.remP += got;
+          if (got > 0) noteDig(hit.x, hit.z);
           digState.gotAcc += got;
           if (got > 0 && Math.random() < dt * 20) spray(hit.x, hit.y, hit.z, 2, 0.6);
         }
@@ -77,8 +87,10 @@ export function updateDigging(dt, now) {
         const vol = vRate(state.cur) * dt,
           got = digAt(px, pz, V.r, vol, room);
         netDig(px, pz, V.r, vol, room);
+        crushIce(px, surfaceAt(px, pz), pz, V.r, dt);
         state.vc[state.cur] += got;
         state.remP += got;
+        if (got > 0) noteDig(px, pz);
         digState.gotAcc += got;
         if (got > 0 && Math.random() < dt * 30) spray(px, surfaceAt(px, pz), pz, 3, clamp(V.r / 3, 0.5, 14));
       }
