@@ -16,6 +16,8 @@ Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão 
 - **Celular deitado (paisagem):** painéis, botões, minimapa, barra do nível, loja, pausa, configurações e menu
   compactos para caber em ~400 px de altura; o joystick não fica mais em cima das informações, a barra do nível
   não cobre a pausa e o som, e o botão Escavar não cobre o minimapa.
+- **Celular em pé:** o botão **Vender** não recebia o toque (o bloco invisível da direita ficava por cima);
+  agora os blocos do painel deixam o toque passar e um teste confere que nenhum botão fica coberto.
 - **Celular em pé:** botões do topo em duas linhas (não cobrem o dinheiro), barra do nível acima do aviso e dos
   controles, linha do funil sem apertar.
 - **Menu principal:** Jogar e Configurações ficam sempre à vista no rodapé do menu; no toque, a lista de teclas

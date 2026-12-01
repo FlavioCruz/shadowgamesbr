@@ -113,6 +113,20 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     }
     ok(await page.locator('#muteBtn').isVisible(), 'botão de som aparece');
     if (name === 'celular') ok(await page.locator('#digBtn').isVisible() && await page.locator('#joy').isVisible(), 'botões de toque aparecem');
+    await page.click('#closeShop'); // a loja aberta cobre o painel de propósito
+    // nenhum botão do painel fica coberto por outro elemento (no celular em pé, o bloco da direita cobria o Vender)
+    for (const vp of name === 'celular' ? [opts.viewport, { width: opts.viewport.height, height: opts.viewport.width }] : [opts.viewport]) {
+      await page.setViewportSize(vp);
+      await page.waitForTimeout(300);
+      const cov = await page.evaluate(() => ['sellBtn', 'hopBtn', 'shopBtn', 'baseBtn', 'pauseBtn', 'muteBtn', 'mapBtn', 'digBtn', 'jumpBtn', 'vehBtn'].filter((id) => {
+        const e = document.getElementById(id), r = e.getBoundingClientRect();
+        if (!r.width || getComputedStyle(e).display === 'none') return false;
+        const h = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return !(h === e || e.contains(h));
+      }));
+      ok(cov.length === 0, `botões do painel livres para tocar em ${vp.width}×${vp.height} ${cov.join(', ')}`);
+    }
+    await page.setViewportSize(opts.viewport);
     // o jogo mostra seus próprios erros numa caixa vermelha (core/diagnostics.js)
     const errBox = await page.evaluate(() => [...document.body.children].some((d) => d.style.background === 'rgb(91, 26, 26)' && d.style.display !== 'none'));
     ok(!errBox, 'caixa de erros do jogo não apareceu');

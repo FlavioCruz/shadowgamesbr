@@ -1426,3 +1426,13 @@ body.touch #start ul {
     padding: 8px 18px 10px;
   }
 }
+
+/* os blocos que agrupam o painel não podem roubar toques: só os próprios cartões e botões recebem cliques */
+#hud,
+#right {
+  pointer-events: none;
+}
+#hud > *,
+#right > * {
+  pointer-events: auto;
+}
