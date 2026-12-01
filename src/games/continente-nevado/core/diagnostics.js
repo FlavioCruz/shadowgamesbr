@@ -2,7 +2,9 @@
  * Mostra erros na tela (para o jogador poder reportar) e detecta falhas de shader,
  * que fazem o terreno voltar para um material mais simples.
  */
-import { APP_VERSION } from '../../../shared/version.js';
+import { gameVersion } from '../../../shared/version.js';
+
+const APP_VERSION = gameVersion('continente-nevado');
 
 export const diag = { shaderFail: false };
 const box = document.createElement('div');

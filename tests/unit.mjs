@@ -105,7 +105,7 @@ console.log('\n=== save ===');
   P.save();
   ok(state.lastSavedAt >= before, 'o save grava a hora');
   const saved = JSON.parse(mem.get(STORAGE_KEY));
-  eq([saved.v, typeof saved.t, saved.app], [P.SAVE_VERSION, 'number', 'dev'], 'formato versionado com hora e versão do jogo');
+  eq([saved.v, typeof saved.t, saved.app], [P.SAVE_VERSION, 'number', (await import('../games.config.js')).gameVersion('continente-nevado')], 'formato versionado com hora e a versão do próprio jogo (games.config.js)');
   replaceState();
   P.load();
   eq([state.money, state.crystals, state.help[2]], [4.8e6, 12, 1], 'carrega o que foi salvo');

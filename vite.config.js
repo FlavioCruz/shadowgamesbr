@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { games, site } from './games.config.js';
+import { games, site, gameVersion } from './games.config.js';
 
 // BASE_PATH: caminho onde o site fica publicado.
 //   '/'               -> usuario.github.io (repositório usuario.github.io) ou domínio próprio
@@ -29,14 +29,15 @@ const gameCards = () =>
         <div class="body">
           <h2>${esc(g.title)}</h2>
           <p>${esc(g.description)}</p>
-          <p class="meta">${esc(g.controls)}</p>
+          <p class="meta">${esc(g.controls)} · <span class="ver">v${esc(g.version)}</span></p>
           <a class="btn" href="./${g.slug}/">Jogar</a>
         </div>
       </article>`,
     )
     .join('');
 
-// Troca {{SITE_NAME}}, {{VERSION}}, {{SITE_URL}}, {{BASE}} e <!--GAMES--> nos HTML antes de o Vite processá-los.
+// Troca {{SITE_NAME}}, {{VERSION}} (do site), {{VERSION:<slug>}} (de um jogo), {{SITE_URL}}, {{BASE}} e <!--GAMES-->
+// nos HTML antes de o Vite processá-los.
 const siteHtml = {
   name: 'site-html',
   transformIndexHtml: {
@@ -44,6 +45,7 @@ const siteHtml = {
     handler: (html) =>
       html
         .replaceAll('{{SITE_NAME}}', esc(site.name))
+        .replace(/\{\{VERSION:([a-z0-9-]+)\}\}/g, (_, slug) => gameVersion(slug))
         .replaceAll('{{VERSION}}', version)
         .replaceAll('{{SITE_URL}}', siteUrl)
         .replaceAll('{{BASE}}', base)

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Cinturão Perdido</title>
+    <meta name="description" content="Jogo de nave no estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, com piratas e caçadores Vandull atrás de você." />
+    <meta name="theme-color" content="#04030b" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}cinturao-perdido/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Cinturão Perdido" />
+    <meta property="og:description" content="Gire, acelere e atire num cinturão de rochas que se partem em pedaços, com piratas e caçadores Vandull atrás de você." />
+    <meta property="og:url" content="{{SITE_URL}}cinturao-perdido/" />
+    <meta property="og:image" content="{{SITE_URL}}og/cinturao-perdido.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/cinturao-perdido/main.js"></script>
+  </head>
+  <body>
+    <div id="arcade" class="arcade">
+      <section id="menu" class="overlay" aria-labelledby="title">
+        <div class="panel">
+          <h1 id="title" class="title">Cinturão <span>Perdido</span></h1>
+          <p class="lead">
+            Um cinturão de rochas perdido entre dois sistemas. Gire, acelere e atire: cada rocha atingida se parte em pedaços menores. Cuidado com os piratas que cruzam o campo atirando e com os caçadores Vandull que vêm atrás de você.
+          </p>
+          <div data-slot="menu"></div>
+          <p class="menu-foot"><a class="back" href="../">← Todos os jogos</a> · <span class="ver">v{{VERSION:cinturao-perdido}}</span></p>
+        </div>
+      </section>
+      <noscript><p class="lead">Este jogo precisa de JavaScript ligado no navegador.</p></noscript>
+    </div>
+  </body>
+</html>

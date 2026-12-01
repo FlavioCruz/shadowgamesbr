@@ -1,14 +1,36 @@
-# Histórico de versões
+# Histórico de versões do site
 
-O site e o jogo têm uma versão só, a do `package.json`, no formato
-[versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.CORREÇÃO`:
+Este é o histórico do **site** (página inicial, base comum dos jogos, publicação). Cada jogo tem a sua própria
+versão, registrada em `games.config.js`, e o próprio histórico em `src/games/<slug>/CHANGELOG.md`.
+Até a 2.6.0, o site e o Continente Nevado tinham uma versão só: as entradas abaixo dela são dos dois.
+
+Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.CORREÇÃO`:
 
 - **MAIOR** (2.0.0): mudança que quebra algo para quem já joga (ex.: save que não dá para migrar).
 - **MENOR** (1.2.0): novidade ou mudança de jogabilidade/balanceamento.
 - **CORREÇÃO** (1.1.1): conserto sem mudar como o jogo funciona.
 
-A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
-Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
+Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
+Como publicar uma versão nova: veja o README.
+
+## [2.7.0] — 2026-12-01
+
+Três jogos novos de arcade e uma versão para cada jogo.
+
+### Novo
+- **Patrulha do Cânion** (0.1.0), no estilo River Raid; **Cinturão Perdido** (0.1.0), no estilo Asteroids; e
+  **Invasão Vandull** (0.1.0), no estilo dos invasores do espaço. Os três usam os mesmos 4 caças (Gládio, Vespa,
+  Flecha e Sabre, inspirados em caças famosos de Star Citizen, com desenhos próprios) contra os Vandull e os
+  Piratas. Detalhes no CHANGELOG de cada jogo.
+- **Base comum dos jogos de arcade** (`src/shared/arcade/`): laço com passo fixo, tela nítida em qualquer
+  aparelho, teclado + controle + botões de toque, sons sintetizados, recordes, menu com escolha do caça,
+  placar, pausa e fim de jogo. Cada jogo só escreve as próprias regras.
+- Testes de unidade dos jogos de arcade (`tests/arcade.mjs`, com partidas inteiras simuladas) e os três jogos
+  no teste de fumaça (desktop e celular).
+
+### Mudou
+- **Cada jogo tem a sua versão** (`games.config.js`), mostrada no cartão da inicial e na tela do jogo, com o
+  próprio CHANGELOG. O Continente Nevado continua na 2.6.0; o `package.json` passa a ser só a versão do site.
 
 ## [2.6.0] — 2026-12-01
 

@@ -20,10 +20,12 @@ import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, snowBaseAt, TOTAL_SNOW, setTotalSnow } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
 import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
-import { APP_VERSION } from '../../../shared/version.js';
+import { gameVersion } from '../../../shared/version.js';
 import { isClient } from '../net/session.js';
 import { bindIceSave, resetIce } from '../world/ice.js';
 import { LOOSE_F, LOOSE_C } from '../world/snowField.js';
+
+const APP_VERSION = gameVersion('continente-nevado');
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
 export const SAVE_VERSION = 7;

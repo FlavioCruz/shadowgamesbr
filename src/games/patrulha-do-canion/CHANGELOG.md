@@ -1,0 +1,23 @@
+# Patrulha do Cânion: histórico de versões
+
+A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
+A base comum dos jogos de arcade (`src/shared/arcade/`) tem as mudanças registradas no CHANGELOG da raiz.
+
+## [0.1.0] — 2026-12-01
+
+Primeira versão.
+
+### Novo
+- No estilo River Raid: o caça sobe sem parar pela fenda de um asteroide gigante. Bater na parede é fatal.
+- **Cânion sem fim, feito em seções** que saem sempre iguais (dá para decorar o caminho), com ilhas que dividem o
+  canal e curvas cada vez mais apertadas. Toda seção termina numa **barreira pirata** que precisa ser destruída;
+  morreu, recomeça na última seção alcançada.
+- **Combustível**: acaba com o tempo; passe por cima dos tanques COMB para reabastecer (ou atire neles para pontos).
+- ↑ acelera e ↓ freia.
+- Inimigos: piratas **Saqueador** e **Caveira**, que patrulham de parede a parede quando você chega perto, e os
+  Vandull **Lâmina**, que cruzam a fenda de um lado ao outro, e **Ceifador**, que atira em você.
+- **4 caças** para escolher, inspirados em caças famosos de Star Citizen (desenhos próprios): **Gládio**
+  (equilibrado, dois canhões nas asas), **Vespa** (pesado, escudo extra e tiro em leque), **Flecha** (o mais rápido)
+  e **Sabre** (furtivo, tiro pesado que atravessa a primeira nave). O caça escolhido fica salvo.
+- Teclado (setas/WASD, Espaço, Esc), controle de videogame e botões de toque no celular (em pé ou deitado).
+- 3 vidas, vida extra por pontos, os 5 melhores resultados salvos no navegador, pausa e som que liga e desliga.

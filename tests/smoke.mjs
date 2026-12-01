@@ -4,7 +4,11 @@
 import { chromium, devices } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
 
+import { games, gameVersion } from '../games.config.js';
+
+// versão do site (rodapé da inicial) e de cada jogo (games.config.js)
 const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
+const ARCADE = ['patrulha-do-canion', 'cinturao-perdido', 'invasao-vandull'];
 
 const URL = (process.env.PREVIEW_URL || 'http://localhost:4173/').replace(/\/?$/, '/');
 const SHOTS = 'tests/screenshots';
@@ -27,6 +31,24 @@ const launch = () => chromium.launch({
   args: ['--enable-unsafe-swiftshader'],
 });
 
+/** Segura o tiro por `ms` (teclado no desktop, botão FOGO no celular). Devolve se o botão existia. */
+async function holdFire(page, viewport, ms) {
+  if (viewport !== 'celular') {
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(ms);
+    await page.keyboard.up('Space');
+    return true;
+  }
+  const button = page.locator('.touch-btn.act-fire');
+  if (!(await button.isVisible())) return false;
+  const box = await button.boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.down();
+  await page.waitForTimeout(ms);
+  await page.mouse.up();
+  return true;
+}
+
 async function openPage(ctx, path) {
   const page = await ctx.newPage();
   page.setDefaultTimeout(90000); // WebGL por software é lento
@@ -47,14 +69,16 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     const { page, errors, status } = await openPage(ctx, '');
     ok(status === 200, `inicial carrega (HTTP ${status})`);
     const cards = await page.locator('.card').count();
-    ok(cards === 1, `inicial mostra 1 cartão (${cards})`);
+    ok(cards === games.length, `inicial mostra ${games.length} cartões (${cards})`);
+    const cardVersions = await page.$$eval('.card .ver', (els) => els.map((e) => e.textContent.trim()));
+    ok(cardVersions.join() === games.map((g) => 'v' + g.version).join(), `cada cartão mostra a versão do jogo (${cardVersions.join(', ')})`);
     const ver = (await page.textContent('footer .ver')).trim();
     ok(ver === 'v' + VERSION, `rodapé mostra a versão (${ver})`);
     await page.$$eval('.card img', (imgs) => Promise.all(imgs.map((i) => i.decode().catch(() => {}))));
     const imgsOk = await page.$$eval('.card img', (imgs) => imgs.every((i) => i.complete && i.naturalWidth > 0));
     ok(imgsOk, 'miniaturas dos cartões carregaram');
     await page.screenshot({ path: `${SHOTS}/${name}-inicial.png`, fullPage: true });
-    for (const slug of ['continente-nevado']) {
+    for (const slug of games.map((g) => g.slug)) {
       await page.click(`.card a.btn[href="./${slug}/"]`);
       await page.waitForLoadState('domcontentloaded');
       ok(page.url() === `${URL}${slug}/`, `botão Jogar leva a /${slug}/ (${page.url()})`);
@@ -75,6 +99,49 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await p.page.screenshot({ path: `${SHOTS}/${name}-404.png` });
     ok(p.errors.length === 0, `404 sem erros no console ${noErrors(p.errors)}`);
     await p.page.close();
+  }
+
+  /* jogos de arcade: menu com a escolha do caça, partida (teclado ou botões de toque), pausa e menu */
+  for (const slug of ARCADE) {
+    const { page, errors, status } = await openPage(ctx, slug + '/');
+    ok(status === 200, `${slug} carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible(), `${slug}: menu aparece`);
+    const ver = (await page.textContent('#menu .ver')).trim();
+    ok(ver === 'v' + gameVersion(slug), `${slug}: mostra a versão do próprio jogo (${ver})`);
+    ok((await page.locator('.fighter').count()) === 4, `${slug}: 4 caças para escolher`);
+    await page.click('.fighter[data-id="vespa"]');
+    ok((await page.getAttribute('.fighter[data-id="vespa"]', 'aria-checked')) === 'true', `${slug}: escolher o caça`);
+    if (name === 'desktop') await page.screenshot({ path: `${SHOTS}/${slug}-menu.png` });
+    await page.click('#menu [data-act="play"]');
+    ok(await page.locator('#menu').isHidden(), `${slug}: Jogar fecha o menu`);
+    const fire = await holdFire(page, name, 4000);
+    ok(fire, `${slug}: dá para atirar (${name === 'celular' ? 'botão FOGO na tela' : 'Espaço'})`);
+    const lit = await page.evaluate(() => {
+      const c = document.querySelector('canvas.screen'),
+        data = c.getContext('2d').getImageData(0, 0, c.width, c.height).data;
+      let bright = 0;
+      for (let i = 0; i < data.length; i += 40) if (data[i] + data[i + 1] + data[i + 2] > 180) bright++;
+      return bright;
+    });
+    ok(lit > 50, `${slug}: a tela desenha o jogo (${lit} pontos acesos)`);
+    if (slug === 'invasao-vandull') ok(kg(await page.textContent('.hud-score')) > 0, `${slug}: atirando, derruba naves (${await page.textContent('.hud-score')} pontos)`);
+    if (slug === 'patrulha-do-canion') {
+      const gauge = await page.$eval('.hud-item.has-gauge', (e) => parseFloat(getComputedStyle(e).getPropertyValue('--g')));
+      ok(gauge < 1, `${slug}: o combustível vai acabando (${(gauge * 100).toFixed(1)}%)`);
+    }
+    await page.screenshot({ path: `${SHOTS}/${name}-${slug}.png` });
+    await page.click('.hud [data-act="pause"]');
+    ok(await page.locator('.overlay.pause').isVisible(), `${slug}: botão de pausa`);
+    await page.click('.overlay.pause [data-act="resume"]');
+    ok((await page.getAttribute('#arcade', 'data-screen')) === 'play', `${slug}: Continuar volta ao jogo`);
+    if (name === 'desktop') {
+      await page.keyboard.press('Escape');
+      ok(await page.locator('.overlay.pause').isVisible(), `${slug}: Esc pausa`);
+      await page.click('.overlay.pause [data-act="menu"]');
+      ok(await page.locator('#menu').isVisible(), `${slug}: Menu volta para a escolha do caça`);
+    }
+    ok(errors.length === 0, `${slug} sem erros no console ${noErrors(errors)}`);
+    await page.close();
   }
 
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
@@ -359,7 +426,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     }));
   });
   const { page, errors } = await openPage(ctx, 'continente-nevado/');
-  ok((await page.textContent('#start .ver')).trim() === 'v' + VERSION, `tela do jogo mostra a versão v${VERSION}`);
+  ok((await page.textContent('#start .ver')).trim() === 'v' + gameVersion('continente-nevado'), `tela do jogo mostra a versão do próprio jogo (v${gameVersion('continente-nevado')})`);
   await page.click('#play');
   await page.waitForTimeout(1200);
   ok(await page.evaluate(() => document.body.classList.contains('driving')), 'começa dirigindo');
@@ -419,6 +486,36 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(errors.length === 0, `${slug}: sem erros no console ${noErrors(errors)}`);
     await page.close();
   }
+  // os jogos de arcade são 2D: funcionam sem WebGL
+  for (const slug of ARCADE) {
+    const { page, errors } = await openPage(ctx, slug + '/');
+    ok(await page.locator('#menu').isVisible(), `${slug}: funciona sem WebGL`);
+    ok(errors.length === 0, `${slug}: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  await browser.close();
+}
+
+/* arcade: o caça bate (segurando para a esquerda no cânion), o jogo acaba e o recorde fica salvo */
+{
+  console.log('\n=== Arcade: fim de jogo e recorde ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const { page, errors } = await openPage(ctx, 'patrulha-do-canion/');
+  await page.click('#menu [data-act="play"]');
+  await page.keyboard.down('Space');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForFunction(() => document.getElementById('arcade').dataset.screen === 'over', null, { timeout: 120000 });
+  await page.keyboard.up('ArrowLeft');
+  await page.keyboard.up('Space');
+  ok(await page.locator('.overlay.over').isVisible(), 'bateu três vezes: tela de fim de jogo');
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('arcade.patrulha-do-canion')));
+  ok(saved && saved.v === 1 && Array.isArray(saved.data.scores), `save do arcade no formato 1 (${JSON.stringify(saved?.data?.scores)})`);
+  await page.screenshot({ path: `${SHOTS}/patrulha-do-canion-fim.png` });
+  await page.waitForTimeout(1000);
+  await page.click('.overlay.over [data-act="play"]');
+  ok((await page.getAttribute('#arcade', 'data-screen')) === 'play', 'Jogar de novo começa outra partida');
+  ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
 }
 
@@ -429,7 +526,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   const ctx = await browser.newContext();
   const page = await ctx.newPage();
   const seen = new Set();
-  for (const path of ['', 'continente-nevado/', '404.html']) {
+  for (const path of ['', ...games.map((g) => g.slug + '/'), '404.html']) {
     await page.goto(URL + path);
     const urls = await page.$$eval('a[href], link[href], script[src], img[src]', (els) =>
       els.map((e) => e.href || e.src).filter((u) => u.startsWith(location.origin)));

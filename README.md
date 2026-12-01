@@ -6,9 +6,16 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Página inicial com um cartão para cada jogo                    |
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
+| `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
+| `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
+| `/invasao-vandull/` | **Invasão Vandull** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
-O progresso fica no `localStorage` do navegador. O modo Infinito usa a chave `continenteNevado.v1` (a
+Os três jogos de arcade usam os mesmos caças (Gládio, Vespa, Flecha e Sabre, inspirados em caças famosos de
+Star Citizen, com desenho próprio) contra os Vandull e os Piratas. Cada um guarda o caça escolhido e os 5
+melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`.
+
+O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
 `continenteNevado.niveis.v1` e o Multijogador `continenteNevado.multi.v1` (a sala, no navegador de quem hospeda;
 o nome e o id do jogador ficam em `continenteNevado.jogador`). O último modo jogado fica em
@@ -87,19 +94,27 @@ a câmera, `&driver=0` tira o motorista). A vitrine não vai para o site publica
 
 ```
 index.html, 404.html          páginas do site
-continente-nevado/index.html  página do jogo
-games.config.js               lista de jogos (vira páginas no build e cartões na inicial)
-vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{SITE_URL}}/{{BASE}}
+<slug>/index.html             página de cada jogo
+games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
+vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
-src/shared/                   CSS do site, neve decorativa, 404
+src/shared/                   CSS do site, neve decorativa, 404, versões
+src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arcade" abaixo)
+src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-vandull/
+  main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
+  config.js        todos os números do jogo
+  run.js           uma partida: as regras
+  …                o que é só daquele jogo (cânion, rochas, formação…), separado e testável
+  CHANGELOG.md     histórico de versões do jogo
 src/games/continente-nevado/
   boot.js          testa o WebGL, prepara o THREE global e carrega o jogo
   three-global.js  monta a variável global THREE a partir do npm (ver abaixo)
   main.js, config/, core/, world/, game/, input/, render/, ui/   código do jogo
   README.md        arquitetura do jogo (escrita pelo autor)
+  CHANGELOG.md     histórico de versões do jogo (as anteriores à 2.7.0 do site estão no CHANGELOG da raiz)
 .github/workflows/deploy.yml  deploy automático no GitHub Pages
 ```
 
@@ -157,24 +172,30 @@ PREVIEW_URL=http://localhost:4173/jogos/ npm test
 
 ## Versões e publicação
 
-O site e o jogo têm **uma versão só**: o `"version"` do `package.json` (hoje veja o topo do
-`CHANGELOG.md`). Ela aparece no rodapé do site, na tela inicial e na loja do jogo, na caixa de erros
-(para você saber de qual versão veio um erro reportado) e é gravada no save.
+**Cada jogo tem a sua versão**, e o site tem outra:
+
+- **Jogos:** o campo `version` de cada jogo em `games.config.js` (a fonte única). Cada jogo tem o próprio
+  histórico em `src/games/<slug>/CHANGELOG.md`. A versão aparece no cartão da inicial, na tela do jogo e (no
+  Continente Nevado) na loja, na caixa de erros e no save. No código: `gameVersion('<slug>')` (de
+  `src/shared/version.js`); nos HTML: `{{VERSION:<slug>}}`.
+- **Site:** o `"version"` do `package.json`, no rodapé da inicial, com histórico no `CHANGELOG.md` da raiz
+  (mudanças do site: página inicial, base de arcade, deploy, jogos que entram ou saem). Até a 2.6.0, site e
+  Continente Nevado tinham uma versão só; por isso o histórico antigo do Continente está no da raiz.
+
+Todas seguem `MAIOR.MENOR.CORREÇÃO` (correção 0.1.0 → 0.1.1; novidade → 0.2.0; quebra → 1.0.0). Jogo novo
+começa na 0.1.0.
 
 Não confunda com o `SAVE_VERSION` em `game/persistence.js`: esse é a versão do **formato** do save e só
 muda quando a estrutura do save muda (com uma conversão em `migrate()`).
 
-Para publicar uma versão nova:
+Para publicar:
 
-1. Escreva o que mudou no topo do `CHANGELOG.md`.
-2. Rode os testes (`npm run test:unit`, e `npm run build` + `npm run preview` + `npm test`).
-3. Suba o número e crie a tag de uma vez (o npm faz o commit e a tag `vX.Y.Z`):
-   ```bash
-   npm version patch   # correção: 1.1.0 -> 1.1.1
-   npm version minor   # novidade:  1.1.0 -> 1.2.0
-   npm version major   # quebra:    1.1.0 -> 2.0.0
-   ```
-4. Envie o código e a tag: `git push --follow-tags`. O GitHub publica sozinho.
+1. Escreva o que mudou no CHANGELOG do jogo (e no da raiz, se o site mudou).
+2. Suba a versão do jogo em `games.config.js` (e a do site no `package.json`, se for o caso).
+3. Rode os testes (`npm run test:unit`, e `npm run build` + `npm run preview` + `npm test`).
+4. Faça o commit e crie uma tag por versão que mudou: `<slug>-vX.Y.Z` para jogos (ex.:
+   `cinturao-perdido-v0.2.0`) e `vX.Y.Z` para o site.
+5. Envie o código e as tags: `git push --follow-tags` (ou `git push origin main --tags`). O GitHub publica sozinho.
 
 **Saves de todas as versões continuam funcionando.** Em `tests/fixtures/` há saves reais, gravados pelo
 código de cada versão (o jogo original, a v1.0.0, a v1.1.0…), e `npm run test:unit` confere que a versão
@@ -211,6 +232,31 @@ automaticamente.
 
 ---
 
+## Jogos de arcade
+
+Os três jogos de arcade (2D, canvas) dividem uma base em `src/shared/arcade/`; cada jogo só escreve as
+próprias regras. A base segue as ideias do *Clean Code*: funções pequenas com nomes que dizem o que fazem,
+números com nome em `config.js` (nada de número mágico no meio do código), cada módulo com uma responsabilidade
+e a lógica separada do desenho (por isso dá para simular partidas inteiras em `tests/arcade.mjs`, sem navegador).
+
+| Módulo | Responsabilidade |
+| --- | --- |
+| `runner.js` | a "máquina": liga tudo a um jogo e cuida do ciclo menu → jogo ⇄ pausa → fim de jogo |
+| `kit.js` | o que toda partida tem: pontos, vidas, escudo, tiros, explosões, renascer e fim de jogo |
+| `loop.js`, `screen.js` | laço com passo fixo (120 Hz); canvas com tamanho lógico, nítido em qualquer tela |
+| `input.js`, `touch.js` | ações (`left`, `fire`…) vindas do teclado, de um controle ou dos botões de toque |
+| `fighters.js`, `factions.js`, `designs.js` | os 4 caças do jogador, os inimigos (Vandull e Piratas) e os desenhos vetoriais deles |
+| `sprites.js`, `effects.js`, `weapons.js` | desenho das naves (com cache), partículas, estrelas, tremor, tiros |
+| `pilot.js`, `storage.js`, `audio.js`, `ui.js` | vidas e escudo, recordes no navegador, sons sintetizados, telas (menu, placar, pausa) |
+
+Um jogo de arcade é um objeto passado para `startArcade()` (ver o comentário no topo de `runner.js`):
+`slug`, `view` (tamanho lógico), `help` e `foes` (para o menu), `touch` (botões de toque) e
+`createRun(env)`, que devolve a partida com `update(dt)`, `render(ctx, time)`, `hud()`, `over` e `score`.
+Para criar outro, copie a pasta de um deles, troque as regras em `run.js` e os números em `config.js`, e siga
+os passos abaixo.
+
+---
+
 ## Adicionar um novo jogo
 
 Os links entre páginas são relativos (`./continente-nevado/`, `../`), então qualquer jogo novo funciona em qualquer
@@ -222,12 +268,13 @@ base path. Para adicionar, por exemplo, “Pista de Gelo”:
 2. **Crie o código** em `src/games/pista-de-gelo/` e aponte o `<script type="module" src="/src/games/pista-de-gelo/main.js">`
    da página para ele. Importe o CSS dentro do JS (`import './style.css'`). Dependências do npm
    (`npm install nome`) funcionam com `import` normal.
-3. **Registre o jogo** em `games.config.js`:
+3. **Registre o jogo** em `games.config.js`, começando na versão 0.1.0:
    ```js
-   { slug: 'pista-de-gelo', title: 'Pista de Gelo', badge: 'Novo',
+   { slug: 'pista-de-gelo', version: '0.1.0', title: 'Pista de Gelo', badge: 'Novo',
      description: 'Uma frase curta sobre o jogo.', controls: 'Teclado', image: 'img/pista-de-gelo.jpg' },
    ```
-   Isso já cria a entrada no build (`build.rollupOptions.input`) e o cartão na página inicial.
+   Isso já cria a entrada no build (`build.rollupOptions.input`) e o cartão na página inicial. Mostre a versão
+   na página com `{{VERSION:pista-de-gelo}}` e crie o `src/games/pista-de-gelo/CHANGELOG.md`.
 4. **Imagens:** coloque uma miniatura 16:9 (ex.: 1280×720) em `public/img/pista-de-gelo.jpg` e uma imagem OG
    1200×630 em `public/og/pista-de-gelo.png`. Dá para gerar as duas acrescentando o jogo em
    `scripts/make-assets.mjs`.

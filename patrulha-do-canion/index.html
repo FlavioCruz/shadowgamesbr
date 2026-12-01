@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Patrulha do Cânion</title>
+    <meta name="description" content="Jogo de nave no estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull e não deixe o combustível acabar." />
+    <meta name="theme-color" content="#05040d" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}patrulha-do-canion/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Patrulha do Cânion" />
+    <meta property="og:description" content="Voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull e não deixe o combustível acabar." />
+    <meta property="og:url" content="{{SITE_URL}}patrulha-do-canion/" />
+    <meta property="og:image" content="{{SITE_URL}}og/patrulha-do-canion.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/patrulha-do-canion/main.js"></script>
+  </head>
+  <body>
+    <div id="arcade" class="arcade">
+      <section id="menu" class="overlay" aria-labelledby="title">
+        <div class="panel">
+          <h1 id="title" class="title">Patrulha <span>do Cânion</span></h1>
+          <p class="lead">
+            Voe baixo pela fenda de um asteroide gigante. Desvie das paredes, derrube piratas e Vandull, passe por cima dos
+            tanques de combustível e destrua as barreiras piratas no fim de cada seção.
+          </p>
+          <div data-slot="menu"></div>
+          <p class="menu-foot"><a class="back" href="../">← Todos os jogos</a> · <span class="ver">v{{VERSION:patrulha-do-canion}}</span></p>
+        </div>
+      </section>
+      <noscript><p class="lead">Este jogo precisa de JavaScript ligado no navegador.</p></noscript>
+    </div>
+  </body>
+</html>
