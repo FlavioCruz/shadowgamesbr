@@ -4,6 +4,20 @@ export const site = {
   name: 'shadowgames',
 };
 
+// Categorias da página inicial (na ordem em que aparecem). Cada jogo diz a sua em `category`.
+export const categories = [
+  {
+    id: 'incrementais',
+    name: 'Incrementais',
+    text: 'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.',
+  },
+  {
+    id: 'naves',
+    name: 'Naves de fliperama',
+    text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
+  },
+];
+
 // Registro dos jogos do site.
 // Cada item vira uma página (/<slug>/) no build e um cartão na página inicial.
 // `version` é a versão do jogo (cada jogo tem a sua, com o próprio CHANGELOG em src/games/<slug>/);
@@ -13,6 +27,7 @@ export const games = [
   {
     slug: 'continente-nevado',
     version: '2.6.0',
+    category: 'incrementais',
     title: 'Continente Nevado',
     badge: '3D',
     description:
@@ -21,8 +36,20 @@ export const games = [
     image: 'img/continente-nevado.jpg',
   },
   {
+    slug: 'lasca-a-lasca',
+    version: '0.1.0',
+    category: 'incrementais',
+    title: 'Lasca a Lasca',
+    badge: '3D',
+    description:
+      'Uma floresta inteira e uma fábrica de palitos de dente, em primeira pessoa. Comece arrancando lascas com a mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.',
+    controls: 'Teclado e mouse ou toque',
+    image: 'img/lasca-a-lasca.jpg',
+  },
+  {
     slug: 'patrulha-do-canion',
     version: '0.2.0',
+    category: 'naves',
     title: 'Patrulha do Cânion',
     badge: 'Arcade',
     description:
@@ -33,6 +60,7 @@ export const games = [
   {
     slug: 'cinturao-perdido',
     version: '0.2.0',
+    category: 'naves',
     title: 'Cinturão Perdido',
     badge: 'Arcade',
     description:
@@ -43,6 +71,7 @@ export const games = [
   {
     slug: 'invasao-vandull',
     version: '0.2.0',
+    category: 'naves',
     title: 'Invasão Vandull',
     badge: 'Arcade',
     description:
@@ -51,6 +80,12 @@ export const games = [
     image: 'img/invasao-vandull.jpg',
   },
 ];
+
+/** Os outros jogos da mesma categoria (para "Jogos parecidos"). */
+export const similarGames = (slug) => {
+  const game = games.find((g) => g.slug === slug);
+  return game ? games.filter((g) => g.category === game.category && g.slug !== slug) : [];
+};
 
 /** Versão de um jogo pelo slug ('dev' se não estiver registrado). */
 export const gameVersion = (slug) => games.find((g) => g.slug === slug)?.version ?? 'dev';

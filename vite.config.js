@@ -1,7 +1,7 @@
 import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
-import { games, site, gameVersion } from './games.config.js';
+import { games, categories, site, gameVersion, similarGames } from './games.config.js';
 
 // BASE_PATH: caminho onde o site fica publicado.
 //   '/'               -> usuario.github.io (repositório usuario.github.io) ou domínio próprio
@@ -12,32 +12,65 @@ const base = `/${(process.env.BASE_PATH || '/').replace(/^\/+|\/+$/g, '')}/`.rep
 // SITE_URL: endereço completo do site (usado nas tags Open Graph, que exigem URL absoluta).
 const siteUrl = (process.env.SITE_URL || `http://localhost:4173${base}`).replace(/\/?$/, '/');
 
-// Versão única do site e do jogo: o "version" do package.json (ver CHANGELOG.md).
+// Versão do site: o "version" do package.json (ver CHANGELOG.md). Cada jogo tem a sua em games.config.js.
 const version = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf8')).version;
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
-const gameCards = () =>
-  games
-    .map(
-      (g) => `
-      <article class="card">
+const gameCard = (g) => `
+      <article class="card" data-category="${g.category}">
         <a class="thumb" href="./${g.slug}/" tabindex="-1" aria-hidden="true">
           <img src="/${g.image}" alt="" width="640" height="360" loading="lazy">
           <span class="badge">${esc(g.badge)}</span>
         </a>
         <div class="body">
-          <h2>${esc(g.title)}</h2>
+          <h3>${esc(g.title)}</h3>
           <p>${esc(g.description)}</p>
           <p class="meta">${esc(g.controls)} · <span class="ver">v${esc(g.version)}</span></p>
           <a class="btn" href="./${g.slug}/">Jogar</a>
         </div>
-      </article>`,
+      </article>`;
+
+const usedCategories = () => categories.filter((c) => games.some((g) => g.category === c.id));
+
+/** Botões de filtro (links para as seções: sem JavaScript, levam até a categoria). */
+const gameFilters = () => {
+  const chip = (id, name, count, current = false) =>
+    `<a class="chip" href="#${id}" data-filter="${id}" aria-current="${current}">${esc(name)} <span>${count}</span></a>`;
+  return `
+  <nav class="filters" aria-label="Categorias de jogos">
+    ${chip('todos', 'Todos', games.length, true)}
+    ${usedCategories().map((c) => chip(c.id, c.name, games.filter((g) => g.category === c.id).length)).join('\n    ')}
+  </nav>`;
+};
+
+/** Uma seção por categoria, com os cartões dos jogos dela. */
+const gameSections = () =>
+  usedCategories()
+    .map(
+      (c) => `
+  <section class="category" id="${c.id}" data-category="${c.id}" aria-labelledby="cat-${c.id}">
+    <header class="category-head">
+      <h2 id="cat-${c.id}">${esc(c.name)}</h2>
+      <p>${esc(c.text)}</p>
+    </header>
+    <div class="games">${games.filter((g) => g.category === c.id).map(gameCard).join('')}
+    </div>
+  </section>`,
     )
     .join('');
 
-// Troca {{SITE_NAME}}, {{VERSION}} (do site), {{VERSION:<slug>}} (de um jogo), {{SITE_URL}}, {{BASE}} e <!--GAMES-->
-// nos HTML antes de o Vite processá-los.
+/** "Jogos parecidos" na página de um jogo (os outros da mesma categoria); vazio se não houver. */
+const similarLinks = (slug) => {
+  const list = similarGames(slug);
+  if (!list.length) return '';
+  return `<nav class="similar" aria-label="Jogos parecidos"><span>Jogos parecidos:</span> ${list
+    .map((g) => `<a href="../${g.slug}/">${esc(g.title)}</a>`)
+    .join(' · ')}</nav>`;
+};
+
+// Troca {{SITE_NAME}}, {{VERSION}} (do site), {{VERSION:<slug>}} (de um jogo), {{SITE_URL}}, {{BASE}},
+// <!--GAMES--> (filtros e seções da inicial) e <!--SIMILAR:<slug>--> nos HTML antes de o Vite processá-los.
 const siteHtml = {
   name: 'site-html',
   transformIndexHtml: {
@@ -49,7 +82,8 @@ const siteHtml = {
         .replaceAll('{{VERSION}}', version)
         .replaceAll('{{SITE_URL}}', siteUrl)
         .replaceAll('{{BASE}}', base)
-        .replace('<!--GAMES-->', gameCards()),
+        .replace('<!--GAMES-->', gameFilters() + gameSections())
+        .replace(/<!--SIMILAR:([a-z0-9-]+)-->/g, (_, slug) => similarLinks(slug)),
   },
 };
 

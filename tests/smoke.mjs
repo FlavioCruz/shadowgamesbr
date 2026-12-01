@@ -4,7 +4,7 @@
 import { chromium, devices } from 'playwright';
 import { mkdirSync, readFileSync } from 'node:fs';
 
-import { games, gameVersion } from '../games.config.js';
+import { games, categories, gameVersion, similarGames } from '../games.config.js';
 
 // versão do site (rodapé da inicial) e de cada jogo (games.config.js)
 const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
@@ -71,7 +71,16 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     const cards = await page.locator('.card').count();
     ok(cards === games.length, `inicial mostra ${games.length} cartões (${cards})`);
     const cardVersions = await page.$$eval('.card .ver', (els) => els.map((e) => e.textContent.trim()));
-    ok(cardVersions.join() === games.map((g) => 'v' + g.version).join(), `cada cartão mostra a versão do jogo (${cardVersions.join(', ')})`);
+    ok(cardVersions.sort().join() === games.map((g) => 'v' + g.version).sort().join(), `cada cartão mostra a versão do jogo (${cardVersions.join(', ')})`);
+    // categorias: uma seção por categoria e o filtro mostra só a escolhida (e guarda no endereço)
+    for (const c of categories.filter((c) => games.some((g) => g.category === c.id))) {
+      await page.click(`.chip[data-filter="${c.id}"]`);
+      const visible = await page.locator('.card:visible').count(),
+        expected = games.filter((g) => g.category === c.id).length;
+      ok(visible === expected && page.url().endsWith('#' + c.id), `filtro "${c.name}" mostra só os ${expected} jogos dela (${visible})`);
+    }
+    await page.click('.chip[data-filter="todos"]');
+    ok((await page.locator('.card:visible').count()) === games.length, 'filtro "Todos" volta a mostrar todos os jogos');
     const ver = (await page.textContent('footer .ver')).trim();
     ok(ver === 'v' + VERSION, `rodapé mostra a versão (${ver})`);
     await page.$$eval('.card img', (imgs) => Promise.all(imgs.map((i) => i.decode().catch(() => {}))));
@@ -199,7 +208,49 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     // o jogo mostra seus próprios erros numa caixa vermelha (core/diagnostics.js)
     const errBox = await page.evaluate(() => [...document.body.children].some((d) => d.style.background === 'rgb(91, 26, 26)' && d.style.display !== 'none'));
     ok(!errBox, 'caixa de erros do jogo não apareceu');
+    const similar = await page.$$eval('#start .similar a', (as) => as.map((a) => a.getAttribute('href')));
+    ok(similar.join() === similarGames('continente-nevado').map((g) => `../${g.slug}/`).join(), `tela do jogo sugere os jogos parecidos (${similar.join(', ')})`);
     ok(errors.length === 0, `Continente sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
+  /* Lasca a Lasca (3D): o jogador começa de frente para uma árvore; segurar "arrancar" enche a carga */
+  {
+    const { page, errors, status } = await openPage(ctx, 'lasca-a-lasca/');
+    ok(status === 200, `Lasca a Lasca carrega (HTTP ${status})`);
+    ok(await page.locator('#start').isVisible() && (await page.textContent('#start .ver')).trim() === 'v' + gameVersion('lasca-a-lasca'), `tela de início com a versão do jogo (v${gameVersion('lasca-a-lasca')})`);
+    ok((await page.getAttribute('#start a.back', 'href')) === '../', 'tela de início tem link para os outros jogos');
+    await page.click('#play');
+    ok(await page.locator('#start').isHidden(), 'Jogar fecha a tela de início');
+    await page.waitForFunction(() => document.getElementById('targetName').textContent.length > 0, null, { timeout: 60000 }).catch(() => {});
+    ok(/Pinheiro|Carvalho|Eucalipto/.test(await page.textContent('#targetName')), `começa com uma árvore na mira (${await page.textContent('#targetName')})`);
+    if (name === 'celular') {
+      ok(await page.locator('#touch .stick').isVisible() && await page.locator('#touch [data-hold="act"]').isVisible(), 'direcional e botão de arrancar na tela');
+      const box = await page.locator('#touch [data-hold="act"]').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForFunction(() => !/^0 g/.test(document.getElementById('load').textContent), null, { timeout: 60000 }).catch(() => {});
+      await page.mouse.up();
+    } else {
+      await page.keyboard.down('KeyF');
+      await page.waitForFunction(() => !/^0 g/.test(document.getElementById('load').textContent), null, { timeout: 60000 }).catch(() => {});
+      await page.keyboard.up('KeyF');
+    }
+    const load = await page.textContent('#load');
+    ok(!/^0 g/.test(load), `arrancando lascas, a carga enche ("${load}")`);
+    await page.screenshot({ path: `${SHOTS}/${name}-lasca-a-lasca.png` });
+    // no computador o mouse fica travado no jogo (como em todo jogo em primeira pessoa): a loja abre com B
+    if (name === 'celular') await page.click('#shopBtn');
+    else await page.keyboard.press('b');
+    ok(await page.locator('#shop').isVisible() && (await page.locator('#shop .tab').count()) === 3, `Loja abre (${name === 'celular' ? 'botão' : 'tecla B'}) com as abas A pé, Veículos e Fábrica`);
+    ok((await page.locator('#shopList .item').count()) > 0, 'a loja lista os itens');
+    await page.click('#closeShop');
+    ok(await page.locator('#shop').isHidden(), 'Fechar fecha a loja');
+    await page.click('#pauseBtn');
+    ok(await page.locator('#start').isVisible() && (await page.textContent('#play')) === 'Continuar', 'pausa mostra a tela com "Continuar"');
+    const similar = await page.$$eval('#start .similar a', (as) => as.map((a) => a.getAttribute('href')));
+    ok(similar.includes('../continente-nevado/'), `sugere os jogos parecidos (${similar.join(', ')})`);
+    ok(errors.length === 0, `Lasca a Lasca sem erros no console ${noErrors(errors)}`);
     await page.close();
   }
 
@@ -480,7 +531,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       return /webgl/i.test(type) ? null : orig.call(this, type, ...a);
     };
   });
-  for (const slug of ['continente-nevado']) {
+  for (const slug of ['continente-nevado', 'lasca-a-lasca']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#nowebgl').isVisible(), `${slug}: aviso amigável aparece`);
     ok(await page.locator('#start').count() === 0, `${slug}: tela de início some`);

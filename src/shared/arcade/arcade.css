@@ -440,6 +440,14 @@ a {
   font: 12px var(--pixel);
   animation: blink 0.6s steps(2) 5;
 }
+.similar {
+  margin-top: 16px;
+  font-size: 14px;
+  color: var(--mut);
+}
+.similar span {
+  margin-right: 4px;
+}
 .menu-foot {
   margin-top: 16px;
   color: var(--mut);

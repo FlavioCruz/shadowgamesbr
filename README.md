@@ -6,14 +6,20 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Página inicial com um cartão para cada jogo                    |
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
+| `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
 | `/invasao-vandull/` | **Invasão Vandull** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
+A inicial agrupa os jogos por **categoria** (Incrementais, Naves de fliperama), com botões de filtro que guardam a
+escolha no endereço (`/#naves`); cada jogo diz a sua em `games.config.js` (`category`) e a tela de cada jogo
+sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo marcador `<!--SIMILAR:<slug>-->`).
+
 Os três jogos de arcade usam os mesmos caças (Gládio, Vespa, Flecha e Sabre, inspirados em caças famosos de
 Star Citizen, com desenho próprio) contra os Vandull e os Piratas. Cada um guarda o caça escolhido e os 5
-melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`.
+melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`. O Lasca a Lasca guarda o
+progresso em `lascaALasca` (com a versão do formato) e o som em `lascaALasca.som`.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
@@ -103,6 +109,15 @@ public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
 src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arcade" abaixo)
+src/shared/three/             base 3D comum (ver "Base 3D comum" abaixo)
+src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e ajudantes de DOM usados por todos
+src/games/lasca-a-lasca/
+  main.js, game.js  confere o WebGL e liga tudo (modos, a pé, veículos, fábrica, placar)
+  config.js, economy.js, state.js   catálogo e números, fórmulas, save
+  world/            terreno e floresta (pura e testável: árvores, mira, queda e rebrota)
+  game/             controles, jogador, veículos, loja
+  render/           cena, chão, floresta, modelos, mãos, partículas
+  ui/               placar, loja, telas
 src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-vandull/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
   config.js        todos os números do jogo
@@ -257,6 +272,21 @@ os passos abaixo.
 
 ---
 
+## Base 3D comum
+
+Os jogos 3D (Continente Nevado e Lasca a Lasca) dividem uma base em `src/shared/three/`: o THREE global
+(`three-global.js`), os materiais e o vocabulário de formas para montar modelos (`materials.js`: `B`, `SP`,
+`CY`, `CO`, `RB`, `merge`…), o visual de desenho (`toon.js`: luz em faixas, luz de recorte e contornos) e as
+árvores de ilustração (`trees.js`: pinheiros em camadas, com ou sem neve, e árvores de copa em tufos). No
+Continente, os arquivos antigos (`render/materials.js`, `render/toon.js`, `core/format.js`…) só reexportam a base.
+O Lasca a Lasca também reaproveita da base de arcade os controles por ação, o save versionado e o som sintetizado.
+
+O balanceamento do Lasca a Lasca tem simulador próprio (`npm run balance:lasca`): um jogador ativo que compra o
+que se paga mais rápido, usando os números e fórmulas do jogo. `tests/lasca.mjs` confere a curva (canivete no
+primeiro minuto e meio, machado entre 5 e 20 min, o primeiro veículo depois da motosserra e antes de 1 h…).
+
+---
+
 ## Adicionar um novo jogo
 
 Os links entre páginas são relativos (`./continente-nevado/`, `../`), então qualquer jogo novo funciona em qualquer
@@ -268,13 +298,14 @@ base path. Para adicionar, por exemplo, “Pista de Gelo”:
 2. **Crie o código** em `src/games/pista-de-gelo/` e aponte o `<script type="module" src="/src/games/pista-de-gelo/main.js">`
    da página para ele. Importe o CSS dentro do JS (`import './style.css'`). Dependências do npm
    (`npm install nome`) funcionam com `import` normal.
-3. **Registre o jogo** em `games.config.js`, começando na versão 0.1.0:
+3. **Registre o jogo** em `games.config.js`, começando na versão 0.1.0 e numa categoria (`categories`):
    ```js
-   { slug: 'pista-de-gelo', version: '0.1.0', title: 'Pista de Gelo', badge: 'Novo',
+   { slug: 'pista-de-gelo', version: '0.1.0', category: 'incrementais', title: 'Pista de Gelo', badge: 'Novo',
      description: 'Uma frase curta sobre o jogo.', controls: 'Teclado', image: 'img/pista-de-gelo.jpg' },
    ```
-   Isso já cria a entrada no build (`build.rollupOptions.input`) e o cartão na página inicial. Mostre a versão
-   na página com `{{VERSION:pista-de-gelo}}` e crie o `src/games/pista-de-gelo/CHANGELOG.md`.
+   Isso já cria a entrada no build (`build.rollupOptions.input`) e o cartão na página inicial, na seção da
+   categoria. Mostre a versão na página com `{{VERSION:pista-de-gelo}}`, os jogos parecidos com
+   `<!--SIMILAR:pista-de-gelo-->` e crie o `src/games/pista-de-gelo/CHANGELOG.md`.
 4. **Imagens:** coloque uma miniatura 16:9 (ex.: 1280×720) em `public/img/pista-de-gelo.jpg` e uma imagem OG
    1200×630 em `public/og/pista-de-gelo.png`. Dá para gerar as duas acrescentando o jogo em
    `scripts/make-assets.mjs`.

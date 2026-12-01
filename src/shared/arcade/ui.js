@@ -6,20 +6,13 @@ import { FIGHTERS, fighterStats } from './fighters.js';
 import { FACTIONS, ENEMIES } from './factions.js';
 import { paintIcon } from './sprites.js';
 import { bestScore } from './storage.js';
+import { el, actionButton, wireActions } from '../dom.js';
 import { POWERUPS, createCapsule, drawCapsule, powerupName } from './powerups.js';
 
 const MAX_LIFE_ICONS = 5;
 const formatScore = value => Math.floor(value).toLocaleString('pt-BR');
 
-/** Cria um elemento: el('div', 'classe', { atributo: valor }, ...filhos). */
-function el(tag, className, attributes = {}, ...children) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  for (const [name, value] of Object.entries(attributes)) node.setAttribute(name, value);
-  node.append(...children);
-  return node;
-}
-const button = (className, label, action) => el('button', className, { type: 'button', 'data-act': action }, label);
+const button = actionButton;
 const isTyping = element => element && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(element.tagName);
 
 export function createArcadeUi(root, { game, store, audio, handlers }) {
@@ -226,12 +219,7 @@ function buildGameOver(root, handlers) {
 }
 
 /** Botões com data-act chamam handlers[data-act]. */
-function wireButtons(container, handlers) {
-  container.addEventListener('click', event => {
-    const target = event.target.closest('[data-act]');
-    if (target && handlers[target.dataset.act]) handlers[target.dataset.act]();
-  });
-}
+const wireButtons = (container, handlers) => wireActions(container, handlers);
 
 function paintMute(node, muted) {
   node.textContent = muted ? '🔇' : '🔊';

@@ -22,7 +22,8 @@ export const SOUNDS = {
   gameOver: { wave: 'triangle', from: 440, to: 70, duration: 1.2, volume: 0.2 }
 };
 
-export function createAudio(settings) {
+/** settings: onde fica o som ligado/desligado; sounds: o catálogo de receitas (o dos jogos de arcade, por padrão). */
+export function createAudio(settings, sounds = SOUNDS) {
   let context = null,
     master = null,
     noiseBuffer = null;
@@ -77,7 +78,7 @@ export function createAudio(settings) {
     /** Toca um som do catálogo; `changes` ajusta a receita (ex.: outra nota). */
     play(name, changes) {
       if (!context || settings.get().muted || context.state !== 'running') return;
-      const recipe = { ...SOUNDS[name], ...changes };
+      const recipe = { ...sounds[name], ...changes };
       recipe.noise ? playNoise(recipe) : playTone(recipe);
     },
     get muted() {

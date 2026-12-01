@@ -13,6 +13,23 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.9.0] — 2026-12-01
+
+Categorias de jogos e um jogo novo.
+
+### Novo
+- **Lasca a Lasca** (0.1.0): incremental em 3D, em primeira pessoa, de uma fábrica de palitos de dente. Detalhes
+  no CHANGELOG do jogo.
+- **Categorias na página inicial**: os jogos aparecem agrupados (Incrementais, Naves de fliperama), com botões de
+  filtro que mostram só a categoria escolhida e guardam a escolha no endereço (ex.: `/#naves`).
+- **Jogos parecidos**: a tela de cada jogo sugere os outros da mesma categoria.
+- **Base 3D comum** (`src/shared/three/`): THREE global, materiais e formas, visual de desenho (toon e contornos)
+  e árvores de ilustração saíram do Continente Nevado para serem usados pelos dois jogos 3D. O Continente segue
+  igual (os arquivos antigos reexportam a base). Também passaram para `src/shared/` a formatação de números, o
+  ruído e os ajudantes de DOM.
+- Testes do Lasca a Lasca (`tests/lasca.mjs`, com a curva de progressão do simulador) e o jogo e o filtro no
+  teste de fumaça.
+
 ## [2.8.0] — 2026-12-01
 
 Power-ups nos jogos de nave.

@@ -71,7 +71,7 @@ three-global.js       THREE global a partir do npm
   render/             tudo o que é desenhado
     renderer.js       renderizador, cena, câmeras, luzes, pós-processamento
     origin.js         origem flutuante (precisão numa área de 1.000 km)
-    materials.js      materiais, texturas em canvas e funções para montar modelos
+    materials.js      materiais e formas (reexporta a base 3D comum: src/shared/three/materials.js)
     terrainMesh.js    terreno em 7 anéis de detalhe + shader da neve
     sky.js            céu, sol, lua, estrelas, aurora, nuvens, ciclo de dia e noite
     decor.js          árvores, cercas, vilarejos, acampamentos, gelo (instanciados)
@@ -80,7 +80,7 @@ three-global.js       THREE global a partir do npm
     vehicleModels.js  modelos 3D dos 12 veículos
     driver.js         motorista sentado no veículo do jogador
     fleet.js          os ajudantes no mundo (modelos, animação, a carga que levam)
-    toon.js           visual de desenho: luz em faixas, luz de recorte e contornos
+    toon.js           visual de desenho (a implementação é a base 3D comum: src/shared/three/toon.js)
     lod.js            detalhe por distância (pinheiros aos milhares)
     backdrop.js       cordilheiras no horizonte
     levelScene.js     modo Níveis: o cenário de cada nível (casas, escola, lojas, porto, cabanas…)

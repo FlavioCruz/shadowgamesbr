@@ -1234,6 +1234,15 @@ body.driving #cross {
 #start .actions {
   flex-wrap: wrap;
 }
+/* "Jogos parecidos" (os outros jogos da mesma categoria, montado no build) */
+#start .similar {
+  flex-basis: 100%;
+  font-size: 14px;
+  color: var(--mut);
+}
+#start .similar a {
+  color: var(--ice, #9fd3ff);
+}
 
 /* ---------- celular deitado (paisagem): tudo compacto para caber em ~400 px de altura ---------- */
 @media (orientation: landscape) and (max-height: 520px) {

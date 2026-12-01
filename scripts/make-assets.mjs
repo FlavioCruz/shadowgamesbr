@@ -27,6 +27,12 @@ const THEMES = {
     accent: '#9fd3ff',
     decor: '<div class="hill"></div><div class="hill b"></div><div class="scarf"></div>',
   },
+  forest: {
+    font: 'Fredoka',
+    background: 'radial-gradient(900px 480px at 78% -10%,#5aa7e8 0,transparent 70%),#2f5d3a',
+    accent: '#e8c58f',
+    decor: '<div class="hill green"></div><div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -44,6 +50,8 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
   .hill{position:absolute;left:-80px;right:-80px;bottom:-330px;height:420px;border-radius:50%;background:#eef5ff}
   .hill.b{left:520px;bottom:-350px;background:#d8e8fb}
+  .hill.green{background:#4b8c45}
+  .hill.green.b{background:#3f7f3c}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
   .flake{position:absolute;border-radius:50%;background:#fff}
   .txt{position:absolute;left:84px;top:120px;width:680px}
@@ -57,7 +65,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
 </style></head><body>
   ${Array.from({ length: 46 }, (_, i) => {
     const s = 3 + ((i * 37) % 9), x = (i * 263) % 1200, y = (i * 151) % 470;
-    if (x < 800 && y > 80 && y < 400) return ''; // sem flocos (ou estrelas) atrás do texto
+    if (theme === 'forest' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
     const star = theme === 'space' ? Math.max(2, s / 3) : s;
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${star}px;height:${star}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
@@ -67,6 +75,20 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
 </body></html>`;
 };
 
+/** Pinheiro de desenho com um palito gigante na frente (Lasca a Lasca). */
+const OUTLINE = 'stroke="#1b2540" stroke-width="4" stroke-linejoin="round"';
+const pineAndToothpick = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <rect x="124" y="196" width="22" height="58" fill="#6b4428" ${OUTLINE}/>
+  <polygon points="135,150 222,222 48,222" fill="#3a8a5a" ${OUTLINE}/>
+  <polygon points="135,98 206,170 64,170" fill="#2f7a4f" ${OUTLINE}/>
+  <polygon points="135,46 188,118 82,118" fill="#3a8a5a" ${OUTLINE}/>
+  <g transform="rotate(-18 140 236)">
+    <rect x="34" y="228" width="212" height="16" rx="3" fill="#f0d9a8" ${OUTLINE}/>
+    <polygon points="34,228 8,236 34,244" fill="#f0d9a8" ${OUTLINE}/>
+    <polygon points="246,228 272,236 246,244" fill="#f0d9a8" ${OUTLINE}/>
+  </g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -75,6 +97,7 @@ const DOWN = Math.PI;
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
+  { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
     file: 'patrulha-do-canion', theme: 'space', title: 'Patrulha', accent: 'do Cânion', tag: 'ARCADE', size: 38,
     subtitle: 'Voe pela fenda de um asteroide, abata piratas e Vandull e não deixe o combustível acabar.',
@@ -107,6 +130,21 @@ const THUMBS = [
     play: async (p) => {
       await p.click('#play');
       await p.waitForTimeout(4000);
+    },
+  },
+  {
+    file: 'lasca-a-lasca',
+    prepare: async (ctx) =>
+      ctx.addInitScript(() => {
+        if (!sessionStorage.getItem('demo')) {
+          localStorage.setItem('lascaALasca', JSON.stringify({ v: 1, data: { player: { x: 8, z: 38, yaw: 0.25, pitch: 0.05 } } }));
+          sessionStorage.setItem('demo', '1');
+        }
+      }),
+    play: async (p) => {
+      await p.click('#play');
+      await p.waitForTimeout(4000);
+      await p.evaluate(() => ['hud', 'corner', 'prompt', 'cross'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
     },
   },
   ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-vandull'].map((file) => ({
