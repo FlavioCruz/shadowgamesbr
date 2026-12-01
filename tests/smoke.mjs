@@ -136,7 +136,9 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok((await page.getAttribute('#arcade', 'data-screen')) === 'play', `${slug}: Continuar volta ao jogo`);
     if (name === 'desktop') {
       await page.keyboard.press('Escape');
-      ok(await page.locator('.overlay.pause').isVisible(), `${slug}: Esc pausa`);
+      // o Esc é lido no próximo quadro do jogo (o clique no botão de pausa é na hora)
+      const paused = await page.locator('.overlay.pause').waitFor({ state: 'visible', timeout: 3000 }).then(() => true, () => false);
+      ok(paused, `${slug}: Esc pausa`);
       await page.click('.overlay.pause [data-act="menu"]');
       ok(await page.locator('#menu').isVisible(), `${slug}: Menu volta para a escolha do caça`);
     }
