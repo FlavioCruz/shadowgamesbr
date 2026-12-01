@@ -1,15 +1,15 @@
 /**
  * Uma partida do Cinturão Perdido: o caça gira, acelera e atira num campo de rochas que dá a volta nas
  * bordas. Cada rocha atingida se parte em pedaços menores; piratas e caçadores Vandull aparecem de vez em
- * quando. Limpou o campo: começa a próxima onda, com mais rochas e mais rápidas.
+ * quando. Às vezes uma rocha ou nave abatida solta uma cápsula de bônus, que flutua por alguns segundos.
+ * Limpou o campo: começa a próxima onda, com mais rochas e mais rápidas.
  */
 import { createRunKit } from '../../shared/arcade/kit.js';
-import { lerp, heading, pickOne, distanceSquared } from '../../shared/arcade/math.js';
+import { lerp, heading, pickOne, distanceSquared, randomBetween } from '../../shared/arcade/math.js';
 import { move, wrapInside, forEachHit, overlaps, removeDead, forEachWrappedCopy } from '../../shared/arcade/entities.js';
-import { hitTarget } from '../../shared/arcade/weapons.js';
 import { createWave, splitRock } from './rocks.js';
 import { createRaider, updateRaider, raiderKindsFor } from './raiders.js';
-import { SHIP, SHOT, HYPERSPACE, RESPAWN, EXTRA_LIFE_EVERY, THRUST_SOUND_EVERY, ROCKS, WAVES, RAID_SCHEDULE } from './config.js';
+import { SHIP, SHOT, HYPERSPACE, RESPAWN, EXTRA_LIFE_EVERY, THRUST_SOUND_EVERY, ROCKS, WAVES, RAID_SCHEDULE, DROPS } from './config.js';
 
 const HIT_FLASH = 0.1;
 const STAR_PARALLAX = 0.04;
@@ -19,7 +19,7 @@ const ROCK_LINE = '#b9a6ff';
 export function createRun(env) {
   const { fighter, input, audio, sprites, banner, view } = env;
   const rng = Math.random,
-    kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY }),
+    kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY, targets: () => [...raiders, ...rocks] }),
     ship = { x: view.width / 2, y: view.height / 2, vx: 0, vy: 0, r: SHIP.radius, angle: 0, design: fighter.design, alive: true, thrusting: false };
   const turnRate = lerp(SHIP.turn.low, SHIP.turn.high, fighter.agility),
     thrust = lerp(SHIP.thrust.low, SHIP.thrust.high, fighter.speed),
@@ -111,19 +111,30 @@ export function createRun(env) {
     raiders.push(createRaider(pickOne(rng, raiderKindsFor(wave)), view, rng));
   }
 
+  /** Cápsula que flutua devagar para um lado qualquer e some depois de um tempo. */
+  function drop(x, y, chance) {
+    kit.dropPowerup(x, y, chance, { vx: randomBetween(rng, -DROPS.drift, DROPS.drift), vy: randomBetween(rng, -DROPS.drift, DROPS.drift), life: DROPS.life });
+  }
+
   function breakRock(rock, { award }) {
+    if (rock.dead) return;
     rock.dead = true;
     fragments.push(...splitRock(rock, rng, 1 + (wave - 1) * WAVES.speedPerWave));
     kit.particles.burst(rock.x, rock.y, { count: 8 + rock.size * 6, speed: 60 + rock.r * 3, colors: [ROCK_LINE, '#6f5fb0', '#ffffff'], life: 0.7, kind: 'shard', size: 4 + rock.size * 2 });
     audio.play('explosion', { duration: 0.2 + rock.size * 0.12 });
     kit.shake.add(rock.size);
-    if (award) kit.award(ROCKS[rock.size].points, rock.x, rock.y);
+    if (!award) return;
+    kit.award(ROCKS[rock.size].points, rock.x, rock.y);
+    drop(rock.x, rock.y, DROPS.rock);
   }
 
   function destroyRaider(raider, { award }) {
+    if (raider.dead) return;
     raider.dead = true;
     kit.explode(raider, raider.design, { big: raider.r > 20 });
-    if (award) kit.award(raider.stats.points, raider.x, raider.y);
+    if (!award) return;
+    kit.award(raider.stats.points, raider.x, raider.y);
+    drop(raider.x, raider.y, DROPS.raider);
   }
 
   function hitShip() {
@@ -131,8 +142,8 @@ export function createRun(env) {
   }
 
   function resolveCollisions() {
-    forEachHit(kit.playerShots, rocks, (shot, rock) => hitTarget(shot, rock) && breakRock(rock, { award: true }));
-    forEachHit(kit.playerShots, raiders, (shot, raider) => (hitTarget(shot, raider) ? destroyRaider(raider, { award: true }) : (raider.flash = HIT_FLASH)));
+    kit.strike(rocks, rock => breakRock(rock, { award: true }));
+    kit.strike(raiders, raider => destroyRaider(raider, { award: true }), raider => (raider.flash = HIT_FLASH));
     forEachHit(kit.enemyShots, rocks, (shot, rock) => {
       shot.dead = true;
       breakRock(rock, { award: false });
@@ -199,8 +210,11 @@ export function createRun(env) {
       kit.updateEffects(dt);
       kit.updateLifecycle(dt, respawn);
       hyperspaceIn = Math.max(0, hyperspaceIn - dt);
-      for (const shot of [...kit.playerShots, ...kit.enemyShots]) wrapInside(shot, view.width, view.height);
-      if (ship.alive) fly(dt);
+      for (const thing of [...kit.playerShots, ...kit.enemyShots, ...kit.capsules]) wrapInside(thing, view.width, view.height);
+      if (ship.alive) {
+        fly(dt);
+        kit.collectPowerups(ship);
+      }
       updateRocks(dt);
       scheduleRaiders(dt);
       for (const raider of raiders) {
@@ -226,7 +240,7 @@ export function createRun(env) {
           sprites.drawShip(ctx, ship.design, { x, y, radius: ship.r, angle: ship.angle, thrust: ship.thrusting ? 1 : 0 });
           kit.drawShield(ctx, { ...ship, x, y }, time);
         });
-      kit.drawEffects(ctx);
+      kit.drawEffects(ctx, time);
       ctx.restore();
     },
 

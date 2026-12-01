@@ -48,7 +48,9 @@ export const FOES = {
   lamina: { radius: 16, hp: 1, points: 100, speed: 230, wake: 560, moves: 'cross' },
   ceifador: { radius: 18, hp: 2, points: 150, speed: 40, wake: 440, moves: 'patrol', fireEvery: 1.8, shotSpeed: 260 }
 };
-export const DEPOT = { radius: 18, hp: 2, points: 80, every: [7, 10] }; // bordas entre tanques (+ até 3 nas seções difíceis)
+export const DEPOT = { radius: 18, every: [7, 10] }; // bordas entre tanques (+ até 3 nas seções difíceis); o tiro não os destrói
 export const GATE = { hp: 4, points: 500, thickness: 10 };
+/* cápsulas de bônus: chance ao abater um inimigo; a barreira sempre solta uma, um pouco adiante */
+export const DROPS = { foe: 0.14, gateAhead: 70 };
 /* chance de um inimigo em cada borda e o peso de cada tipo, conforme a seção */
 export const SPAWN = { chance: [0.32, 0.5], firstLaminaSection: 1, firstCeifadorSection: 3 };

@@ -22,7 +22,7 @@ export const games = [
   },
   {
     slug: 'patrulha-do-canion',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Patrulha do Cânion',
     badge: 'Arcade',
     description:
@@ -32,7 +32,7 @@ export const games = [
   },
   {
     slug: 'cinturao-perdido',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Cinturão Perdido',
     badge: 'Arcade',
     description:
@@ -42,7 +42,7 @@ export const games = [
   },
   {
     slug: 'invasao-vandull',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Invasão Vandull',
     badge: 'Arcade',
     description:

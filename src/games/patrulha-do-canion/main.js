@@ -8,7 +8,7 @@ startArcade({
   slug: 'patrulha-do-canion',
   view: VIEW,
   background: '#05040d',
-  help: ['← → desviar das paredes', '↑ acelerar · ↓ frear', 'Espaço atira', 'Passe por cima dos tanques COMB para reabastecer', 'Esc pausa'],
+  help: ['← → desviar das paredes', '↑ acelerar · ↓ frear', 'Espaço atira', 'Passe por cima dos tanques COMB para reabastecer (o tiro não os destrói)', 'Esc pausa'],
   foes: ['saqueador', 'caveira', 'lamina', 'ceifador'],
   touch: {
     left: touchPad({ up: 'Acelerar', left: 'Esquerda', right: 'Direita', down: 'Frear' }),

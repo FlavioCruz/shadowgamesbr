@@ -28,4 +28,6 @@ export const RAIDERS = {
   corsario: { radius: 24, hp: 3, points: 200, speed: 70, fireEvery: 1.1, aimError: 1.2, shotSpeed: 260, moves: 'zigzag', firstWave: 1 },
   lamina: { radius: 16, hp: 2, points: 400, speed: 190, turn: 2.2, moves: 'chase', firstWave: 3 }
 };
+/* cápsulas de bônus: chance ao destruir (rocha de qualquer tamanho / nave inimiga), deriva e duração */
+export const DROPS = { rock: 0.035, raider: 0.5, drift: 30, life: 10 };
 export const RAID_SCHEDULE = { firstDelay: 12, interval: [16, 7], intervalDropPerWave: 1, maxAtOnce: [1, 2], doubleFromWave: 5, zigzagEvery: [1, 2.2] };

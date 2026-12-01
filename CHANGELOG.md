@@ -13,6 +13,17 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.8.0] — 2026-12-01
+
+Power-ups nos jogos de nave.
+
+### Novo
+- **Base de arcade: cápsulas de bônus** (`src/shared/arcade/powerups.js`), usadas pelos três jogos de nave:
+  armas por tempo (tiro duplo, tiro triplo, canhão e torpedos que perseguem e explodem em área), tiro rápido,
+  escudo e vida extra. O kit da partida resolve sozinho o tiro de cada arma, a explosão dos torpedos e a coleta.
+- Patrulha do Cânion, Cinturão Perdido e Invasão Vandull passam para a **0.2.0** (detalhes no CHANGELOG de
+  cada jogo). No Patrulha do Cânion, os tanques de combustível não quebram mais com tiro.
+
 ## [2.7.0] — 2026-12-01
 
 Três jogos novos de arcade e uma versão para cada jogo.

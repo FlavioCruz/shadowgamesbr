@@ -202,6 +202,65 @@ console.log('\n=== Cinturão Perdido ===');
   ok(wave.length === K.WAVES.firstRocks + 2 && wave.every(r => Math.hypot(r.x - 500, r.y - 300) >= K.WAVES.safeDistance), 'onda nova: mais rochas, nenhuma em cima do jogador');
 }
 
+console.log('\n=== bônus: armas, tiro rápido, escudo e vida ===');
+{
+  const { createRunKit } = await import(A + 'kit.js');
+  const { WEAPONS, POWERUPS } = await import(A + 'powerups.js');
+  const env = { fighter: FIGHTERS[0], audio: { play() {} }, banner() {} };
+  const ship = { x: 100, y: 100, r: 15, angle: 0, design: FIGHTERS[0].design };
+  const kitWith = type => {
+    const kit = createRunKit(env, { extraLifeEvery: 1e9 });
+    kit.capsules.push({ type, x: 100, y: 100, r: 12, vx: 0, vy: 0, age: 0, life: Infinity });
+    kit.collectPowerups(ship);
+    return kit;
+  };
+  const shotsIn = (kit, seconds) => {
+    for (let t = 0; t < seconds; t += 1 / 120) {
+      kit.firePlayer(ship, { speed: 500, life: 1 });
+      kit.updateEffects(1 / 120);
+    }
+    return kit;
+  };
+  ok(kitWith('triplo').capsules.length === 0, 'passar por cima pega a cápsula');
+  const volley = type => {
+    const kit = kitWith(type);
+    kit.firePlayer(ship, { speed: 500, life: 1 });
+    return kit.playerShots;
+  };
+  ok(volley('duplo').length === 2 && volley('triplo').length === 3, 'tiro duplo sai em 2, tiro triplo em 3');
+  ok(new Set(volley('triplo').map(s => Math.sign(s.vx))).size === 3, 'tiro triplo abre em leque');
+  const cannon = volley('canhao')[0];
+  ok(cannon.damage === WEAPONS.canhao.damage && cannon.pierce === WEAPONS.canhao.pierce && cannon.r > 5, 'canhão: tiro grande, forte e que atravessa');
+  ok(volley('torpedo').every(s => s.homing > 0 && s.splash > 0), 'torpedos perseguem e explodem em área');
+  ok(kitWith('triplo').hud().items[0].value === WEAPONS.triplo.name && kitWith('triplo').hud().items[0].gauge === 1, 'o placar mostra a arma e quanto tempo falta');
+  const normal = shotsIn(createRunKit(env, { extraLifeEvery: 1e9 }), 1).playerShots.length,
+    rapid = shotsIn(kitWith('rapido'), 1).playerShots.length;
+  ok(rapid > normal * 1.5, `tiro rápido quase dobra a cadência (${normal} → ${rapid} tiros em 1 s)`);
+  const shielded = kitWith('escudo');
+  ok(shielded.guard.shields === 1 && shielded.hitPlayer(ship) === false, 'cápsula de escudo segura um golpe');
+  ok(kitWith('vida').score.lives === 4, 'cápsula de vida dá uma vida a mais');
+  const armed = kitWith('canhao');
+  armed.hitPlayer(ship, { force: true });
+  ok(armed.hud().items[0].value === 'Canhões', 'a arma especial se perde junto com a nave');
+  const expiring = kitWith('duplo');
+  for (let t = 0; t < 19; t += 0.5) expiring.updateEffects(0.5);
+  ok(expiring.hud().items[0].value === 'Canhões', 'a arma especial acaba depois do tempo');
+  ok(Object.values(POWERUPS).every(p => p.weight > 0 && p.color && p.label), 'toda cápsula tem cor, letra e chance');
+
+  const torpedo = { x: 0, y: 0, vx: 300, vy: 0, homing: 5, life: 5 },
+    target = { x: 0, y: -200, r: 10 };
+  for (let i = 0; i < 30; i++) W.updateBullets([torpedo], 1 / 60, [target]);
+  ok(torpedo.vy < -100, 'torpedo vira na direção do alvo');
+  const cluster = [0, 20, 40, 300].map(x => ({ x, y: 0, r: 10, hp: 3 }));
+  ok(W.blastArea(20, 0, 48, 3, cluster).length === 3, 'a explosão do torpedo pega quem está perto, não quem está longe');
+  const kit = createRunKit(env, { extraLifeEvery: 1e9 }),
+    pack = [0, 20, 40].map(x => ({ x, y: 0, r: 10, hp: 2 })),
+    destroyed = [];
+  kit.playerShots.push({ x: 20, y: 0, r: 5, damage: 3, pierce: 0, splash: 48, vx: 0, vy: -1, life: 1 });
+  kit.strike(pack, t => destroyed.push(t));
+  ok(destroyed.length === 3, 'strike: um torpedo derruba o grupo inteiro');
+}
+
 console.log('\n=== partidas simuladas (sem tela) ===');
 {
   /** Roda uma partida por `seconds` com as ações seguradas que `script(t)` devolve. */
@@ -253,7 +312,11 @@ console.log('\n=== versões ===');
 {
   const semver = /^\d+\.\d+\.\d+$/;
   ok(games.every(g => semver.test(g.version)), 'todo jogo tem versão própria no formato MAIOR.MENOR.CORREÇÃO');
-  ok(['patrulha-do-canion', 'cinturao-perdido', 'invasao-vandull'].every(slug => gameVersion(slug) === '0.1.0'), 'os três jogos de arcade começam na 0.1.0');
+  const { readFileSync, existsSync } = await import('node:fs');
+  for (const g of games) {
+    const changelog = new URL(`../src/games/${g.slug}/CHANGELOG.md`, import.meta.url);
+    ok(existsSync(changelog) && readFileSync(changelog, 'utf8').includes(`## [${g.version}]`), `${g.slug}: o CHANGELOG do jogo tem a versão atual (${g.version})`);
+  }
   ok(gameVersion('nao-existe') === 'dev', 'jogo desconhecido: dev');
 }
 

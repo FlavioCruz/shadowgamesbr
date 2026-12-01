@@ -33,5 +33,8 @@ export const MARCH_NOTES = [160, 142, 126, 112];
 /* o saqueador pirata que cruza o alto da tela (vale pontos-surpresa) */
 export const RAIDER = { kind: 'saqueador', radius: 18, y: 78, speed: 120, every: [16, 26], points: [50, 100, 150, 300] };
 
+/* cápsulas de bônus: chance por nave Vandull, o saqueador sempre solta; caem a fall unidades/s */
+export const DROPS = { invader: 0.035, raider: 1, fall: 75, belowPlayer: 30 };
+
 /* rochas que protegem o jogador e se desfazem com os tiros */
 export const BUNKERS = { count: 4, top: 560, cell: 6, columns: 12, rows: 8, blastRadius: 8 };

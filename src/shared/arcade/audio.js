@@ -15,6 +15,7 @@ export const SOUNDS = {
   alarm: { wave: 'square', from: 880, to: 880, duration: 0.11, volume: 0.06 },
   extraLife: { wave: 'square', from: 660, to: 1760, duration: 0.45, volume: 0.12 },
   march: { wave: 'square', from: 160, to: 148, duration: 0.07, volume: 0.08 },
+  torpedo: { noise: true, duration: 0.3, volume: 0.12, filterFrom: 900, filterTo: 200 },
   warp: { wave: 'sine', from: 1600, to: 120, duration: 0.35, volume: 0.14 },
   thrust: { noise: true, duration: 0.09, volume: 0.06, filterFrom: 500, filterTo: 300 },
   start: { wave: 'triangle', from: 330, to: 990, duration: 0.5, volume: 0.16 },

@@ -1,16 +1,15 @@
 /**
  * Uma partida do Patrulha do Cânion: o caça sobe pela fenda sem parar, desvia das paredes, abate
- * piratas e Vandull, reabastece passando por cima dos depósitos e fura as barreiras do fim de cada
- * seção. Morreu: volta ao começo da última seção alcançada.
+ * piratas e Vandull, reabastece passando por cima dos tanques (que o tiro não destrói), pega as cápsulas
+ * de bônus e fura as barreiras do fim de cada seção. Morreu: volta ao começo da última seção alcançada.
  */
 import { createRunKit } from '../../shared/arcade/kit.js';
 import { clamp, lerp, rotatePoint } from '../../shared/arcade/math.js';
-import { overlaps, forEachHit, removeDead } from '../../shared/arcade/entities.js';
-import { hitTarget } from '../../shared/arcade/weapons.js';
+import { overlaps, removeDead } from '../../shared/arcade/entities.js';
 import { createCanyon, edgeY, sectionOfEdge } from './canyon.js';
 import { createFoe, updateFoe, touchesGate } from './foes.js';
 import { drawCanyon, drawDepot, drawGate } from './render.js';
-import { VIEW, PLAYER, SCROLL, SHOT, FUEL, RESPAWN_PROTECTION, EXTRA_LIFE_EVERY, SECTION_EDGES, SEGMENT, DEPOT, GATE, CANYON } from './config.js';
+import { VIEW, PLAYER, SCROLL, SHOT, FUEL, RESPAWN_PROTECTION, EXTRA_LIFE_EVERY, SECTION_EDGES, SEGMENT, GATE, CANYON, DROPS } from './config.js';
 
 const START_EDGE = 2; // o caça (re)nasce duas bordas depois do começo da seção
 const THROTTLE_ACCEL = 260; // quão rápido o avanço muda ao acelerar/frear
@@ -26,10 +25,10 @@ const HULL_PROBES = [
 
 export function createRun(env) {
   const { fighter, input, audio, sprites, banner } = env;
-  const kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY }),
+  const foes = [],
+    kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY, targets: () => foes }),
     canyon = createCanyon(),
     ship = { x: CANYON.center, y: 0, vx: 0, vy: 0, r: PLAYER.radius, angle: 0, design: fighter.design, alive: true, throttle: 0.5 },
-    foes = [],
     depots = [],
     gates = [],
     spawnedSections = new Set();
@@ -51,7 +50,7 @@ export function createRun(env) {
     Object.assign(ship, { x: CANYON.center, y: edgeY(checkpoint * SECTION_EDGES + START_EDGE), vx: 0, angle: 0, alive: true });
     scroll = SCROLL.cruise * forwardFactor;
     fuel = 1;
-    for (const list of [foes, depots, gates, kit.playerShots, kit.enemyShots]) list.length = 0;
+    for (const list of [foes, depots, gates, kit.playerShots, kit.enemyShots, kit.capsules]) list.length = 0;
     spawnedSections.clear();
     kit.guard.respawn(RESPAWN_PROTECTION);
   }
@@ -138,9 +137,9 @@ export function createRun(env) {
     }
   }
 
+  /* os tiros passam por cima dos tanques de combustível (eles não são alvo) */
   function resolveShots() {
-    forEachHit(kit.playerShots, foes, (shot, foe) => (hitTarget(shot, foe) ? destroyFoe(foe) : (foe.flash = HIT_FLASH)));
-    forEachHit(kit.playerShots, depots, (shot, depot) => hitTarget(shot, depot) && destroyDepot(depot));
+    kit.strike(foes, destroyFoe, foe => (foe.flash = HIT_FLASH));
     for (const gate of gates)
       for (const shot of kit.playerShots) {
         if (gate.dead || shot.dead || !touchesGate(gate, shot, canyon)) continue;
@@ -156,16 +155,11 @@ export function createRun(env) {
   }
 
   function destroyFoe(foe) {
+    if (foe.dead) return;
     foe.dead = true;
     kit.explode(foe, foe.design);
     kit.award(foe.stats.points, foe.x, foe.y);
-  }
-  function destroyDepot(depot) {
-    depot.dead = true;
-    kit.particles.burst(depot.x, depot.y, { count: 40, speed: 220, colors: ['#ff4f6d', '#f4f1ff', '#ffb02e'], life: 0.9, size: 3 });
-    audio.play('explosion');
-    kit.shake.add(4);
-    kit.award(DEPOT.points, depot.x, depot.y);
+    kit.dropPowerup(foe.x, foe.y, DROPS.foe);
   }
   function destroyGate(gate) {
     gate.dead = true;
@@ -175,12 +169,13 @@ export function createRun(env) {
     audio.play('bigExplosion');
     kit.shake.add(8);
     kit.award(GATE.points, channel.center, gate.y);
+    kit.dropPowerup(channel.center, gate.y - DROPS.gateAhead, 1); // toda barreira deixa um bônus logo à frente
   }
 
   /** O que ficou para trás (abaixo da tela) sai do jogo. */
   function forgetPassed(dt) {
     const bottom = cameraTop() + VIEW.height + 60;
-    for (const list of [foes, depots, gates]) {
+    for (const list of [foes, depots, gates, kit.capsules]) {
       for (const thing of list) {
         if (thing.y > bottom) thing.dead = true;
         if (thing.flash > 0) thing.flash -= dt;
@@ -200,6 +195,7 @@ export function createRun(env) {
         burnFuel(dt);
         refuel(dt);
         trackSection();
+        kit.collectPowerups(ship);
       }
       spawnSectionsAhead();
       for (const foe of foes) updateFoe(foe, dt, { player: ship, canyon, enemyShots: kit.enemyShots });
@@ -222,7 +218,7 @@ export function createRun(env) {
         sprites.drawShip(ctx, ship.design, { x: ship.x, y: ship.y, radius: ship.r, angle: ship.angle, thrust: 0.3 + ship.throttle * 0.7 });
         kit.drawShield(ctx, ship, time);
       }
-      kit.drawEffects(ctx);
+      kit.drawEffects(ctx, time);
       ctx.restore();
     },
 

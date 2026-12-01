@@ -18,7 +18,7 @@ const CROSS_LEAVE_OUTSIDE = 80;
 export function createFoe(spawn, k) {
   const y = edgeY(k);
   if (spawn.kind === 'gate') return { kind: 'gate', y, hp: GATE.hp, maxHp: GATE.hp, r: GATE.thickness };
-  if (spawn.kind === 'depot') return { kind: 'depot', x: spawn.x, y, r: DEPOT.radius, hp: DEPOT.hp };
+  if (spawn.kind === 'depot') return { kind: 'depot', x: spawn.x, y, r: DEPOT.radius };
   const stats = FOES[spawn.kind],
     x = stats.moves === 'cross' ? (spawn.dir > 0 ? -CROSS_START_OUTSIDE : VIEW.width + CROSS_START_OUTSIDE) : spawn.x;
   return {

@@ -3,6 +3,21 @@
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base comum dos jogos de arcade (`src/shared/arcade/`) tem as mudanças registradas no CHANGELOG da raiz.
 
+## [0.2.0] — 2026-12-01
+
+### Novo
+- **Cápsulas de bônus**: inimigos abatidos às vezes soltam uma cápsula; passe por cima para pegar.
+  - Armas por 18 s: **tiro duplo** (2), **tiro triplo** em leque (3), **canhão** (C: tiro grande que atravessa
+    até duas naves) e **torpedos** (T: perseguem o inimigo mais perto e explodem em área).
+  - **Tiro rápido** (R) por 18 s, carga de **escudo** (◈, até 3) e **vida extra** (+1).
+  - A arma especial aparece no placar com o tempo que falta, e se perde quando a nave cai.
+  - O menu ganhou o quadro "Bônus", com cada cápsula e o que ela faz.
+- Cada barreira pirata destruída sempre solta uma cápsula logo adiante.
+
+### Mudou
+- **Os tanques de combustível não quebram mais com tiro**: os tiros passam por cima. Só dá para reabastecer
+  (eles deixaram de valer pontos).
+
 ## [0.1.0] — 2026-12-01
 
 Primeira versão.

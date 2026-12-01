@@ -22,6 +22,10 @@ export function createScore({ lives = 3, extraLifeEvery, onExtraLife = () => {} 
         onExtraLife();
       }
     },
+    /** Vida extra de bônus (cápsula). */
+    addLife() {
+      lives++;
+    },
     /** Tira uma vida; devolve se ainda sobrou alguma. */
     loseLife() {
       lives = Math.max(0, lives - 1);
@@ -31,6 +35,7 @@ export function createScore({ lives = 3, extraLifeEvery, onExtraLife = () => {} 
 }
 
 const BLINK_RATE = 12; // piscadas por segundo enquanto invulnerável
+export const MAX_SHIELDS = 3;
 
 /** Escudo e invulnerabilidade de uma vida do jogador. */
 export function createPilotGuard(fighter) {
@@ -44,6 +49,10 @@ export function createPilotGuard(fighter) {
     },
     protect(seconds) {
       invulnerable = Math.max(invulnerable, seconds);
+    },
+    /** Carga extra de escudo (cápsula), até MAX_SHIELDS. */
+    addShield() {
+      shields = Math.min(MAX_SHIELDS, shields + 1);
     },
     update(dt) {
       invulnerable = Math.max(0, invulnerable - dt);

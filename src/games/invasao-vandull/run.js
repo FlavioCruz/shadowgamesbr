@@ -1,16 +1,17 @@
 /**
  * Uma partida do Invasão Vandull: a frota Vandull desce em formação; o caça anda de lado no chão,
  * protegido por rochas que se desfazem. Um saqueador pirata cruza o alto da tela de vez em quando e
- * vale pontos-surpresa. A formação chegou ao chão: fim de jogo.
+ * vale pontos-surpresa e sempre solta uma cápsula de bônus (os Vandull às vezes também); a cápsula cai e o
+ * caça pega passando por baixo. A formação chegou ao chão: fim de jogo.
  */
 import { createRunKit } from '../../shared/arcade/kit.js';
 import { clamp, lerp, randomBetween, pickOne } from '../../shared/arcade/math.js';
 import { forEachHit, overlaps, removeDead } from '../../shared/arcade/entities.js';
-import { hitTarget, shootAt } from '../../shared/arcade/weapons.js';
+import { shootAt } from '../../shared/arcade/weapons.js';
 import { ENEMIES } from '../../shared/arcade/factions.js';
 import { createFormation, marchFormation, aliveShips, pickShooter, formationBottom } from './formation.js';
 import { createBunkers, shotHitsBunker, scrapeBunkers, drawBunkers } from './bunkers.js';
-import { VIEW, PLAYER, SHOT, RESPAWN_PROTECTION, EXTRA_LIFE_EVERY, INVADERS, INVASION_LINE, ENEMY_FIRE, MARCH_NOTES, RAIDER } from './config.js';
+import { VIEW, PLAYER, SHOT, RESPAWN_PROTECTION, EXTRA_LIFE_EVERY, INVADERS, INVASION_LINE, ENEMY_FIRE, MARCH_NOTES, RAIDER, DROPS } from './config.js';
 
 const FACING_DOWN = Math.PI;
 const FLAP = 0.82; // largura das naves na batida "asas fechadas"
@@ -20,7 +21,7 @@ const GROUND = 'rgba(95, 242, 255, 0.35)';
 export function createRun(env) {
   const { fighter, input, audio, sprites, banner } = env;
   const rng = Math.random,
-    kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY }),
+    kit = createRunKit(env, { lives: 3, extraLifeEvery: EXTRA_LIFE_EVERY, targets: () => (raider ? [...formation.ships, raider] : formation.ships) }),
     ship = { x: VIEW.width / 2, y: PLAYER.y, vx: 0, r: PLAYER.radius, angle: 0, design: fighter.design, alive: true },
     speed = lerp(PLAYER.speed.slow, PLAYER.speed.fast, fighter.speed),
     bunkers = createBunkers(VIEW.width);
@@ -94,8 +95,8 @@ export function createRun(env) {
   /* ---------- colisões ---------- */
   function resolveShots() {
     for (const shot of [...kit.playerShots, ...kit.enemyShots]) if (shotHitsBunker(bunkers, shot)) shot.dead = true;
-    forEachHit(kit.playerShots, formation.ships, (shot, invader) => hitTarget(shot, invader) && destroyInvader(invader));
-    if (raider) forEachHit(kit.playerShots, [raider], (shot, target) => hitTarget(shot, target) && destroyRaider(target));
+    kit.strike(formation.ships, destroyInvader);
+    if (raider) kit.strike([raider], destroyRaider);
     forEachHit(kit.playerShots, kit.enemyShots, (mine, theirs) => {
       mine.dead = theirs.dead = true; // tiro com tiro se anula
       kit.particles.burst(mine.x, mine.y, { count: 6, speed: 80, colors: ['#ffffff', '#ff5a4a'], life: 0.3 });
@@ -109,15 +110,25 @@ export function createRun(env) {
       }
   }
 
+  /** Cápsula que cai até o chão (e some lá). */
+  function drop(x, y, chance) {
+    kit.dropPowerup(x, y, chance, { vy: DROPS.fall, life: (PLAYER.y + DROPS.belowPlayer - y) / DROPS.fall });
+  }
+
   function destroyInvader(invader) {
+    if (invader.dead) return;
     invader.dead = true;
     kit.explode(invader, invader.design);
     kit.award(INVADERS[invader.kind].points, invader.x, invader.y);
+    drop(invader.x, invader.y, DROPS.invader);
   }
   function destroyRaider(target) {
+    if (target.dead) return; // (um tiro que atravessa não derruba duas vezes)
+    target.dead = true;
     const points = pickOne(rng, RAIDER.points);
     kit.explode(target, target.design, { big: true });
     kit.award(points, target.x, target.y);
+    drop(target.x, target.y, DROPS.raider);
     endRaider();
   }
 
@@ -134,7 +145,10 @@ export function createRun(env) {
     update(dt) {
       kit.updateEffects(dt);
       kit.updateLifecycle(dt, respawn);
-      if (ship.alive) drive(dt);
+      if (ship.alive) {
+        drive(dt);
+        kit.collectPowerups(ship);
+      }
       march(dt);
       enemyFire(dt);
       flyRaider(dt);
@@ -161,7 +175,7 @@ export function createRun(env) {
         sprites.drawShip(ctx, ship.design, { x: ship.x, y: ship.y, radius: ship.r, angle: ship.angle, thrust: 0.35 });
         kit.drawShield(ctx, ship, time);
       }
-      kit.drawEffects(ctx);
+      kit.drawEffects(ctx, time);
       ctx.restore();
     },
 

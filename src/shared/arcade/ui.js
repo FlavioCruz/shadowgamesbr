@@ -6,6 +6,7 @@ import { FIGHTERS, fighterStats } from './fighters.js';
 import { FACTIONS, ENEMIES } from './factions.js';
 import { paintIcon } from './sprites.js';
 import { bestScore } from './storage.js';
+import { POWERUPS, createCapsule, drawCapsule, powerupName } from './powerups.js';
 
 const MAX_LIFE_ICONS = 5;
 const formatScore = value => Math.floor(value).toLocaleString('pt-BR');
@@ -120,7 +121,8 @@ function buildMenu(overlay, { game, store, audio, handlers }) {
       {},
       el('section', 'info-box', {}, el('h3', '', {}, 'Recordes'), scores),
       el('section', 'info-box', {}, el('h3', '', {}, 'Controles'), el('ul', 'help', {}, ...game.help.map(line => el('li', '', {}, line)))),
-      el('section', 'info-box', {}, el('h3', '', {}, 'Inimigos'), buildFoes(game.foes))
+      el('section', 'info-box', {}, el('h3', '', {}, 'Inimigos'), buildFoes(game.foes)),
+      el('section', 'info-box', {}, el('h3', '', {}, 'Bônus'), buildPowerupLegend())
     )
   );
   wireButtons(overlay, handlers);
@@ -128,6 +130,7 @@ function buildMenu(overlay, { game, store, audio, handlers }) {
   requestAnimationFrame(() => {
     for (const { fighter, art } of cards) paintIcon(art, fighter.design);
     overlay.querySelectorAll('canvas[data-enemy]').forEach(c => paintIcon(c, ENEMIES[c.dataset.enemy].design, { angle: Math.PI }));
+    overlay.querySelectorAll('canvas[data-powerup]').forEach(paintCapsuleIcon);
   });
   refresh();
   return { overlay, refresh };
@@ -150,6 +153,25 @@ function buildFoes(enemyIds) {
       )
     )
   );
+}
+
+/** Legenda das cápsulas: a cápsula desenhada (igual à do jogo) e o que ela dá. */
+function buildPowerupLegend() {
+  return el(
+    'div',
+    'powerups',
+    {},
+    el('p', 'mut', {}, 'Inimigos abatidos às vezes soltam cápsulas. Passe por cima para pegar:'),
+    ...Object.keys(POWERUPS).map(type => el('span', 'powerup', {}, el('canvas', 'powerup-art', { width: 26, height: 26, 'data-powerup': type }), powerupName(type)))
+  );
+}
+function paintCapsuleIcon(canvas) {
+  const pixelRatio = Math.min(2, globalThis.devicePixelRatio || 1),
+    size = canvas.clientWidth || 26;
+  canvas.width = canvas.height = Math.round(size * pixelRatio);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(pixelRatio, pixelRatio);
+  drawCapsule(ctx, { ...createCapsule(canvas.dataset.powerup, size / 2, size / 2), r: size / 2 - 3 }, 0);
 }
 
 function fillScores(list, scores) {

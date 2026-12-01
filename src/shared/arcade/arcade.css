@@ -353,7 +353,7 @@ a {
 }
 .info {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 12px;
   text-align: left;
 }
@@ -409,6 +409,22 @@ a {
 .foe-art {
   width: 24px;
   height: 24px;
+}
+.powerups .mut {
+  margin: 0 0 6px;
+  color: var(--mut);
+  font-size: 12px;
+}
+.powerup {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin: 0 10px 4px 0;
+  font-size: 12px;
+}
+.powerup-art {
+  width: 22px;
+  height: 22px;
 }
 .final {
   font: 14px var(--pixel);
