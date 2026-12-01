@@ -131,7 +131,7 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
     replaceState();
     P.load();
   };
-  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0', 'v2.0.0', 'v2.5.0']) {
+  for (const name of ['original', 'v1.0.0', 'v1.1.0', 'v1.1.1', 'v1.2.0', 'v1.3.0', 'v1.4.0', 'v2.0.0', 'v2.5.0', 'v2.6.0']) {
     const d = fixture(name), o = d.s;
     loadRaw(d);
     const toolId = (d.v || 1) < 5 ? LEGACY_TOOL_ORDER[o.tool | 0] : TOOLS[o.tool | 0].id;
@@ -188,16 +188,52 @@ console.log('\n=== economia sem teto ===');
   eq([E.decoName(9), E.decoName(10), E.decoName(12)], ['Cristal brilhante', 'Cristal brilhante ✦1', 'Cristal brilhante ✦3'], 'decorações continuam depois da última (✦)');
   eq([E.decoValue(10), E.decoValue(11)], [E.decoValue(9) * 2, E.decoValue(9) * 4], 'cada ✦ dobra o valor do boneco');
   ok(E.decoCost(11) > E.decoCost(10) && isFinite(E.decoCost(60)), 'decoração tem preço para qualquer nível');
-  // marcos da frota: a cada 25 unidades do mesmo tipo, a produção dobra
-  replaceState({ help: [24, 0, 0, 0, 0, 0, 0, 0, 0] });
-  const r24 = E.fleetRate(0);
-  replaceState({ help: [25, 0, 0, 0, 0, 0, 0, 0, 0] });
-  near(E.fleetRate(0), (r24 / 24) * 25 * 2, 'a 25ª unidade dobra a produção daquele tipo');
   // motor, linhas e melhorias de veículo sem teto
   replaceState({ motor: 500, lines: 80 });
   ok(isFinite(E.motorCost()) && isFinite(E.lineCost()) && E.facRate() > 0, 'motor e linhas têm preço em qualquer nível');
   replaceState({ vup: Array(36).fill(40) });
   ok(isFinite(E.vUpCost(0, 1)) && isFinite(E.vUpCost(0, 2)) && E.vCap(0) > 1e6, 'caçamba e ferramenta dos veículos continuam depois do nível 5');
+}
+
+console.log('\n=== ajudantes de verdade (2.6) ===');
+{
+  const { FLEET, WALKERS, HELPER_SPEED: HS } = await import(G + 'config/catalog.js');
+  replaceState({ help: [5, 0, 0, 0, 0, 0, 1, 0, 0] });
+  eq([E.helpCost(0), E.helpCost(6), isFinite(E.helpCost(1))], [Infinity, Infinity, true], 'no máximo (5 de cada; estruturas, 1) não dá para comprar mais');
+  ok(FLEET.every((F, i) => F.max === (i < WALKERS ? 5 : 1)), 'limite: 5 de cada tipo que anda, 1 de cada estrutura');
+  // Velocidade: única melhoria, para todo o tipo, até a velocidade máxima (≈ 2,5×)
+  const r0 = E.hUnitRate(0);
+  replaceState({ help: [5, 0, 0, 0, 0, 0, 0, 0, 0], hsp: [HS.max, 0, 0, 0, 0, 0, 0, 0, 0] });
+  near(E.hPace(0), Math.pow(HS.mult, HS.max), 'Velocidade no máximo: ritmo 1,2^5');
+  ok(E.hPace(0) <= 2.5 && E.helpSpeedCost(0) === Infinity && isFinite(E.helpSpeedCost(1)), 'para na velocidade máxima (≤ 2,5×) e não tem mais preço');
+  near(E.hUnitRate(0), r0 * E.hPace(0), 'andar, cavar e descarregar mais rápido: a produção cresce na mesma proporção');
+  const F = FLEET[0];
+  replaceState({ help: [1, 0, 0, 0, 0, 0, 0, 0, 0] });
+  near(E.hUnitRate(0), F.bag / (F.bag / F.dig + (2 * E.hDist(0)) / F.sp + F.un), 'produção de um ajudante = bolsa ÷ tempo da viagem (cavar, ir e voltar, descarregar)');
+  ok(FLEET.slice(0, WALKERS).every((F, i) => i === 0 || (F.c > FLEET[i - 1].c && E.hUnitRate(i) > E.hUnitRate(i - 1) * 3)), 'cada tipo custa mais e produz bem mais que o anterior');
+  // na simulação de verdade: andam, cavam (buracos no terreno), voltam e enchem o funil
+  const H = await import(G + 'game/helpers.js');
+  const { FINE, COARSE } = await import(G + 'world/snowField.js');
+  replaceState({ help: [3, 1, 0, 0, 0, 0, 0, 0, 0] });
+  H.clearCrew();
+  H.syncCrew(true);
+  const before = FINE.m.size + COARSE.m.size;
+  const modes = new Set();
+  for (let t = 0; t < 600; t += 0.1) {
+    H.updateCrew(0.1);
+    for (const u of H.crew) modes.add(u.mode);
+  }
+  ok(H.crew.length === 4, 'uma unidade no mundo para cada ajudante comprado');
+  ok(state.hop > 0 && state.remP > 0 && FINE.m.size + COARSE.m.size > before, `cavaram buracos de verdade e levaram ${state.hop.toFixed(1)} m³ ao funil em 10 min`);
+  ok([0, 1, 2, 3].every((m) => modes.has(m)), 'passam por ir, cavar, voltar e descarregar');
+  const est = (E.fleetRate(0) + E.fleetRate(1)) * 600;
+  ok(state.hop > est * 0.3 && state.hop < est * 3, `a estimativa da loja bate com o jogo (${state.hop.toFixed(1)} m³ de ~${est.toFixed(1)} m³)`);
+  H.clearCrew();
+  // save v6 → v7: quem tinha mais que o limite fica com o limite e recebe o que pagou pelos outros
+  const m7 = P.migrate({ v: 6, s: { ...freshState(), money: 10, help: [7, 2, 0, 0, 0, 0, 3, 0, 0] } });
+  const back7 = Math.round(FLEET[0].c * 1.15 ** 5) + Math.round(FLEET[0].c * 1.15 ** 6) + Math.round(FLEET[6].c * 1.15) + Math.round(FLEET[6].c * 1.15 ** 2);
+  eq([m7.v, m7.s.help.join(), m7.s.money, m7.s.refundHelp], [P.SAVE_VERSION, '5,2,0,0,0,0,1,0,0', 10 + back7, back7], 'v6 → v7: ajudantes acima do limite viram dinheiro de volta');
+  replaceState();
 }
 
 console.log('\n=== velocidade máxima e venda do funil (2.0) ===');
@@ -216,7 +252,7 @@ console.log('\n=== velocidade máxima e venda do funil (2.0) ===');
   eq([state.hop, state.money, Math.round(r.vol)], [0, r.value, 10], 'Vender funil esvazia o funil e paga');
   eq(E.sellHopper(), null, 'funil vazio: nada a vender');
   // offline: a frota enche o funil e o que a fábrica não processa fica esperando a venda
-  replaceState({ help: [0, 0, 0, 0, 0, 30, 0, 0, 0] });
+  replaceState({ help: [5, 5, 5, 5, 5, 5, 0, 0, 0], hsp: [5, 5, 5, 5, 5, 5, 0, 0, 0] });
   const ip = E.idleProduction(3600);
   near(ip.hopLeft, ip.mined - ip.processed, 'offline: o excesso fica no funil');
   // save v5 → v6: devolve o gasto com Exportação e com Motor acima do nível 7

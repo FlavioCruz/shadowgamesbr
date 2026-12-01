@@ -152,8 +152,9 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     }));
   }, twoHoursAgo);
   const { page, errors } = await openPage(ctx, 'continente-nevado/');
-  const box = page.locator('#start .offline');
+  const box = page.locator('#start .offline:not(.refund)');
   ok(await box.isVisible(), 'tela inicial mostra "Enquanto você estava fora"');
+  ok(/até 5 de cada tipo|Cada tipo vai até 5/.test(await page.locator('#start .refund').textContent()), 'save antigo com 10 vizinhos: aviso de que os que passaram do limite viraram dinheiro');
   const txt = (await box.textContent()).replace(/\s+/g, ' ');
   ok(/2 h 00 min/.test(txt) && /\+R\$ [0-9.]+[KMBT]?/.test(txt), `resumo com tempo e valor ("${txt.slice(0, 120)}…")`);
   await page.screenshot({ path: `${SHOTS}/continente-offline.png` });
@@ -175,7 +176,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1200);
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 6 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  ok(saved.v === 7 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
   await page.keyboard.press('b');
   await page.click('.tab[data-tab="inv"]');
@@ -213,7 +214,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1500);
   await page.evaluate(() => dispatchEvent(new Event('pagehide'))); // o jogo grava no pagehide
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 6 && saved.s.hop < 1 && saved.s.export === undefined, `funil vendido e save no formato 6 (funil ${saved.s.hop.toFixed(2)} m³)`);
+  ok(saved.v === 7 && saved.s.hop < 1 && saved.s.export === undefined, `funil vendido e save no formato 7 (funil ${saved.s.hop.toFixed(2)} m³)`);
   ok(kg((await page.textContent('#sMoney')).replace('R$ ', '')) > m0, 'dinheiro subiu com a venda');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();

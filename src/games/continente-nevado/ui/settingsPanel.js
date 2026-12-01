@@ -3,6 +3,7 @@ import { $ } from '../core/dom.js';
 import { settings, storeSettings, GFX } from '../core/settings.js';
 import { applyVolumes, unlockAudio, sfx } from './sound.js';
 import { applyGraphics } from '../render/renderer.js';
+import { applyOutlineSetting } from '../render/toon.js';
 
 const GFX_INFO = {
   baixo: 'Resolução menor, sem sombras e sem brilho: para computadores e celulares mais fracos.',
@@ -60,6 +61,7 @@ export function bindSettings(updateMuteButton) {
       settings.gfx = b.dataset.gfx;
       storeSettings();
       applyGraphics();
+      applyOutlineSetting();
       show();
     })
   );

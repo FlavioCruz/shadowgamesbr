@@ -1,6 +1,7 @@
 /** Fórmulas de produção, preços e venda. Os números ficam em config/catalog.js. */
 import { state } from './state.js';
-import { TOOLS, VEHICLES, FLEET, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, VEHICLE_TOP_SPEED, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
+import { TOOLS, VEHICLES, FLEET, WALKERS, HELPER_SPEED as HS, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, VEHICLE_TOP_SPEED, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
+import { lvl } from '../world/level.js';
 import { SNOWMAN_VOLUME } from '../config/constants.js';
 import { isLevels, isMulti, isMapMode } from '../config/mode.js';
 import { LEVEL_MULT, LEVELS, MULTI } from '../config/levels.js';
@@ -12,14 +13,40 @@ export const decoValue = d => (d <= LAST_DECO ? DECORATIONS[d].v : DECORATIONS[L
 export const decoCost = d => (d <= LAST_DECO ? DECORATIONS[d].c : DECORATIONS[LAST_DECO].c * Math.pow(U.decoExtra.g, d - LAST_DECO));
 export const decoName = d => (d <= LAST_DECO ? DECORATIONS[d].n : `${DECORATIONS[LAST_DECO].n} ✦${d - LAST_DECO}`);
 export const mval = () => decoValue(state.deco);
-/** Multiplicador dos marcos da frota do tipo i (×2 a cada 25 unidades). */
-export const fleetMilestoneMult = i => Math.pow(U.fleetMilestone.mult, Math.floor(state.help[i] / U.fleetMilestone.every));
-/** m³/s de um tipo de frota. */
-export const fleetRate = i => FLEET[i].k * state.help[i] * fleetMilestoneMult(i);
+/* ---------- ajudantes ---------- */
+/** Nível da melhoria Velocidade do tipo i. */
+export const hLevel = i => (state.hsp && state.hsp[i]) || 0;
+/** Ritmo do tipo i: anda, cava e descarrega `pace` vezes mais rápido (melhoria Velocidade). */
+export const hPace = i => Math.pow(HS.mult, Math.min(hLevel(i), HS.max));
+export const hSpeed = i => FLEET[i].sp * hPace(i);
+export const hDig = i => FLEET[i].dig * hPace(i);
+/** Distância típica da fábrica até onde o tipo i cava (m): o meio do anel; nos níveis, o campo é perto. */
+export function hDist(i) {
+  const [a, b] = FLEET[i].ring,
+    m = (a + b) / 2;
+  return lvl.on ? Math.min(m, lvl.L * 0.5 + 10) : m;
+}
+/**
+ * m³/s de UM ajudante do tipo i: uma viagem é cavar até encher a bolsa, ir e voltar da fábrica e
+ * descarregar. (Estimativa: no jogo eles andam de verdade, então depende de onde há neve; serve para a
+ * loja, para o ganho offline e para o simulador de balanceamento.) Estruturas: k × ritmo.
+ */
+export function hUnitRate(i) {
+  const F = FLEET[i];
+  if (i >= WALKERS) return F.k * hPace(i);
+  return F.bag / ((F.bag / F.dig + (2 * hDist(i)) / F.sp + F.un) / hPace(i));
+}
+/** m³/s de um tipo de ajudante (todas as unidades). */
+export const fleetRate = i => hUnitRate(i) * state.help[i];
 export const helpRate = () => FLEET.reduce((a, h, i) => a + fleetRate(i), 0);
+/** Só as estruturas da base: sugam o continente inteiro (os outros ajudantes cavam de verdade). */
+export const baseRate = () => FLEET.reduce((a, h, i) => a + (i >= WALKERS ? fleetRate(i) : 0), 0);
+/** Preço do próximo nível de Velocidade do tipo i (Infinity no máximo). */
+export const helpSpeedCost = i => (hLevel(i) >= HS.max ? Infinity : Math.round(FLEET[i].c * HS.c0 * Math.pow(HS.g, hLevel(i))));
 export const motorCost = () => Math.round(U.motor.c0 * Math.pow(U.motor.g, state.motor));
 export const lineCost = () => Math.round(U.lines.c0 * Math.pow(U.lines.g, state.lines));
-export const helpCost = i => Math.round(FLEET[i].c * Math.pow(U.fleetGrowth, state.help[i]));
+/** Preço do próximo ajudante do tipo i (Infinity quando já tem o máximo). */
+export const helpCost = i => (state.help[i] >= FLEET[i].max ? Infinity : Math.round(FLEET[i].c * Math.pow(U.fleetGrowth, state.help[i])));
 export const bootCost = () => Math.round(U.boots.c0 * Math.pow(U.boots.g, state.boots));
 export const postoCost = () => Math.round(U.posto.c0 * Math.pow(U.posto.g, state.postos.length));
 /* ---------- veículos com melhorias ---------- */

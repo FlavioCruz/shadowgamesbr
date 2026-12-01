@@ -18,7 +18,7 @@ import { feel } from './feel.js';
 import { updateAreas, checkZones } from './areas.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
-import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
+import { facRate, mval, baseRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
 import { weather, updateWeather } from './weather.js';
 import { walk, gait } from './player.js';
 import { driveVehicle, placeVehicleModel, vehicle } from './vehicleControl.js';
@@ -33,6 +33,7 @@ import { updateTerrain } from '../render/terrainMesh.js';
 import { updateDecor } from '../render/decor.js';
 import { updateBase } from '../render/base.js';
 import { updateLevelScene } from '../render/levelScene.js';
+import { updateLods } from '../render/lod.js';
 import { stations, updatePostos } from '../render/postos.js';
 import { updateFleet } from '../render/fleet.js';
 import { updateChests } from '../render/chests.js';
@@ -95,11 +96,14 @@ function unloadAtStation(now, qx, qz, inV, V) {
     }
   }
 }
-/** A frota tira neve do continente inteiro; a fábrica transforma o funil em bonecos. Devolve se a fábrica trabalhou. */
+/**
+ * As estruturas da base (orbital, engenho, sol) tiram neve do continente inteiro (os outros ajudantes
+ * cavam de verdade: game/helpers.js); a fábrica transforma o funil em bonecos. Devolve se ela trabalhou.
+ */
 function runFactory(dt) {
-  const hr = helpRate();
+  const hr = baseRate();
   if (hr > 0 && lvl.on) {
-    // modo Níveis: a frota afina por igual a neve que ainda existe no nível (acaba quando o nível acaba)
+    // modo Níveis: as estruturas afinam por igual a neve que ainda existe no nível (acaba quando o nível acaba)
     const v = levelFleet(hr * dt);
     state.remH += v;
     state.hop += v;
@@ -224,6 +228,7 @@ export function step(dt, now) {
   updateBase(dt, active, camW, facRate());
   updatePostos(camW, dt);
   updateLevelScene(dt);
+  updateLods();
   updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
   updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit, strike);

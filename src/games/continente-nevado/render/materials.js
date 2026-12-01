@@ -59,6 +59,38 @@ const _m4 = new THREE.Matrix4(),
   _e = new THREE.Euler(),
   _v = new THREE.Vector3(),
   _s = new THREE.Vector3();
+/** Tira os triângulos de área zero (o cone do three gera metade da fileira da ponta assim): não
+ *  aparecem na tela, mas custam vértices — e há cenários com milhares de cópias. */
+function dropDegenerate(g) {
+  const P = g.attributes.position.array,
+    tri = P.length / 9,
+    keep = [];
+  for (let t = 0; t < tri; t++) {
+    const o = t * 9,
+      ax = P[o + 3] - P[o],
+      ay = P[o + 4] - P[o + 1],
+      az = P[o + 5] - P[o + 2],
+      bx = P[o + 6] - P[o],
+      by = P[o + 7] - P[o + 1],
+      bz = P[o + 8] - P[o + 2],
+      cx = ay * bz - az * by,
+      cy = az * bx - ax * bz,
+      cz = ax * by - ay * bx;
+    if (cx * cx + cy * cy + cz * cz > 1e-14) keep.push(t);
+  }
+  if (keep.length === tri) return g;
+  const out = new THREE.BufferGeometry();
+  for (const name of ['position', 'normal', 'uv']) {
+    const a = g.attributes[name];
+    if (!a) continue;
+    const k = a.itemSize * 3,
+      arr = new Float32Array(keep.length * k);
+    keep.forEach((t, i) => arr.set(a.array.subarray(t * k, t * k + k), i * k));
+    out.setAttribute(name, new THREE.BufferAttribute(arr, a.itemSize));
+  }
+  g.dispose();
+  return out;
+}
 export function merge(parts) {
   let n = 0;
   const gs = parts.map(p => {
@@ -69,8 +101,9 @@ export function merge(parts) {
       _s.set(p[8] || 1, p[9] || p[8] || 1, p[10] || p[8] || 1)
     );
     g.applyMatrix4(_m4);
-    n += g.attributes.position.count;
-    return [g, new THREE.Color(p[1])];
+    const t = dropDegenerate(g);
+    n += t.attributes.position.count;
+    return [t, new THREE.Color(p[1])];
   });
   const pos = new Float32Array(n * 3),
     nor = new Float32Array(n * 3),

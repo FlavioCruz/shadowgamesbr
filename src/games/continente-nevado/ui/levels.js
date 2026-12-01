@@ -148,12 +148,18 @@ function levelReminder() {
 }
 /** Aviso único de dinheiro devolvido na atualização (Exportação e Motor acima da velocidade máxima). */
 export function refundNotice() {
-  if (!state.refund) return;
   const box = $('start').querySelector('.box'),
-    d = document.createElement('div');
-  d.className = 'offline';
-  d.innerHTML = `<h3>Novidades da versão 2.0</h3><p>A Exportação de neve virou o botão <b>Vender funil</b> e os veículos agora têm velocidade máxima. O que você tinha gasto nisso voltou para o seu dinheiro:</p><div class="gain">+${money(state.refund)}</div>`;
-  box.insertBefore(d, box.querySelector('.actions'));
+    show = html => {
+      const d = document.createElement('div');
+      d.className = 'offline refund'; // (mesmo visual do resumo offline)
+      d.innerHTML = html;
+      box.insertBefore(d, box.querySelector('.actions'));
+    };
+  if (state.refund)
+    show(`<h3>Novidades da versão 2.0</h3><p>A Exportação de neve virou o botão <b>Vender funil</b> e os veículos agora têm velocidade máxima. O que você tinha gasto nisso voltou para o seu dinheiro:</p><div class="gain">+${money(state.refund)}</div>`);
+  if (state.refundHelp)
+    show(`<h3>Novidades da versão 2.6</h3><p>Os ajudantes agora andam pelo terreno de verdade: cavam até encher a bolsa e levam a neve até a fábrica. Cada tipo vai até 5 (as estruturas da base, 1) e melhora com <b>Velocidade</b>. O que você tinha pago pelos que passaram do limite voltou para o seu dinheiro:</p><div class="gain">+${money(state.refundHelp)}</div>`);
   delete state.refund;
+  delete state.refundHelp;
 }
 export { LEVEL_MULT };

@@ -8,7 +8,7 @@ import { burst, floatFrom, centerOf } from './juice.js';
 function summaryHtml(off) {
   const away = durationLabel(off.seconds),
     cap = off.capped ? ` <span class="mut">(contam até ${offlineHours()} h)</span>` : '';
-  const what = `A frota tirou <b>${volume(off.mined)}</b> de neve e a fábrica moldou <b>${formatNumber(off.made)}</b> bonecos.`;
+  const what = `Os ajudantes tiraram <b>${volume(off.mined)}</b> de neve e a fábrica moldou <b>${formatNumber(off.made)}</b> bonecos.`;
   const got = off.auto
     ? `<div class="gain">+${money(off.value)}</div>`
     : `<div class="gain">${money(off.value)}</div><p class="mut">em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).</p>`;

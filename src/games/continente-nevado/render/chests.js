@@ -14,6 +14,7 @@ import { $ } from '../core/dom.js';
 import { scene } from './renderer.js';
 import { place } from './origin.js';
 import { mat, mesh, B, VM } from './materials.js';
+import { addOutline } from './toon.js';
 
 const CHC = 300,
   chestPool = [];
@@ -28,6 +29,7 @@ for (let i = 0; i < 6; i++) {
   );
   g.children[1].rotation.z = Math.PI / 2;
   g.visible = false;
+  addOutline(g);
   scene.add(g);
   chestPool.push({ g, c: null });
 }

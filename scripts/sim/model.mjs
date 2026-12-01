@@ -36,6 +36,8 @@ export function candidates(state) {
   VEHICLES.forEach((V, i) => !state.own[i] && E.unlocked('veh', i) && add('Veículo: ' + V.n, V.c, () => (state.own[i] = true)));
   VEHICLES.forEach((V, i) => state.own[i] && VU.forEach((u, k) => E.vLevel(i, k) < u.max && add(`${u.n} ${V.n} ${E.vLevel(i, k) + 1}`, E.vUpCost(i, k), () => state.vup[i * 3 + k]++)));
   FLEET.forEach((F, i) => E.unlocked('fleet', i) && add('Frota: ' + F.n + ' #' + (state.help[i] + 1), E.helpCost(i), () => state.help[i]++));
+  // ajudantes: até o limite de cada tipo, e a Velocidade (para todo o tipo) depois do primeiro
+  FLEET.forEach((F, i) => E.unlocked('fleet', i) && state.help[i] > 0 && add('Velocidade: ' + F.n + ' ' + (E.hLevel(i) + 1), E.helpSpeedCost(i), () => { state.hsp = [...(state.hsp || Array(FLEET.length).fill(0))]; state.hsp[i]++; }));
   add('Decoração: ' + E.decoName(state.deco + 1), E.decoCost(state.deco + 1), () => state.deco++);
   if (state.motor < U.motor.max) add('Motor ' + (state.motor + 1), E.motorCost(), () => state.motor++);
   if (state.lines < U.lines.max) add('Linha ' + (state.lines + 2), E.lineCost(), () => state.lines++);

@@ -13,10 +13,12 @@ import { hash2 } from '../core/noise.js';
 import { scene } from './renderer.js';
 import { place } from './origin.js';
 import { merge, B, SP, CY, CO, RB, vcMat } from './materials.js';
-import { pine } from './decor.js';
+import { pine, pineLow } from './decor.js';
+import { lodSplit } from './lod.js';
 import { colliders } from './base.js';
 import { BASE_HEIGHT } from '../world/terrain.js';
 import { lvl, levelRelief } from '../world/level.js';
+import { addOutline } from './toon.js';
 
 const P2 = Math.PI / 2;
 const group = new THREE.Group();
@@ -35,9 +37,58 @@ function gable(w, d, h) {
   g.rotateY(P2);
   return g;
 }
+/**
+ * Neve fofa sobre um telhado de duas águas (mesmos w, d, h do gable, base em x, y, z, girado ry):
+ * duas almofadas de cantos redondos que acompanham as águas e passam um pouco do beiral, com
+ * pingentes de gelo pendurados nas bordas — como a neve de um desenho, e não uma tampa reta.
+ */
+function roofSnow(w, d, h, x, y, z, ry = 0, t = Math.min(0.45, Math.max(0.12, h * 0.16))) {
+  const L = Math.hypot(d / 2, h),
+    a = Math.atan2(h, d / 2),
+    c = Math.cos(ry),
+    s = Math.sin(ry),
+    at = (ox, oy, oz) => [x + ox * c + oz * s, y + oy, z - ox * s + oz * c],
+    parts = [],
+    n = Math.max(2, Math.round(w / 1.6));
+  for (const k of [-1, 1]) {
+    // centro da água, afastado pela normal (meio enterrado) e puxado um pouco para o beiral
+    const oy = h / 2 + Math.cos(a) * t * 0.4 - Math.sin(a) * 0.1,
+      oz = k * (d / 4 + Math.sin(a) * t * 0.4 + Math.cos(a) * 0.1);
+    parts.push([RB(w + 0.3, t, L + 0.3, t * 0.48, 2).rotateX(k * a), C.snow, ...at(0, oy, oz), 0, ry]);
+    for (let i = 0; i < n; i++) {
+      const r = hash2(i * 3 + k * 7, Math.round(w * 10 + d)),
+        len = (0.25 + 0.45 * r) * Math.min(1, w / 4);
+      parts.push([CO(0.06 + 0.05 * r * Math.min(1, w / 4), len, 5), C.ice, ...at(((i + 0.5) / n - 0.5) * w * 0.94, 0.04 - len / 2, k * (d / 2 + 0.04)), Math.PI]);
+    }
+  }
+  return parts;
+}
+/** Almofada de neve (bloco de cantos bem redondos) em cima de alguma coisa. */
+const pillow = (w, d, t, x, y, z, ry = 0) => [RB(w, t, d, t * 0.48, 2), C.snow, x, y, z, 0, ry];
+/** Perfil lateral (pontos [z, y]) extrudado na largura w (em x), com quinas arredondadas. */
+function prism(pts, w, bev = 0.06) {
+  const g = new THREE.ExtrudeGeometry(new THREE.Shape(pts.map(([z, y]) => new THREE.Vector2(z, y))), {
+    depth: w - 2 * bev,
+    bevelEnabled: true,
+    bevelThickness: bev,
+    bevelSize: bev,
+    bevelSegments: 2,
+    curveSegments: 1
+  });
+  g.translate(0, 0, -(w - 2 * bev) / 2);
+  g.rotateY(-P2);
+  return g;
+}
+/** Faces chapadas (cristais e pedras lapidadas): cada triângulo com a sua normal. */
+function facet(g) {
+  const f = g.index ? g.toNonIndexed() : g;
+  f.computeVertexNormals();
+  return f;
+}
 const C = {
   white: 0xf1f3f6,
   snow: 0xffffff,
+  ice: 0xbfe8fb,
   wood: 0x9a6a3e,
   darkWood: 0x5e3d22,
   roofRed: 0xb5473a,
@@ -78,8 +129,9 @@ const PROTO = {
       [RB(w, h, d, 0.1), C.tint, 0, h / 2, 0],
       [RB(w + 0.2, 0.3, d + 0.2, 0.08), C.stone, 0, 0.15, 0],
       [gable(w + 0.8, d + 1, 2.6), C.roofRed, 0, h, 0],
-      [gable(w + 0.9, d + 1.1, 0.6), C.snow, 0, h + 2.05, 0],
+      ...roofSnow(w + 0.8, d + 1, 2.6, 0, h, 0),
       [RB(0.7, 1.6, 0.7, 0.05), C.brick, w * 0.28, h + 1.8, -1],
+      pillow(0.85, 0.85, 0.22, w * 0.28, h + 2.65, -1),
       [B(1.1, 2.1, 0.12), C.darkWood, 0, 1.05, d / 2 + 0.03],
       [SP(0.06, 6, 4), C.yellow, 0.4, 1.05, d / 2 + 0.12],
       [B(1.6, 0.15, 0.9), C.stone, 0, 0.08, d / 2 + 0.5],
@@ -97,7 +149,7 @@ const PROTO = {
     const parts = [
       [RB(w, h, d, 0.08), C.tint, 0, h / 2, 0],
       [gable(w + 0.6, d + 0.8, 2.4), C.roofGrey, 0, h, 0],
-      [gable(w + 0.7, d + 0.9, 0.55), C.snow, 0, h + 1.9, 0],
+      ...roofSnow(w + 0.6, d + 0.8, 2.4, 0, h, 0),
       [B(1.1, 2.1, 0.12), C.darkWood, -1.6, 1.05, d / 2 + 0.03],
       [B(w * 0.9, 0.15, 1.2), C.white, 0, 3.3, d / 2 + 0.6],
       [B(w * 0.9, 0.7, 0.06), C.white, 0, 3.75, d / 2 + 1.17]
@@ -127,13 +179,15 @@ const PROTO = {
       ...Array.from({ length: 10 }, (_, i) => [CY(0.02, 0.02, 1, 5), C.dark, -1.35 + i * 0.3, 1.65, 0]),
       [B(3, 0.05, 0.05), C.dark, 0, 2.1, 0],
       [RB(0.45, 2.3, 0.45, 0.05), C.brick, -1.5, 1.15, 0],
-      [B(0.5, 0.1, 0.5), C.snow, -1.5, 2.33, 0]
+      pillow(0.6, 0.6, 0.18, -1.5, 2.36, 0),
+      pillow(3.1, 0.5, 0.14, 0, 1.2, 0)
     ]),
   /** Casinha de cachorro. */
   doghouse: () =>
     merge([
       [RB(1.2, 0.8, 1.4, 0.05), C.red, 0, 0.4, 0],
       [gable(1.5, 1.6, 0.6), C.darkWood, 0, 0.8, 0],
+      ...roofSnow(1.5, 1.6, 0.6, 0, 0.8, 0),
       [B(0.5, 0.55, 0.08), C.black, 0, 0.3, 0.68],
       [B(0.5, 0.12, 0.04), C.white, 0, 0.95, 0.71]
     ]),
@@ -157,13 +211,22 @@ const PROTO = {
     return merge(parts);
   },
   /** Árvore de copa redonda (folhas cobertas de neve). */
-  roundTree: () =>
-    merge([
-      [CY(0.18, 0.28, 2.4, 8), C.darkWood, 0, 1.2, 0],
-      [SP(1.5, 10, 8), C.green, 0, 3.2, 0, 0, 0, 0, 1, 0.9, 1],
-      [SP(1.1, 10, 8), C.green, 0.8, 3.7, 0.3],
-      [SP(1.2, 10, 6), C.snow, 0, 4, 0, 0, 0, 0, 1.1, 0.45, 1.1]
-    ]),
+  roundTree: () => {
+    // copa em tufos (bolas de tamanhos diferentes), cada tufo com o seu chapéu de neve
+    const parts = [
+      [CY(0.16, 0.3, 2.6, 8), C.darkWood, 0, 1.3, 0],
+      [CY(0.07, 0.1, 1.1, 6), C.darkWood, 0.35, 2.3, 0.1, 0, 0, -0.7]
+    ];
+    for (const [x, y, z, r, g] of [
+      [0, 3.3, 0, 1.45, 0x3b7f55],
+      [1.05, 3.0, 0.35, 1.0, 0x468c5c],
+      [-0.95, 3.1, -0.3, 1.05, 0x346f4b],
+      [0.2, 4.25, -0.15, 1.0, 0x468c5c],
+      [-0.2, 3.0, 1.0, 0.85, 0x3b7f55]
+    ])
+      parts.push([SP(r, 12, 9), g, x, y, z], [SP(r * 0.9, 12, 7), C.snow, x, y + r * 0.42, z, 0, 0, 0, 1, 0.5, 1]);
+    return merge(parts);
+  },
   /** Boneco de jardim (anão). */
   gnome: () =>
     merge([
@@ -179,7 +242,7 @@ const PROTO = {
       [B(1.8, 0.4, 0.05), C.wood, 0, 0.75, -0.22, -0.15],
       [B(0.06, 0.45, 0.45), C.black, -0.8, 0.22, 0],
       [B(0.06, 0.45, 0.45), C.black, 0.8, 0.22, 0],
-      [B(1.85, 0.05, 0.5), C.snow, 0, 0.5, 0]
+      pillow(1.8, 0.48, 0.1, 0, 0.52, 0)
     ]),
   /** Poste de luz de rua. */
   lamp: () =>
@@ -204,27 +267,59 @@ const PROTO = {
       [CY(0.06, 0.06, 0.45, 6), C.yellow, 0, 0.5, 0, 0, 0, P2]
     ]),
   /** Carro (frente +z), pintado pela cor da instância. */
-  car: () =>
-    merge([
-      [RB(1.8, 0.7, 4.2, 0.25), C.tint, 0, 0.6, 0],
-      [RB(1.6, 0.65, 2.2, 0.25), C.tint, 0, 1.2, -0.2],
-      [B(1.5, 0.5, 2.05), C.glass, 0, 1.22, -0.2],
-      ...[-1, 1].flatMap(s => [-1.3, 1.3].map(z => [CY(0.35, 0.35, 0.25, 12), C.black, s * 0.85, 0.35, z, 0, 0, P2])),
-      [B(1.4, 0.12, 0.05), 0xfff2c4, 0, 0.7, 2.11],
-      [B(1.4, 0.12, 0.05), 0xc0392b, 0, 0.75, -2.11],
-      [RB(1.65, 0.12, 2.3, 0.05), C.snow, 0, 1.56, -0.2]
-    ]),
-  /** Ônibus escolar. */
-  bus: () =>
-    merge([
-      [RB(2.5, 2.6, 10, 0.3), C.yellow, 0, 1.7, 0],
-      ...Array.from({ length: 6 }, (_, i) => [B(0.06, 0.8, 1.2), C.glass, 1.26, 2.2, -3.5 + i * 1.4]),
-      ...Array.from({ length: 6 }, (_, i) => [B(0.06, 0.8, 1.2), C.glass, -1.26, 2.2, -3.5 + i * 1.4]),
-      [B(2.3, 0.9, 0.06), C.glass, 0, 2.3, 5.01],
-      [B(2.5, 0.15, 10), C.black, 0, 1.3, 0],
-      ...[-1, 1].flatMap(s => [-3.5, 3.5].map(z => [CY(0.5, 0.5, 0.35, 12), C.black, s * 1.1, 0.5, z, 0, 0, P2])),
-      [RB(2.4, 0.15, 9.8, 0.05), C.snow, 0, 3.05, 0]
-    ]),
+  car: () => {
+    // carroceria gordinha, cabine de vidro com colunas na cor do carro, rodas grandes com calota,
+    // faróis redondos e neve acumulada no teto, no capô e no porta-malas
+    const y0 = 0.98,
+      parts = [
+        [RB(1.9, 0.72, 4.2, 0.3), C.tint, 0, 0.68, 0],
+        [prism([[-1.22, 0], [0.8, 0], [0.18, 0.56], [-0.95, 0.56]], 1.56, 0.07), C.glass, 0, y0, 0],
+        [RB(1.6, 0.12, 1.36, 0.05), C.tint, 0, y0 + 0.66, -0.4],
+        [B(1.62, 0.6, 0.14), C.tint, 0, y0 + 0.31, -0.33],
+        ...[-1, 1].flatMap(s => [
+          [B(0.09, 0.86, 0.1), C.tint, s * 0.76, y0 + 0.31, 0.5, -Math.atan2(0.62, 0.56)],
+          [B(0.12, 0.62, 0.32), C.tint, s * 0.76, y0 + 0.3, -1.1, Math.atan2(0.27, 0.56)]
+        ]),
+        pillow(1.66, 1.42, 0.22, 0, y0 + 0.8, -0.4),
+        pillow(1.62, 1.05, 0.12, 0, 1.06, 1.5),
+        pillow(1.62, 0.65, 0.12, 0, 1.06, -1.78),
+        [RB(1.98, 0.24, 0.3, 0.1), C.dark, 0, 0.42, 2.08],
+        [RB(1.98, 0.24, 0.3, 0.1), C.dark, 0, 0.42, -2.08],
+        [RB(0.8, 0.2, 0.06, 0.03), C.dark, 0, 0.7, 2.1],
+        [RB(0.36, 0.18, 0.08, 0.03), 0xe0453a, -0.62, 0.86, -2.09],
+        [RB(0.36, 0.18, 0.08, 0.03), 0xe0453a, 0.62, 0.86, -2.09]
+      ];
+    for (const s of [-1, 1]) {
+      parts.push([CY(0.16, 0.16, 0.08, 12), 0xfff2c4, s * 0.62, 0.8, 2.09, P2]);
+      for (const z of [-1.35, 1.35]) parts.push([CY(0.4, 0.4, 0.3, 14), C.black, s * 0.84, 0.4, z, 0, 0, P2], [CY(0.2, 0.2, 0.32, 10), 0xd5dbe3, s * 0.84, 0.4, z, 0, 0, P2]);
+    }
+    return merge(parts);
+  },
+  /** Ônibus escolar (frente +z): bico do motor, faixa de janelas, placa de pare e neve no teto. */
+  bus: () => {
+    const parts = [
+      [RB(2.5, 2.5, 9.6, 0.4), C.yellow, 0, 1.75, -0.6],
+      [RB(2.3, 1.1, 1.6, 0.32), C.yellow, 0, 1.05, 4.75],
+      [B(2.54, 0.85, 7.4), C.glass, 0, 2.3, -1.2],
+      [RB(2.2, 1.0, 0.1, 0.05), C.glass, 0, 2.3, 4.2],
+      [B(2.54, 0.12, 9.4), C.black, 0, 1.45, -0.6],
+      [B(2.54, 0.08, 9.4), C.black, 0, 1.15, -0.6],
+      [RB(1.3, 0.6, 0.08, 0.04), C.dark, 0, 1.05, 5.56],
+      [RB(2.4, 0.26, 0.3, 0.1), C.dark, 0, 0.5, 5.6],
+      [RB(2.4, 0.26, 0.3, 0.1), C.dark, 0, 0.5, -5.45],
+      [CY(0.32, 0.32, 0.05, 8), C.red, 1.32, 2.0, 3.4, 0, 0, P2],
+      [RB(0.5, 0.2, 0.12, 0.04), C.orange, -0.7, 2.86, 4.15],
+      [RB(0.5, 0.2, 0.12, 0.04), C.orange, 0.7, 2.86, 4.15],
+      pillow(2.4, 9.3, 0.28, 0, 3.08, -0.65),
+      pillow(2.1, 1.3, 0.14, 0, 1.64, 4.8)
+    ];
+    for (let i = 0; i < 6; i++) parts.push([B(2.56, 0.85, 0.14), C.yellow, 0, 2.3, -4.6 + i * 1.36]);
+    for (const s of [-1, 1]) {
+      parts.push([CY(0.17, 0.17, 0.08, 12), 0xfff2c4, s * 0.8, 1.3, 5.56, P2]);
+      for (const z of [-3.3, 3.9]) parts.push([CY(0.56, 0.56, 0.42, 14), C.black, s * 1.1, 0.56, z, 0, 0, P2], [CY(0.27, 0.27, 0.44, 10), 0xd5dbe3, s * 1.1, 0.56, z, 0, 0, P2]);
+    }
+    return merge(parts);
+  },
   /** Prédio da escola: dois andares, muitas janelas, relógio, entrada com marquise (frente +z). */
   school: () => {
     const w = 34,
@@ -233,7 +328,7 @@ const PROTO = {
     const parts = [
       [RB(w, h, d, 0.2), 0xe8c77a, 0, h / 2, 0],
       [RB(w + 0.4, 0.5, d + 0.4, 0.1), C.white, 0, h + 0.25, 0],
-      [B(w + 0.2, 0.25, d + 0.2), C.snow, 0, h + 0.6, 0],
+      pillow(w + 0.1, d + 0.1, 0.4, 0, h + 0.62, 0),
       [RB(8, 3, 3, 0.2), C.white, 0, 1.5, d / 2 + 1.5],
       [B(8.4, 0.3, 3.4), C.roofRed, 0, 3.1, d / 2 + 1.5],
       [B(2.6, 2.4, 0.1), C.glass, 0, 1.2, d / 2 + 3.02],
@@ -284,7 +379,7 @@ const PROTO = {
     const parts = [
       [RB(w, h, d, 0.1), C.tint, 0, h / 2, 0],
       [B(w + 0.3, 0.4, d + 0.3), C.white, 0, h + 0.2, 0],
-      [B(w + 0.2, 0.2, d + 0.2), C.snow, 0, h + 0.5, 0],
+      pillow(w + 0.1, d + 0.1, 0.36, 0, h + 0.55, 0),
       [B(w - 1.6, 2.2, 0.1), C.glass, 0, 1.6, d / 2 + 0.03],
       [B(w - 1.4, 0.15, 0.15), C.frame, 0, 2.75, d / 2 + 0.06],
       [RB(w - 2, 0.9, 0.25, 0.08), C.black, 0, 3.6, d / 2 + 0.1],
@@ -301,11 +396,15 @@ const PROTO = {
       ...[-1, 1].flatMap(s => [-0.6, 0.6].map(z => [CY(0.04, 0.04, 2.4, 6), C.steel, s * 1.45, 1.2, z])),
       [B(0.7, 0.3, 0.5), C.wood, -0.9, 1.1, 0],
       [B(0.7, 0.3, 0.5), C.wood, 0, 1.1, 0],
-      [B(0.7, 0.3, 0.5), C.wood, 0.9, 1.1, 0],
-      [SP(0.3, 8, 6), C.orange, -0.9, 1.28, 0, 0, 0, 0, 1, 0.4, 0.7],
-      [SP(0.3, 8, 6), C.red, 0, 1.28, 0, 0, 0, 0, 1, 0.4, 0.7],
-      [SP(0.3, 8, 6), C.green, 0.9, 1.28, 0, 0, 0, 0, 1, 0.4, 0.7]
+      [B(0.7, 0.3, 0.5), C.wood, 0.9, 1.1, 0]
     ];
+    // montinhos de frutas: bolinhas empilhadas em cada caixote
+    [C.orange, C.red, 0x7cc243].forEach((c, k) => {
+      for (let i = 0; i < 7; i++) {
+        const top = i === 6;
+        parts.push([SP(0.11, 8, 6), c, (k - 1) * 0.9 + (top ? 0 : ((i % 3) - 1) * 0.2), top ? 1.42 : 1.29, top ? 0 : (Math.floor(i / 3) - 0.5) * 0.2]);
+      }
+    });
     for (let i = 0; i < 6; i++) parts.push([B(0.5, 0.06, 1.7), i % 2 ? C.white : C.tint, -1.25 + i * 0.5, 2.45, 0, 0.12]);
     return merge(parts);
   },
@@ -339,7 +438,7 @@ const PROTO = {
     const parts = [
       [RB(14, 9, 26, 0.2), C.white, 0, 4.5, 0],
       [gable(26.4, 15, 6), C.roofRed, 0, 9, 0, 0, P2],
-      [gable(26.6, 15.2, 1.2), C.snow, 0, 13.8, 0, 0, P2],
+      ...roofSnow(26.4, 15, 6, 0, 9, 0, P2),
       [RB(6, 22, 6, 0.2), C.white, 0, 11, 13],
       [CO(4.4, 7, 4), C.roofRed, 0, 25.5, 13, 0, Math.PI / 4],
       [B(0.3, 2.2, 0.3), C.yellow, 0, 30, 13],
@@ -373,23 +472,42 @@ const PROTO = {
       [SP(0.35, 10, 8), 0x6f8f7a, 0, 4.05, 0],
       [CY(0.1, 0.1, 1, 6), 0x6f8f7a, 0.45, 3.3, 0, 0, 0, -0.6]
     ]),
-  /** Trave de futebol com rede (boca para +x). */
+  /** Trave de futebol com rede (boca para +x): a rede desce do travessão para trás do gol (-x). */
   goal: () => {
-    const parts = [
-      [CY(0.06, 0.06, 2.44, 8), C.white, 0, 1.22, -3.66],
-      [CY(0.06, 0.06, 2.44, 8), C.white, 0, 1.22, 3.66],
-      [CY(0.06, 0.06, 7.32, 8), C.white, 0, 2.44, 0, P2]
-    ];
-    for (let i = 0; i <= 8; i++) parts.push([CY(0.01, 0.01, 2.6, 3), 0xdddddd, -1, 1.2, -3.66 + i * 0.915, 0, 0, 0.38]);
-    for (let i = 0; i <= 4; i++) parts.push([CY(0.01, 0.01, 7.32, 3), 0xdddddd, -0.5 - i * 0.12, 0.3 + i * 0.5, 0, P2]);
+    const D = 1.7, // fundo da rede
+      parts = [
+        [CY(0.06, 0.06, 2.44, 8), C.white, 0, 1.22, -3.66],
+        [CY(0.06, 0.06, 2.44, 8), C.white, 0, 1.22, 3.66],
+        [CY(0.06, 0.06, 7.32, 8), C.white, 0, 2.44, 0, P2],
+        // armação de trás
+        [CY(0.035, 0.035, 7.32, 6), 0xcfd6df, -D, 0.04, 0, P2],
+        [CY(0.035, 0.035, Math.hypot(D, 2.44), 6), 0xcfd6df, -D / 2, 1.22, -3.66, 0, 0, -Math.atan2(D, 2.44)],
+        [CY(0.035, 0.035, Math.hypot(D, 2.44), 6), 0xcfd6df, -D / 2, 1.22, 3.66, 0, 0, -Math.atan2(D, 2.44)]
+      ];
+    return merge(parts);
+  },
+  /** Rede da trave (mesma posição da trave): do travessão até o chão atrás, em malha. */
+  goalNet: () => {
+    const D = 1.7,
+      Lr = Math.hypot(D, 2.44),
+      a = -Math.atan2(D, 2.44),
+      parts = [];
+    for (let i = 0; i <= 12; i++) parts.push([CY(0.016, 0.016, Lr, 3), 0xf4f7fb, -D / 2, 1.22, -3.66 + i * 0.61, 0, 0, a]);
+    for (let i = 0; i <= 6; i++) parts.push([CY(0.016, 0.016, 7.32, 3), 0xf4f7fb, -D + (i / 6) * D, 0.05 + (i / 6) * 2.39, 0, P2]);
+    // laterais: triângulos de fios verticais
+    for (const z of [-3.66, 3.66]) for (let i = 1; i < 4; i++) parts.push([CY(0.016, 0.016, 2.44 * (1 - i / 4), 3), 0xf4f7fb, -(i / 4) * D, 1.22 * (1 - i / 4), z]);
     return merge(parts);
   },
   /** Arquibancada (10 m, 6 degraus) com cobertura (frente +z). */
   bleacher: () => {
     const parts = [];
-    for (let i = 0; i < 6; i++) parts.push([B(10, 0.45, 0.9), i % 2 ? C.blue : C.white, 0, 0.25 + i * 0.45, -i * 0.9], [B(10, 0.08, 0.92), C.snow, 0, 0.5 + i * 0.45, -i * 0.9]);
-    parts.push([B(10, 2.9, 0.3), C.steel, 0, 1.4, -5.6], [B(10.4, 0.2, 6), C.roofGrey, 0, 6.2, -2.6, 0.1], [B(10.4, 0.15, 6), C.snow, 0, 6.35, -2.6, 0.1]);
-    for (const x of [-4.8, 4.8]) parts.push([CY(0.12, 0.12, 6.2, 8), C.steel, x, 3.1, -5.4]);
+    for (let i = 0; i < 6; i++) parts.push([RB(10, 0.45, 0.9, 0.06), i % 2 ? C.blue : C.white, 0, 0.25 + i * 0.45, -i * 0.9], pillow(9.9, 0.7, 0.1, 0, 0.5 + i * 0.45, -i * 0.9 + 0.05));
+    parts.push(
+      [RB(10, 6.9, 0.3, 0.06), 0x9fb2cf, 0, 3.45, -5.6],
+      [RB(10.3, 0.34, 6.8, 0.12), C.blue, 0, 6.5, -2.4, 0.12],
+      [RB(10.2, 0.3, 6.6, 0.14), C.snow, 0, 6.78, -2.4, 0.12]
+    );
+    for (const x of [-4.7, 4.7]) parts.push([CY(0.13, 0.16, 6, 8), C.steel, x, 3, 0.4], [B(0.16, 0.16, 6.6), C.steel, x, 6.27, -2.4, 0.12]);
     return merge(parts);
   },
   /** Torre de refletores. */
@@ -409,13 +527,13 @@ const PROTO = {
       [RB(9, 3.4, 0.5, 0.1), C.black, 0, 7.2, 0],
       [B(2, 1.2, 0.1), 0xff5a3a, -2.4, 7.3, 0.27],
       [B(2, 1.2, 0.1), 0xff5a3a, 2.4, 7.3, 0.27],
-      [B(9.2, 0.15, 0.7), C.snow, 0, 9, 0]
+      pillow(9.1, 0.66, 0.24, 0, 9.0, 0)
     ]),
   /** Contêiner (12 m), pintado pela cor da instância. */
   container: () => {
     const parts = [[B(2.45, 2.6, 12), C.tint, 0, 1.3, 0]];
     for (let i = 0; i < 16; i++) for (const s of [-1, 1]) parts.push([B(0.05, 2.4, 0.18), C.tint, s * 1.24, 1.3, -5.6 + i * 0.75]);
-    parts.push([B(2.46, 0.1, 12.02), C.snow, 0, 2.62, 0], [B(2.3, 2.4, 0.08), C.dark, 0, 1.3, 6.01]);
+    parts.push(pillow(2.4, 11.9, 0.22, 0, 2.66, 0), [B(2.3, 2.4, 0.08), C.dark, 0, 1.3, 6.01]);
     return merge(parts);
   },
   /** Guindaste de pórtico do porto. */
@@ -448,7 +566,8 @@ const PROTO = {
       [RB(2.6, 2.2, 3.4, 0.2), C.white, 0, 2.6, -1.5],
       [B(2.62, 0.6, 3.42), C.glass, 0, 3.1, -1.5],
       [CY(0.08, 0.08, 6, 6), C.dark, 0, 4.5, 1.5],
-      [B(2.6, 0.15, 3.4), C.snow, 0, 3.8, -1.5]
+      pillow(2.6, 3.4, 0.26, 0, 3.8, -1.5),
+      pillow(3.2, 6, 0.2, 0, 1.62, 2.3)
     ]),
   /** Farol listrado. */
   lighthouse: () => {
@@ -464,7 +583,7 @@ const PROTO = {
       parts.push([CY(0.18, 0.18, 7, 8), C.wood, 0, 0.2 + i * 0.36, 2.8, 0, 0, P2], [CY(0.18, 0.18, 7, 8), C.wood, 0, 0.2 + i * 0.36, -2.8, 0, 0, P2]);
       parts.push([CY(0.18, 0.18, 6, 8), C.darkWood, 3.3, 0.38 + i * 0.36, 0, P2], [CY(0.18, 0.18, 6, 8), C.darkWood, -3.3, 0.38 + i * 0.36, 0, P2]);
     }
-    parts.push([gable(7.8, 7.2, 2.6), C.darkWood, 0, 2.9, 0], [gable(7.9, 7.3, 1.5), C.snow, 0, 4.05, 0], [B(1, 1.9, 0.1), C.darkWood, 0, 0.95, 3], ...win(2, 1.6, 3), [RB(0.7, 2, 0.7, 0.05), C.stone, -2.2, 4.3, -0.8]);
+    parts.push([gable(7.8, 7.2, 2.6), C.darkWood, 0, 2.9, 0], ...roofSnow(7.8, 7.2, 2.6, 0, 2.9, 0), [B(1, 1.9, 0.1), C.darkWood, 0, 0.95, 3], ...win(2, 1.6, 3), [RB(0.7, 2, 0.7, 0.05), C.stone, -2.2, 4.3, -0.8]);
     return merge(parts);
   },
   /** Cabana de pesca no gelo, com buraco e banquinho. */
@@ -472,7 +591,7 @@ const PROTO = {
     merge([
       [RB(2.4, 2.1, 2.4, 0.08), C.tint, 0, 1.05, 0],
       [gable(2.7, 2.8, 0.9), C.roofGrey, 0, 2.1, 0],
-      [gable(2.75, 2.85, 0.35), C.snow, 0, 2.62, 0],
+      ...roofSnow(2.7, 2.8, 0.9, 0, 2.1, 0),
       [B(0.8, 1.6, 0.06), C.darkWood, 0, 0.8, 1.22],
       [CY(0.3, 0.3, 0.05, 12), 0x1d3a52, 1.6, 0.03, 1.2],
       [CY(0.25, 0.25, 0.35, 8), C.wood, 1.9, 0.18, 0.4]
@@ -481,7 +600,7 @@ const PROTO = {
   dock: () => {
     const parts = [[B(2.4, 0.15, 10), C.wood, 0, 0.9, 5]];
     for (let i = 0; i < 5; i++) for (const s of [-1, 1]) parts.push([CY(0.12, 0.12, 2, 6), C.darkWood, s * 1.1, 0.3, 1 + i * 2]);
-    parts.push([B(2.4, 0.1, 10), C.snow, 0, 1.02, 5]);
+    parts.push(pillow(2.35, 9.9, 0.16, 0, 1.03, 5));
     return merge(parts);
   },
   /** Rocha (escala variável). */
@@ -518,7 +637,8 @@ const PROTO = {
     merge([
       [RB(14, 8, 20, 0.2), C.red, 0, 4, 0],
       [gable(20.6, 15, 6), C.roofGrey, 0, 8, 0, 0, P2],
-      [gable(20.8, 15.2, 1.4), C.snow, 0, 13, 0, 0, P2],
+      ...roofSnow(20.6, 15, 6, 0, 8, 0, P2),
+      [SP(3.1, 16, 8), C.snow, 11, 18.65, -4, 0, 0, 0, 1, 0.45, 1],
       [B(5, 6, 0.12), C.white, 0, 3, 10.03],
       [B(5, 0.25, 0.14), C.white, 0, 3, 10.05, 0, 0, 0.85],
       [CY(3.5, 3.5, 18, 20), C.steel, 11, 9, -4],
@@ -530,7 +650,7 @@ const PROTO = {
     for (let i = 0; i < 3; i++) {
       parts.push([RB(6, 3.4, 14, 1.2), i === 1 ? C.red : C.orange, -8 + i * 8, 4.2, 0]);
       for (const s of [-1, 1]) for (const z of [-5, 5]) parts.push([CY(0.2, 0.2, 2.6, 6), C.steel, -8 + i * 8 + s * 2.4, 1.3, z]);
-      parts.push([B(6.1, 0.2, 14.1), C.snow, -8 + i * 8, 5.95, 0]);
+      parts.push(pillow(4.4, 12.8, 0.4, -8 + i * 8, 5.95, 0));
     }
     parts.push([SP(4, 16, 12), C.white, 14, 4, 0], [CY(0.3, 0.3, 18, 6), C.steel, -16, 9, 5], [CY(1.6, 0.1, 0.3, 12), C.white, -16, 16, 5.6, 0.6]);
     return merge(parts);
@@ -538,9 +658,12 @@ const PROTO = {
   /** Torre de gelo (serac). */
   serac: () =>
     merge([
-      [CO(3, 14, 6), 0xbfe6f7, 0, 7, 0],
-      [CO(1.8, 9, 5), 0xd6f2ff, 2, 4.5, 1],
-      [CO(2.2, 10, 5), 0xa9d9ef, -1.8, 5, -1.2]
+      [facet(CO(2.8, 14, 5)), 0x9fd4ef, 0, 6.8, 0, 0, 0.3, 0.05],
+      [facet(CO(1.7, 9, 5)), 0xc9eefc, 2.1, 4.1, 0.8, 0, 1.1, -0.3],
+      [facet(CO(2, 10, 5)), 0x86c3e3, -2, 4.5, -1, -0.15, 0.6, 0.26],
+      [facet(CO(1.1, 5.5, 5)), 0xdff6ff, 0.6, 2.4, -2.2, -0.38, 0.2, 0],
+      [facet(CO(0.9, 4, 5)), 0xb3e2f6, -0.9, 1.8, 2.1, 0.35, 0.9, 0.1],
+      [SP(3.7, 14, 8), C.snow, 0, 0.1, 0, 0, 0, 0, 1, 0.3, 1]
     ]),
   /** Bandeirinha de rota (vermelha). */
   marker: () =>
@@ -556,7 +679,7 @@ const PROTO = {
       for (let i = 0; i < 8; i++) parts.push([CY(0.08, 0.08, 1, 6), C.darkWood, s * 1.9, 2.1, -10 + i * 2.85]);
     }
     for (const z of [-9, 9]) for (const s of [-1, 1]) parts.push([CY(0.25, 0.25, 2.4, 8), C.darkWood, s * 1.7, 0.4, z]);
-    parts.push([B(4, 0.1, 22), C.snow, 0, 1.8, 0]);
+    parts.push(pillow(3.9, 21.8, 0.18, 0, 1.82, 0));
     return merge(parts);
   },
   pine: () => pine
@@ -564,13 +687,14 @@ const PROTO = {
 
 /* ---------- montagem ---------- */
 const placed = {}; // nome → [[x, z, ry, s, cor, y?], …]
+const NO_OUTLINE = new Set(['goalNet']);
 let spinners = [];
 function put(name, x, z, ry = 0, s = 1, color = 0xffffff, solid = 0, y = null) {
   (placed[name] ||= []).push([x, z, ry, s, color, y]);
   // colisor com altura: o jogador só esbarra quando o objeto já apareceu da neve
   if (solid) colliders.push({ x, z, r: solid * s, h: (PROTO_H[name] || 2) * s });
 }
-const PROTO_H = { house: 5, townhouse: 8, doghouse: 1, swing: 2.2, roundTree: 4, bench: 0.8, lamp: 4, bin: 0.9, hydrant: 0.8, car: 1.5, bus: 3, school: 8, hoop: 3, flagpole: 9, slide: 2, shop: 7, stall: 2.4, market: 7, fountain: 1, church: 9, bandstand: 6, statue: 3, goal: 2.4, bleacher: 3, floodlight: 22, scoreboard: 9, container: 2.6, crane: 26, warehouse: 10, boat: 3, lighthouse: 20, cabin: 3, fishhut: 2, rock: 1, turbine: 60, pylon: 26, barn: 8, station: 6, serac: 14, pine: 6 };
+const PROTO_H = { house: 5, townhouse: 8, doghouse: 1, swing: 2.2, roundTree: 4, bench: 0.8, lamp: 4, bin: 0.9, hydrant: 0.8, car: 1.8, bus: 3, school: 8, hoop: 3, flagpole: 9, slide: 2, shop: 7, stall: 2.4, market: 7, fountain: 1, church: 9, bandstand: 6, statue: 3, goal: 2.4, bleacher: 3, floodlight: 22, scoreboard: 9, container: 2.6, crane: 26, warehouse: 10, boat: 3, lighthouse: 20, cabin: 3, fishhut: 2, rock: 1, turbine: 60, pylon: 26, barn: 8, station: 6, serac: 14, pine: 6 };
 const rnd = (i, j) => hash2(i * 7 + lvl.n * 131, j * 13 - lvl.n * 17);
 const CAR_COLORS = [0xd8433a, 0x2f5fb3, 0xf1f3f6, 0x2a2d33, 0x8d97a8, 0x3f8b52, 0xf2c230, 0x7a3fb0];
 const HOUSE_COLORS = [0xf3e3c3, 0xd9e8f5, 0xf5d0c5, 0xd4ecd0, 0xfff1b8, 0xe6d4f2];
@@ -700,8 +824,10 @@ const THEMES = {
     const { x0, x1, z0, zs, z1 } = lvl,
       m = 5,
       cz = (z0 + m + z1 - m) / 2;
-    put('goal', x0 + m, cz, 0, 1, 0xffffff);
-    put('goal', x1 - m, cz, Math.PI, 1, 0xffffff);
+    for (const [x, ry] of [[x0 + m, 0], [x1 - m, Math.PI]]) {
+      put('goal', x, cz, ry);
+      put('goalNet', x, cz, ry);
+    }
     for (let x = x0 + 6; x < x1 - 4; x += 10.4) put('bleacher', x, z0 - 4, 0);
     for (let z = z0 + 8; z < z1 - 8; z += 10.4) {
       put('bleacher', x0 - 4, z, P2);
@@ -821,9 +947,11 @@ export function buildLevelScene(L) {
       im.setColorAt(i, WHITE); // (o material é o mesmo da decoração, que usa cor por instância)
     });
     im.castShadow = list.length < 400;
+    if (!NO_OUTLINE.has(name) && name !== 'pine') addOutline(im);
     im.receiveShadow = true;
     im.frustumCulled = false;
     group.add(im);
+    if (name === 'pine') lodSplit(im, pineLow); // milhares no Vale e no Lago: detalhe por distância
     if (name === 'turbine') {
       // pás das turbinas: uma malha por turbina para girar
       const bg = PROTO.blades();

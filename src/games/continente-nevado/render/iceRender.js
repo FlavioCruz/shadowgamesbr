@@ -13,6 +13,7 @@ import { surfaceAt } from '../world/snowField.js';
 import { scene } from './renderer.js';
 import { origin, place } from './origin.js';
 import { RB, SP } from './materials.js';
+import { addOutline } from './toon.js';
 
 /* ---------- forma: um cubo de 3×3 por face com os vértices puxados ao acaso (facetas) ---------- */
 function rockGeo(seed) {
@@ -101,6 +102,8 @@ function instanced(cap, mat = iceMat) {
 }
 const VOX = instanced(9000),
   CH = instanced(300);
+addOutline(VOX.m);
+addOutline(CH.m);
 
 /* ---------- lascas, achados e blocos de neve caindo ---------- */
 const shardMat = new THREE.MeshBasicMaterial({ color: 0xd8f4ff, transparent: true, opacity: 0.9 });

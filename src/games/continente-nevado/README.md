@@ -1,6 +1,6 @@
 # Continente Nevado
 
-Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto por 1,7 milhão de km³ de neve. Você escava, leva a neve até a fábrica, vende bonecos de neve e compra ferramentas, veículos e uma frota automática.
+Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto por 1,7 milhão de km³ de neve. Você escava, leva a neve até a fábrica, vende bonecos de neve e compra ferramentas, veículos e ajudantes que cavam sozinhos.
 
 Três modos (escolhidos na tela inicial; cada um com o seu save):
 
@@ -52,13 +52,14 @@ three-global.js       THREE global a partir do npm
     persistence.js    salvar/carregar no localStorage (versão, cópia de segurança, migração)
     offline.js        ganhos com o jogo fechado ou a aba em segundo plano
     weather.js        nevascas (só no Infinito)
-    levelProgress.js  modo Níveis: neve que falta (por área), frota afinando o nível, nível limpo
+    levelProgress.js  modo Níveis: neve que falta (por área), estruturas da base afinando o nível, nível limpo
     iceGame.js        golpes no gelo, pedaços soltos e coleta, achados congelados, veículos triturando
     areas.js          marcos: região nova, camada nova, área do mapa limpa
     feel.js           tremor da câmera e lascas
     player.js         andar, afundar, pular, colidir, pegadas
     vehicleControl.js entrar, sair, chamar e dirigir veículos
     digging.js        escavar a pé e com veículos
+    helpers.js        ajudantes: cada um anda até a neve, cava até encher a bolsa e leva para a fábrica
     actions.js        voltar à base, teletransportar, vender, recomeçar, novo inverno (prestígio)
     simulation.js     ordem de tudo o que acontece em um quadro
   net/
@@ -78,7 +79,10 @@ three-global.js       THREE global a partir do npm
     postos.js         postos de coleta
     vehicleModels.js  modelos 3D dos 12 veículos
     driver.js         motorista sentado no veículo do jogador
-    fleet.js          unidades da frota circulando pela base
+    fleet.js          os ajudantes no mundo (modelos, animação, a carga que levam)
+    toon.js           visual de desenho: luz em faixas, luz de recorte e contornos
+    lod.js            detalhe por distância (pinheiros aos milhares)
+    backdrop.js       cordilheiras no horizonte
     levelScene.js     modo Níveis: o cenário de cada nível (casas, escola, lojas, porto, cabanas…)
     iceRender.js      gelo (material estilizado, rachaduras), pedaços, lascas, achados, neve desabando
     chests.js         baús enterrados
@@ -115,16 +119,20 @@ three-global.js       THREE global a partir do npm
   `VEHICLE_UPGRADES`, `FLEET`, `DECORATIONS`, `UPGRADES`, `PRESTIGE`, `PERKS`, `OFFLINE`). As fórmulas
   estão em `game/economy.js`.
 - **Nada tem teto** na economia principal: motor, linhas de produção, decorações (depois da 10ª vêm ✦1, ✦2…),
-  frota (com marcos: ×2 a cada 25 unidades do mesmo tipo), melhorias de veículo e exportação de neve. Só
-  itens do começo (ferramentas, trenós, botas, postos) têm fim.
+  Caçamba e Ferramenta dos veículos. Têm fim os itens do começo (ferramentas, trenós, botas, postos), o Motor
+  dos veículos (velocidade máxima) e os ajudantes: até 5 de cada tipo (estruturas da base, 1), com a melhoria
+  Velocidade (+20% por nível, 5 níveis ≈ 2,5×).
+- **Ajudantes de verdade (2.6).** Cada ajudante anda pelo terreno (`game/helpers.js`): escolhe neve no anel
+  do tipo em volta da fábrica, cava com `digAt` (os mesmos buracos do jogador), enche a bolsa, volta e
+  descarrega no funil. A loja, o ganho offline e o simulador usam a estimativa `hUnitRate` (bolsa ÷ tempo da
+  viagem); um teste confere que ela bate com a simulação. No multijogador só o anfitrião simula.
 - **A regra que mantém tudo equilibrado.** Uma melhoria que multiplica a renda por *m* e cujo preço sobe
   *g* vezes por nível contribui com ln *m* / ln *g* para o crescimento. Se a soma passa de 1, a economia
   dispara; abaixo de 1, a renda cresce como uma potência do tempo, previsível. Motor (×1,1 por ×1,45), linhas
-  (×2 por ×14), decorações ✦ (×2 por ×20) e frota (marcos) ficam todos na mesma faixa, por isso a renda vem de
+  (×2 por ×14) e decorações ✦ (×2 por ×20) ficam todos na mesma faixa, por isso a renda vem de
   várias fontes ao mesmo tempo (fábrica ~58%, valor do boneco ~28%, cristais ~15% em ordens de grandeza).
-- **Fábrica × frota.** A fábrica processa no máximo `facRate`. O que a frota manda a mais fica no funil; com
-  a **Exportação de neve**, o excesso é vendido a granel por até 50% do preço do boneco, limitado ao volume
-  que a fábrica processa (a fábrica segue sendo o motor, mas comprar frota nunca é inútil).
+- **Fábrica × ajudantes.** A fábrica processa no máximo `facRate`. O que chega a mais fica no funil, e o botão
+  **Vender funil** vende tudo de uma vez por 50% do preço de um boneco sem decoração.
 - **Cristais (novo inverno):** possíveis = ⌊10 · (ganho total / R$ 4M)^0,2⌋; cada inverno dá os que faltam,
   e cada cristal soma +10% à renda. O expoente 0,2 vem de uma medida: com o bônus M, o ganho de uma temporada
   de duração fixa cresce como M⁴ (`node scripts/sim/elasticity.mjs`). Com cristais ∝ total^0,2, o ganho fica

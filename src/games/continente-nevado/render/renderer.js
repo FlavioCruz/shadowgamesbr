@@ -2,6 +2,7 @@
 import { $ } from '../core/dom.js';
 import { showErr } from '../core/diagnostics.js';
 import { gfx } from '../core/settings.js';
+import './toon.js'; // rampa de desenho e luz de recorte (antes de qualquer material compilar)
 
 const wrap = $('game');
 export let renderer;

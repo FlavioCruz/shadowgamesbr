@@ -8,4 +8,11 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 
-globalThis.THREE = { ...THREE_MODULE, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass };
+/* Todo material "Lambert" vira Phong de brilho quase nulo: a luz passa a ser calculada por pixel e
+   recebe a rampa de desenho e a luz de recorte de render/toon.js (o Lambert calcula por vértice). */
+class MeshLambertMaterial extends THREE_MODULE.MeshPhongMaterial {
+  constructor(p = {}) {
+    super({ shininess: 4, specular: 0x080808, ...p });
+  }
+}
+globalThis.THREE = { ...THREE_MODULE, MeshLambertMaterial, EffectComposer, RenderPass, ShaderPass, UnrealBloomPass };

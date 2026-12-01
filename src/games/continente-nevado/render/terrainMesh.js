@@ -33,6 +33,16 @@ float hsh(vec2 p){p=mod(p,256.);return fract(sin(dot(p,vec2(127.1,311.7)))*43758
 float vno(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(hsh(i),hsh(i+vec2(1.,0.)),f.x),mix(hsh(i+vec2(0.,1.)),hsh(i+vec2(1.,1.)),f.x),f.y);}`
     )
     .replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+{// neve com textura de ilustração: manchas grandes bem suaves e, perto, marcas de vento
+float sM=smoothstep(.8,.92,min(vColor.r,vColor.b));vec2 wq=vWP.xz;float dC=length(vWP-cameraPosition);
+float big=vno(wq*.035)*.6+vno(wq*.11)*.4;
+float rip=smoothstep(.55,1.,sin(wq.x*.7+wq.y*.33+vno(wq*.12)*5.))*(1.-smoothstep(20.,90.,dC));
+diffuseColor.rgb*=1.-sM*(.045*big+.03*rip);
+diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.97,.97,1.02),sM*smoothstep(.5,.9,big));}`
+    )
+    .replace(
       '#include <normal_fragment_maps>',
       `#include <normal_fragment_maps>
 float snowM=smoothstep(.8,.92,min(vColor.r,vColor.b));float dCam=length(vWP-cameraPosition);vec2 q=vWP.xz;vec2 gr=vec2(0.);
@@ -51,7 +61,8 @@ normal=normalize(normal+(viewMatrix*vec4(-gr.x,0.,-gr.y,0.)).xyz*snowM);`
 float sh=1.-smoothstep(.42,1.05,L);
 outgoingLight=mix(outgoingLight,outgoingLight*vec3(.92,.9,1.05),sh*snowM);
 outgoingLight=mix(outgoingLight,outgoingLight*vec3(1.03,1.,.95),(1.-sh)*snowM*.6);
-outgoingLight=mix(outgoingLight,outgoingLight/(1.+max(L-.82,0.)*1.1),snowM);}
+// (vale para todo o chão: chão com pó de neve, gelo e grama clara também não estouram)
+outgoingLight=outgoingLight/(1.+max(L-.82,0.)*mix(.9,1.1,snowM));}
 gl_FragColor = vec4( outgoingLight, diffuseColor.a );`
     )
     .replace(

@@ -9,6 +9,7 @@ import { place } from './origin.js';
 import { person } from './fleet.js';
 import { buildVeh, animateVehicle } from './vehicleModels.js';
 import { net, PLAYER_COLORS } from '../net/session.js';
+import { addOutline } from './toon.js';
 
 const others = new Map(); // pid → { g, rig, tag, veh, vehId, s: posição suavizada, walk, dig }
 function nameTag(text, color) {
@@ -36,7 +37,7 @@ function nameTag(text, color) {
 function make(pid) {
   const info = net.players.get(pid) || { name: 'Jogador', color: 1 },
     col = PLAYER_COLORS[info.color % 4],
-    g = person(col),
+    g = addOutline(person(col)),
     tag = nameTag(info.name, col);
   tag.position.y = 3;
   g.add(tag);
@@ -94,6 +95,7 @@ export function updateRemotePlayers(dt, t) {
       if (o.vehId !== p.cur) {
         if (o.veh) scene.remove(o.veh.g);
         o.veh = buildVeh(VEHICLES[p.cur].id, { driver: true });
+        addOutline(o.veh.g, Math.max(0.12, VEHICLES[p.cur].len * 0.04));
         o.vehId = p.cur;
         scene.add(o.veh.g);
       }

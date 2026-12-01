@@ -10,6 +10,64 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.6.0] — 2026-12-01
+
+Ajudantes de verdade e um visual de desenho animado mais caprichado (técnicas clássicas de cel shading, sem
+usar arte de ninguém). Junta o que seria a 2.5.1.
+
+### Mudou: ajudantes
+- **Os ajudantes trabalham de verdade:** cada um que você compra sai da fábrica e anda pelo terreno, escolhe
+  um lugar com neve, **cava de verdade** (abre buracos e valas como os seus) até encher a bolsa, volta e
+  descarrega no funil. Dá para ver cada um: o vizinho leva um saco nas costas, o robô uma caçamba, o drone a
+  neve na barriga e os veículos a caçamba cheia, que basculam ao chegar.
+- **Limite por tipo:** até 5 de cada (vizinhos, robôs, tratores, drones, dragas e comboio). As estruturas da
+  base (estação orbital, engenho e sol artificial) são uma de cada e continuam sugando o continente inteiro.
+- **Velocidade** é a única melhoria deles, por tipo (vale para todos do tipo): +20% por nível para andar,
+  cavar e descarregar, até a velocidade máxima no nível 5 (≈ 2,5×). Saem os marcos de ×2 a cada 25 unidades.
+- A loja mostra quanto cada ajudante leva por viagem e quanto rende; o ganho com o jogo fechado continua.
+- No multijogador, o anfitrião comanda os ajudantes da sala; todos veem os ajudantes e os buracos que eles cavam.
+- **Saves antigos:** quem tinha mais que o limite fica com o limite e recebe de volta, em dinheiro, o que pagou
+  pelos que sobraram (aviso na tela inicial). Save no formato 7.
+
+### Mudou: visual
+- **Luz em faixas:** todos os objetos, veículos, bonecos e o gelo recebem a luz do sol em três faixas suaves
+  (sombra, meio-tom e luz), como pintura de desenho animado, em vez de um degradê liso.
+- **Luz de recorte:** uma borda clara nos contornos do lado iluminado, que destaca as formas.
+- **Contornos:** traço azul-escuro de largura constante em árvores, pedras, gelo, cenário dos níveis,
+  bonecos, veículos, prédios e nas mãos em primeira pessoa; some com a distância. Gráfico Baixo desliga.
+- **Pinheiros de ilustração:** camadas em saia com pontas caídas e neve escorrendo em pingentes, no lugar dos
+  cones empilhados com discos brancos. A árvore de Natal da base ganhou enfeites nas pontas das camadas.
+- **Cordilheiras no horizonte:** serras nevadas ao fundo, com sombra nas encostas e perspectiva azulada.
+- **Neve com textura:** manchas suaves e marcas de vento perto do jogador, em vez de um branco liso.
+- **Neve restante** (do continente ou do nível) no mesmo formato dos outros valores (ex.: 1.73AA m³).
+- **Todas as fases refeitas no estilo novo:**
+  - **Neve fofa:** neve em almofadas de cantos redondos nos telhados, com pingentes de gelo nos beirais (casas,
+    sobrados, igreja, cabanas, celeiro), e também em muros, bancos, carros, ônibus, contêineres, barcos, píeres e
+    na estação de pesquisa.
+  - **Carros e ônibus novos:** carroceria arredondada, cabine de vidro com colunas, rodas grandes com calota,
+    faróis redondos e para-choques. O ônibus escolar ganhou bico do motor, faixa de janelas e placa de pare.
+  - **Árvores de copa** em tufos, cada tufo com o seu chapéu de neve. Frutas em montinhos nas barracas da feira.
+  - **Arquibancadas** cobertas de verdade, com fundo fechado, colunas na frente e telhado azul nevado.
+  - **Torres de gelo** da Geleira em lascas lapidadas e inclinadas, de vários tons, num monte de neve.
+  - **Paredões da Geleira** com o pé recortado e o topo arredondado, em vez de um platô de bordas retas.
+- **Nuvens:** uma nuvem quase em cima da cabeça some, em vez de cobrir o alto da tela como um lençol.
+
+### Corrigido
+- No Vale gelado, no Lago congelado e na Planície branca, o relevo crescia sem limite fora do mapa e criava
+  paredes gigantes com bordas retas no céu.
+- No Campo de futebol, a rede das traves estava invertida (para dentro do campo): agora desce do travessão para
+  trás do gol, branca e sem contorno.
+- Chão com pouca neve (grama, gelo do lago e da geleira) estourava em branco puro no sol forte; agora a luz forte
+  é contida em todo o chão e a cor aparece.
+
+### Desempenho
+- **Pinheiros com detalhe por distância:** o modelo detalhado (com contorno e sombra) só perto; mais longe, um
+  modelo simples da mesma silhueta, e sem contorno onde ele já some. O Vale gelado, o Lago e o Infinito voltam
+  a rodar quase como na 2.5.0 apesar dos contornos.
+- Os modelos não levam mais triângulos invisíveis (de área zero) que só custavam processamento.
+- Com a tela inicial aberta, o jogo para de desenhar a cena escondida atrás dela: a máquina fica livre e, no
+  multijogador, entrar numa sala ficou quase instantâneo (às vezes a sala "não respondia" em máquinas fracas).
+
 ## [2.5.0] — 2026-12-01
 
 Gelo, neve que desaba, lugares com nome e um visual novo.

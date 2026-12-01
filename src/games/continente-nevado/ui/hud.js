@@ -66,9 +66,8 @@ export function ui() {
   const rem = lvl.on ? progress.rem : Math.max(0, TOTAL_SNOW - state.remH - state.remP);
   if (lvl.on) $('sContL').textContent = 'Neve no nível';
   levelHud();
-  // em m³ por extenso, de propósito: os últimos dígitos descem a cada pazada (em km³ só mudava a
-  // cada milhão de m³). O total (~1,7 quatrilhão) cabe exato num inteiro do JavaScript.
-  $('sCont').textContent = Math.floor(rem).toLocaleString('en-US') + ' m³';
+  // no mesmo formato dos outros valores (1.25K, 4.80M, 1.73Q…)
+  $('sCont').textContent = volume(rem);
   $('sDug').textContent = volume(state.remH + state.remP);
   refreshShop();
 }

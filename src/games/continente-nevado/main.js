@@ -121,7 +121,9 @@ let last = performance.now(),
   uiT = 0,
   saveT = 0,
   slowT = 0,
-  fellBack = false;
+  fellBack = false,
+  menuDrawn = 0;
+const startEl = $('start');
 function frame(t) {
   requestAnimationFrame(frame);
   const dt = clamp((t - last) / 1000, 0, 0.05);
@@ -140,7 +142,11 @@ function frame(t) {
     useFallbackMaterial();
     toast('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.', 'warn');
   }
-  renderFrame(t, dt, env.night, weather.k);
+  // com a tela inicial aberta (fundo opaco, cobre a cena) a cena só é desenhada nos primeiros quadros
+  // (os shaders ficam compilados) e depois para: a máquina fica livre — no multijogador, o anfitrião
+  // responde logo a quem entra na sala
+  if (startEl.hidden) menuDrawn = 0;
+  if (startEl.hidden || menuDrawn++ < 3) renderFrame(t, dt, env.night, weather.k);
   try {
     if ((uiT += dt) > 0.15) {
       uiT = 0;

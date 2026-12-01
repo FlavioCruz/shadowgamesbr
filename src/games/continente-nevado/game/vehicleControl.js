@@ -9,6 +9,7 @@ import { keys } from '../input/inputState.js';
 import { scene } from '../render/renderer.js';
 import { place, origin } from '../render/origin.js';
 import { buildVeh } from '../render/vehicleModels.js';
+import { addOutline } from '../render/toon.js';
 import { toast } from '../ui/toast.js';
 import { vSpeed } from './economy.js';
 import { confine } from '../world/level.js';
@@ -20,6 +21,7 @@ export function spawnVehicle() {
   vehicle.obj = null;
   if (state.cur < 0) return;
   vehicle.obj = buildVeh(VEHICLES[state.cur].id, { driver: true });
+  addOutline(vehicle.obj.g, Math.max(0.12, VEHICLES[state.cur].len * 0.04)); // só as peças maiores
   scene.add(vehicle.obj.g);
 }
 export const fwdXZ = () => [-Math.sin(view.yaw), -Math.cos(view.yaw)];

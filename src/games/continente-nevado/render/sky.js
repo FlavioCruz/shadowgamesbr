@@ -8,6 +8,7 @@ import { scene, camera, fog, hemi, sun, lamp, vmHemi } from './renderer.js';
 import { SP, glowMats } from './materials.js';
 import { place } from './origin.js';
 import { snowUniforms } from './terrainMesh.js';
+import { updateBackdrop } from './backdrop.js';
 
 const skyG = new THREE.SphereGeometry(120000, 32, 16),
   skyC = new Float32Array(skyG.attributes.position.count * 3);
@@ -270,6 +271,7 @@ const cloudCol = new THREE.Color();
 /** Mantém o céu centrado na câmera e move as nuvens. camW = posição da câmera no mundo. */
 export function updateSkyObjects(dt, camW) {
   sky.position.copy(camera.position);
+  updateBackdrop(env.dayF, env.night);
   stars.position.copy(camera.position);
   auroras.forEach(a => a.m.position.copy(camera.position));
   sunDisc.position.copy(camera.position).addScaledVector(sunDir, 90000);
@@ -296,7 +298,10 @@ export function updateSkyObjects(dt, camW) {
       else if (c.z - camW.z < -40000) c.z += 80000;
       place(c.sp, c.x, camera.position.y + c.h, c.z);
       c.sp.material.color.copy(cloudCol);
-      c.sp.material.opacity = (weather.blizzard > 0 ? 0.95 : 0.92) * (1 - env.night * 0.55);
+      // nuvem quase em cima da cabeça some (o sprite viraria um lençol cobrindo o alto da tela)
+      const up = c.h / Math.hypot(c.h, c.x - camW.x, c.z - camW.z);
+      c.sp.material.opacity = (weather.blizzard > 0 ? 0.95 : 0.92) * (1 - env.night * 0.55) * (1 - smoothstep(0.42, 0.7, up));
+      c.sp.visible = up < 0.7;
     }
     halo.position.copy(sunDisc.position);
     halo.visible = sunDisc.visible;

@@ -76,17 +76,32 @@ export const VEHICLE_UPGRADES = [
   { id: 'cacamba', n: 'Caçamba', d: 'carrega mais neve', mult: 1.5, c0: 0.25, g: 1.9, max: Infinity },
   { id: 'ferramenta', n: 'Ferramenta', d: 'coleta mais rápido', mult: 1.3, c0: 0.3, g: 1.9, max: Infinity }
 ];
+/**
+ * Ajudantes (2.6.0). Os seis primeiros andam de verdade pelo terreno: saem da fábrica, escolhem um lugar
+ * com neve entre `ring` metros dela, cavam (dig m³/s, raio r) até encher a bolsa (bag m³), voltam e
+ * descarregam no funil (un s). sp = velocidade (m/s); fly = voa. Até `max` de cada tipo.
+ * Os três últimos são estruturas da base (uma de cada): sugam k m³/s do continente inteiro.
+ * c = preço da primeira unidade (as seguintes custam UPGRADES.fleetGrowth vezes mais cada uma).
+ */
 export const FLEET = [
-  { n: 'Vizinhos com pás', k: 0.02, c: 35 },
-  { n: 'Robôs escavadores', k: 0.12, c: 450 },
-  { n: 'Tratores autônomos', k: 0.72, c: 6500 },
-  { n: 'Enxame de drones', k: 4.3, c: 98000 },
-  { n: 'Dragas automáticas', k: 26, c: 1500000 },
-  { n: 'Comboio polar', k: 160, c: 22000000 },
-  { n: 'Estação orbital de sucção', k: 930, c: 330000000 },
-  { n: 'Engenho da primavera', k: 5600, c: 4900000000 },
-  { n: 'Sol artificial', k: 34000, c: 74000000000 }
+  { n: 'Vizinhos com pás', c: 35, max: 5, sp: 2.2, dig: 0.05, bag: 1.2, r: 1.2, ring: [20, 70], un: 2 },
+  { n: 'Robôs escavadores', c: 450, max: 5, sp: 3.5, dig: 0.3, bag: 6, r: 1.6, ring: [25, 90], un: 2 },
+  { n: 'Tratores autônomos', c: 6500, max: 5, sp: 8, dig: 1.5, bag: 35, r: 3, ring: [30, 130], un: 3 },
+  { n: 'Enxame de drones', c: 98000, max: 5, sp: 16, dig: 9, bag: 150, r: 2.5, ring: [40, 220], un: 2, fly: 1 },
+  { n: 'Dragas automáticas', c: 1500000, max: 5, sp: 7, dig: 60, bag: 2000, r: 7, ring: [50, 200], un: 4 },
+  { n: 'Comboio polar', c: 22000000, max: 5, sp: 13, dig: 400, bag: 8000, r: 9, ring: [60, 300], un: 4 },
+  { n: 'Estação orbital de sucção', c: 330000000, max: 1, k: 930 },
+  { n: 'Engenho da primavera', c: 4900000000, max: 1, k: 5600 },
+  { n: 'Sol artificial', c: 74000000000, max: 1, k: 34000 }
 ];
+/** Quantos tipos de ajudante andam pelo terreno (os outros são estruturas da base). */
+export const WALKERS = 6;
+/**
+ * Velocidade dos ajudantes: a única melhoria deles, por tipo (vale para todas as unidades do tipo).
+ * Cada nível faz andar, cavar e descarregar `mult` vezes mais rápido, até a velocidade máxima
+ * (`max` níveis ≈ 2,5×, como o Motor dos veículos). Preço = primeira unidade × c0 × g^nível.
+ */
+export const HELPER_SPEED = { n: 'Velocidade', mult: 1.2, max: 5, c0: 2.5, g: 2.4 };
 export const DECORATIONS = [
   { n: 'Bola simples', v: 2, c: 0 },
   { n: 'Nariz de cenoura', v: 4, c: 70 },
@@ -106,12 +121,10 @@ export const UPGRADES = {
   lines: { c0: 400, g: 14, mult: 2, max: Infinity },
   boots: { c0: 90, g: 3, max: 5 },
   posto: { c0: 45, g: 2.5, max: 30 },
-  fleetGrowth: 1.15, // cada unidade da mesma frota custa 15% a mais
+  fleetGrowth: 1.15, // cada ajudante do mesmo tipo custa 15% a mais
   // venda do funil: o botão vende toda a neve do funil, de uma vez, por esta fração do preço de um boneco
   // sem decoração (neve crua; ver hopperValue em economy.js)
   hopperSale: 0.5,
-  // marcos da frota: a cada `every` unidades do mesmo tipo, a produção daquele tipo é multiplicada por `mult`
-  fleetMilestone: { every: 25, mult: 2 },
   // depois da última decoração, níveis ✦1, ✦2…: valor ×mult e preço ×g por nível
   decoExtra: { mult: 2, g: 20 },
   auto: 300,

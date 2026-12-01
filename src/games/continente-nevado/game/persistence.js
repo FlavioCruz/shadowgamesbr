@@ -15,7 +15,7 @@ import { clamp } from '../core/math.js';
 import { STORAGE_KEY, LEVELS_KEY, MULTI_KEY, MAP_HALF } from '../config/constants.js';
 import { isLevels, isMulti, isMapMode } from '../config/mode.js';
 import { lvl, setLevel, setMultiMap, confine } from '../world/level.js';
-import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
+import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER, VEHICLE_UPGRADES as VU, FLEET, UPGRADES as U } from '../config/catalog.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, snowBaseAt, TOTAL_SNOW, setTotalSnow } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
@@ -26,7 +26,7 @@ import { bindIceSave, resetIce } from '../world/ice.js';
 import { LOOSE_F, LOOSE_C } from '../world/snowField.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 /** Chave do save do modo atual (cada modo tem o seu) e da cópia de segurança só com a economia. */
 export const saveKey = () => (isMulti() ? MULTI_KEY : isLevels() ? LEVELS_KEY : STORAGE_KEY);
 export const backupKey = () => saveKey() + '.bak';
@@ -217,6 +217,24 @@ export function migrate(d) {
       s.refund = back; // mostrado uma vez na tela inicial
     }
     d.v = 6;
+  }
+  if (d.v < 7) {
+    // v6 → v7 (versão 2.6.0): os ajudantes passaram a ter um limite por tipo (5; as estruturas da base, 1)
+    // e a melhoria Velocidade no lugar de comprar sem fim. Quem tinha mais que o limite fica com o limite
+    // e recebe de volta o que pagou pelos que sobraram (pelo preço da época).
+    const s = d.s;
+    let back = 0;
+    if (Array.isArray(s.help))
+      FLEET.forEach((F, i) => {
+        const n = Math.floor(+s.help[i] || 0);
+        for (let j = F.max; j < n; j++) back += Math.round(F.c * Math.pow(U.fleetGrowth, j));
+        if (n > F.max) s.help[i] = F.max;
+      });
+    if (back > 0 && isFinite(back)) {
+      s.money = (s.money || 0) + back;
+      s.refundHelp = back; // mostrado uma vez na tela inicial
+    }
+    d.v = 7;
   }
   return d;
 }

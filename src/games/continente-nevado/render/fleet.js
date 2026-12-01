@@ -1,10 +1,10 @@
 /**
- * A frota visível: unidades saem do hangar e trabalham ao redor da base (efeito visual).
+ * Os ajudantes no mundo: cada unidade comprada é desenhada onde a simulação (game/helpers.js) diz.
  * Cada tipo tem animação própria: pessoas andam e cavam com a pá, robôs cavam com o braço,
  * drones inclinam na direção do voo, veículos giram rodas e esteiras. Todos aceleram, freiam e
  * fazem curvas suaves.
  */
-import { HANGAR_POS } from '../config/constants.js';
+import { FLEET } from '../config/catalog.js';
 import { state } from '../game/state.js';
 import { surfaceAt } from '../world/snowField.js';
 import { scene } from './renderer.js';
@@ -13,10 +13,10 @@ import { merge, B, SP, CY, CO, RB, vcMat, mesh, VM } from './materials.js';
 import { buildVeh, animateVehicle } from './vehicleModels.js';
 import { orbital, engenho, solart } from './base.js';
 import { spray } from './particles.js';
-import { lvl } from '../world/level.js';
+import { addOutline } from './toon.js';
+import { crew, syncCrew, clearCrew, updateCrew, MODE } from '../game/helpers.js';
+import { hPace, hSpeed } from '../game/economy.js';
 
-/** Ponto ao acaso no campo do nível (modo Níveis). */
-const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.W, lvl.z0 + (0.1 + 0.8 * Math.random()) * lvl.L];
 
 /* ---------- pessoa: boneco fofo de cabeça grande e olhos de desenho, gorro com pompom, cachecol ---------- */
 const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];
@@ -115,7 +115,14 @@ function robot() {
   arm.position.set(0.48, 0.6, 0.2);
   arm.add(new THREE.Mesh(merge([[CY(0.06, 0.06, 0.75, 8), 0x5f6b80, 0, 0, 0.35, Math.PI / 2, 0, 0], [RB(0.5, 0.08, 0.5, 0.03), 0x5f6b80, 0, -0.1, 0.8]]), vcMat));
   top.add(arm);
+  // caçamba nas costas, onde vai a neve cavada
+  top.add(new THREE.Mesh(merge([[RB(0.62, 0.32, 0.42, 0.06), 0x5f6b80, 0, 0.3, -0.58], [RB(0.66, 0.06, 0.46, 0.03), 0xffc93c, 0, 0.47, -0.58]]), vcMat));
   g.userData.rig = { top, arm };
+  // montado olhando para +z (braço na frente); no jogo a frente é -z: vira o conteúdo
+  const inner = new THREE.Group();
+  inner.add(...g.children);
+  inner.rotation.y = Math.PI;
+  g.add(inner);
   return g;
 }
 
@@ -149,117 +156,126 @@ function drone() {
   return g;
 }
 
-const FT = { tgt: [150, 240, 420, 700, 950, 1300], sp: [2.5, 4, 9, 16, 7, 13], acc: [3, 3, 4, 10, 2, 3] };
-export const units = [];
-function unitMesh(t) {
-  if (t === 0) return person(COATS[units.length % 4]);
-  if (t === 1) return robot();
-  if (t === 3) return drone();
+/* ---------- as unidades no mundo (a simulação fica em game/helpers.js) ---------- */
+export { crew as units };
+const drawn = new Map(); // unidade → { g, walk, dig, load, dumped }
+const snowLoad = new THREE.MeshLambertMaterial({ color: 0xf4f8ff });
+const sackMat = new THREE.MeshLambertMaterial({ color: 0xb88a55 });
+function unitMesh(t, k) {
+  if (t === 0) return addOutline(person(COATS[k % 4]));
+  if (t === 1) return addOutline(robot());
+  if (t === 3) return addOutline(drone(), 0.2);
   // tratores autônomos, dragas e comboio usam os modelos dos veículos (com rodas/esteiras animadas)
   const o = buildVeh(t === 2 ? 'trator' : t === 4 ? 'draga' : 'fresadora');
+  addOutline(o.g, t === 4 ? 1.2 : 0.4);
   o.g.scale.setScalar(t === 4 ? 0.35 : 0.9);
   o.g.userData.veh = o;
   return o.g;
 }
-function newTarget(u) {
-  for (let n = 0; n < 10; n++) {
-    const a = Math.random() * Math.PI * 2,
-      r = 90 + Math.random() * FT.tgt[u.t];
-    u.tx = Math.cos(a) * r;
-    u.tz = Math.sin(a) * r;
-    if (lvl.on) [u.tx, u.tz] = fieldPoint(); // modo Níveis: trabalham no campo
-    if (Math.hypot(u.tx - HANGAR_POS.x, u.tz - HANGAR_POS.z) > 80) break;
+/** A carga visível: saco nas costas do vizinho, monte de neve no robô e no drone (veículos: a caçamba). */
+function loadMesh(t, g) {
+  if (t === 0) {
+    const s = new THREE.Group(),
+      sack = new THREE.Mesh(SP(0.36, 12, 9), sackMat),
+      top = new THREE.Mesh(SP(0.3, 12, 7), snowLoad);
+    sack.scale.set(1, 1.15, 0.8);
+    top.position.y = 0.3;
+    top.scale.set(1, 0.45, 0.85);
+    s.add(sack, top);
+    s.position.set(0, 1.3, -0.45);
+    g.children[0].add(s); // (dentro do grupo que vira o boneco de frente)
+    return s;
   }
-  u.timer = 8 + Math.random() * 10;
+  const m = new THREE.Mesh(SP(t === 3 ? 0.42 : 0.3, 12, 8), snowLoad);
+  if (t === 1) {
+    m.position.set(0, 0.5, -0.58); // na caçamba das costas
+    g.userData.rig.top.add(m);
+  } else if (t === 3) {
+    m.position.set(0, -0.5, 0);
+    g.userData.rig.tilt.add(m);
+  } else return null;
+  return m;
+}
+function draw(u) {
+  const k = crew.filter(o => o.t === u.t).indexOf(u),
+    g = unitMesh(u.t, Math.max(0, k));
+  g.traverse(o => {
+    o.castShadow = true;
+  });
+  scene.add(g);
+  return { g, walk: 0, dig: 0, load: loadMesh(u.t, g), dumped: false };
 }
 export function syncFleet(fromDoor) {
-  for (let t = 0; t < 6; t++) {
-    const want = Math.min(3, state.help[t]);
-    let have = units.filter(u => u.t === t).length;
-    while (have < want) {
-      const g = unitMesh(t);
-      g.traverse(o => {
-        o.castShadow = true;
-      });
-      scene.add(g);
-      const u = { t, g, x: HANGAR_POS.x, z: HANGAR_POS.z + 12, tx: 0, tz: 0, timer: 0, ph: Math.random() * 6, v: 0, yaw: 0, walk: 0, dig: 0 };
-      if (!fromDoor) {
-        const a = Math.random() * 6.28,
-          r = 100 + Math.random() * FT.tgt[t];
-        u.x = Math.cos(a) * r;
-        u.z = Math.sin(a) * r;
-        if (lvl.on) [u.x, u.z] = fieldPoint();
-      }
-      newTarget(u);
-      u.yaw = Math.atan2(-(u.tx - u.x), -(u.tz - u.z));
-      units.push(u);
-      have++;
-    }
-  }
+  syncCrew(fromDoor);
   orbital.visible = state.help[6] > 0;
   engenho.visible = state.help[7] > 0;
   solart.visible = state.help[8] > 0;
 }
 export function clearFleet() {
-  units.forEach(u => scene.remove(u.g));
-  units.length = 0;
+  clearCrew();
+  for (const r of drawn.values()) scene.remove(r.g);
+  drawn.clear();
 }
 export function updateFleet(dt, now, camW) {
   const t = now / 1000;
-  for (const u of units) {
-    const dx = u.tx - u.x,
-      dz = u.tz - u.z,
-      d = Math.hypot(dx, dz),
-      sp = FT.sp[u.t];
-    u.timer -= dt;
-    // acelera até a velocidade de cruzeiro e freia ao chegar (sem trancos)
-    const want = d > 1 ? Math.min(sp, d * 0.8) : 0;
-    u.v += Math.sign(want - u.v) * Math.min(Math.abs(want - u.v), FT.acc[u.t] * dt);
-    if (d > 0.05 && u.v > 0) {
-      const step = Math.min(d, u.v * dt);
-      u.x += (dx / d) * step;
-      u.z += (dz / d) * step;
-      // curva suave até a direção do alvo
-      let dy = Math.atan2(-dx, -dz) - u.yaw;
-      dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-      u.yaw += dy * Math.min(1, dt * 3);
-      u.walk += step;
+  updateCrew(dt);
+  for (const [u, r] of drawn)
+    if (!crew.includes(u)) {
+      scene.remove(r.g);
+      drawn.delete(u);
     }
-    const working = d <= 1;
-    u.dig += ((working ? 1 : 0) - u.dig) * Math.min(1, dt * 3);
+  for (const u of crew) {
+    let r = drawn.get(u);
+    if (!r) drawn.set(u, (r = draw(u)));
+    const F = FLEET[u.t],
+      working = u.mode === MODE.DIG,
+      fill = Math.min(1, u.bag / F.bag),
+      g = r.g;
+    r.walk += u.v * dt;
+    r.dig += ((working ? 1 : 0) - r.dig) * Math.min(1, dt * 3);
     if (working && Math.random() < dt * 4 && Math.hypot(u.x - camW.x, u.z - camW.z) < 350)
-      spray(u.x - Math.sin(u.yaw) * 2, surfaceAt(u.x, u.z), u.z - Math.cos(u.yaw) * 2, 1, u.t >= 4 ? 2 : 0.6);
-    if (u.timer <= 0 && working) newTarget(u);
-    u.g.rotation.y = u.yaw;
+      spray(u.x - Math.sin(u.yaw) * F.r * 0.7, surfaceAt(u.x, u.z), u.z - Math.cos(u.yaw) * F.r * 0.7, 1, u.t >= 4 ? 2 : 0.6);
+    if (r.load) {
+      const s = fill > 0.02 ? 0.25 + 0.75 * Math.sqrt(fill) : 0.001;
+      r.load.scale.x += (s - r.load.scale.x) * Math.min(1, dt * 6);
+      r.load.scale.z = r.load.scale.x;
+      if (u.t !== 0) r.load.scale.y = r.load.scale.x * 0.6;
+      else r.load.scale.y = r.load.scale.x;
+    }
+    g.rotation.y = u.yaw;
     const y = surfaceAt(u.x, u.z),
-      rig = u.g.userData.rig;
+      rig = g.userData.rig;
     if (u.t === 0) {
-      // passo: pernas e braço esquerdo balançam; ao chegar, cava com a pá (embalo, golpe, joga)
-      const sw = Math.sin(u.walk * 2.4) * Math.min(1, u.v / 1.5);
+      // passo: pernas e braço esquerdo balançam; cavando, a pá vai e vem (embalo, golpe, joga)
+      const sw = Math.sin(r.walk * 2.4) * Math.min(1, u.v / 1.5);
       rig.legL.rotation.x = sw * 0.7;
       rig.legR.rotation.x = -sw * 0.7;
       rig.armL.rotation.x = -sw * 0.5;
-      const c = (t * 1.1 + u.ph) % 1,
+      const c = (t * 1.1 * hPace(0) + u.id.length) % 1,
         dig = c < 0.4 ? -0.3 + 1.6 * (c / 0.4) : c < 0.6 ? 1.3 : 1.3 - 2 * ((c - 0.6) / 0.4);
-      rig.armR.rotation.x = sw * 0.5 * (1 - u.dig) + dig * u.dig;
-      place(u.g, u.x, y + Math.abs(sw) * 0.06, u.z);
-      u.g.rotation.x = u.dig * Math.max(0, Math.sin(c * Math.PI * 2)) * 0.15;
+      rig.armR.rotation.x = sw * 0.5 * (1 - r.dig) + dig * r.dig;
+      place(g, u.x, y + Math.abs(sw) * 0.06, u.z);
+      g.rotation.x = r.dig * Math.max(0, Math.sin(c * Math.PI * 2)) * 0.15;
     } else if (u.t === 1) {
-      const c = t * 1.6 + u.ph;
-      rig.arm.rotation.x = u.dig * (0.4 + Math.sin(c) * 0.6);
-      rig.top.rotation.y = u.dig * Math.sin(c * 0.5) * 0.4;
-      rig.top.position.y = 0.4 + Math.sin(t * 9 + u.ph) * 0.015 * (u.v > 0.2 ? 1 : 0.3);
-      place(u.g, u.x, y, u.z);
+      const c = t * 1.6 * hPace(1);
+      rig.arm.rotation.x = r.dig * (0.4 + Math.sin(c) * 0.6);
+      rig.top.rotation.y = r.dig * Math.sin(c * 0.5) * 0.4;
+      rig.top.position.y = 0.4 + Math.sin(t * 9) * 0.015 * (u.v > 0.2 ? 1 : 0.3);
+      place(g, u.x, y, u.z);
     } else if (u.t === 3) {
-      // drone: inclina para a frente ao acelerar, balança ao pairar; hélices sempre girando
-      rig.rotors.forEach((r, i) => (r.rotation.y += dt * (28 + i)));
-      rig.tilt.rotation.x = -Math.min(0.35, u.v / FT.sp[3]) * 0.35 + Math.sin(t * 1.7 + u.ph) * 0.04;
-      rig.tilt.rotation.z = Math.sin(t * 1.3 + u.ph) * 0.05;
-      place(u.g, u.x, y + 5 + Math.sin(t * 2 + u.ph) * 0.5 - u.dig * 1.5, u.z);
+      // drone: inclina para a frente ao acelerar, balança ao pairar e desce para sugar a neve
+      rig.rotors.forEach((o, i) => (o.rotation.y += dt * (28 + i)));
+      rig.tilt.rotation.x = -Math.min(0.35, u.v / hSpeed(3)) * 0.35 + Math.sin(t * 1.7) * 0.04;
+      rig.tilt.rotation.z = Math.sin(t * 1.3) * 0.05;
+      place(g, u.x, y + 5 + Math.sin(t * 2) * 0.5 - r.dig * 3, u.z);
     } else {
-      animateVehicle(u.g.userData.veh, dt, u.v, working, 0, t);
-      if (working) u.g.userData.veh.spin.forEach(([o]) => (o.rotation.y += dt * 9));
-      place(u.g, u.x, y, u.z);
+      const veh = g.userData.veh;
+      // chegou na fábrica: a caçamba basculante levanta e despeja
+      if (u.mode === MODE.DUMP && !r.dumped && veh.anim) veh.anim.dump = 1;
+      r.dumped = u.mode === MODE.DUMP;
+      animateVehicle(veh, dt, u.v, working, 0, t, fill);
+      if (working) veh.spin.forEach(([o]) => (o.rotation.y += dt * 9));
+      place(g, u.x, y, u.z);
     }
   }
 }

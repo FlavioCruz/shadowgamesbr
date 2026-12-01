@@ -31,8 +31,9 @@ import {
   beaconB,
   glow
 } from './materials.js';
-import { pine, fenceSeg } from './decor.js';
+import { pine, fenceSeg, PINE_TIERS } from './decor.js';
 import { snowman } from './snowman.js';
+import { addOutline } from './toon.js';
 
 export function signTex(txt, bg = '#13203b') {
   const c = document.createElement('canvas');
@@ -305,15 +306,17 @@ base.add(xmas);
   t.scale.setScalar(1.7);
   xmas.add(t);
   const om = [ornR, ornG, ornB];
+  // enfeites pendurados na borda de cada camada (perto das pontas, onde aparecem)
   for (let i = 0; i < 34; i++) {
-    const h = 1.8 + i * 0.33,
-      r = (2.4 - ((h - 1.8) / 5.5) * 2) * 1.7 * 0.62,
-      a = i * 2.4;
-    const o = mesh(SP(0.28, 10, 8), om[i % 3], Math.cos(a) * r, h * 1.08, Math.sin(a) * r, false);
+    const [y0, r0, hh] = PINE_TIERS[i % PINE_TIERS.length],
+      f = 0.72 + 0.12 * ((i * 7) % 3),
+      a = i * 2.4 + Math.floor(i / PINE_TIERS.length) * 0.9;
+    const o = mesh(SP(0.28, 10, 8), om[i % 3], Math.cos(a) * r0 * f * 1.7, (y0 + hh * (1 - f) + 0.1) * 1.7, Math.sin(a) * r0 * f * 1.7, false);
     xmas.add(o);
     (xmas.userData.orn ||= []).push(o);
   }
-  const st = mesh(new THREE.OctahedronGeometry(0.9), ornG, 0, 15.2, 0, false);
+  const top = PINE_TIERS[PINE_TIERS.length - 1],
+    st = mesh(new THREE.OctahedronGeometry(0.9), ornG, 0, (top[0] + top[2]) * 1.7 + 1.1, 0, false);
   xmas.add(st);
   xmas.userData.star = st;
 }
@@ -407,6 +410,8 @@ for (let i = 0; i < 18; i++) {
   fac.add(m);
   smoke.push({ m, t: (i / 18) * 5, sx: Math.random() - 0.5, sz: Math.random() - 0.5 });
 }
+addOutline(fac, 0.45);
+addOutline(hang, 0.45);
 export const colliders = [
   { x: FACTORY_POS.x, z: FACTORY_POS.z, r: 14 },
   { x: HANGAR_POS.x, z: HANGAR_POS.z, r: 12 },

@@ -109,7 +109,7 @@ export function levelRelief(x, z) {
   const o = outside(x, z),
     t = lvl.theme;
   if (t === 'vale') {
-    const floor = Math.pow(Math.abs(x) / (lvl.W / 2), 2) * 6;
+    const floor = Math.pow(Math.min(1, Math.abs(x) / (lvl.W / 2)), 2) * 6; // (limitado: fora do mapa não cresce)
     if (o <= 0) return floor;
     const ridge = 0.5 + 0.5 * fbm(x / 420 + 3, z / 420 - 1, 4);
     return floor + Math.min(o * 0.9, 160 + 260 * ridge) + fbm(x / 60, z / 60, 3) * 14 * smoothstep(0, 40, o);
@@ -120,17 +120,20 @@ export function levelRelief(x, z) {
       if (z > lvl.z1) return 0;
       return -0.8 * smoothstep(18, 30, Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0));
     }
-    return o * 0.12 + Math.max(0, fbm(x / 300 + 1, z / 300 + 2, 3)) * 60 * smoothstep(0, 200, o);
+    return Math.min(o * 0.12, 70) + Math.max(0, fbm(x / 300 + 1, z / 300 + 2, 3)) * 60 * smoothstep(0, 200, o);
   }
   if (t === 'planicie') {
     const base = fbm(x / 400, z / 400, 2) * 3;
     if (o <= 0) return base;
-    return base + Math.max(0, o - 1800) * 0.35 * (0.6 + 0.6 * (0.5 + 0.5 * fbm(x / 900, z / 900, 3)));
+    return base + Math.min(Math.max(0, o - 1800) * 0.35, 700) * (0.6 + 0.6 * (0.5 + 0.5 * fbm(x / 900, z / 900, 3)));
   }
   if (t === 'geleira') {
     const swell = fbm(x / 700 + 5, z / 700 - 2, 3) * 18;
     if (o <= 0) return swell;
-    return swell + Math.min(o * 2.2, 140 + 120 * (0.5 + 0.5 * fbm(x / 500, z / 500, 3)));
+    // paredões com o pé recortado e o topo arredondado (sem a quina reta de um "min")
+    const cap = 140 + 120 * (0.5 + 0.5 * fbm(x / 500, z / 500, 3)),
+      r = Math.max(0, o + fbm(x / 160 + 7, z / 160 - 3, 3) * 70 * smoothstep(0, 60, o));
+    return swell + cap * (1 - Math.exp((-r * 1.8) / cap)) + fbm(x / 70, z / 70, 3) * 12 * smoothstep(0, 50, o);
   }
   // cidades: plano; no porto, o mar congelado fica um pouco abaixo do cais
   if (t === 'porto' && z < lvl.z0 - 25) return -1.6;

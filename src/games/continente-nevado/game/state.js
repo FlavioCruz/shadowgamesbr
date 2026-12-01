@@ -18,6 +18,8 @@ export const freshState = () => ({
   det: false,
   postos: [],
   help: Array(9).fill(0),
+  /* nível da melhoria Velocidade de cada tipo de ajudante (2.6.0) */
+  hsp: Array(9).fill(0),
   own: Array(12).fill(false),
   cur: -1,
   vc: Array(12).fill(0),

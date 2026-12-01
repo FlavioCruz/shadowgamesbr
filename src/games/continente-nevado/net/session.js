@@ -18,9 +18,10 @@ import { state, player, ride, view, replaceState, freshState } from '../game/sta
 import { digAt, snowState, FINE, COARSE, collapseHooks } from '../world/snowField.js';
 import { exportWorld, importWorld } from '../game/persistence.js';
 import { earnings } from '../game/economy.js';
+import { crewSnap, applyCrewSnap } from '../game/helpers.js';
 
 /** Campos de todos (o anfitrião manda) e de cada jogador (cada um guarda o seu). */
-export const SHARED = ['money', 'hop', 'men', 'stock', 'motor', 'lines', 'deco', 'auto', 'help', 'postos', 'det', 'tele', 'remH', 'remP', 'earned', 'totalEarned', 'lvT', 'lgf', 'day'];
+export const SHARED = ['money', 'hop', 'men', 'stock', 'motor', 'lines', 'deco', 'auto', 'help', 'hsp', 'postos', 'det', 'tele', 'remH', 'remP', 'earned', 'totalEarned', 'lvT', 'lgf', 'day'];
 export const PERSONAL = ['tool', 'sled', 'boots', 'fup', 'own', 'cur', 'vc', 'vup', 'inV', 'bag'];
 /** Cores dos casacos dos jogadores (vaga 0 = anfitrião). */
 export const PLAYER_COLORS = [0xe5483d, 0x2f5fb3, 0x3f9b56, 0xf08a24];
@@ -231,6 +232,7 @@ function clientMsg(m) {
     const now = performance.now();
     for (const [pid, p] of Object.entries(m.p)) if (pid !== net.me.pid) net.poses.set(pid, { p, t: now });
     for (const pid of net.poses.keys()) if (!(pid in m.p)) net.poses.delete(pid);
+    applyCrewSnap(m.u);
   } else if (m.t === 'players') {
     net.players = new Map(m.list.map(p => [p.pid, p]));
     emit({ type: 'players' });
@@ -294,7 +296,7 @@ export function netTick(dt, dig) {
     if (net.role === 'host') {
       const all = posesSnap();
       all[net.me.pid] = myPose(dig);
-      sendAll({ t: 'poses', p: all });
+      sendAll({ t: 'poses', p: all, u: crewSnap() }); // (u: os ajudantes, que só o anfitrião simula)
       if (digOut.length) sendAll({ t: 'digs', d: digOut.splice(0) });
     } else if (net.conn?.open) {
       net.conn.send({ t: 'pose', p: myPose(dig) });

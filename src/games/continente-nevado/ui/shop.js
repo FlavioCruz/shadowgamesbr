@@ -1,7 +1,7 @@
 /** A loja: lista de itens por aba, o que acontece ao comprar cada um e os avisos de novidade. */
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber } from '../core/format.js';
-import { TOOLS, SLEDS, VEHICLES, FLEET, DECORATIONS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, FOOT_UPGRADES as FU } from '../config/catalog.js';
+import { TOOLS, SLEDS, VEHICLES, FLEET, WALKERS, HELPER_SPEED as HS, DECORATIONS, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, PERKS, FOOT_UPGRADES as FU } from '../config/catalog.js';
 import { state, player, ride } from '../game/state.js';
 import {
   pay,
@@ -28,7 +28,12 @@ import {
   decoCost,
   decoValue,
   fleetRate,
-  fleetMilestoneMult,
+  hUnitRate,
+  hLevel,
+  hPace,
+  hSpeed,
+  hDig,
+  helpSpeedCost,
   offlineHours,
   fLevel,
   fUpCost,
@@ -121,21 +126,37 @@ function tabItemsAll(t) {
     });
     return out;
   }
-  if (t === 'frota')
-    return [
-      sec('Saem do hangar da base e trabalham sozinhos, mandando a neve direto para a fábrica. Continuam trabalhando com o jogo fechado.'),
-      ...FLEET.map((f, i) => {
-        // marcos: a cada 25 unidades do mesmo tipo, a produção dele dobra
-        const n = state.help[i],
-          ev = U.fleetMilestone.every,
-          left = ev - (n % ev),
-          m = fleetMilestoneMult(i);
-        const d = n
-          ? `${volume(fleetRate(i))}/s no total${m > 1 ? ` (×${formatNumber(m)} pelos marcos)` : ''}. Faltam ${left} para produção ×${formatNumber(U.fleetMilestone.mult)}.`
-          : `+${volume(f.k)}/s cada. A cada ${ev} unidades, a produção deste tipo dobra.`;
-        return it('help:' + i, f.n, d, helpCost(i), unlocked('fleet', i) ? 'buy' : 'lock', unlocked('fleet', i) ? (n ? '× ' + n : '') : lockText('fleet', i));
-      })
+  if (t === 'frota') {
+    const out = [
+      sec(
+        `Saem da fábrica, cavam a neve de verdade até encher a bolsa e voltam para descarregar no funil. Até ${FLEET[0].max} de cada tipo; a melhoria Velocidade faz todos do tipo andarem, cavarem e descarregarem mais rápido (+${Math.round((HS.mult - 1) * 100)}% por nível, até a velocidade máxima). Continuam trabalhando com o jogo fechado.`
+      )
     ];
+    FLEET.forEach((f, i) => {
+      const n = state.help[i],
+        open = unlocked('fleet', i),
+        walker = i < WALKERS,
+        each = hUnitRate(i),
+        d = walker
+          ? `Anda a ${formatNumber(hSpeed(i))} m/s, cava ${volume(hDig(i))}/s e leva ${volume(f.bag)} por viagem: ~${volume(each)}/s cada${n > 1 ? `, ~${volume(fleetRate(i))}/s com os ${n}` : ''}.`
+          : `Estrutura da base: suga ${volume(each)}/s do continente inteiro.`;
+      out.push(it('help:' + i, f.n, d, helpCost(i), !open ? 'lock' : n >= f.max ? 'max' : 'buy', open ? `${n}/${f.max}` : lockText('fleet', i)));
+      if (open && n > 0) {
+        const lv = hLevel(i);
+        out.push(
+          it(
+            'hsp:' + i,
+            `${HS.n}: ${f.n}`,
+            lv >= HS.max ? `Na velocidade máxima (×${formatNumber(hPace(i))}).` : `+${Math.round((HS.mult - 1) * 100)}% de ritmo para todos deste tipo (hoje ×${formatNumber(hPace(i))}).`,
+            helpSpeedCost(i),
+            lv >= HS.max ? 'max' : 'buy',
+            `nível ${lv}/${HS.max}`
+          )
+        );
+      }
+    });
+    return out;
+  }
   if (t === 'fab') {
     const nd = state.deco + 1;
     return [
@@ -212,7 +233,7 @@ const everAffordable = new Set();
 const LEVEL = { deco: () => state.deco, sled: () => state.sled, lines: () => state.lines };
 // melhoria de veículo: cada nível novo conta como novidade
 const levelOf = k =>
-  LEVEL[k] ? LEVEL[k]() : k.startsWith('vup:') ? state.vup[+k.split(':')[1] * 3 + +k.split(':')[2]] : k.startsWith('fup:') ? fLevel(+k.split(':')[1]) : '';
+  LEVEL[k] ? LEVEL[k]() : k.startsWith('vup:') ? state.vup[+k.split(':')[1] * 3 + +k.split(':')[2]] : k.startsWith('fup:') ? fLevel(+k.split(':')[1]) : k.startsWith('hsp:') ? hLevel(+k.split(':')[1]) : '';
 function affordableByTab() {
   const out = {};
   for (const t of TABS) {
@@ -296,7 +317,7 @@ export function buy(k, btn, at = null, granted = false) {
     sfx.buy();
     return;
   }
-  if ((a === 'tool' && !unlocked('tool', i)) || (a === 'veh' && !unlocked('veh', i)) || (a === 'help' && !unlocked('fleet', i)) || (a === 'sled' && !unlocked('sled', state.sled + 1))) return;
+  if ((a === 'tool' && !unlocked('tool', i)) || (a === 'veh' && !unlocked('veh', i)) || ((a === 'help' || a === 'hsp') && !unlocked('fleet', i)) || (a === 'sled' && !unlocked('sled', state.sled + 1))) return;
   if (a === 'tool') {
     if (i <= state.tool || !pay(TOOLS[i].c)) return;
     state.tool = i;
@@ -329,10 +350,15 @@ export function buy(k, btn, at = null, granted = false) {
     toggleShop(false);
     return;
   } else if (a === 'help') {
-    if (!pay(helpCost(i))) return;
+    if (state.help[i] >= FLEET[i].max || !pay(helpCost(i))) return;
     state.help[i]++;
     syncFleet(true);
-    if (state.help[i] === 1) toast(FLEET[i].n + (i < 6 ? ' saiu do hangar da base!' : ' entrou em operação sobre a base!'), 'gold');
+    toast(FLEET[i].n + (i < WALKERS ? ` (${state.help[i]}/${FLEET[i].max}) saiu para cavar!` : ' entrou em operação sobre a base!'), 'gold');
+  } else if (a === 'hsp') {
+    if (!state.help[i] || hLevel(i) >= HS.max || !pay(helpSpeedCost(i))) return;
+    state.hsp = [...(state.hsp || Array(FLEET.length).fill(0))];
+    state.hsp[i]++;
+    toast(`${FLEET[i].n}: ${HS.n} nível ${hLevel(i)}`, 'gold');
   } else if (a === 'deco') {
     if (!pay(decoCost(state.deco + 1))) return;
     state.deco++;

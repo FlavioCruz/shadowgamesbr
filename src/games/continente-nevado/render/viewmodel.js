@@ -286,6 +286,12 @@ function powered(id) {
   T = anim;
 }
 
+import { addOutline } from './toon.js';
+const collectOutlines = root => {
+  const out = [];
+  root.traverse(o => o.userData.outline && out.push(o));
+  return out;
+};
 export function buildTool() {
   toolG.clear();
   pw.clear();
@@ -301,6 +307,10 @@ export function buildTool() {
   else if (id === 'palarga') shovel(0.42, VM.steel, false);
   else if (id === 'padupla') shovel(0.48, VM.chrome, true);
   else powered(id);
+  // contorno nas mãos e na ferramenta (refeito a cada troca)
+  vm.traverse(o => o.userData.outline && o.parent && (o.userData.dead = true));
+  for (const o of [...collectOutlines(vm)]) o.parent.remove(o);
+  addOutline(vm, 0.01);
   if (T.kind === 'powered') {
     pw.position.set(0.3, -0.29, -0.8);
     pw.rotation.set(0.12, 0.42, 0);

@@ -6,6 +6,7 @@ import { scene } from './renderer.js';
 import { place } from './origin.js';
 import { mat, mesh, B, SP, CY, CO, RB, VM, winMat, bulbMat, beaconB } from './materials.js';
 import { beacon, archGeo, archFrame } from './base.js';
+import { addOutline } from './toon.js';
 
 /** Torre de coleta: corpo cilíndrico com faixas, cúpula, funil, porta em arco, plataforma e escada. */
 function postoModel() {
@@ -53,7 +54,7 @@ export function buildPostos() {
   postoObjs.forEach(o => scene.remove(o.g));
   postoObjs.length = 0;
   state.postos.forEach(p => {
-    const g = postoModel();
+    const g = addOutline(postoModel(), 0.3);
     const b = beacon(beaconB, 22);
     b.position.x = 4.2;
     g.add(b);
