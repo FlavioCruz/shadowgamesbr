@@ -169,7 +169,8 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.locator('#game canvas').waitFor();
     ok((await page.getAttribute('#start a.back', 'href')) === '../', 'tela do jogo tem link "Outros jogos" para a inicial');
     await page.click('#play');
-    await page.waitForTimeout(1000);
+    // o placar atualiza a cada 0,3 s de jogo (em máquina sem placa de vídeo isso demora mais): espera por ele
+    await page.waitForFunction(() => !/^0 cm/.test(document.getElementById('sHere').textContent), null, { timeout: 30000 }).catch(() => {});
     const here = await page.textContent('#sHere');
     ok(!/^0 cm/.test(here), `jogador começa na neve ("${here}")`);
     await page.keyboard.down('f');
