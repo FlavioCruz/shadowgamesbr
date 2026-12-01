@@ -2,7 +2,8 @@
  * Modo Níveis: quanto da neve do nível ainda existe (medido no terreno de verdade, por amostragem),
  * a frota afinando a neve por igual e o momento em que o nível fica limpo.
  */
-import { LEVEL_DONE, LEVEL_MULT, LEVELS } from '../config/levels.js';
+import { LEVEL_DONE, LEVEL_MULT, LEVELS, MULTI } from '../config/levels.js';
+import { isMulti } from '../config/mode.js';
 import { lvl } from '../world/level.js';
 import { snowBaseAt } from '../world/terrain.js';
 import { snowState, dugAt } from '../world/snowField.js';
@@ -46,9 +47,9 @@ export function levelFleet(v) {
   return v;
 }
 /** Multiplicador de dinheiro do nível atual (×LEVEL_MULT por nível já concluído). */
-export const levelMult = (lv = state.lv) => Math.pow(LEVEL_MULT, Math.max(0, lv - 1));
+export const levelMult = (lv = state.lv) => (isMulti() ? MULTI.mult : Math.pow(LEVEL_MULT, Math.max(0, lv - 1)));
 /** Já passou do último nível? */
-export const allLevelsDone = () => state.lv > LEVELS.length;
+export const allLevelsDone = () => !isMulti() && state.lv > LEVELS.length;
 /** Avança o relógio do nível e mede a neve a cada segundo. Devolve true no quadro em que o nível fica limpo. */
 export function updateLevel(dt) {
   if (!lvl.on) return false;

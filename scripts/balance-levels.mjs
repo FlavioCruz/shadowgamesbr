@@ -7,7 +7,7 @@
 import { makeSim, PROFILES, state, replaceState, E } from './sim/engine.mjs';
 import { mode } from '../src/games/continente-nevado/config/mode.js';
 import { LEVELS, LEVEL_DONE } from '../src/games/continente-nevado/config/levels.js';
-import { setLevel } from '../src/games/continente-nevado/world/level.js';
+import { setLevel, setMultiMap } from '../src/games/continente-nevado/world/level.js';
 import { SNOWMAN_VOLUME } from '../src/games/continente-nevado/config/constants.js';
 import { UPGRADES as U, DECORATIONS, TOOLS, VEHICLES } from '../src/games/continente-nevado/config/catalog.js';
 
@@ -17,12 +17,13 @@ const detail = process.argv.includes('--detalhe') ? +process.argv[process.argv.i
 const DT = 1;
 
 /** Joga o nível n. Devolve tempo, compras e o equipamento no fim. */
-export function playLevel(n, profile = profileName) {
-  const L = setLevel(n);
-  replaceState({ lv: n, started: true });
+export function playLevel(n, profile = profileName, players = 1) {
+  const L = n === 'multi' ? setMultiMap() : setLevel(n);
+  mode.id = n === 'multi' ? 'multi' : 'niveis';
+  replaceState({ lv: n === 'multi' ? 1 : n, started: true });
   // distância média de uma viagem: da porta da fábrica até o meio do campo
   const digDist = Math.abs(L.z1 - L.spawn.z) + L.L / 2;
-  const sim = makeSim(profile, { digDist });
+  const sim = makeSim(profile, { digDist, players });
   const target = L.total * LEVEL_DONE;
   let t = 0, mined = 0, hop = 0;
   const log = [];
@@ -60,8 +61,10 @@ const vol = (v) => (v < 1e4 ? Math.round(v) + ' m³' : v.toExponential(2) + ' m�
 if (import.meta.url === `file:///${process.argv[1].replace(/\\/g, '/')}` || process.argv[1].endsWith('balance-levels.mjs')) {
   const rows = [];
   let total = 0;
-  for (let n = 1; n <= LEVELS.length; n++) {
-    const r = playLevel(n);
+  const multi = process.argv.includes('--multi');
+  for (const n of multi ? [1, 2, 3, 4] : LEVELS.map((L, i) => i + 1)) {
+    const r = multi ? playLevel('multi', profileName, n) : playLevel(n);
+    if (multi) r.name = `Geleira, ${n} jogador${n > 1 ? 'es' : ''}`;
     rows.push(r);
     total += r.t;
     if (!process.argv.includes('--json'))

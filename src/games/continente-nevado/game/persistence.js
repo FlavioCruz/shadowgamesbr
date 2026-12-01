@@ -12,20 +12,21 @@
  * - números inválidos (NaN, infinito, negativos) voltam ao valor inicial em vez de quebrar o jogo.
  */
 import { clamp } from '../core/math.js';
-import { STORAGE_KEY, LEVELS_KEY, MAP_HALF } from '../config/constants.js';
-import { isLevels } from '../config/mode.js';
-import { lvl, setLevel, confine } from '../world/level.js';
+import { STORAGE_KEY, LEVELS_KEY, MULTI_KEY, MAP_HALF } from '../config/constants.js';
+import { isLevels, isMulti, isMapMode } from '../config/mode.js';
+import { lvl, setLevel, setMultiMap, confine } from '../world/level.js';
 import { VEHICLES, VEH_INDEX, LEGACY_VEHICLE_ORDER, TOOLS, LEGACY_TOOL_ORDER, VEHICLE_UPGRADES as VU } from '../config/catalog.js';
 import { FINE, COARSE, snowState, snowAt } from '../world/snowField.js';
 import { groundAt, snowBaseAt, TOTAL_SNOW, setTotalSnow } from '../world/terrain.js';
 import { state, replaceState, freshState, player, ride, view, chestSet } from './state.js';
 import { crystalsFor, totalForCrystals, applyPerks } from './economy.js';
 import { APP_VERSION } from '../../../shared/version.js';
+import { isClient } from '../net/session.js';
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
 export const SAVE_VERSION = 6;
 /** Chave do save do modo atual (cada modo tem o seu) e da cópia de segurança só com a economia. */
-export const saveKey = () => (isLevels() ? LEVELS_KEY : STORAGE_KEY);
+export const saveKey = () => (isMulti() ? MULTI_KEY : isLevels() ? LEVELS_KEY : STORAGE_KEY);
 export const backupKey = () => saveKey() + '.bak';
 /** Mantido para quem lia a constante (modo Infinito). */
 export const BACKUP_KEY = STORAGE_KEY + '.bak';
@@ -79,7 +80,8 @@ export function encLevel(k, a, res) {
     const [x, z] = cellXZ(k, n, res),
       b = snowBaseAt(x, z) * keep;
     if (v > 0 && v >= b - 0.003) kind[n] = 1;
-    else if (v > 0 && b > 0.01) {
+    else if (v > 0 && b > 0.01 && b < 5) {
+      // fração (1 byte) só onde a coluna é rasa: 1/255 de 5 m = 2 cm; nas fundas, metros (5 cm)
       kind[n] = 2;
       frac[n] = Math.min(255, Math.round((v / b) * 255));
     } else kind[n] = 3;
@@ -127,6 +129,17 @@ export function decLevel(k, str, res) {
 }
 const dumpAll = (L, res) => [...L.m].map(([k, a]) => [k, encLevel(k, a, res)]);
 export const persistence = { disabled: false, lastOk: true, loadedFrom: null };
+/** Multijogador: o mapa escavado inteiro, comprimido, para mandar a quem entra na sala. */
+export const exportWorld = () => ({ gf: snowState.gf, f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4) });
+export function importWorld(w) {
+  FINE.m.clear();
+  COARSE.m.clear();
+  FINE.lk = COARSE.lk = NaN;
+  FINE.la = COARSE.la = null;
+  snowState.gf = w.gf || 0;
+  (w.f3 || []).forEach(([k, s]) => FINE.m.set(k, decLevel(k, s, 1)));
+  (w.c3 || []).forEach(([k, s]) => COARSE.m.set(k, decLevel(k, s, 4)));
+}
 
 /** Converte saves antigos para o formato atual. Devolve null se não for um save válido. */
 export function migrate(d) {
@@ -236,14 +249,14 @@ function read(key) {
 }
 
 export function save() {
-  if (persistence.disabled) return;
+  if (persistence.disabled || isClient()) return; // quem entrou na sala de outro não grava o mapa (o anfitrião grava)
   state.px = player.x;
   state.pz = player.z;
   state.yaw = view.yaw;
   state.pitch = view.pitch;
   state.vp = { x: ride.x, z: ride.z, yaw: ride.yaw, alt: ride.alt };
   state.lastSavedAt = Date.now();
-  if (isLevels()) state.lgf = snowState.gf;
+  if (isMapMode()) state.lgf = snowState.gf;
   const head = { v: SAVE_VERSION, app: APP_VERSION, t: state.lastSavedAt, s: state };
   let eco;
   try {
@@ -251,7 +264,7 @@ export function save() {
     localStorage.setItem(backupKey(), eco);
   } catch (e) {}
   try {
-    const holes = isLevels() ? { f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4) } : { f2: dumpLayer(FINE, 64), c2: dumpLayer(COARSE, 256) };
+    const holes = isMapMode() ? { f3: dumpAll(FINE, 1), c3: dumpAll(COARSE, 4) } : { f2: dumpLayer(FINE, 64), c2: dumpLayer(COARSE, 256) };
     localStorage.setItem(saveKey(), JSON.stringify({ ...head, ...holes }));
     persistence.lastOk = true;
   } catch (e) {
@@ -273,10 +286,13 @@ export function load() {
     if (d) persistence.loadedFrom = 'cópia de segurança';
   }
   if (d) replaceState(sanitize(d.s));
-  if (isLevels()) {
+  if (isMapMode()) {
     // o nível precisa existir antes de ler os buracos (as células limpas dependem da neve do nível)
-    setLevel(state.lv);
-    state.lv = lvl.n;
+    if (isMulti()) setMultiMap();
+    else {
+      setLevel(state.lv);
+      state.lv = lvl.n;
+    }
     setTotalSnow(lvl.total);
     snowState.gf = clamp(state.lgf || 0, 0, 1);
   } else snowState.gf = state.remH / TOTAL_SNOW;
@@ -302,11 +318,11 @@ export function load() {
   state.postos = state.postos.filter(p => p && Math.abs(p.x) < MAP_HALF && Math.abs(p.z) < MAP_HALF);
   if (state.cur >= 0 && !state.own[state.cur]) state.cur = -1;
   if (state.cur < 0) state.inV = false;
-  if (isLevels() && (state.lvT || 0) < 0.5 && !state.inV) {
+  if (isMapMode() && (state.lvT || 0) < 0.5 && !state.inV) {
     Object.assign(state, { px: lvl.spawn.x, pz: lvl.spawn.z, yaw: lvl.spawn.yaw, pitch: -0.12 });
     state.vp = { x: lvl.spawn.x + 4, z: lvl.z1 + 2, yaw: 0, alt: 25 };
   }
-  if (isLevels()) {
+  if (isMapMode()) {
     // dentro da área do nível
     const p = { x: state.px, z: state.pz };
     confine(p, 2);

@@ -2,8 +2,8 @@
 import { state } from './state.js';
 import { TOOLS, VEHICLES, FLEET, DECORATIONS, SLEDS, FOOT_UPGRADES as FU, UPGRADES as U, PRESTIGE, VEHICLE_UPGRADES as VU, VEHICLE_TOP_SPEED, PERKS, OFFLINE, VEH_INDEX } from '../config/catalog.js';
 import { SNOWMAN_VOLUME } from '../config/constants.js';
-import { isLevels } from '../config/mode.js';
-import { LEVEL_MULT, LEVELS } from '../config/levels.js';
+import { isLevels, isMulti, isMapMode } from '../config/mode.js';
+import { LEVEL_MULT, LEVELS, MULTI } from '../config/levels.js';
 
 export const facRate = () => U.factoryBase * Math.pow(U.motor.mult, state.motor) * Math.pow(U.lines.mult, state.lines);
 /* decorações: as 10 com nome e, depois delas, níveis ✦1, ✦2… sem fim */
@@ -42,7 +42,8 @@ export const fUpCost = k => Math.round(FU[k].c0 * Math.pow(FU[k].g, fLevel(k)));
 export const loadCap = () => (state.inV ? vCap(state.cur) : sledCap());
 export const loadNow = () => (state.inV ? state.vc[state.cur] : state.bag);
 /** Multiplicador de renda: Cristais de Gelo no Infinito; no modo Níveis, ×LEVEL_MULT por nível concluído. */
-export const incomeMult = () => (isLevels() ? Math.pow(LEVEL_MULT, Math.max(0, (state.lv || 1) - 1)) : 1 + (state.crystals || 0) * PRESTIGE.bonus);
+export const incomeMult = () =>
+  isMulti() ? MULTI.mult : isLevels() ? Math.pow(LEVEL_MULT, Math.max(0, (state.lv || 1) - 1)) : 1 + (state.crystals || 0) * PRESTIGE.bonus;
 /**
  * Cristais de Gelo vêm de TUDO o que já foi ganho, em todos os invernos (totalEarned):
  * possíveis = ⌊k · (total / min)^exp⌋ — com exp = 0,2: 10 com R$ 4M, 20 com R$ 128M, 30 com R$ 972M…
@@ -66,7 +67,7 @@ export const hasPerk = id => {
 export const offlineHours = () => (hasPerk('offline24') ? 24 : hasPerk('offline12') ? 12 : OFFLINE.hours);
 /** Aplica as lembranças no começo de um inverno (ou num save que acabou de ganhá-las). */
 export function applyPerks() {
-  if (isLevels()) return; // no modo Níveis todo nível começa com as mãos
+  if (isMapMode()) return; // nos modos de mapa tudo começa com as mãos
   if (hasPerk('auto')) state.auto = true;
   if (hasPerk('kit')) {
     state.tool = Math.max(state.tool, 2);
@@ -80,11 +81,15 @@ export function applyPerks() {
  * Modo Níveis: o item i do tipo kind ('tool', 'sled', 'veh', 'fleet') já foi liberado no nível atual?
  * (No Infinito tudo está liberado.)
  */
-export const unlocked = (kind, i) => !isLevels() || i <= LEVELS[Math.min(state.lv || 1, LEVELS.length) - 1].unlock[kind];
+export const unlocked = (kind, i) =>
+  isMulti() ? i <= MULTI.unlock[kind] : !isLevels() || i <= LEVELS[Math.min(state.lv || 1, LEVELS.length) - 1].unlock[kind];
 /** Em que nível o item é liberado. */
 export const unlockLevel = (kind, i) => LEVELS.findIndex(L => i <= L.unlock[kind]) + 1;
+/** Multijogador: compra pessoal já paga pelo anfitrião (free = não desconta de novo). */
+export const payMode = { free: false };
 /** Desconta o preço se houver dinheiro. */
 export const pay = c => {
+  if (payMode.free) return true;
   if (state.money < c) return false;
   state.money -= c;
   return true;

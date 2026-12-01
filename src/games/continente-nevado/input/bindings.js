@@ -5,7 +5,7 @@ import { distanceLabel } from '../core/format.js';
 import { state, view } from '../game/state.js';
 import { keys, input, isTouch } from './inputState.js';
 import { toggleVehicle } from '../game/vehicleControl.js';
-import { isLevels } from '../config/mode.js';
+import { isLevels, isMulti } from '../config/mode.js';
 import { teleport, goBase, sellAction, sellHopperAction, hardReset } from '../game/actions.js';
 import { cvs } from '../render/renderer.js';
 import { toggleShop } from '../ui/shop.js';
@@ -233,7 +233,7 @@ export function bindControls() {
   });
   let armed = -1e9;
   // no modo Níveis, recomeçar apaga só o progresso dos níveis (volta ao nível 1)
-  const resetLabel = isLevels() ? 'Recomeçar do nível 1' : 'Recomeçar do zero';
+  const resetLabel = isLevels() ? 'Recomeçar do nível 1' : isMulti() ? 'Recomeçar a Geleira (sala)' : 'Recomeçar do zero';
   $('reset').textContent = resetLabel;
   $('reset').addEventListener('click', () => {
     const r = $('reset');

@@ -202,7 +202,7 @@ export function digAt(x, z, r, vol, limit) {
     L.add(cells[n], cells[n + 1], dep);
     got += dep * A;
   }
-  touchRegion(L, x, z, r);
+  if (!snowState.noSlump) touchRegion(L, x, z, r); // (no multijogador não desmorona: os mapas ficam iguais)
   markDirty(L === COARSE);
   return got;
 }

@@ -32,6 +32,7 @@ import {
   offlineHours,
   fLevel,
   fUpCost,
+  payMode,
   unlocked,
   unlockLevel,
   toolRate,
@@ -48,10 +49,11 @@ import { ui } from './hud.js';
 import { sfx } from './sound.js';
 import { burst, pop } from './juice.js';
 import { newWinter } from '../game/actions.js';
-import { isLevels } from '../config/mode.js';
+import { isMapMode } from '../config/mode.js';
+import { isClient, netBuy } from '../net/session.js';
 
 /* o modo Níveis não tem inverno (o prêmio é o multiplicador de cada nível) */
-const TABS = isLevels() ? ['pe', 'veic', 'frota', 'fab'] : ['pe', 'veic', 'frota', 'fab', 'inv'];
+const TABS = isMapMode() ? ['pe', 'veic', 'frota', 'fab'] : ['pe', 'veic', 'frota', 'fab', 'inv'];
 let tab = 'pe';
 
 /* ---------- itens de cada aba (dados) ---------- */
@@ -260,9 +262,40 @@ export function refreshShop() {
 /* ---------- compras ---------- */
 // confirmação do novo inverno: fica armada até confirmar, trocar de aba ou fechar a loja (sem prazo)
 let winterArmed = false;
-export function buy(k, btn) {
+/* multijogador: o que é de cada jogador e quanto custa (o anfitrião desconta do caixa da sala) */
+const PERSONAL_BUY = ['tool', 'sled', 'boots', 'veh', 'fup', 'vup'];
+function personalCost(k) {
   const [a, b, c] = k.split(':'),
     i = +b;
+  if (a === 'tool') return TOOLS[i]?.c;
+  if (a === 'sled') return SLEDS[state.sled + 1]?.c;
+  if (a === 'boots') return bootCost();
+  if (a === 'veh') return VEHICLES[i]?.c;
+  if (a === 'fup') return fUpCost(i);
+  if (a === 'vup') return vUpCost(i, +c);
+}
+/** O anfitrião liberou a compra pessoal (já pagou): aplica sem descontar. */
+export function grantBuy(k) {
+  payMode.free = true;
+  try {
+    buy(k, null, null, true);
+  } finally {
+    payMode.free = false;
+  }
+}
+export function buy(k, btn, at = null, granted = false) {
+  const [a, b, c] = k.split(':'),
+    i = +b;
+  if (isClient() && !granted && a !== 'call' && a !== 'winter') {
+    // quem entrou na sala pede ao anfitrião; ele confere o caixa e responde
+    if (PERSONAL_BUY.includes(a)) {
+      const cost = personalCost(k);
+      if (!(cost <= state.money)) return;
+      netBuy(k, cost);
+    } else netBuy(k, 0, { x: state.inV ? ride.x : player.x, z: state.inV ? ride.z : player.z, yaw: state.inV ? ride.yaw : 0 });
+    sfx.buy();
+    return;
+  }
   if ((a === 'tool' && !unlocked('tool', i)) || (a === 'veh' && !unlocked('veh', i)) || (a === 'help' && !unlocked('fleet', i)) || (a === 'sled' && !unlocked('sled', state.sled + 1))) return;
   if (a === 'tool') {
     if (i <= state.tool || !pay(TOOLS[i].c)) return;
@@ -318,8 +351,9 @@ export function buy(k, btn) {
   } else if (a === 'posto') {
     if (state.postos.length >= U.posto.max || !pay(postoCost())) return;
     const [fx, fz] = fwdXZ();
-    const x = (state.inV ? ride.x : player.x) + fx * 6,
-      z = (state.inV ? ride.z : player.z) + fz * 6;
+    // (no multijogador, o posto sai onde está quem pediu)
+    const x = (at ? at.x : state.inV ? ride.x : player.x) + fx * 6,
+      z = (at ? at.z : state.inV ? ride.z : player.z) + fz * 6;
     state.postos.push({ x, z });
     buildPostos();
     toast('Posto de coleta construído!', 'gold');

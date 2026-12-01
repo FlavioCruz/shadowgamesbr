@@ -26,6 +26,22 @@ export const LEVELS = [
   { n: 'Planície branca', theme: 'planicie', W: 2400, L: 2400, vol: 122000000, fac: 1, unlock: U(9, 9, 10, 6) },
   { n: 'Geleira eterna', theme: 'geleira', W: 4000, L: 4000, vol: 822000000, fac: 1, unlock: U(9, 9, 11, 8) }
 ];
+/**
+ * Multijogador: o mapa da Geleira eterna (o maior, com a mesma neve do nível 10), tudo liberado na loja e
+ * dinheiro ×8. Calibrado com o simulador (npm run balance:niveis -- --multi): ~50 min com 4 jogadores,
+ * ~57 min com 2 e ~80 min sozinho (cada jogador compra o próprio equipamento com o caixa da sala).
+ */
+export const MULTI = {
+  n: 'Geleira eterna',
+  theme: 'geleira',
+  W: 4000,
+  L: 4000,
+  vol: 8.2e8,
+  fac: 1,
+  unlock: U(9, 9, 11, 8),
+  mult: 8,
+  maxPlayers: 4
+};
 /** Cada nível concluído multiplica o dinheiro dos níveis seguintes por este valor. */
 export const LEVEL_MULT = 1.5;
 /** O nível termina com esta fração da neve limpa (o resto some na comemoração). */

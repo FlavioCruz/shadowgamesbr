@@ -6,7 +6,7 @@
  */
 import { clamp, smoothstep, lerp } from '../core/math.js';
 import { n2, fbm, hash2 } from '../core/noise.js';
-import { LEVELS } from '../config/levels.js';
+import { LEVELS, MULTI } from '../config/levels.js';
 
 /** Nível em jogo (on = false no modo Infinito). */
 export const lvl = {
@@ -33,8 +33,12 @@ export const lvl = {
 /** Monta o nível n (1…LEVELS.length): retângulo, fábrica, ponto de partida e profundidade da neve. */
 export function setLevel(n) {
   n = clamp(Math.round(n) || 1, 1, LEVELS.length);
-  const d = LEVELS[n - 1],
-    s = d.fac,
+  return setMap(LEVELS[n - 1], n);
+}
+/** Monta o mapa do multijogador. */
+export const setMultiMap = () => setMap(MULTI, 'multi');
+function setMap(d, n) {
+  const s = d.fac,
     fd = 16 * s, // profundidade da fábrica (a do Infinito tem 16 m)
     pad = fd + 6 + 2 * s;
   Object.assign(lvl, { on: true, n, def: d, theme: d.theme, W: d.W, L: d.L, x0: -d.W / 2, x1: d.W / 2, zs: 0, z1: -pad, z0: -pad - d.L, area: d.W * d.L });

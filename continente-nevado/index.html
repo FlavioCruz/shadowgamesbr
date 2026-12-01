@@ -158,6 +158,30 @@
           <button class="mode" data-mode="niveis" aria-pressed="false">
             <b>🏁 Níveis</b><small>Limpe mapas cada vez maiores, sempre começando com as mãos</small>
           </button>
+          <button class="mode" data-mode="multi" aria-pressed="false">
+            <b>👥 Multijogador</b><small>Até 4 amigos limpando a Geleira juntos, numa sala com código</small>
+          </button>
+        </div>
+        <div id="introMp" hidden>
+          <p>
+            Até 4 jogadores limpam juntos a Geleira eterna, o maior mapa do jogo, com tudo liberado na loja. O caixa,
+            a fábrica e a frota são da sala; ferramenta, trenó e veículos são de cada um, pagos com o caixa.
+            Quem cria a sala recebe um código de 4 dígitos para passar aos amigos (e precisa ficar no jogo
+            para a sala continuar aberta).
+          </p>
+          <label class="mpName">Seu nome <input id="mpName" maxlength="16" autocomplete="nickname" /></label>
+          <div id="mpSetup" class="mpSetup">
+            <button class="btn blue" id="mpCreate">Criar sala</button>
+            <span class="mpOr">ou</span>
+            <input id="mpCodeIn" inputmode="numeric" maxlength="4" placeholder="Código" aria-label="Código da sala (4 dígitos)" />
+            <button class="btn alt" id="mpJoin">Entrar</button>
+          </div>
+          <div id="mpRoom" class="mpRoom" hidden>
+            <div>Sala <b id="mpCode">----</b> <small>passe o código aos amigos</small></div>
+            <div class="mpHead">Jogadores <span id="mpCount">1/4</span></div>
+            <ul id="mpPlayers"></ul>
+          </div>
+          <p class="mpStatus" id="mpStatus" role="status"></p>
         </div>
         <div id="introLv" hidden>
           <p>

@@ -10,6 +10,24 @@ O site e o jogo têm uma versão só, a do `package.json`, no formato
 A versão aparece no rodapé do site, na tela inicial e na loja do jogo, e na caixa de erros.
 Cada versão publicada tem uma tag no git (`v1.1.0`). Como publicar uma versão nova: veja o README.
 
+## [2.4.0] — 2026-12-01
+
+### Novo
+- **Multijogador** (terceiro modo na tela inicial): até 4 jogadores limpam juntos a Geleira eterna, com tudo
+  liberado na loja. Quem cria a sala recebe um **código de 4 dígitos**; os amigos entram com ele.
+  - Caixa, funil, fábrica, frota, postos e decorações são da sala; ferramenta, trenó, botas e veículos são de
+    cada jogador, pagos com o caixa da sala.
+  - Cada um anda, dirige e cava no próprio navegador, sem atraso; as escavações chegam aos outros na mesma
+    ordem, e todos veem os outros jogadores (casaco na cor de cada um, nome em cima) e os veículos deles.
+  - Quem cria a sala é o anfitrião: o jogo dele guarda a sala (e o equipamento de quem já entrou) e a sala
+    fecha quando ele sai (os outros são avisados). A conexão é direta entre os navegadores (WebRTC); o
+    servidor público do PeerJS só apresenta os jogadores pelo código.
+  - Duração medida no simulador: ~50 min com 4 jogadores, ~57 min com 2, ~80 min sozinho.
+
+### Corrigido
+- Save dos níveis fundos: a neve meio escavada em colunas de mais de 5 m perdia até meio metro de precisão
+  ao carregar; agora fica com 5 cm.
+
 ## [2.3.1] — 2026-11-30
 
 ### Corrigido

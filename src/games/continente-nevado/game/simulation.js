@@ -10,6 +10,8 @@ import { BASE_HEIGHT, TOTAL_SNOW } from '../world/terrain.js';
 import { lvl } from '../world/level.js';
 import { updateLevel, levelFleet } from './levelProgress.js';
 import { levelComplete } from '../ui/levels.js';
+import { isClient, isHost, netUnload, netTick, netDone } from '../net/session.js';
+import { updateRemotePlayers } from '../render/remotePlayers.js';
 import { FINE, COARSE, REG, refill, slump, markDirty, surfaceAt, snowState } from '../world/snowField.js';
 import { state, player, ride, view } from './state.js';
 import { facRate, mval, helpRate, loadNow, addIncome, trackEarnings, incomeMult, vCap } from './economy.js';
@@ -71,7 +73,8 @@ function unloadAtStation(now, qx, qz, inV, V) {
     const l = loadNow();
     if (l > 1e-4) {
       depT = now;
-      state.hop += l;
+      if (isClient()) netUnload(l); // o funil é da sala: quem soma é o anfitrião
+      else state.hop += l;
       sfx.deposit();
       if (inV) {
         state.vc[state.cur] = 0;
@@ -190,8 +193,13 @@ export function step(dt, now) {
   const qx = inV ? ride.x : player.x,
     qz = inV ? ride.z : player.z;
   unloadAtStation(now, qx, qz, inV, V);
-  const active = runFactory(dt);
-  if (updateLevel(dt)) levelComplete();
+  // a fábrica, a frota e o caixa rodam no anfitrião; quem entrou na sala só recebe o resultado
+  const active = isClient() ? state.hop > 0.01 : runFactory(dt);
+  if (updateLevel(dt) && !isClient()) {
+    if (isHost()) netDone();
+    levelComplete();
+  }
+  netTick(dt, dg && (inV || !!hit));
   const camW = { x: camera.position.x + origin.x, z: camera.position.z + origin.z };
   updateFleet(dt, now, camW);
   updateChests(dt, qx, qz, inV, V);
@@ -205,4 +213,5 @@ export function step(dt, now) {
   updateSkyObjects(dt, camW);
   updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit);
   updateParticles(dt, now);
+  updateRemotePlayers(dt, now / 1000);
 }

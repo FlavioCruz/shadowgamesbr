@@ -2,6 +2,9 @@
 export const STORAGE_KEY = 'continenteNevado.v1';
 /** Save do modo Níveis (cada modo tem o seu). */
 export const LEVELS_KEY = 'continenteNevado.niveis.v1';
+/** Sala do multijogador (no navegador de quem hospeda) e o jogador deste navegador (id e nome). */
+export const MULTI_KEY = 'continenteNevado.multi.v1';
+export const PLAYER_KEY = 'continenteNevado.jogador';
 export const MAP_HALF = 5e5; // o mapa vai de -500 km a +500 km
 export const SNOWMAN_VOLUME = 0.05; // m³ de neve por boneco
 /** Fábrica e hangar. No modo Níveis os dois passam para a fábrica pequena do nível (render/base.js). */

@@ -301,6 +301,48 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await browser.close();
 }
 
+/* 2.4: multijogador (duas janelas na mesma sala, pelo servidor público de salas do PeerJS) */
+{
+  console.log('\n=== Continente: multijogador ===');
+  const browser = await launch();
+  const open = async (name) => {
+    const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+    return openPage(ctx, 'continente-nevado/?modo=multi');
+  };
+  const H = await open('anfitrião');
+  ok(await H.page.locator('#start .mode[data-mode="multi"][aria-pressed="true"]').count() === 1, 'tela inicial marca o Multijogador');
+  ok(await H.page.locator('#play').isDisabled(), 'Jogar só depois de criar ou entrar numa sala');
+  await H.page.fill('#mpName', 'Ana');
+  await H.page.click('#mpCreate');
+  const created = await H.page.waitForFunction(() => /\d{4}/.test(document.getElementById('mpCode').textContent) || document.getElementById('mpStatus').classList.contains('bad'), null, { timeout: 60000 }).then(() => H.page.textContent('#mpCode'));
+  if (!/^\d{4}$/.test(created.trim())) {
+    // sem internet ou o servidor de salas fora do ar: não é erro do jogo
+    console.log('  ⚠ servidor de salas indisponível, multijogador não testado: ' + (await H.page.textContent('#mpStatus')));
+  } else {
+    const code = created.trim();
+    ok(true, `sala criada com o código ${code}`);
+    const C = await open('jogador');
+    await C.page.fill('#mpName', 'Beto');
+    await C.page.fill('#mpCodeIn', code);
+    await C.page.click('#mpJoin');
+    await C.page.waitForFunction(() => !document.getElementById('mpRoom').hidden, null, { timeout: 60000 });
+    const hp = (await H.page.textContent('#mpPlayers')).replace(/\s+/g, ' '),
+      cp = (await C.page.textContent('#mpPlayers')).replace(/\s+/g, ' ');
+    ok(/Ana/.test(hp) && /Beto/.test(hp) && /Ana/.test(cp) && /Beto/.test(cp), `os dois veem os dois na sala (${cp})`);
+    await H.page.click('#play');
+    await C.page.click('#play');
+    await C.page.waitForTimeout(2500);
+    ok(/Sala \d{4}/.test(await C.page.textContent('#lvlName')), 'painel do jogo mostra a sala');
+    await H.page.screenshot({ path: `${SHOTS}/multi-anfitriao.png` });
+    await C.page.screenshot({ path: `${SHOTS}/multi-jogador.png` });
+    await H.page.close({ runBeforeUnload: true });
+    ok(await C.page.waitForSelector('#mpGone', { timeout: 30000 }).then(() => true, () => false), 'quando o anfitrião sai, o jogador é avisado');
+    ok(C.errors.length === 0, `jogador sem erros no console ${noErrors(C.errors)}`);
+  }
+  ok(H.errors.length === 0, `anfitrião sem erros no console ${noErrors(H.errors)}`);
+  await browser.close();
+}
+
 /* Continente: dirigindo (câmera em terceira pessoa, fixa) */
 {
   console.log('\n=== Continente: dirigindo ===');

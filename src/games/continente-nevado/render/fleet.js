@@ -20,7 +20,7 @@ const fieldPoint = () => [lvl.x0 + (0.1 + 0.8 * Math.random()) * lvl.W, lvl.z0 +
 
 /* ---------- pessoa: tronco + cabeça numa peça só, pernas e braços articulados ---------- */
 const COATS = [0xe5483d, 0x3f9b56, 0x2f5fb3, 0xf08a24];
-function person(coat) {
+export function person(coat) {
   const g = new THREE.Group();
   g.add(
     new THREE.Mesh(

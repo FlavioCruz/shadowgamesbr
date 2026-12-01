@@ -21,10 +21,14 @@ export const PROFILES = {
 };
 export { state, replaceState, E };
 
-export function makeSim(profileName = 'ativo', { digDist } = {}) {
+export function makeSim(profileName = 'ativo', { digDist, players = 1 } = {}) {
   const P = PROFILES[profileName];
-  const manualSupply = () => gameManualSupply(state, P.activity, digDist);
-  const candidates = () => gameCandidates(state);
+  // (multijogador: cada jogador cava com o próprio equipamento, igual ao do robô)
+  const manualSupply = () => gameManualSupply(state, P.activity, digDist) * players;
+  // multijogador: ferramenta, trenó, botas, melhorias a pé e veículos (com as melhorias) são de cada jogador:
+  // a sala paga uma vez por jogador
+  const PERSONAL = /^(Ferramenta:|Trenó:|Botas|Força|Reforço|Veículo:|Motor \D|Caçamba|Ferramenta \D)/;
+  const candidates = () => gameCandidates(state).map((c) => (players > 1 && PERSONAL.test(c.k) ? { ...c, cost: c.cost * players } : c));
   const mult = () => E.incomeMult();
   const supplyNow = () => manualSupply() + E.helpRate();
   // renda = bonecos (limitado pela fábrica) + o excesso do funil, vendido pelo botão como neve crua

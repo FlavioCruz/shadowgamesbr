@@ -4,7 +4,8 @@
  */
 import { $ } from '../core/dom.js';
 import { money, volume, durationLabel } from '../core/format.js';
-import { mode, isLevels, switchMode } from '../config/mode.js';
+import { mode, isLevels, isMulti, switchMode } from '../config/mode.js';
+import { net } from '../net/session.js';
 import { LEVELS, LEVEL_MULT } from '../config/levels.js';
 import { lvl } from '../world/level.js';
 import { state } from '../game/state.js';
@@ -33,9 +34,9 @@ export function initModeMenu() {
 }
 /** Atualiza o conteúdo da tela inicial (ao abrir o jogo e ao voltar pelo Menu principal). */
 export function refreshStartMenu() {
-  $('introInf').hidden = isLevels();
+  $('introInf').hidden = isLevels() || isMulti();
   $('introLv').hidden = !isLevels();
-  document.querySelectorAll('#start .infOnly').forEach(e => (e.hidden = isLevels()));
+  document.querySelectorAll('#start .infOnly').forEach(e => (e.hidden = isLevels() || isMulti()));
   if (!isLevels()) return;
   document.body.classList.add('levels');
   const done = state.lvTimes || [],
@@ -60,6 +61,12 @@ export function levelHud() {
   if (pending) levelComplete();
   const box = $('lvlBox');
   box.hidden = false;
+  if (isMulti()) {
+    $('lvlName').textContent = net.code ? `Sala ${net.code} · ${lvl.def.n} · ${net.players.size} jogador${net.players.size > 1 ? 'es' : ''}` : lvl.def.n;
+    box.querySelector('.bar i').style.width = progress.frac * 100 + '%';
+    $('lvlInfo').textContent = `${pct(progress.frac)} limpo · faltam ${volume(progress.rem)} · dinheiro ${mult(levelMult())}`;
+    return;
+  }
   $('lvlName').textContent = `Nível ${Math.min(state.lv, LEVELS.length)} · ${lvl.def.n}`;
   box.querySelector('.bar i').style.width = progress.frac * 100 + '%';
   $('lvlInfo').textContent = `${pct(progress.frac)} limpo · faltam ${volume(progress.rem)} · dinheiro ${mult(levelMult())}`;
@@ -73,6 +80,7 @@ export function levelComplete() {
     return;
   }
   pending = false;
+  if (isMulti()) return multiDone();
   sfx.prestige();
   const [x, y] = centerOf(document.body);
   burst(x, y, { n: 40, color: '#ffd166', spread: 280 });
@@ -112,6 +120,21 @@ export function levelComplete() {
     levelReminder();
   });
   $('nextLvl').focus();
+}
+/** Multijogador: a sala limpou a Geleira inteira. */
+function multiDone() {
+  sfx.prestige();
+  const [x, y] = centerOf(document.body);
+  burst(x, y, { n: 50, color: '#ffd166', spread: 300 });
+  document.getElementById('lvlDone')?.remove();
+  const w = document.createElement('div');
+  w.className = 'ui';
+  w.id = 'lvlDone';
+  w.setAttribute('role', 'dialog');
+  w.innerHTML = `<div class="box"><h3>Geleira limpa! 🎉</h3><p>A sala tirou toda a neve da Geleira eterna em <b>${durationLabel(state.lvT)}</b>, com <b>${net.players.size}</b> jogador${net.players.size > 1 ? 'es' : ''}.</p><div class="actions"><button class="btn" id="mpOk">Continuar</button></div></div>`;
+  document.body.appendChild(w);
+  document.exitPointerLock?.();
+  $('mpOk').addEventListener('click', () => w.remove());
 }
 /** Quem ficou no nível limpo ganha um botão fixo para seguir quando quiser. */
 function levelReminder() {

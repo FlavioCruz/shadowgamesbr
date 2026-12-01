@@ -4,6 +4,7 @@ import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt } from '../world/snowField.js';
 import { lvl } from '../world/level.js';
 import { isLevels } from '../config/mode.js';
+import { isClient, netUnload, netAct } from '../net/session.js';
 import { state, replaceState, player, ride, view, chestSet, KEEP_ON_PRESTIGE, KEEP_ON_LEVEL } from './state.js';
 import { loadNow, sellStock, sellHopper, earnings, prestigeGain, incomeMult, applyPerks } from './economy.js';
 import { save, clearSave, persistence } from './persistence.js';
@@ -26,7 +27,8 @@ export function teleport() {
   if (!state.tele) return;
   const l = loadNow();
   if (l <= 0) return;
-  state.hop += l;
+  if (isClient()) netUnload(l);
+  else state.hop += l;
   if (state.inV) state.vc[state.cur] = 0;
   else state.bag = 0;
   toast(`${volume(l)} teletransportados para a fábrica`, 'gold');
@@ -53,6 +55,7 @@ export function goBase() {
   toast('De volta à base inicial', 'gold');
 }
 export function sellAction() {
+  if (isClient()) return void netAct('sell'); // o caixa é da sala
   const r = sellStock();
   if (r) {
     toast(`Vendeu ${formatNumber(r.count)} bonecos por ${money(r.value)}`, 'gold');
@@ -63,6 +66,7 @@ export function sellAction() {
 }
 /** Vende toda a neve do funil pela metade do preço dos bonecos que ela daria. */
 export function sellHopperAction() {
+  if (isClient()) return void netAct('sellHop');
   const r = sellHopper();
   if (r) {
     toast(`Vendeu ${volume(r.vol)} do funil por ${money(r.value)}`, 'gold');

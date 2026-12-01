@@ -12,6 +12,7 @@ import { ring } from '../render/viewmodel.js';
 import { place } from '../render/origin.js';
 import { spray } from '../render/particles.js';
 import { toast, floatAt } from '../ui/toast.js';
+import { netDig } from '../net/session.js';
 
 export const digState = { digT: 0, gotAcc: 0, gotT: 0 };
 /** Devolve se está escavando e o ponto mirado (a pé). */
@@ -38,7 +39,9 @@ export function updateDigging(dt, now) {
         const room = sledCap() - state.bag;
         if (room <= 1e-4) toast('Trenó cheio! Leve a neve até a fábrica ou um posto.', 'warn', 'full');
         else {
-          const got = digAt(hit.x, hit.z, T.r, toolRate() * dt, room);
+          const vol = toolRate() * dt,
+            got = digAt(hit.x, hit.z, T.r, vol, room);
+          netDig(hit.x, hit.z, T.r, vol, room);
           state.bag += got;
           state.remP += got;
           digState.gotAcc += got;
@@ -71,7 +74,9 @@ export function updateDigging(dt, now) {
       const room = vCap(state.cur) - state.vc[state.cur];
       if (room <= 1e-3) toast(`${V.n} cheio! Leve a carga até um posto ou a fábrica.`, 'warn', 'full');
       else {
-        const got = digAt(px, pz, V.r, vRate(state.cur) * dt, room);
+        const vol = vRate(state.cur) * dt,
+          got = digAt(px, pz, V.r, vol, room);
+        netDig(px, pz, V.r, vol, room);
         state.vc[state.cur] += got;
         state.remP += got;
         digState.gotAcc += got;

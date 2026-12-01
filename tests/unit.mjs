@@ -313,6 +313,68 @@ console.log('\n=== modo Níveis (2.0) ===');
   replaceState();
 }
 
+console.log('\n=== multijogador ===');
+{
+  const { mode } = await import(G + 'config/mode.js');
+  const { MULTI } = await import(G + 'config/levels.js');
+  const LV = await import(G + 'world/level.js');
+  const T = await import(G + 'world/terrain.js');
+  const SF = await import(G + 'world/snowField.js');
+  const S = await import(G + 'net/session.js');
+  const { MULTI_KEY } = await import(G + 'config/constants.js');
+  const total0 = T.TOTAL_SNOW;
+  mode.id = 'multi';
+  ok(S.SHARED.every((k) => !S.PERSONAL.includes(k)) && [...S.SHARED, ...S.PERSONAL].every((k) => k in freshState()), 'o que é da sala e o que é de cada jogador não se misturam (e existem no estado)');
+  replaceState({ lv: 1 });
+  ok(E.unlocked('veh', 11) && E.unlocked('fleet', 8) && E.unlocked('tool', 9), 'multijogador: tudo liberado na loja');
+  near(E.incomeMult(), MULTI.mult, 'multijogador: dinheiro com o multiplicador da sala');
+  const L = LV.setMultiMap();
+  ok(L.theme === 'geleira' && L.W === 4000 && Math.abs(L.total / MULTI.vol - 1) < 0.02, `mapa da Geleira com a neve da sala (${L.total.toPrecision(3)} m³)`);
+  // o mapa escavado vai inteiro para quem entra (comprimido) e volta igual
+  SF.snowState.gf = 0.1;
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  const z = L.z0 + 400;
+  SF.digAt(10, z, 3, 50, 1e9);
+  SF.digAt(-200, z, 40, 1e6, 1e9);
+  const pts = [[10, z], [11.5, z], [-200, z], [-180, z + 20], [500, z]],
+    before = pts.map(([x, zz]) => SF.snowAt(x, zz));
+  const w = JSON.parse(JSON.stringify(P.exportWorld()));
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  SF.snowState.gf = 0;
+  P.importWorld(w);
+  const after = pts.map(([x, zz]) => SF.snowAt(x, zz));
+  ok(after.every((v, i) => Math.abs(v - before[i]) < 0.05), `quem entra recebe o mapa escavado igual (${JSON.stringify(w).length} bytes)`);
+  // a mesma sequência de escavações dá o mesmo mapa (é assim que os jogadores ficam iguais)
+  SF.snowState.noSlump = true;
+  const seq = [[0, z, 2, 3, 1e9], [1, z, 2, 3, 1e9], [0.5, z + 1, 5, 40, 2], [300, z, 30, 9e5, 1e9]];
+  const run = () => {
+    SF.FINE.m.clear();
+    SF.COARSE.m.clear();
+    seq.forEach((d) => SF.digAt(...d));
+    return pts.map(([x, zz]) => SF.snowAt(x, zz).toFixed(6)).join();
+  };
+  eq(run(), run(), 'mesmas escavações na mesma ordem = mesmo mapa');
+  SF.snowState.noSlump = false;
+  // quem entrou na sala de outro não grava o mapa por cima do dele
+  mem.clear();
+  S.net.role = 'client';
+  P.save();
+  ok(!mem.has(MULTI_KEY), 'quem entrou na sala de outro não grava o mapa');
+  S.net.role = null;
+  P.save();
+  ok(mem.has(MULTI_KEY), 'o anfitrião grava a sala na chave do multijogador');
+  // de volta
+  mode.id = 'infinito';
+  LV.lvl.on = false;
+  T.setTotalSnow(total0);
+  SF.snowState.gf = 0;
+  SF.FINE.m.clear();
+  SF.COARSE.m.clear();
+  replaceState();
+}
+
 console.log('\n=== lembranças do inverno ===');
 {
   replaceState({ crystals: 19 });

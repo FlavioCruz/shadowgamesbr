@@ -25,14 +25,17 @@ import { unlockAudio } from './ui/sound.js';
 import { drawMap, mapTimer, levelMapScales } from './ui/minimap.js';
 import { initModeMenu, refundNotice } from './ui/levels.js';
 import { measureLevel } from './game/levelProgress.js';
-import { isLevels } from './config/mode.js';
+import { isLevels, isMulti, isMapMode } from './config/mode.js';
+import { initMultiMenu } from './ui/multiMenu.js';
 import { pause } from './ui/pause.js';
 import { lvl } from './world/level.js';
 import { setupLevelBase } from './render/base.js';
 import { buildLevelScene } from './render/levelScene.js';
 
 load();
-if (isLevels()) {
+// (só em desenvolvimento: acesso ao estado para os testes de várias janelas; não vai para o site)
+if (import.meta.env.DEV) import('./net/session.js').then(n => import('./world/snowField.js').then(sf => (window.__cn = { state, player, view, net: n.net, snowAt: sf.snowAt })));
+if (isMapMode()) {
   setupLevelBase(lvl);
   buildLevelScene(lvl);
   measureLevel();
@@ -51,6 +54,7 @@ ui();
 hudSnap();
 if (state.started) $('play').textContent = 'Continuar';
 initModeMenu();
+if (isMulti()) initMultiMenu();
 levelMapScales();
 showOffline(offline);
 refundNotice();
@@ -102,7 +106,8 @@ function frame(t) {
   hudTick(dt);
   try {
     guardAgainstNaN();
-    if (!pause.on) step(dt, t); // pausado: o mundo para (a cena continua desenhada)
+    // pausado: o mundo para (a cena continua desenhada); no multijogador a sala segue
+    if (!pause.on || isMulti()) step(dt, t);
   } catch (e) {
     showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
   }

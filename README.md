@@ -10,8 +10,18 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 
 O progresso fica no `localStorage` do navegador. O modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
-`continenteNevado.niveis.v1`. O último modo jogado fica em `continenteNevado.modo` e o endereço
-`/continente-nevado/?modo=niveis` abre direto no modo Níveis.
+`continenteNevado.niveis.v1` e o Multijogador `continenteNevado.multi.v1` (a sala, no navegador de quem hospeda;
+o nome e o id do jogador ficam em `continenteNevado.jogador`). O último modo jogado fica em
+`continenteNevado.modo` e o endereço `/continente-nevado/?modo=niveis` (ou `?modo=multi`) abre direto no modo.
+
+### Multijogador e servidor
+
+O site continua 100% estático. As salas usam WebRTC (pacote `peerjs`): quem cria a sala é o anfitrião e os
+outros se conectam direto a ele. O servidor público e gratuito do PeerJS só apresenta os navegadores pelo
+código (algumas mensagens por conexão); depois, cada jogador troca ~1 KB/s com o anfitrião, que repassa ~3–4
+KB/s para cada um. Limites: a sala fecha quando o anfitrião sai, e em ~10–15% das redes (algumas 4G e redes
+corporativas) a conexão direta falha sem um servidor TURN. Para um servidor próprio (WebSocket num
+Cloudflare/PartyKit ou numa VPS), basta outra implementação de `net/transport.js`.
 
 Os jogos Jardim Nevado (3D e 2D) saíram do site, mas continuam no histórico do git
 (commit `c5906df` e anteriores), caso queira trazê-los de volta.
@@ -50,7 +60,7 @@ links internos. Os screenshots ficam em
 npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio e a curva do Continente Nevado
 npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogador (ativo, meio-termo, idle)
 npm run balance:long # várias temporadas seguidas, com novo inverno (onde a progressão trava?)
-npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos 10 níveis
+npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos 10 níveis (-- --multi: a sala com 1 a 4 jogadores)
 ```
 
 O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em

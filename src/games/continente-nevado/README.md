@@ -2,7 +2,7 @@
 
 Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto por 1,7 milhão de km³ de neve. Você escava, leva a neve até a fábrica, vende bonecos de neve e compra ferramentas, veículos e uma frota automática.
 
-Dois modos (escolhidos na tela inicial; cada um com o seu save):
+Três modos (escolhidos na tela inicial; cada um com o seu save):
 
 - **Infinito:** o continente inteiro, sem fim, com novos invernos e Cristais de Gelo.
 - **Níveis:** 10 lugares (`config/levels.js`), cada um com mapa próprio: chão, relevo e limites do tema
@@ -56,6 +56,9 @@ three-global.js       THREE global a partir do npm
     digging.js        escavar a pé e com veículos
     actions.js        voltar à base, teletransportar, vender, recomeçar, novo inverno (prestígio)
     simulation.js     ordem de tudo o que acontece em um quadro
+  net/
+    transport.js      conexões entre navegadores (PeerJS/WebRTC): criar sala com código e entrar
+    session.js        a sala: o que é de todos e de cada um, escavações, posições, compras, entrada e saída
   input/
     inputState.js     estado das teclas e do toque (lido pela simulação)
     bindings.js       liga teclado, mouse, toque e botões às ações
