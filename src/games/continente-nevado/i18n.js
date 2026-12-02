@@ -326,6 +326,12 @@ export const ENTRIES = {
   'sem conexão com o servidor de salas': ['no connection to the room server', 'sin conexión con el servidor de salas', 'pas de connexion au serveur de salons', 'nessuna connessione al server delle stanze'],
   'a sala não respondeu': ['the room didn’t answer', 'la sala no respondió', 'le salon n’a pas répondu', 'la stanza non ha risposto'],
   'sala não encontrada': ['room not found', 'sala no encontrada', 'salon introuvable', 'stanza non trovata'],
+  'a rede não deixou os aparelhos se conectarem': [
+    'the network didn’t let the devices connect',
+    'la red no dejó que los dispositivos se conectaran',
+    'le réseau n’a pas laissé les appareils se connecter',
+    'la rete non ha permesso ai dispositivi di collegarsi'
+  ],
 
   /* ---------- loja ---------- */
   '🔒 nível {n}': ['🔒 level {n}', '🔒 nivel {n}', '🔒 niveau {n}', '🔒 livello {n}'],

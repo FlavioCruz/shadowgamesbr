@@ -5,6 +5,17 @@ A versão do jogo fica em `games.config.js` (campo `version`). Formato e regras:
 Até a 2.6.0, o site e o jogo tinham uma versão só, e o histórico dessas versões (da 1.0.0 à 2.6.0) está no
 [CHANGELOG.md da raiz](../../../CHANGELOG.md). As próximas versões do Continente Nevado ficam aqui.
 
+## [2.7.1] — 2026-12-02
+
+### Corrigido
+- **Multijogador: amigos em outras redes não conseguiam entrar na sala** ("a sala não respondeu"). Os
+  servidores de retransmissão (TURN) que vinham com o PeerJS saíram do ar, e só entrava quem conseguia
+  conexão direta com o anfitrião. Agora há um segundo servidor STUN (Cloudflare), o jogo busca um TURN da
+  Metered quando ele estiver configurado, e quando a rede não deixa os aparelhos se conectarem o aviso
+  aparece na hora (em vez de esperar 15 s).
+- Cada tentativa que falha vai para o Sentry com a etapa em que parou e os caminhos de rede encontrados,
+  dos dois lados (quem entra e quem criou a sala).
+
 ## [2.7.0] — 2026-12-01
 
 ### Novo
