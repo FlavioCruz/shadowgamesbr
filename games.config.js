@@ -48,36 +48,36 @@ export const games = [
   },
   {
     slug: 'patrulha-do-canion',
-    version: '0.3.0',
+    version: '0.3.1',
     category: 'naves',
     title: 'Patrulha do Cânion',
     badge: 'Arcade',
     description:
-      'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.',
+      'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.',
     controls: 'Teclado, controle ou toque',
     image: 'img/patrulha-do-canion.jpg',
   },
   {
     slug: 'cinturao-perdido',
-    version: '0.3.0',
+    version: '0.3.1',
     category: 'naves',
     title: 'Cinturão Perdido',
     badge: 'Arcade',
     description:
-      'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de você.',
+      'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Xarn vêm atrás de você.',
     controls: 'Teclado, controle ou toque',
     image: 'img/cinturao-perdido.jpg',
   },
   {
-    slug: 'invasao-vandull',
-    version: '0.3.0',
+    slug: 'invasao-xarn',
+    version: '0.4.0',
     category: 'naves',
-    title: 'Invasão Vandull',
+    title: 'Invasão Xarn',
     badge: 'Arcade',
     description:
-      'No estilo dos invasores do espaço: a frota Vandull desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.',
+      'No estilo dos invasores do espaço: a frota Xarn desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.',
     controls: 'Teclado, controle ou toque',
-    image: 'img/invasao-vandull.jpg',
+    image: 'img/invasao-xarn.jpg',
   },
 ];
 

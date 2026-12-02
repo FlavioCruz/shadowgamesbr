@@ -89,7 +89,7 @@ export const ENTRIES = {
   'Poder de fogo': ['Firepower', 'Potencia de fuego', 'Puissance de feu', 'Potenza di fuoco'],
 
   /* ---------- inimigos ---------- */
-  Vandull: ['Vandull', 'Vandull', 'Vandull', 'Vandull'],
+  Xarn: ['Xarn', 'Xarn', 'Xarn', 'Xarn'],
   Piratas: ['Pirates', 'Piratas', 'Pirates', 'Pirati'],
   'Clãs alienígenas de naves-lâmina. Atacam em bando e não recuam.': [
     'Alien clans of blade-ships. They attack in packs and never retreat.',

@@ -8,7 +8,7 @@ import { games, categories, gameVersion, similarGames } from '../games.config.js
 
 // versão do site (rodapé da inicial) e de cada jogo (games.config.js)
 const VERSION = JSON.parse(readFileSync('package.json', 'utf8')).version;
-const ARCADE = ['patrulha-do-canion', 'cinturao-perdido', 'invasao-vandull'];
+const ARCADE = ['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'];
 
 const URL = (process.env.PREVIEW_URL || 'http://localhost:4173/').replace(/\/?$/, '/');
 const SHOTS = 'tests/screenshots';
@@ -136,7 +136,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       return bright;
     });
     ok(lit > 50, `${slug}: a tela desenha o jogo (${lit} pontos acesos)`);
-    if (slug === 'invasao-vandull') ok(kg(await page.textContent('.hud-score')) > 0, `${slug}: atirando, derruba naves (${await page.textContent('.hud-score')} pontos)`);
+    if (slug === 'invasao-xarn') ok(kg(await page.textContent('.hud-score')) > 0, `${slug}: atirando, derruba naves (${await page.textContent('.hud-score')} pontos)`);
     if (slug === 'patrulha-do-canion') {
       const gauge = await page.$eval('.hud-item.has-gauge', (e) => parseFloat(getComputedStyle(e).getPropertyValue('--g')));
       ok(gauge < 1, `${slug}: o combustível vai acabando (${(gauge * 100).toFixed(1)}%)`);
@@ -628,6 +628,25 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.goto(URL + 'lasca-a-lasca/?lang=en', { waitUntil: 'networkidle' });
   await page.waitForFunction(() => document.getElementById('money').textContent.startsWith('$'), null, { timeout: 60000 }).catch(() => {});
   ok((await page.textContent('#money')).startsWith('$') && (await page.textContent('#start h1')) === 'Chip by Chip', 'em inglês: dinheiro em $ e o nome do jogo traduzido');
+  await browser.close();
+}
+
+/* Invasão Vandull virou Invasão Xarn: o endereço antigo leva ao novo e os recordes vêm junto */
+{
+  console.log('\n=== Invasão Xarn (antes Vandull) ===');
+  const browser = await launch();
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1280, height: 800 } });
+  await ctx.addInitScript(() => {
+    if (!localStorage.getItem('arcade.invasao-vandull'))
+      localStorage.setItem('arcade.invasao-vandull', JSON.stringify({ v: 1, data: { fighter: 'flecha', scores: [{ score: 4321, fighter: 'flecha', fighterName: 'Flecha', at: 1 }] } }));
+  });
+  const page = await ctx.newPage();
+  await page.goto(URL + 'invasao-vandull/');
+  await page.waitForURL(/invasao-xarn\/$/, { timeout: 15000 }).catch(() => {});
+  ok(/invasao-xarn\/$/.test(page.url()), `o endereço antigo leva ao novo (${page.url().replace(URL, '/')})`);
+  await page.waitForSelector('.scores-list li');
+  ok(/4[.,]?321/.test(await page.textContent('.scores-list')), 'os recordes do nome antigo continuam lá');
+  ok((await page.textContent('#title')).replace(/\s+/g, ' ').trim() === 'Invasão Xarn', 'título: Invasão Xarn');
   await browser.close();
 }
 

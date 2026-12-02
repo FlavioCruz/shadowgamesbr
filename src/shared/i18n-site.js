@@ -60,25 +60,25 @@ export const ENTRIES = {
     'Un’intera foresta e una fabbrica di stuzzicadenti, in prima persona. Inizia strappando schegge a mano, compra attrezzi e motoseghe e finisci con veicoli che sradicano diversi alberi in una volta.'
   ],
   'Patrulha do Cânion': ['Canyon Patrol', 'Patrulla del Cañón', 'Patrouille du Canyon', 'Pattuglia del Canyon'],
-  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.': [
-    'River Raid style: fly through an asteroid’s rift, dodge the walls, shoot down pirates and Vandull, refuel at the tanks and break through the pirate barriers.',
-    'Al estilo River Raid: vuela por la grieta de un asteroide, esquiva las paredes, derriba piratas y Vandull, reposta en los tanques y atraviesa las barreras piratas.',
-    'Dans le style de River Raid : volez dans la faille d’un astéroïde, évitez les parois, abattez pirates et Vandull, faites le plein aux réservoirs et percez les barrières pirates.',
-    'Nello stile di River Raid: vola nella spaccatura di un asteroide, schiva le pareti, abbatti pirati e Vandull, fai rifornimento ai serbatoi e sfonda le barriere pirata.'
+  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.': [
+    'River Raid style: fly through an asteroid’s rift, dodge the walls, shoot down pirates and Xarn, refuel at the tanks and break through the pirate barriers.',
+    'Al estilo River Raid: vuela por la grieta de un asteroide, esquiva las paredes, derriba piratas y Xarn, reposta en los tanques y atraviesa las barreras piratas.',
+    'Dans le style de River Raid : volez dans la faille d’un astéroïde, évitez les parois, abattez pirates et Xarn, faites le plein aux réservoirs et percez les barrières pirates.',
+    'Nello stile di River Raid: vola nella spaccatura di un asteroide, schiva le pareti, abbatti pirati e Xarn, fai rifornimento ai serbatoi e sfonda le barriere pirata.'
   ],
   'Cinturão Perdido': ['Lost Belt', 'Cinturón Perdido', 'Ceinture Perdue', 'Cintura Perduta'],
-  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de você.': [
-    'Asteroids style: turn, thrust and shoot in a belt of rocks that break into pieces, while pirates and Vandull hunters come after you.',
-    'Al estilo Asteroids: gira, acelera y dispara en un cinturón de rocas que se parten en pedazos, mientras piratas y cazadores Vandull van tras de ti.',
-    'Dans le style d’Asteroids : tournez, accélérez et tirez dans une ceinture de rochers qui se brisent en morceaux, pendant que pirates et chasseurs Vandull vous traquent.',
-    'Nello stile di Asteroids: ruota, accelera e spara in una cintura di rocce che si spezzano, mentre pirati e cacciatori Vandull ti danno la caccia.'
+  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Xarn vêm atrás de você.': [
+    'Asteroids style: turn, thrust and shoot in a belt of rocks that break into pieces, while pirates and Xarn hunters come after you.',
+    'Al estilo Asteroids: gira, acelera y dispara en un cinturón de rocas que se parten en pedazos, mientras piratas y cazadores Xarn van tras de ti.',
+    'Dans le style d’Asteroids : tournez, accélérez et tirez dans une ceinture de rochers qui se brisent en morceaux, pendant que pirates et chasseurs Xarn vous traquent.',
+    'Nello stile di Asteroids: ruota, accelera e spara in una cintura di rocce che si spezzano, mentre pirati e cacciatori Xarn ti danno la caccia.'
   ],
-  'Invasão Vandull': ['Vandull Invasion', 'Invasión Vandull', 'Invasion Vandull', 'Invasione Vandull'],
-  'No estilo dos invasores do espaço: a frota Vandull desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.': [
-    'Space-invaders style: the Vandull fleet descends in formation. Hold the line behind the rocks and don’t let the pirate raider get away.',
-    'Al estilo de los invasores del espacio: la flota Vandull desciende en formación. Mantén la línea detrás de las rocas y no dejes escapar al saqueador pirata.',
-    'Dans le style des envahisseurs de l’espace : la flotte Vandull descend en formation. Tenez la ligne derrière les rochers et ne laissez pas le pillard pirate s’échapper.',
-    'Nello stile degli invasori spaziali: la flotta Vandull scende in formazione. Tieni la linea dietro le rocce e non lasciar scappare il predone pirata.'
+  'Invasão Xarn': ['Xarn Invasion', 'Invasión Xarn', 'Invasion Xarn', 'Invasione Xarn'],
+  'No estilo dos invasores do espaço: a frota Xarn desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.': [
+    'Space-invaders style: the Xarn fleet descends in formation. Hold the line behind the rocks and don’t let the pirate raider get away.',
+    'Al estilo de los invasores del espacio: la flota Xarn desciende en formación. Mantén la línea detrás de las rocas y no dejes escapar al saqueador pirata.',
+    'Dans le style des envahisseurs de l’espace : la flotte Xarn descend en formation. Tenez la ligne derrière les rochers et ne laissez pas le pillard pirate s’échapper.',
+    'Nello stile degli invasori spaziali: la flotta Xarn scende in formazione. Tieni la linea dietro le rocce e non lasciar scappare il predone pirata.'
   ],
 
   /* ---------- nas páginas dos jogos ---------- */
@@ -124,12 +124,12 @@ export const PORTUGAL = {
     'Um continente de 1.000 × 1.000 km enterrado na neve, na primeira pessoa. Comece com as mãos, conduza veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível a nível.',
   'Uma floresta inteira e uma fábrica de palitos de dente, em primeira pessoa. Comece arrancando lascas com a mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.':
     'Uma floresta inteira e uma fábrica de palitos, na primeira pessoa. Comece a arrancar lascas à mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.',
-  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.':
-    'Ao estilo River Raid: voe pela fenda de um asteroide, desvie-se das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.',
-  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de você.':
-    'Ao estilo Asteroids: rode, acelere e dispare num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de si.',
-  'No estilo dos invasores do espaço: a frota Vandull desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.':
-    'Ao estilo dos invasores do espaço: a frota Vandull desce em formação. Aguente a linha atrás das rochas e não deixe o saqueador pirata escapar.',
+  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.':
+    'Ao estilo River Raid: voe pela fenda de um asteroide, desvie-se das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.',
+  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Xarn vêm atrás de você.':
+    'Ao estilo Asteroids: rode, acelere e dispare num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Xarn vêm atrás de si.',
+  'No estilo dos invasores do espaço: a frota Xarn desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.':
+    'Ao estilo dos invasores do espaço: a frota Xarn desce em formação. Aguente a linha atrás das rochas e não deixe o saqueador pirata escapar.',
   'Essa trilha está <span>coberta de neve</span>': 'Este trilho está <span>coberto de neve</span>',
   'A página que você procurou não existe (ou foi soterrada na última nevasca).': 'A página que procurou não existe (ou ficou soterrada no último nevão).',
   'Voltar para a página inicial': 'Voltar à página inicial'

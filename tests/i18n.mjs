@@ -30,7 +30,7 @@ const DICTIONARIES = [
   'src/shared/arcade/i18n.js',
   'src/games/patrulha-do-canion/i18n.js',
   'src/games/cinturao-perdido/i18n.js',
-  'src/games/invasao-vandull/i18n.js',
+  'src/games/invasao-xarn/i18n.js',
   'src/games/lasca-a-lasca/i18n.js',
   'src/games/continente-nevado/i18n.js'
 ];
@@ -73,7 +73,7 @@ const SITE = 'src/shared/i18n-site.js',
 const PAGE_DICTIONARIES = {
   'src/games/patrulha-do-canion/': [SITE, ARCADE, 'src/games/patrulha-do-canion/i18n.js'],
   'src/games/cinturao-perdido/': [SITE, ARCADE, 'src/games/cinturao-perdido/i18n.js'],
-  'src/games/invasao-vandull/': [SITE, ARCADE, 'src/games/invasao-vandull/i18n.js'],
+  'src/games/invasao-xarn/': [SITE, ARCADE, 'src/games/invasao-xarn/i18n.js'],
   'src/games/lasca-a-lasca/': [SITE, 'src/games/lasca-a-lasca/i18n.js'],
   'src/games/continente-nevado/': [SITE, 'src/games/continente-nevado/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],

@@ -10,11 +10,11 @@ export { t } from '../../shared/i18n.js';
 
 export const ENTRIES = {
   'Patrulha <span>do Cânion</span>': ['Canyon <span>Patrol</span>', 'Patrulla <span>del Cañón</span>', 'Patrouille <span>du Canyon</span>', 'Pattuglia <span>del Canyon</span>'],
-  'Voe baixo pela fenda de um asteroide gigante. Desvie das paredes, derrube piratas e Vandull, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada seção.': [
-    'Fly low through the rift of a giant asteroid. Dodge the walls, shoot down pirates and Vandull, fly over the fuel tanks and destroy the pirate barriers at the end of each section.',
-    'Vuela bajo por la grieta de un asteroide gigante. Esquiva las paredes, derriba piratas y Vandull, pasa por encima de los tanques de combustible y destruye las barreras piratas al final de cada sección.',
-    'Volez en rase-mottes dans la faille d’un astéroïde géant. Évitez les parois, abattez pirates et Vandull, passez sur les réservoirs de carburant et détruisez les barrières pirates à la fin de chaque section.',
-    'Vola basso nella spaccatura di un asteroide gigante. Schiva le pareti, abbatti pirati e Vandull, passa sopra i serbatoi di carburante e distruggi le barriere pirata alla fine di ogni sezione.'
+  'Voe baixo pela fenda de um asteroide gigante. Desvie das paredes, derrube piratas e Xarn, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada seção.': [
+    'Fly low through the rift of a giant asteroid. Dodge the walls, shoot down pirates and Xarn, fly over the fuel tanks and destroy the pirate barriers at the end of each section.',
+    'Vuela bajo por la grieta de un asteroide gigante. Esquiva las paredes, derriba piratas y Xarn, pasa por encima de los tanques de combustible y destruye las barreras piratas al final de cada sección.',
+    'Volez en rase-mottes dans la faille d’un astéroïde géant. Évitez les parois, abattez pirates et Xarn, passez sur les réservoirs de carburant et détruisez les barrières pirates à la fin de chaque section.',
+    'Vola basso nella spaccatura di un asteroide gigante. Schiva le pareti, abbatti pirati e Xarn, passa sopra i serbatoi di carburante e distruggi le barriere pirata alla fine di ogni sezione.'
   ],
   '← → desviar das paredes': ['← → dodge the walls', '← → esquivar las paredes', '← → éviter les parois', '← → schivare le pareti'],
   '↑ acelerar · ↓ frear': ['↑ speed up · ↓ brake', '↑ acelerar · ↓ frenar', '↑ accélérer · ↓ freiner', '↑ accelerare · ↓ frenare'],
@@ -33,8 +33,8 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
-  'Voe baixo pela fenda de um asteroide gigante. Desvie das paredes, derrube piratas e Vandull, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada seção.':
-    'Voe baixo pela fenda de um asteroide gigante. Desvie-se das paredes, abata piratas e Vandull, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada secção.',
+  'Voe baixo pela fenda de um asteroide gigante. Desvie das paredes, derrube piratas e Xarn, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada seção.':
+    'Voe baixo pela fenda de um asteroide gigante. Desvie-se das paredes, abata piratas e Xarn, passe por cima dos tanques de combustível e destrua as barreiras piratas no fim de cada secção.',
   '↑ acelerar · ↓ frear': '↑ acelerar · ↓ travar',
   'Passe por cima dos tanques COMB para reabastecer (o tiro não os destrói)': 'Passe por cima dos tanques COMB para reabastecer (os tiros não os destroem)',
   Frear: 'Travar',

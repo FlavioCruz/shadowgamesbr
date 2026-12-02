@@ -1,5 +1,5 @@
 /**
- * O que aparece no cânion: naves piratas e Vandull, depósitos de combustível e barreiras piratas.
+ * O que aparece no cânion: naves piratas e Xarn, depósitos de combustível e barreiras piratas.
  * Os inimigos ficam parados até o caça chegar perto ("acordar"); aí os de patrulha vão de uma parede
  * à outra, as Lâminas cruzam a fenda de um lado ao outro e os Ceifadores atiram.
  */

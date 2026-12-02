@@ -1,7 +1,7 @@
 /**
- * Uma partida do Invasão Vandull: a frota Vandull desce em formação; o caça anda de lado no chão,
+ * Uma partida do Invasão Xarn: a frota Xarn desce em formação; o caça anda de lado no chão,
  * protegido por rochas que se desfazem. Um saqueador pirata cruza o alto da tela de vez em quando e
- * vale pontos-surpresa e sempre solta uma cápsula de bônus (os Vandull às vezes também); a cápsula cai e o
+ * vale pontos-surpresa e sempre solta uma cápsula de bônus (os Xarn às vezes também); a cápsula cai e o
  * caça pega passando por baixo. A formação chegou ao chão: fim de jogo.
  */
 import { t } from './i18n.js';
@@ -34,7 +34,7 @@ export function createRun(env) {
     nextWaveIn = 0,
     note = 0;
   kit.guard.respawn(RESPAWN_PROTECTION);
-  banner(t('Os Vandull chegaram!'), 'warn');
+  banner(t('Os Xarn chegaram!'), 'warn');
 
   /* ---------- jogador ---------- */
   function drive(dt) {

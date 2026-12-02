@@ -13,6 +13,17 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.12.0] — 2026-12-02
+
+Vandull vira Xarn.
+
+### Mudou
+- A facção alienígena dos jogos de nave agora se chama **Xarn** (o nome antigo lembrava demais uma facção de
+  outro jogo). **Invasão Vandull** virou **Invasão Xarn** (0.4.0), em `/invasao-xarn/`; o endereço antigo leva
+  ao novo e os recordes vêm junto. Patrulha do Cânion e Cinturão Perdido 0.3.1 com o nome novo.
+- Continente Nevado 2.7.1: multijogador entre redes diferentes (veja o CHANGELOG do jogo).
+- Imagens de compartilhamento e miniaturas dos jogos de nave refeitas com o nome novo.
+
 ## [2.11.0] — 2026-12-02
 
 Monitoramento de erros e desempenho.

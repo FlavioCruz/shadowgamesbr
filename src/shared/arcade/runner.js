@@ -26,6 +26,18 @@ import { createArcadeUi } from './ui.js';
 import { FIGHTERS, fighterById } from './fighters.js';
 
 const SAVE_VERSION = 1;
+const storeKey = slug => `arcade.${slug}`;
+
+/** Jogo que mudou de nome (game.legacySlugs): os recordes guardados com o nome antigo vêm para o novo. */
+function adoptLegacyScores(game) {
+  try {
+    if (localStorage.getItem(storeKey(game.slug)) !== null) return;
+    const legacy = (game.legacySlugs || []).map(slug => localStorage.getItem(storeKey(slug))).find(Boolean);
+    if (legacy) localStorage.setItem(storeKey(game.slug), legacy);
+  } catch {
+    // sem acesso ao localStorage: começa sem recordes
+  }
+}
 const MENU_STAR_DRIFT = 18; // unidades/s que o céu do menu rola
 const RESTART_GUARD_MS = 900; // logo depois de morrer, um Espaço ainda apertado não recomeça o jogo
 
@@ -34,7 +46,8 @@ export function startArcade(game) {
   const root = document.getElementById('arcade');
   const meter = frameMeter({ game: game.slug });
   let lastFrame = performance.now();
-  const store = createStore(`arcade.${game.slug}`, SAVE_VERSION, { fighter: FIGHTERS[0].id, scores: [] }),
+  adoptLegacyScores(game);
+  const store = createStore(storeKey(game.slug), SAVE_VERSION, { fighter: FIGHTERS[0].id, scores: [] }),
     settings = createStore('arcade.settings', SAVE_VERSION, { muted: false }),
     audio = createAudio(settings),
     input = createInput();

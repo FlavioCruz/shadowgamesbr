@@ -1,6 +1,6 @@
 /**
  * Uma partida do Patrulha do Cânion: o caça sobe pela fenda sem parar, desvia das paredes, abate
- * piratas e Vandull, reabastece passando por cima dos tanques (que o tiro não destrói), pega as cápsulas
+ * piratas e Xarn, reabastece passando por cima dos tanques (que o tiro não destrói), pega as cápsulas
  * de bônus e fura as barreiras do fim de cada seção. Morreu: volta ao começo da última seção alcançada.
  */
 import { t } from './i18n.js';

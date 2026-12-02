@@ -1,4 +1,4 @@
-/** Patrulha do Cânion: estilo River Raid, com os caças da UEE contra piratas e Vandull. */
+/** Patrulha do Cânion: estilo River Raid, com os caças do jogador contra piratas e Xarn. */
 import { t } from './i18n.js';
 import { startArcade } from '../../shared/arcade/runner.js';
 import { touchPad, fireButton } from '../../shared/arcade/touch.js';

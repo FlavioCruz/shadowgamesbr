@@ -1,7 +1,16 @@
-# Invasão Vandull: histórico de versões
+# Invasão Xarn: histórico de versões
+
+Até a 0.3.0 o jogo se chamava Invasão Vandull (e a facção, Vandull).
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base comum dos jogos de arcade (`src/shared/arcade/`) tem as mudanças registradas no CHANGELOG da raiz.
+
+## [0.4.0] — 2026-12-02
+
+### Mudou
+- **O jogo agora se chama Invasão Xarn** e a frota inimiga são os **Xarn**: o nome antigo lembrava demais uma
+  facção de outro jogo. O endereço passou a ser `/invasao-xarn/`; quem chega pelo antigo (`/invasao-vandull/`)
+  é levado para o novo, e os recordes de quem já jogou continuam lá.
 
 ## [0.3.0] — 2026-12-01
 

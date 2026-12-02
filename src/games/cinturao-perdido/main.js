@@ -1,4 +1,4 @@
-/** Cinturão Perdido: estilo Asteroids, com os caças da UEE contra rochas, piratas e Vandull. */
+/** Cinturão Perdido: estilo Asteroids, com os caças do jogador contra rochas, piratas e Xarn. */
 import { t } from './i18n.js';
 import { startArcade } from '../../shared/arcade/runner.js';
 import { touchPad, fireButton, specialButton } from '../../shared/arcade/touch.js';

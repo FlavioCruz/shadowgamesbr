@@ -3,6 +3,12 @@
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base comum dos jogos de arcade (`src/shared/arcade/`) tem as mudanças registradas no CHANGELOG da raiz.
 
+## [0.3.1] — 2026-12-02
+
+### Mudou
+- Os alienígenas inimigos agora se chamam **Xarn** (antes Vandull, nome que lembrava demais uma facção de outro
+  jogo): textos, ajuda e traduções.
+
 ## [0.3.0] — 2026-12-01
 
 ### Novo

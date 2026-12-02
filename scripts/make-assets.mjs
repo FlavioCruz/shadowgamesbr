@@ -100,17 +100,17 @@ const OG = [
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
     file: 'patrulha-do-canion', theme: 'space', title: 'Patrulha', accent: 'do Cânion', tag: 'ARCADE', size: 38,
-    subtitle: 'Voe pela fenda de um asteroide, abata piratas e Vandull e não deixe o combustível acabar.',
+    subtitle: 'Voe pela fenda de um asteroide, abata piratas e Xarn e não deixe o combustível acabar.',
     art: ships(['gladio', 140, 215, 52], ['saqueador', 70, 60, 34, DOWN], ['caveira', 215, 95, 26, DOWN]),
   },
   {
     file: 'cinturao-perdido', theme: 'space', title: 'Cinturão', accent: 'Perdido', tag: 'ARCADE', size: 48,
-    subtitle: 'Gire, acelere e atire num cinturão de rochas, com piratas e caçadores Vandull na sua cola.',
+    subtitle: 'Gire, acelere e atire num cinturão de rochas, com piratas e caçadores Xarn na sua cola.',
     art: ships(['flecha', 140, 140, 50, 0.5], ['lamina', 225, 50, 32, -2.4], ['corsario', 70, 225, 30, 2.6]),
   },
   {
-    file: 'invasao-vandull', theme: 'space', title: 'Invasão', accent: 'Vandull', tag: 'ARCADE', size: 48,
-    subtitle: 'A frota Vandull desce em formação. Segure a linha atrás das rochas.',
+    file: 'invasao-xarn', theme: 'space', title: 'Invasão', accent: 'Xarn', tag: 'ARCADE', size: 48,
+    subtitle: 'A frota Xarn desce em formação. Segure a linha atrás das rochas.',
     art: ships(['ceifador', 50, 45, 26, DOWN], ['ceifador', 140, 45, 26, DOWN], ['ceifador', 230, 45, 26, DOWN], ['lamina', 95, 115, 24, DOWN], ['lamina', 185, 115, 24, DOWN], ['sabre', 140, 230, 44]),
   },
 ];
@@ -147,7 +147,7 @@ const THUMBS = [
       await p.evaluate(() => ['hud', 'corner', 'prompt', 'cross'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
     },
   },
-  ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-vandull'].map((file) => ({
+  ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'].map((file) => ({
     file,
     play: async (p) => {
       await p.click('#menu [data-act="play"]');
@@ -171,7 +171,8 @@ try {
 
   if (!onlyOg)
     for (const thumb of THUMBS.filter((t) => wanted(t.file))) {
-      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
+      // as miniaturas são do site em português (o navegador do teste fala inglês por padrão)
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 }, locale: 'pt-BR' });
       await thumb.prepare?.(ctx);
       const p = await ctx.newPage();
       await p.goto(URL + thumb.file + '/', { waitUntil: 'networkidle' });

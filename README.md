@@ -9,7 +9,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
-| `/invasao-vandull/` | **Invasão Vandull** (canvas 2D): arcade no estilo dos invasores do espaço |
+| `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
 A inicial agrupa os jogos por **categoria** (Incrementais, Naves de fliperama), com botões de filtro que guardam a
@@ -17,7 +17,7 @@ escolha no endereço (`/#naves`); cada jogo diz a sua em `games.config.js` (`cat
 sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo marcador `<!--SIMILAR:<slug>-->`).
 
 Os três jogos de arcade usam os mesmos caças (Gládio, Vespa, Flecha e Sabre, inspirados em caças famosos de
-Star Citizen, com desenho próprio) contra os Vandull e os Piratas. Cada um guarda o caça escolhido e os 5
+Star Citizen, com desenho próprio) contra os Xarn e os Piratas. Cada um guarda o caça escolhido e os 5
 melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`. O Lasca a Lasca guarda o
 progresso em `lascaALasca` (com a versão do formato) e o som em `lascaALasca.som`.
 
@@ -118,7 +118,7 @@ src/games/lasca-a-lasca/
   game/             controles, jogador, veículos, loja
   render/           cena, chão, floresta, modelos, mãos, partículas
   ui/               placar, loja, telas
-src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-vandull/
+src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
   config.js        todos os números do jogo
   run.js           uma partida: as regras
@@ -260,7 +260,7 @@ e a lógica separada do desenho (por isso dá para simular partidas inteiras em 
 | `kit.js` | o que toda partida tem: pontos, vidas, escudo, tiros, explosões, renascer e fim de jogo |
 | `loop.js`, `screen.js` | laço com passo fixo (120 Hz); canvas com tamanho lógico, nítido em qualquer tela |
 | `input.js`, `touch.js` | ações (`left`, `fire`…) vindas do teclado, de um controle ou dos botões de toque |
-| `fighters.js`, `factions.js`, `designs.js` | os 4 caças do jogador, os inimigos (Vandull e Piratas) e os desenhos vetoriais deles |
+| `fighters.js`, `factions.js`, `designs.js` | os 4 caças do jogador, os inimigos (Xarn e Piratas) e os desenhos vetoriais deles |
 | `sprites.js`, `effects.js`, `weapons.js` | desenho das naves (com cache), partículas, estrelas, tremor, tiros |
 | `pilot.js`, `storage.js`, `audio.js`, `ui.js` | vidas e escudo, recordes no navegador, sons sintetizados, telas (menu, placar, pausa) |
 

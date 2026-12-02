@@ -123,7 +123,7 @@ console.log('\n=== caças, inimigos e desenhos ===');
   ok(Math.max(...dps) / Math.min(...dps) < 1.6, `poder de fogo equilibrado (${dps.map(d => d.toFixed(1)).join(', ')})`);
   ok(FIGHTERS.find(f => f.speed === 1).id === 'flecha' && FIGHTERS.filter(f => f.shields).map(f => f.id).join() === 'vespa', 'cada caça tem o seu ponto forte (Flecha é o mais rápido, só a Vespa tem escudo)');
   ok(FIGHTERS.every(f => fighterStats(f).every(s => s.value > 0 && s.value <= 1)), 'barras da tela de escolha entre 0 e 1');
-  ok(Object.values(ENEMIES).every(e => FACTIONS[e.faction]) && Object.values(ENEMIES).some(e => e.faction === 'vandull') && Object.values(ENEMIES).some(e => e.faction === 'piratas'), 'inimigos das duas facções: Vandull e Piratas');
+  ok(Object.values(ENEMIES).every(e => FACTIONS[e.faction]) && Object.values(ENEMIES).some(e => e.faction === 'xarn') && Object.values(ENEMIES).some(e => e.faction === 'piratas'), 'inimigos das duas facções: Xarn e Piratas');
   const points = Object.values(DESIGNS).flatMap(d => d.parts.flatMap(p => p.points));
   ok(points.every(([x, y]) => Number.isFinite(x) && Number.isFinite(y) && Math.abs(x) <= 1.05 && Math.abs(y) <= 1.05), `todos os desenhos cabem no raio da nave (${points.length} pontos)`);
   ok(Object.values(DESIGNS).every(d => d.guns.length && d.engines.length && d.glow && d.flame.length === 2), 'todo desenho tem canhões, motores, brilho e chama');
@@ -153,14 +153,14 @@ console.log('\n=== Patrulha do Cânion ===');
     slowest = K.SCROLL.slow * 0.85,
     fuelUsed = ((longestGap * K.SEGMENT) / slowest) * K.FUEL.drainPerSecond;
   ok(fuelUsed < 1, `do tanque ao próximo tanque dá para ir até devagar (${longestGap} bordas, ${(fuelUsed * 100).toFixed(0)}% do combustível)`);
-  ok(new Set(sections.slice(0, 1).flatMap(s => s.spawns.map(x => x.kind))).has('lamina') === false, 'a primeira seção só tem piratas (Vandull a partir da segunda)');
+  ok(new Set(sections.slice(0, 1).flatMap(s => s.spawns.map(x => x.kind))).has('lamina') === false, 'a primeira seção só tem piratas (Xarn a partir da segunda)');
 }
 
-console.log('\n=== Invasão Vandull ===');
+console.log('\n=== Invasão Xarn ===');
 {
-  const F = await import(G + 'invasao-vandull/formation.js');
-  const B = await import(G + 'invasao-vandull/bunkers.js');
-  const K = await import(G + 'invasao-vandull/config.js');
+  const F = await import(G + 'invasao-xarn/formation.js');
+  const B = await import(G + 'invasao-xarn/bunkers.js');
+  const K = await import(G + 'invasao-xarn/config.js');
   const formation = F.createFormation(1, K.VIEW.width);
   ok(formation.ships.length === K.FORMATION.rows.length * K.FORMATION.columns, `formação completa (${formation.ships.length} naves)`);
   const slow = F.beatInterval(formation);
@@ -292,13 +292,13 @@ console.log('\n=== partidas simuladas (sem tela) ===');
     ok(belt.run.score > 0, `cinturão com ${fighter.name}: girando e atirando, faz pontos (${belt.run.score})`);
   }
   for (const fighter of FIGHTERS) {
-    const invasion = await simulate('invasao-vandull', { seconds: 120, fighter, script: t => ['fire', Math.floor(t / 1.5) % 2 ? 'left' : 'right'] });
-    ok(invasion.run.score > 200, `invasão com ${fighter.name}: varrendo e atirando, derruba os Vandull (${invasion.run.score} pontos)`);
+    const invasion = await simulate('invasao-xarn', { seconds: 120, fighter, script: t => ['fire', Math.floor(t / 1.5) % 2 ? 'left' : 'right'] });
+    ok(invasion.run.score > 200, `invasão com ${fighter.name}: varrendo e atirando, derruba os Xarn (${invasion.run.score} pontos)`);
   }
-  const idle = await simulate('invasao-vandull', { seconds: 400, script: () => [] });
+  const idle = await simulate('invasao-xarn', { seconds: 400, script: () => [] });
   ok(idle.run.over, `invasão: parado e sem atirar, o jogo acaba (${idle.t.toFixed(0)} s)`);
-  const F = await import(G + 'invasao-vandull/formation.js');
-  const K = await import(G + 'invasao-vandull/config.js');
+  const F = await import(G + 'invasao-xarn/formation.js');
+  const K = await import(G + 'invasao-xarn/config.js');
   const untouched = F.createFormation(1, K.VIEW.width);
   let marchTime = 0;
   while (F.formationBottom(untouched) < K.INVASION_LINE && marchTime < 600) {

@@ -1,5 +1,5 @@
 /**
- * A formação Vandull: uma grade de naves que marcha de lado em batidas, desce ao bater na borda e
+ * A formação Xarn: uma grade de naves que marcha de lado em batidas, desce ao bater na borda e
  * acelera conforme vai perdendo naves. Lógica pura, sem desenho.
  */
 import { clamp, lerp } from '../../shared/arcade/math.js';

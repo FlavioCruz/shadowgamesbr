@@ -1,5 +1,5 @@
 /**
- * Desenhos vetoriais das naves (dados puros, sem canvas): os caças do jogador, os Vandull e os Piratas.
+ * Desenhos vetoriais das naves (dados puros, sem canvas): os caças do jogador, os Xarn e os Piratas.
  * Desenhos próprios, só inspirados na silhueta e no papel de naves famosas de Star Citizen.
  *
  * Coordenadas em unidades da nave: o nariz aponta para y = -1 e a nave cabe em [-1, 1]; quem desenha
@@ -28,7 +28,7 @@ export function circle(cx, cy, radius, sides = 12) {
   });
 }
 
-/* ---------- caças do jogador (UEE): cinza-claro, vidro ciano, brilho azul ---------- */
+/* ---------- caças do jogador: cinza-claro, vidro ciano, brilho azul ---------- */
 const PLAYER_FLAME = ['#e9fbff', '#38b6ff'];
 
 /** Caça leve e equilibrado: asas largas com canhões nas pontas e dois motores (inspirado no Gladius). */
@@ -99,15 +99,15 @@ const sabre = {
   guns: [[0, -0.96]]
 };
 
-/* ---------- Vandull: naves-lâmina vermelho-escuras com olho laranja ---------- */
-const VANDULL_FLAME = ['#ffe3c4', '#ff5a2e'];
+/* ---------- Xarn: naves-lâmina vermelho-escuras com olho laranja ---------- */
+const XARN_FLAME = ['#ffe3c4', '#ff5a2e'];
 
 /** Caça de uma lâmina só, assimétrico (inspirado no Scythe). */
 const lamina = {
   id: 'lamina',
   glow: '#ff3d5a',
   line: '#ff6f86',
-  flame: VANDULL_FLAME,
+  flame: XARN_FLAME,
   parts: [
     { points: [[0.16, -0.36], [0.55, -0.86], [0.97, -1], [0.72, -0.55], [0.63, 0.1], [0.78, 0.72], [0.35, 0.42], [0.2, 0.26]], fill: '#4a1323' },
     { points: [[-0.17, -0.12], [-0.5, 0.04], [-0.53, 0.32], [-0.2, 0.36]], fill: '#4a1323' },
@@ -124,7 +124,7 @@ const ceifador = {
   id: 'ceifador',
   glow: '#ff3d5a',
   line: '#ff6f86',
-  flame: VANDULL_FLAME,
+  flame: XARN_FLAME,
   parts: [
     ...pair([[0.15, -0.3], [0.5, -0.9], [0.92, -1], [0.62, -0.5], [0.55, 0.2], [0.68, 0.82], [0.3, 0.46], [0.17, 0.3]], '#4a1323'),
     ...pair([[0.52, -0.66], [0.82, -0.92], [0.62, -0.58], [0.57, -0.1]], '#ff3d5a'),
@@ -140,7 +140,7 @@ const enxame = {
   id: 'enxame',
   glow: '#ff3d5a',
   line: '#ff8a9c',
-  flame: VANDULL_FLAME,
+  flame: XARN_FLAME,
   parts: [
     { points: mirror([[0, -1], [0.3, -0.35], [0.46, -0.3], [0.92, 0.42], [0.5, 0.3], [0.42, 0.52], [0.24, 0.92], [0, 0.62]]), fill: '#4a1323' },
     { points: mirror([[0, -0.7], [0.14, -0.2], [0.1, 0.4], [0, 0.5]]), fill: '#2a0b16' },

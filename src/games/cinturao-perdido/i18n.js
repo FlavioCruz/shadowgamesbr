@@ -10,11 +10,11 @@ export { t } from '../../shared/i18n.js';
 
 export const ENTRIES = {
   'Cinturão <span>Perdido</span>': ['Lost <span>Belt</span>', 'Cinturón <span>Perdido</span>', 'Ceinture <span>Perdue</span>', 'Cintura <span>Perduta</span>'],
-  'Um cinturão de rochas perdido entre dois sistemas. Gire, acelere e atire: cada rocha atingida se parte em pedaços menores. Cuidado com os piratas que cruzam o campo atirando e com os caçadores Vandull que vêm atrás de você.': [
-    'A belt of rocks lost between two systems. Turn, thrust and shoot: every rock you hit breaks into smaller pieces. Watch out for the pirates crossing the field guns blazing and for the Vandull hunters coming after you.',
-    'Un cinturón de rocas perdido entre dos sistemas. Gira, acelera y dispara: cada roca alcanzada se parte en pedazos más pequeños. Cuidado con los piratas que cruzan el campo disparando y con los cazadores Vandull que vienen tras de ti.',
-    'Une ceinture de rochers perdue entre deux systèmes. Tournez, accélérez et tirez : chaque rocher touché se brise en morceaux plus petits. Attention aux pirates qui traversent le champ en tirant et aux chasseurs Vandull qui vous prennent en chasse.',
-    'Una cintura di rocce perduta tra due sistemi. Ruota, accelera e spara: ogni roccia colpita si spezza in pezzi più piccoli. Attento ai pirati che attraversano il campo sparando e ai cacciatori Vandull che ti inseguono.'
+  'Um cinturão de rochas perdido entre dois sistemas. Gire, acelere e atire: cada rocha atingida se parte em pedaços menores. Cuidado com os piratas que cruzam o campo atirando e com os caçadores Xarn que vêm atrás de você.': [
+    'A belt of rocks lost between two systems. Turn, thrust and shoot: every rock you hit breaks into smaller pieces. Watch out for the pirates crossing the field guns blazing and for the Xarn hunters coming after you.',
+    'Un cinturón de rocas perdido entre dos sistemas. Gira, acelera y dispara: cada roca alcanzada se parte en pedazos más pequeños. Cuidado con los piratas que cruzan el campo disparando y con los cazadores Xarn que vienen tras de ti.',
+    'Une ceinture de rochers perdue entre deux systèmes. Tournez, accélérez et tirez : chaque rocher touché se brise en morceaux plus petits. Attention aux pirates qui traversent le champ en tirant et aux chasseurs Xarn qui vous prennent en chasse.',
+    'Una cintura di rocce perduta tra due sistemi. Ruota, accelera e spara: ogni roccia colpita si spezza in pezzi più piccoli. Attento ai pirati che attraversano il campo sparando e ai cacciatori Xarn che ti inseguono.'
   ],
   '← → girar': ['← → turn', '← → girar', '← → tourner', '← → ruotare'],
   '↑ acelerar (a nave desliza)': ['↑ thrust (the ship drifts)', '↑ acelerar (la nave se desliza)', '↑ accélérer (le vaisseau glisse)', '↑ accelerare (la nave scivola)'],
@@ -31,8 +31,8 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
-  'Um cinturão de rochas perdido entre dois sistemas. Gire, acelere e atire: cada rocha atingida se parte em pedaços menores. Cuidado com os piratas que cruzam o campo atirando e com os caçadores Vandull que vêm atrás de você.':
-    'Um cinturão de rochas perdido entre dois sistemas. Rode, acelere e dispare: cada rocha atingida parte-se em pedaços mais pequenos. Cuidado com os piratas que atravessam o campo a disparar e com os caçadores Vandull que vêm atrás de si.',
+  'Um cinturão de rochas perdido entre dois sistemas. Gire, acelere e atire: cada rocha atingida se parte em pedaços menores. Cuidado com os piratas que cruzam o campo atirando e com os caçadores Xarn que vêm atrás de você.':
+    'Um cinturão de rochas perdido entre dois sistemas. Rode, acelere e dispare: cada rocha atingida parte-se em pedaços mais pequenos. Cuidado com os piratas que atravessam o campo a disparar e com os caçadores Xarn que vêm atrás de si.',
   '← → girar': '← → rodar',
   'Girar para a esquerda': 'Rodar para a esquerda',
   'Girar para a direita': 'Rodar para a direita'

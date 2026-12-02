@@ -1,6 +1,6 @@
 /**
  * Uma partida do Cinturão Perdido: o caça gira, acelera e atira num campo de rochas que dá a volta nas
- * bordas. Cada rocha atingida se parte em pedaços menores; piratas e caçadores Vandull aparecem de vez em
+ * bordas. Cada rocha atingida se parte em pedaços menores; piratas e caçadores Xarn aparecem de vez em
  * quando. Às vezes uma rocha ou nave abatida solta uma cápsula de bônus, que flutua por alguns segundos.
  * Limpou o campo: começa a próxima onda, com mais rochas e mais rápidas.
  */

@@ -1,6 +1,6 @@
 /**
  * Naves inimigas do cinturão. Piratas (Caveira e Corsário) atravessam a tela em zigue-zague atirando
- * e vão embora pelo outro lado; a Lâmina Vandull caça o jogador até ser abatida.
+ * e vão embora pelo outro lado; a Lâmina Xarn caça o jogador até ser abatida.
  */
 import { ENEMIES } from '../../shared/arcade/factions.js';
 import { angleTowards, angleDelta, clamp, heading, randomBetween, wrap } from '../../shared/arcade/math.js';
