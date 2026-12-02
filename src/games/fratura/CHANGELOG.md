@@ -3,6 +3,33 @@
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base 3D comum (`src/shared/three/`) tem as mudanças registradas no CHANGELOG da raiz.
 
+## [0.2.0] — 2026-12-02
+
+### Novo
+- **Ordens de serviço, em níveis**: cada nível é uma encomenda de um cliente do posto (a oficina, o
+  observatório, o estaleiro, a usina…), que pede peças para entregar na bancada. O nível 1 pede 2 parafusos; os
+  seguintes pedem peças cada vez mais difíceis, até reatores e módulos de navegação no nível 12. Depois dele
+  vêm pedidos livres, cada vez maiores. Entregar paga **créditos**.
+- **13 peças** para fabricar na bancada, algumas feitas de outras (o motor leva fios, uma chapa e parafusos; o
+  mini-reator leva células, placas e conectores). O placar mostra a ordem do nível, as peças prontas e o
+  minério refinado que ainda falta minerar.
+- **O equipamento agora custa créditos** além do minério: para quebrar as rochas que as ordens mais adiante
+  pedem, é preciso entregar ordens e comprar cabeças de laser melhores.
+- **Dez tipos de rocha** (eram quatro): hematita (ferro), malaquita (cobre), quartzito (com cristais), pirita
+  (cubos dourados), geodo (cristais de lumenita, muito instável) e meteorito (raro e duro), além de arenito,
+  basalto, granito e obsidiana. Cada uma com o seu formato, cor, dureza e instabilidade.
+- **Refino com tempo**: a mochila descarregada entra na fila da refinaria e é refinada aos poucos, também com o
+  jogo fechado (até 8 h). Três fornos melhoram a velocidade (2×, 4× e 8×).
+- A Bússola de veios aponta para a rocha mais perto com o minério que falta para a ordem.
+
+### Mudou
+- **Sobrecarga de verdade**: na faixa vermelha o minério da rocha queima (fumaça escura, o scanner mostra
+  diminuindo) e, se demorar, a rocha **estoura sem soltar minério nenhum**, some de vez e deixa uma **cratera**
+  no chão, do tamanho dela.
+
+### Corrigido
+- As rochas tinham frestas entre as faces (dava para ver o fundo através delas).
+
 ## [0.1.0] — 2026-12-02
 
 Primeira versão.

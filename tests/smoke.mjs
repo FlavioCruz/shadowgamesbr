@@ -270,6 +270,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(await page.locator('#start').isHidden(), 'Jogar fecha a tela de início');
     await page.waitForSelector('#scan:not([hidden])', { timeout: 60000 }).catch(() => {});
     ok(/Arenito/.test(await page.textContent('#scanName')), `começa com uma rocha de arenito na mira (${await page.textContent('#scanName')})`);
+    ok(/Nível 1/.test(await page.textContent('#orderLevel')) && /Parafusos/.test(await page.textContent('#orderLines')), `a ordem de serviço do nível 1 aparece no placar (${(await page.textContent('#orderClient')).trim()})`);
     const cracked = () => page.waitForFunction(() => /feixe trator|Fratura!/.test(document.getElementById('prompt').textContent + document.getElementById('floats').textContent), null, { timeout: 90000 }).then(() => true, () => false);
     let broke;
     if (name === 'celular') {

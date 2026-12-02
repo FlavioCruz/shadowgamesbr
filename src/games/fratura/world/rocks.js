@@ -1,8 +1,8 @@
 /**
  * As rochas do mapa: posição, tipo (arenito perto do posto, obsidiana longe), tamanho, forma e o minério
  * dentro (2 ou 3 tipos, cada um com a sua massa e pureza). Geradas da semente: sempre o mesmo mapa. Rocha
- * quebrada some e, depois de um tempo, aparece outra no lugar (geração seguinte: outro minério). O save
- * guarda só as mexidas.
+ * quebrada some e, depois de um tempo, aparece outra no lugar (geração seguinte: outro minério); rocha que
+ * estourou some de vez (e deixa uma cratera). O save guarda só as mexidas.
  */
 import { createRng, pickWeighted, randomBetween } from '../../../shared/arcade/math.js';
 import { WORLD, ROCKS, BASE } from '../config.js';
@@ -61,16 +61,18 @@ export function generateRocks(seed = WORLD.seed) {
       shape: Math.floor(rng() * SHAPES),
       phase: rng() * Math.PI * 2,
       gen: 0,
-      minedAt: 0
+      minedAt: 0,
+      kept: 1, // fração do minério que sobrou (a sobrecarga queima o resto)
+      gone: false // estourou: não volta mais
     });
   }
   // as três primeiras perto de onde se começa: dá para minerar sem andar muito
   const starters = [
-    [0.3, 17.5], // bem na frente de quem começa, ao alcance do laser
-    [-4.5, 21],
-    [4.5, 22.5]
+    [0.3, 17.5, 'arenito'], // bem na frente de quem começa, ao alcance do laser
+    [-4.5, 21, 'hematita'], // ferro (os parafusos da primeira ordem)
+    [4.5, 22.5, 'malaquita'] // cobre (os fios da segunda)
   ];
-  starters.forEach(([x, z], i) => Object.assign(rocks[i], { x, z, kind: 'arenito', size: 0.95 + i * 0.12 }));
+  starters.forEach(([x, z, kind], i) => Object.assign(rocks[i], { x, z, kind, size: 0.95 + i * 0.12 }));
   for (const rock of rocks) rock.content = rollContent(rock);
   return rocks;
 }
@@ -120,12 +122,20 @@ export function createRockField(seed = WORLD.seed) {
     rock.respawnAt = now + respawn * 1000;
     version++;
   }
+  /** A rocha estourou: some de vez. */
+  function destroy(rock, now) {
+    rock.minedAt = now;
+    rock.respawnAt = Infinity;
+    rock.gone = true;
+    version++;
+  }
   /** Rochas quebradas cujo tempo passou voltam (geração seguinte: outro minério). */
   function regrow(now) {
     for (const rock of rocks)
-      if (rock.minedAt && now >= rock.respawnAt) {
+      if (rock.minedAt && !rock.gone && now >= rock.respawnAt) {
         rock.minedAt = 0;
         rock.gen++;
+        rock.kept = 1;
         rock.content = rollContent(rock);
         version++;
       }
@@ -136,19 +146,23 @@ export function createRockField(seed = WORLD.seed) {
     near,
     pick,
     mine,
+    destroy,
     regrow,
     get version() {
       return version;
     },
-    /** Só as mexidas: [id, geração, quando quebrou, quando volta] (para o save). */
-    exportChanges: () => rocks.filter(r => r.gen || r.minedAt).map(r => [r.id, r.gen, r.minedAt, r.respawnAt || 0]),
+    /** Só as mexidas: [id, geração, quando quebrou, quando volta, estourou, minério que sobrou] (para o save). */
+    exportChanges: () =>
+      rocks.filter(r => r.gen || r.minedAt || r.kept < 1).map(r => [r.id, r.gen, r.minedAt, r.gone ? 0 : r.respawnAt || 0, r.gone ? 1 : 0, Math.round(r.kept * 1000) / 1000]),
     importChanges(list) {
-      for (const [id, gen, minedAt, respawnAt] of Array.isArray(list) ? list : []) {
+      for (const [id, gen, minedAt, respawnAt, gone = 0, kept = 1] of Array.isArray(list) ? list : []) {
         const rock = rocks[id];
         if (!rock) continue;
         rock.gen = Math.max(0, Math.floor(+gen || 0));
         rock.minedAt = +minedAt || 0;
-        rock.respawnAt = +respawnAt || 0;
+        rock.gone = !!gone;
+        rock.respawnAt = rock.gone ? Infinity : +respawnAt || 0;
+        rock.kept = Math.min(1, Math.max(0, Number.isFinite(+kept) ? +kept : 1));
         rock.content = rollContent(rock);
       }
       version++;

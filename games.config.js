@@ -53,7 +53,7 @@ export const games = [
   },
   {
     slug: 'fratura',
-    version: '0.1.0',
+    version: '0.2.0',
     category: 'exploracao',
     title: 'Fratura',
     badge: '3D',

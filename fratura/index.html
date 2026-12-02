@@ -28,11 +28,19 @@
     <div class="ui" id="cross"></div>
 
     <div class="ui" id="hud">
+      <div class="panel" id="orderPanel">
+        <small id="orderLevel"></small>
+        <b id="orderClient"></b>
+        <div class="lines" id="orderLines"></div>
+        <div class="chips" id="orderMissing"></div>
+        <span class="mini">Créditos <b id="credits">0</b></span>
+      </div>
       <div class="panel">
         <small>Mochila</small>
         <b id="bagText">0 g</b>
         <div class="bar" id="bagBar"><i></i></div>
         <div class="chips" id="bagOres"></div>
+        <span class="mini" id="refineryRow" hidden>Refinaria <b id="refineryText"></b></span>
       </div>
       <div class="panel">
         <small>Laser</small>
@@ -67,10 +75,15 @@
         <h2>Bancada</h2>
         <button class="btn sm alt" id="closeBench" type="button">Fechar</button>
       </header>
+      <p class="mini">Créditos <b id="benchCredits">0</b> · <span id="benchRefinery"></span></p>
       <h3>Depósito (minério refinado)</h3>
       <div class="chips" id="storage"></div>
-      <h3>Receitas</h3>
-      <div id="recipes"></div>
+      <nav class="tabs" role="tablist">
+        <button class="tab" type="button" role="tab" data-act="tab" data-tab="ordem">Ordem</button>
+        <button class="tab" type="button" role="tab" data-act="tab" data-tab="pecas">Peças</button>
+        <button class="tab" type="button" role="tab" data-act="tab" data-tab="equipamento">Equipamento</button>
+      </nav>
+      <div id="benchList"></div>
     </aside>
 
     <div class="ui" id="touch" aria-hidden="true">
@@ -98,9 +111,9 @@
         <ul class="help">
           <li><b>WASD</b> andar · <b>mouse</b> olhar · <b>Shift</b> correr · <b>Espaço</b> pular (a gravidade é baixa)</li>
           <li>Mire numa rocha e <b>segure o clique</b> (ou <b>F</b>): a carga sobe. A <b>roda do mouse</b> (ou <b>Q</b> e <b>E</b>) muda a potência</li>
-          <li>Deixe a carga na <b>faixa verde</b> até a fratura encher. Acima dela a rocha <b>estoura</b> e perde minério</li>
-          <li><b>Botão direito</b> (ou <b>C</b>) puxa os fragmentos. Volte ao posto: a refinaria descarrega a mochila sozinha</li>
-          <li>Na <b>bancada</b> (<b>B</b>, ao lado do posto), fabrique mochilas, scanner e cabeças de laser mais fortes</li>
+          <li>Deixe a carga na <b>faixa verde</b> até a fratura encher. Na faixa vermelha o minério <b>queima</b>, e se demorar a rocha <b>estoura</b>: some de vez e deixa uma cratera</li>
+          <li><b>Botão direito</b> (ou <b>C</b>) puxa os fragmentos. Volte ao posto: a refinaria descarrega a mochila sozinha e refina aos poucos</li>
+          <li>Na <b>bancada</b> (<b>B</b>, ao lado do posto), faça as peças das <b>ordens de serviço</b>: cada nível pede peças mais difíceis, e os créditos pagam o equipamento (lasers mais fortes, mochilas, fornos)</li>
         </ul>
         <div class="actions">
           <button class="btn" id="play" type="button">Jogar</button>

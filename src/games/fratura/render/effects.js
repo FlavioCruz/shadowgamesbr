@@ -20,6 +20,7 @@ function pool(geometry, material, capacity) {
 const sparks = pool(new THREE.OctahedronGeometry(0.035), new THREE.MeshBasicMaterial({ color: 0xffffff }), 200);
 const debris = pool(new THREE.DodecahedronGeometry(0.18), new THREE.MeshLambertMaterial({ color: 0xffffff }), 260);
 const dust = pool(new THREE.SphereGeometry(0.5, 8, 6), new THREE.MeshLambertMaterial({ color: 0xcbbcae, transparent: true, opacity: 0.5, depthWrite: false }), 60);
+const smoke = pool(new THREE.SphereGeometry(0.3, 8, 6), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false }), 80);
 
 const color = new THREE.Color();
 function spawn(kind, at, { count, speed, up, life, tint, scale = 1, gravity = 1 }) {
@@ -33,6 +34,10 @@ function spawn(kind, at, { count, speed, up, life, tint, scale = 1, gravity = 1 
 /** Faíscas no ponto do laser (zone 'over': vermelhas e mais). */
 export function sparkAt(point, zone) {
   spawn(sparks, point, { count: zone === 'over' ? 4 : 2, speed: 2.4, up: 2.2, life: 0.5, tint: zone === 'over' ? 0xff4a3a : 0xffd27a, gravity: 1.4 });
+}
+/** Sobrecarga: fumaça escura saindo do ponto do laser (o minério queimando). */
+export function burnAt(point) {
+  spawn(smoke, point, { count: 1, speed: 0.4, up: 1.2, life: 1.6, tint: 0x3a3236, gravity: 0 });
 }
 /** A rocha quebrou: pedaços com a cor dela e poeira. burst = estourou (mais forte). */
 export function shatter(center, kind, size, burst) {
@@ -113,4 +118,5 @@ export function updateEffects(dt) {
   stepPool(sparks, dt);
   stepPool(debris, dt);
   stepPool(dust, dt, true);
+  stepPool(smoke, dt, true);
 }

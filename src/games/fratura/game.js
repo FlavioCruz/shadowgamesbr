@@ -1,31 +1,34 @@
 /**
  * Fratura: liga o mundo, a tela e os controles e cuida do ciclo do jogo. Mire numa rocha e segure o laser:
- * a carga sobe com a potência (roda do mouse ou Q/E); deixe-a na faixa verde até a rocha quebrar, sem
- * passar para a sobrecarga (a rocha estoura e perde minério). Puxe os fragmentos com o feixe trator,
- * leve a mochila ao posto (a refinaria refina pela pureza) e fabrique equipamento na bancada.
+ * a carga sobe com a potência (roda do mouse ou Q/E); deixe-a na faixa verde até a rocha quebrar. Na
+ * sobrecarga o minério queima e, se demorar, a rocha estoura: some de vez e deixa uma cratera. Puxe os
+ * fragmentos com o feixe trator, leve a mochila ao posto (a refinaria refina aos poucos, pela pureza),
+ * faça as peças da ordem de serviço do nível na bancada, entregue e use os créditos no equipamento.
  */
 import { t } from './i18n.js';
 import { createLoop } from '../../shared/arcade/loop.js';
 import { createAudio } from '../../shared/arcade/audio.js';
 import { createStore } from '../../shared/arcade/storage.js';
-import { ROCKS, ORES, LASER, TRACTOR, BASE, WORLD, RECIPES } from './config.js';
+import { ROCKS, ORES, LASER, TRACTOR, BASE, WORLD, RECIPES, CRATER, REFINERY } from './config.js';
 import * as M from './mining.js';
 import { state, loadState, saveState, resetState } from './state.js';
 import { createRockField, rockCenter, raySphere } from './world/rocks.js';
-import { heightAt } from './world/terrain.js';
+import { heightAt, addCrater } from './world/terrain.js';
 import { camera, canvas, render, updateSky, renderer } from './render/scene.js';
-import './render/ground.js';
+import { showCraters } from './render/ground.js';
 import { buildRocks, updateRocks, focusRock, heatRock } from './render/rockView.js';
 import { buildBase, animateBase } from './render/base.js';
 import { showLaser, showTractor, animateTool, kickTool, setLaserHead } from './render/tool.js';
-import { sparkAt, shatter, addFragmentMesh, removeFragmentMesh, updateFragments, updateEffects, fragmentRadius } from './render/effects.js';
+import { sparkAt, burnAt, shatter, addFragmentMesh, removeFragmentMesh, updateFragments, updateEffects, fragmentRadius } from './render/effects.js';
 import { applyQuality, defaultQuality } from './render/quality.js';
 import { createControls } from './game/controls.js';
 import { createPlayer } from './game/player.js';
 import { createHud } from './ui/hud.js';
-import { createBench } from './ui/bench.js';
+import { createBench, orderName } from './ui/bench.js';
 import { createScreens } from './ui/screens.js';
 import { kgLabel, percent } from './units.js';
+import { durationLabel } from '../../shared/format.js';
+import { creditsLabel } from './ui/hud.js';
 import { SOUNDS } from './sounds.js';
 import { frameMeter, tagGpu } from '../../shared/telemetry.js';
 
@@ -34,7 +37,7 @@ const HUD_EVERY = 0.1;
 const SAVE_EVERY = 10;
 const REGROW_EVERY = 2;
 const COMPASS_EVERY = 0.5;
-const SOUND_EVERY = { laser: 0.1, inWindow: 0.45, overcharge: 0.2, tractor: 0.16, full: 1.2 };
+const SOUND_EVERY = { laser: 0.1, inWindow: 0.45, overcharge: 0.2, tractor: 0.16, full: 1.2, burn: 0.12 };
 const PULL_DONE = 1.1; // m dos olhos: o fragmento entra na mochila
 const FRAGMENT_AIM = 0.5; // m de folga na mira dos fragmentos
 const BURST_PUSH = 5; // m/s do empurrão quando a rocha estoura perto
@@ -45,11 +48,15 @@ loadState();
 const field = createRockField();
 field.importChanges(state.rocks);
 field.regrow(Date.now());
+for (const [x, z, r, depth] of state.craters) addCrater({ x, z, r, depth });
+showCraters(state.craters.map(([x, z, r]) => ({ x, z, r })));
 buildRocks(field);
 updateRocks(field);
 buildBase();
 let gear = M.gearOf(state.crafted);
 setLaserHead(state.crafted);
+// a refinaria trabalhou com o jogo fechado
+const offlineRefined = state.savedAt ? M.runRefinery(state, gear, Math.min((Date.now() - state.savedAt) / 1000, REFINERY.offlineHours * 3600)) : {};
 const player = createPlayer(state.player);
 const loose = []; // fragmentos soltos no mundo
 for (const f of state.loose) dropFragment({ ...f, y: heightAt(f.x, f.z) + 0.3, vx: 0, vy: 0, vz: 0 });
@@ -62,7 +69,7 @@ const controls = createControls({ canvas, touch: $('touch'), sensitivity: () => 
   { input } = controls,
   audio = createAudio(createStore('fratura.som', 1, { muted: false, volume: 0.8 }), SOUNDS),
   hud = createHud(),
-  bench = createBench({ state, onCraft: craftItem, onToggle: open => (open ? controls.releaseLock() : null) }),
+  bench = createBench({ state, gear: () => gear, onCraft: craftItem, onMake: makePart, onDeliver: deliverOrder, onToggle: open => (open ? controls.releaseLock() : null) }),
   screens = createScreens({ onPlay: play, onReset: resetGame, config, audio, onQuality: applyQuality });
 screens.showStats(state);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch-on');
@@ -79,7 +86,7 @@ let mode = 'start',
   shake = 0,
   compass = null;
 const drills = new Map(), // id da rocha → carga, fratura e sobrecarga (esfriam sozinhas)
-  timers = { hud: 0, save: 0, regrow: 0, compass: 0, laser: 0, inWindow: 0, overcharge: 0, tractor: 0, full: 0 };
+  timers = { hud: 0, save: 0, regrow: 0, compass: 0, laser: 0, inWindow: 0, overcharge: 0, tractor: 0, full: 0, burn: 0, bench: 0 };
 
 /* ---------- modos ---------- */
 function play() {
@@ -87,6 +94,11 @@ function play() {
   screens.hide();
   mode = 'play';
   state.started = true;
+  const refinedAway = M.ORE_ORDER.filter(ore => offlineRefined[ore] > 0.01).map(ore => `${kgLabel(offlineRefined[ore])} ${ORES[ore].n}`);
+  if (refinedAway.length) {
+    hud.toast(t('A refinaria trabalhou enquanto você estava fora'), refinedAway.join(' · '), 'good');
+    for (const ore of Object.keys(offlineRefined)) delete offlineRefined[ore];
+  }
   input.setCaptureKeys(true);
   if (!document.body.classList.contains('touch-on')) controls.requestLock();
 }
@@ -112,7 +124,17 @@ document.addEventListener('pointerlockchange', () => {
   }
   wasLocked = controls.isLocked();
 });
-document.addEventListener('visibilitychange', () => document.hidden && pause());
+/* aba escondida: o navegador para o laço; na volta, a refinaria conta o tempo que passou */
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) {
+    hiddenAt = Date.now();
+    pause();
+  } else if (hiddenAt) {
+    M.runRefinery(state, gear, Math.min((Date.now() - hiddenAt) / 1000, REFINERY.offlineHours * 3600));
+    hiddenAt = 0;
+  }
+});
 addEventListener('pagehide', () => leaving || save());
 
 $('pauseBtn').addEventListener('click', pause);
@@ -177,7 +199,10 @@ function drill(dt, now) {
       if (Math.random() < 0.5) sparkAt(aim.point, heat.zone);
       sound('laser', dt, { from: 140 + state.power * 260, to: 150 + state.power * 280 });
       if (heat.zone === 'ok') sound('inWindow', dt);
-      if (heat.zone === 'over') sound('overcharge', dt);
+      if (heat.zone === 'over') {
+        sound('overcharge', dt);
+        if (sound('burn', dt)) burnAt(aim.point); // o minério queimando
+      }
     }
     if (result) breakRock(target, result === 'burst', now);
   } else if (!firing) focusRock(null, field);
@@ -189,17 +214,27 @@ function drill(dt, now) {
   }
 }
 
-/** A rocha quebrou (ou estourou): fragmentos voando, a rocha some e volta depois. */
+/**
+ * A rocha quebrou: fragmentos voando, a rocha some e volta depois. Estourou: nenhum minério, a rocha some
+ * de vez e o chão afunda numa cratera do tamanho dela.
+ */
 function breakRock(rock, burst, now) {
   const center = rockCenter(rock),
-    fragments = M.splitContent(rock.content, Math.random, burst ? 1 - LASER.lost : 1);
+    fragments = burst ? [] : M.splitContent(M.rockContent(rock), Math.random);
   for (const f of fragments) {
     const a = Math.random() * Math.PI * 2,
       speed = 0.8 + Math.random() * 1.4;
     dropFragment({ ...f, x: center.x + Math.cos(a) * 0.4, y: center.y + 0.3, z: center.z + Math.sin(a) * 0.4, vx: Math.cos(a) * speed, vy: 2.5 + Math.random() * 2, vz: Math.sin(a) * speed });
   }
   drills.delete(rock.id);
-  field.mine(rock, now, WORLD.respawn[0] + Math.random() * (WORLD.respawn[1] - WORLD.respawn[0]));
+  if (burst) {
+    field.destroy(rock, now);
+    const crater = { x: rock.x, z: rock.z, r: rock.size * CRATER.radius, depth: rock.size * CRATER.depth };
+    addCrater(crater);
+    state.craters.push([crater.x, crater.z, crater.r, crater.depth]);
+    showCraters([crater]);
+    for (const f of loose) f.vy = Math.max(f.vy, 0.5); // o que estava em cima pula e cai no buraco
+  } else field.mine(rock, now, WORLD.respawn[0] + Math.random() * (WORLD.respawn[1] - WORLD.respawn[0]));
   focusRock(null, field);
   shatter(center, rock.kind, rock.size, burst);
   kickTool();
@@ -208,7 +243,7 @@ function breakRock(rock, burst, now) {
     audio.play('burst');
     shake = 1;
     if (Math.hypot(player.body.x - center.x, player.body.z - center.z) < 5) player.knockBack(center, BURST_PUSH);
-    hud.toast(t('A rocha estourou!'), t('Sobrecarga demais: a maior parte do minério se perdeu.'), 'bad');
+    hud.toast(t('A rocha estourou!'), t('Sobrecarga demais: todo o minério se perdeu e a rocha não volta mais.'), 'bad');
   } else {
     state.stats.rocks++;
     audio.play('crack');
@@ -262,14 +297,36 @@ function tractor(dt, eye) {
   if (loose.some(f => f.pulling)) sound('tractor', dt);
 }
 
-/* ---------- posto: refinaria e bancada ---------- */
+/* ---------- posto: refinaria, bancada e ordens ---------- */
 function depositAtBase() {
   if (!state.bag.length || Math.hypot(player.body.x - BASE.x, player.body.z - BASE.z) > BASE.deposit) return;
-  const got = M.depositBag(state),
-    list = M.ORE_ORDER.filter(ore => got[ore]).map(ore => `${kgLabel(got[ore])} ${ORES[ore].n}`);
+  const kg = M.depositBag(state);
   audio.play('deposit');
-  hud.toast(t('Minério refinado'), list.join(' · '), 'good');
+  hud.toast(t('Mochila descarregada na refinaria'), t('{kg} na fila: fica pronto em {time}', { kg: kgLabel(kg), time: durationLabel(M.refineryEta(state, gear)) }), 'good');
   if (bench.open) bench.render();
+  save();
+}
+/** A refinaria trabalha sempre (também na pausa); avisa quando a fila acaba. */
+function refine(dt) {
+  const busy = state.refinery.length > 0;
+  M.runRefinery(state, gear, dt);
+  if (busy && !state.refinery.length) {
+    hud.toast(t('Refino pronto'), t('O minério refinado está no depósito da bancada.'), 'good');
+    audio.play('deposit');
+  }
+}
+function makePart(id) {
+  if (!M.makePart(state, id)) return audio.play('full');
+  audio.play('craft', { duration: 0.25 });
+  hud.float(`+1 ${M.partById(id).n}`, 'good');
+  bench.render();
+}
+function deliverOrder() {
+  const order = M.deliver(state);
+  if (!order) return audio.play('full');
+  audio.play('craft');
+  hud.toast(t('Ordem entregue: +{credits}', { credits: creditsLabel(order.pay) }), t('Nível {n}: {client}', { n: state.level + 1, client: orderName(M.orderAt(state.level)) }), 'gold');
+  bench.render();
   save();
 }
 function craftItem(id) {
@@ -313,16 +370,18 @@ function gaugeView() {
 
 /** A rocha com ouro ou lumenita mais perto (Bússola de veios). */
 function updateCompass() {
-  if (!gear.compass) return (compass = null);
+  const missing = Object.entries(M.missingOres(state)).sort((a, b) => b[1] - a[1]);
+  if (!gear.compass || !missing.length) return (compass = null);
   let best = null;
-  for (const rock of field.rocks) {
-    if (rock.minedAt || !rock.content.some(c => c.ore === 'ouro' || c.ore === 'lumenita')) continue;
-    const d = Math.hypot(rock.x - player.body.x, rock.z - player.body.z);
-    if (!best || d < best.d) best = { rock, d };
-  }
+  for (const [ore] of missing)
+    for (const rock of field.rocks) {
+      if (rock.minedAt || !M.reachable(gear, rock.kind) || !rock.content.some(c => c.ore === ore)) continue;
+      const d = Math.hypot(rock.x - player.body.x, rock.z - player.body.z);
+      if (!best || d < best.d) best = { rock, d, ore };
+    }
   if (!best) return (compass = null);
   const target = Math.atan2(-(best.rock.x - player.body.x), -(best.rock.z - player.body.z));
-  compass = { target, text: `${Math.round(best.d)} m` };
+  compass = { target, text: `${ORES[best.ore].n} · ${Math.round(best.d)} m` };
 }
 
 function promptText() {
@@ -335,8 +394,21 @@ function promptText() {
   if (firing && state.stats.rocks < 3) return t('Roda do mouse (ou Q e E): deixe a carga na faixa verde até a rocha quebrar');
   if (!aim && state.stats.rocks === 0) return t('Mire numa rocha: as de arenito, perto do posto, são as mais fáceis');
   if (loose.length && state.stats.fragments === 0) return t('Puxe os fragmentos com o feixe trator (botão direito ou C)');
-  if (state.bag.length && state.stats.refined === 0 && bagRoom() < gear.bag * 0.5) return t('Leve o minério até o posto: a refinaria fica ao lado do domo');
+  if (state.bag.length && state.stats.refined === 0 && !state.refinery.length && bagRoom() < gear.bag * 0.5) return t('Leve o minério até o posto: a refinaria fica ao lado do domo');
+  if (M.canDeliver(state)) return t('A ordem está pronta: entregue na bancada (B)');
   return '';
+}
+
+function orderView() {
+  const order = M.orderAt(state.level),
+    missing = M.missingOres(state);
+  for (const k of Object.keys(missing)) missing[k] = Math.round(missing[k] * 10) / 10;
+  return {
+    level: state.level + 1,
+    client: orderName(order),
+    lines: Object.entries(order.items).map(([id, need]) => ({ name: M.partById(id).n, have: state.parts[id] || 0, need })),
+    missing
+  };
 }
 
 function hudView() {
@@ -348,6 +420,9 @@ function hudView() {
     bagKg: M.bagWeight(state.bag),
     bagCap: gear.bag,
     bagOres: ores,
+    order: orderView(),
+    credits: state.credits,
+    refinery: state.refinery.length ? { kg: M.bagWeight(state.refinery), eta: M.refineryEta(state, gear) } : null,
     power: state.power,
     gauge: gaugeView(),
     scan: scanView(),
@@ -379,6 +454,8 @@ function update(dt) {
     state.stats.playSeconds += dt;
   } else firing = pulling = false;
   shake = Math.max(0, shake - dt * 2);
+  refine(dt);
+  everySoMany('bench', 0.5, dt, () => bench.refresh()); // a refinaria anda: o depósito muda
   everySoMany('regrow', REGROW_EVERY, dt, () => field.regrow(now));
   everySoMany('compass', COMPASS_EVERY, dt, updateCompass);
   everySoMany('save', SAVE_EVERY, dt, save);

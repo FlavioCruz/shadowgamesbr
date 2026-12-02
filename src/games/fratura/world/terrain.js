@@ -1,6 +1,6 @@
 /**
  * O chão da lua: dunas de poeira, crateras redondas (sempre as mesmas) e a área plana do posto, subindo
- * em paredões na borda do mapa. Funções puras de (x, z).
+ * em paredões na borda do mapa, mais as crateras das rochas que estouraram (addCrater). Funções de (x, z).
  */
 import { fbm, n2 } from '../../../shared/noise.js';
 import { clamp, createRng, randomBetween } from '../../../shared/arcade/math.js';
@@ -25,6 +25,39 @@ export const CRATERS = (() => {
   return list;
 })();
 
+/* crateras das rochas que estouraram, num índice por quadrado de DYNAMIC_CELL m */
+const DYNAMIC_CELL = 16;
+const dynamic = [],
+  dynamicGrid = new Map();
+const cellOf = (x, z) => `${Math.floor(x / DYNAMIC_CELL)},${Math.floor(z / DYNAMIC_CELL)}`;
+/** Uma cratera nova ({ x, z, r, depth }): o chão afunda ali (a borda vai até 1,45 × r). */
+export function addCrater(crater) {
+  dynamic.push(crater);
+  const reach = crater.r * 1.45,
+    i0 = Math.floor((crater.x - reach) / DYNAMIC_CELL),
+    i1 = Math.floor((crater.x + reach) / DYNAMIC_CELL),
+    j0 = Math.floor((crater.z - reach) / DYNAMIC_CELL),
+    j1 = Math.floor((crater.z + reach) / DYNAMIC_CELL);
+  for (let i = i0; i <= i1; i++)
+    for (let j = j0; j <= j1; j++) {
+      const key = `${i},${j}`;
+      if (!dynamicGrid.has(key)) dynamicGrid.set(key, []);
+      dynamicGrid.get(key).push(crater);
+    }
+}
+export const dynamicCraters = () => dynamic;
+/** Quanto as crateras das rochas estouradas afundam o chão em (x, z), e o quanto está queimado (0 a 1). */
+function dynamicAt(x, z) {
+  let height = 0,
+    scorch = 0;
+  for (const c of dynamicGrid.get(cellOf(x, z)) || []) {
+    const d = Math.hypot(x - c.x, z - c.z);
+    height += craterShape(d, c.r, c.depth);
+    scorch = Math.max(scorch, 1 - clamp(d / (c.r * 1.3), 0, 1));
+  }
+  return { height, scorch };
+}
+
 /** Perfil de uma cratera: fundo côncavo e uma borda levantada. */
 function craterShape(d, r, depth) {
   if (d > r * 1.45) return 0;
@@ -40,7 +73,7 @@ export function heightAt(x, z) {
     rim = smoothstep(WORLD.radius - 50, WORLD.radius + 40, Math.hypot(x, z)) * 40;
   let craters = 0;
   for (const c of CRATERS) craters += craterShape(Math.hypot(x - c.x, z - c.z), c.r, c.depth);
-  return (dunes + craters) * away + rim;
+  return (dunes + craters) * away + rim + dynamicAt(x, z).height;
 }
 
 /** Cor do chão [r, g, b] de 0 a 1: poeira cinza-ocre, mais escura no fundo das crateras, lisa no posto. */
@@ -51,10 +84,12 @@ export function groundColor(x, z) {
     pad = 1 - smoothstep(BASE.radius, BASE.radius + 3, Math.hypot(x - BASE.x, z - BASE.z));
   const dust = [0.42 + 0.07 * patch + grain, 0.37 + 0.05 * patch + grain, 0.35 + 0.04 * patch + grain],
     dark = [0.25, 0.23, 0.25],
-    concrete = [0.5, 0.52, 0.56];
+    concrete = [0.5, 0.52, 0.56],
+    burnt = [0.1, 0.08, 0.08],
+    { scorch } = dynamicAt(x, z);
   return dust.map((v, i) => {
     const c = v + (dark[i] - v) * low * 0.8;
-    return c + (concrete[i] - c) * pad;
+    return c + (concrete[i] - c) * pad + (burnt[i] - c) * Math.min(1, scorch * 1.3);
   });
 }
 

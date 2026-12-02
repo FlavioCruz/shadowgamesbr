@@ -127,11 +127,13 @@ src/games/fratura/
   main.js, game.js  confere o WebGL e liga tudo (mirar, laser, feixe trator, posto, bancada, placar)
   config.js         minérios, rochas, laser, receitas da bancada, mapa e jogador
   mining.js         a mineração sem tela (puro e testável): carga, faixa certa, fratura, sobrecarga,
-                    fragmentos, refino e receitas
+                    fragmentos, refinaria (fila com tempo), peças, ordens de serviço (níveis) e equipamento
   state.js          save
-  world/            terreno (dunas e crateras) e as rochas (posição, tipo, minério, mira e o que volta)
+  world/            terreno (dunas, crateras e as crateras das rochas que estouram) e as rochas (posição,
+                    tipo, minério, mira, o que volta e o que some de vez)
   game/             controles e jogador
-  render/           cena (céu, planeta), chão, rochas, posto, ferramenta e feixes, efeitos, gráficos
+  render/           cena (céu, planeta), chão (com blocos detalhados nas crateras), rochas, posto,
+                    ferramenta e feixes, efeitos, gráficos
   ui/               placar, bancada, telas
 src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)

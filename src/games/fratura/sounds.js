@@ -10,5 +10,6 @@ export const SOUNDS = {
   full: { wave: 'square', from: 220, to: 160, duration: 0.14, volume: 0.07 },
   deposit: { wave: 'triangle', from: 400, to: 1200, duration: 0.35, volume: 0.14 },
   craft: { wave: 'triangle', from: 660, to: 1760, duration: 0.5, volume: 0.16 },
-  power: { wave: 'sine', from: 600, to: 620, duration: 0.04, volume: 0.04 }
+  power: { wave: 'sine', from: 600, to: 620, duration: 0.04, volume: 0.04 },
+  burn: { noise: true, duration: 0.14, volume: 0.09, filterFrom: 3200, filterTo: 900 } // o minério queimando na sobrecarga
 };

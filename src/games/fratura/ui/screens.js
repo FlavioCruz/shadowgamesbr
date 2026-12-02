@@ -72,6 +72,8 @@ export function createScreens({ onPlay, onReset, config, audio, onQuality }) {
         [t('Fragmentos coletados'), formatNumber(stats.fragments)],
         [t('Minério coletado'), kgLabel(stats.kg)],
         [t('Minério refinado'), kgLabel(stats.refined)],
+        [t('Ordens entregues'), formatNumber(stats.orders)],
+        [t('Peças feitas'), formatNumber(stats.parts)],
         [t('Receitas feitas'), `${state.crafted.length} / ${RECIPES.length}`]
       ];
       $('stats').replaceChildren(...rows.flatMap(([name, value]) => [el('dt', '', {}, name), el('dd', '', {}, value)]));

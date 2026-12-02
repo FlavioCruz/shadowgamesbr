@@ -1,9 +1,10 @@
 /**
  * A mineração, sem tela: o equipamento (o que as receitas feitas dão), a carga do laser na rocha (subindo
- * com a potência, balançando com a instabilidade), a faixa certa, a fratura, a sobrecarga que estoura a
- * rocha, a divisão do minério em fragmentos e o refino no posto.
+ * com a potência, balançando com a instabilidade), a faixa certa, a fratura, a sobrecarga (o minério vai se
+ * perdendo e a rocha estoura), a divisão do minério em fragmentos, a refinaria (fila que refina aos poucos),
+ * as peças e as ordens de serviço (os níveis).
  */
-import { LASER, RECIPES, BASE_GEAR, ROCKS, ORES } from './config.js';
+import { LASER, RECIPES, BASE_GEAR, ROCKS, ORES, PARTS, ORDERS, REFINERY } from './config.js';
 
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
@@ -43,6 +44,7 @@ export const freshDrill = () => ({ charge: 0, shown: 0, fracture: 0, over: 0, zo
  * Um passo do laser numa rocha. firing: segurando o gatilho. Devolve 'fractured' (quebrou), 'burst'
  * (estourou com a sobrecarga) ou null. Em drill: charge (a carga de verdade), shown (com o balanço, a que
  * vale para a faixa), fracture (0 a 1), over (s em sobrecarga) e zone ('low', 'ok' ou 'over').
+ * Na sobrecarga, o minério da rocha vai se perdendo (rock.kept diminui).
  */
 export function stepDrill(drill, { rock, gear, power, firing, dt }) {
   const def = ROCKS[rock.kind];
@@ -54,57 +56,155 @@ export function stepDrill(drill, { rock, gear, power, firing, dt }) {
   const [low, high] = windowOf(gear, rock.kind);
   drill.zone = drill.shown > high ? 'over' : drill.shown >= low ? 'ok' : 'low';
   if (firing && drill.zone === 'ok') drill.fracture += dt / (def.fracture * rock.size);
-  else drill.fracture = Math.max(0, drill.fracture - LASER.fractureDecay * dt);
-  if (drill.zone === 'over') drill.over += dt;
-  else drill.over = Math.max(0, drill.over - dt * 0.5);
+  else drill.fracture = Math.max(0, drill.fracture - (drill.zone === 'over' ? LASER.overDecay : LASER.fractureDecay) * dt);
+  if (drill.zone === 'over') {
+    drill.over += dt;
+    rock.kept = (rock.kept ?? 1) * Math.max(0, 1 - LASER.overLoss * dt);
+  } else drill.over = Math.max(0, drill.over - dt * 0.5);
   if (drill.shown >= LASER.burst || drill.over > LASER.grace * gear.grace) return 'burst';
   if (drill.fracture >= 1) return 'fractured';
   return null;
 }
 
-/* ---------- fragmentos e refino ---------- */
-/**
- * Divide o minério da rocha em fragmentos (1 a 3 por minério, conforme a massa). keep: fração que sobra
- * (1 quebrando certo; 1 − LASER.lost quando estoura). rng: sorteio (0 a 1).
- */
-export function splitContent(content, rng, keep = 1) {
+/** O minério que ainda está na rocha (menos o que se perdeu na sobrecarga). */
+export const rockContent = rock => rock.content.map(c => ({ ...c, kg: c.kg * (rock.kept ?? 1) }));
+
+/* ---------- fragmentos ---------- */
+/** Divide o minério em fragmentos (1 a 3 por minério, conforme a massa). rng: sorteio (0 a 1). */
+export function splitContent(content, rng) {
   const fragments = [];
   for (const { ore, kg, purity } of content) {
-    const mass = kg * keep,
-      pieces = Math.max(1, Math.min(3, Math.round(mass / 1.6)));
-    let left = mass;
+    const pieces = Math.max(1, Math.min(3, Math.round(kg / 1.6)));
+    let left = kg;
     for (let i = 0; i < pieces; i++) {
-      const share = i === pieces - 1 ? left : mass * (0.6 + 0.8 * rng()) / pieces;
+      const share = i === pieces - 1 ? left : (kg * (0.6 + 0.8 * rng())) / pieces;
       left -= share;
       fragments.push({ ore, kg: share, purity: clamp(purity + (rng() - 0.5) * 0.08, 0.05, 0.99) });
     }
   }
   return fragments.filter(f => f.kg > 0.05);
 }
-
-/** kg de minério puro que um fragmento rende no refino. */
-export const refined = fragment => fragment.kg * fragment.purity;
 export const bagWeight = bag => bag.reduce((sum, f) => sum + f.kg, 0);
 
-/** Descarrega a mochila no posto: refina tudo e guarda no depósito. Devolve { ore: kg refinados }. */
+/* ---------- refinaria ---------- */
+/** kg de minério puro que um fragmento rende no refino. */
+export const refined = fragment => fragment.kg * fragment.purity;
+/** Descarrega a mochila na fila da refinaria. Devolve os kg de minério bruto descarregados. */
 export function depositBag(state) {
-  const got = {};
-  for (const fragment of state.bag) got[fragment.ore] = (got[fragment.ore] || 0) + refined(fragment);
-  for (const [ore, kg] of Object.entries(got)) state.storage[ore] = (state.storage[ore] || 0) + kg;
-  state.stats.refined += Object.values(got).reduce((a, b) => a + b, 0);
+  const kg = bagWeight(state.bag);
+  state.refinery.push(...state.bag.map(f => ({ ...f })));
   state.bag = [];
+  return kg;
+}
+export const refineRate = gear => REFINERY.rate * gear.refine;
+/** A refinaria trabalha `seconds` s: refina a fila na ordem. Devolve { minério: kg refinados }. */
+export function runRefinery(state, gear, seconds) {
+  let budget = refineRate(gear) * seconds;
+  const got = {};
+  while (budget > 1e-9 && state.refinery.length) {
+    const f = state.refinery[0],
+      kg = Math.min(budget, f.kg);
+    budget -= kg;
+    f.kg -= kg;
+    got[f.ore] = (got[f.ore] || 0) + kg * f.purity;
+    if (f.kg <= 1e-9) state.refinery.shift();
+  }
+  for (const [ore, kg] of Object.entries(got)) {
+    state.storage[ore] = (state.storage[ore] || 0) + kg;
+    state.stats.refined += kg;
+  }
   return got;
 }
+/** s que falta para a fila da refinaria acabar. */
+export const refineryEta = (state, gear) => bagWeight(state.refinery) / refineRate(gear);
 
-/* ---------- bancada ---------- */
+/* ---------- peças ---------- */
+export const partById = id => PARTS.find(p => p.id === id);
+const have = (state, key) => (ORES[key] ? state.storage[key] || 0 : state.parts[key] || 0);
+export const hasInputs = (state, cost) => Object.entries(cost).every(([key, amount]) => have(state, key) >= amount - 1e-9);
+/** Faz uma peça (gasta o minério refinado e as peças da receita); devolve se fez. */
+export function makePart(state, id) {
+  const part = partById(id);
+  if (!part || !hasInputs(state, part.cost)) return false;
+  for (const [key, amount] of Object.entries(part.cost))
+    if (ORES[key]) state.storage[key] = Math.max(0, state.storage[key] - amount);
+    else state.parts[key] -= amount;
+  state.parts[id] = (state.parts[id] || 0) + 1;
+  state.stats.parts++;
+  return true;
+}
+/** As peças que aparecem na bancada neste nível (e as que a ordem atual pede, mesmo que mais adiante). */
+export function partsShown(state) {
+  const needed = new Set(),
+    walk = id => {
+      needed.add(id);
+      for (const key of Object.keys(partById(id).cost)) if (!ORES[key]) walk(key);
+    };
+  for (const id of Object.keys(orderAt(state.level).items)) walk(id);
+  return PARTS.filter(p => p.level <= state.level + 1 || needed.has(p.id));
+}
+
+/* ---------- ordens de serviço ---------- */
+/** A ordem do nível (0 = o primeiro). Depois das da lista, pedidos livres cada vez maiores. */
+export function orderAt(level) {
+  if (level < ORDERS.length) return { ...ORDERS[level], free: false };
+  const extra = level - ORDERS.length,
+    pool = ['motor', 'casco', 'navegacao', 'reator', 'sensor', 'celula'],
+    a = pool[extra % pool.length],
+    b = pool[(extra * 2 + 3) % pool.length],
+    items = { [a]: 1 + Math.floor(extra / 3) };
+  items[b] = (items[b] || 0) + 1 + Math.floor(extra / 4);
+  return { client: null, text: null, items, pay: 4000 + 700 * (extra + 1), free: true, number: extra + 1 };
+}
+export const canDeliver = state => Object.entries(orderAt(state.level).items).every(([id, n]) => (state.parts[id] || 0) >= n);
+/** Entrega a ordem: gasta as peças, recebe os créditos e passa de nível. Devolve a ordem entregue (ou null). */
+export function deliver(state) {
+  if (!canDeliver(state)) return null;
+  const order = orderAt(state.level);
+  for (const [id, n] of Object.entries(order.items)) state.parts[id] -= n;
+  state.credits += order.pay;
+  state.level++;
+  state.stats.orders++;
+  return order;
+}
+
+/**
+ * O minério refinado que ainda falta para fazer tudo o que a ordem pede (contando as peças prontas, o
+ * depósito, a fila da refinaria e a mochila). Devolve { minério: kg }.
+ */
+export function missingOres(state) {
+  const parts = { ...state.parts },
+    need = {};
+  function require(id, qty) {
+    const ready = Math.min(Math.max(0, parts[id] || 0), qty);
+    parts[id] = (parts[id] || 0) - ready;
+    const left = qty - ready;
+    if (left <= 0) return;
+    for (const [key, amount] of Object.entries(partById(id).cost))
+      if (ORES[key]) need[key] = (need[key] || 0) + amount * left;
+      else require(key, amount * left);
+  }
+  for (const [id, n] of Object.entries(orderAt(state.level).items)) require(id, n);
+  const coming = {};
+  for (const f of [...state.refinery, ...state.bag]) coming[f.ore] = (coming[f.ore] || 0) + refined(f);
+  const missing = {};
+  for (const [ore, kg] of Object.entries(need)) {
+    const left = kg - (state.storage[ore] || 0) - (coming[ore] || 0);
+    if (left > 0.01) missing[ore] = left;
+  }
+  return missing;
+}
+
+/* ---------- equipamento na bancada ---------- */
 export const recipeById = id => RECIPES.find(r => r.id === id);
-export const hasMaterials = (state, recipe) => Object.entries(recipe.cost).every(([ore, kg]) => (state.storage[ore] || 0) >= kg - 1e-9);
+export const hasMaterials = (state, recipe) => hasInputs(state, recipe.cost) && state.credits >= (recipe.credits || 0);
 export const canCraft = (state, recipe) => !state.crafted.includes(recipe.id) && hasMaterials(state, recipe);
-/** Faz a receita (gasta o minério refinado); devolve se fez. */
+/** Faz o equipamento (gasta o minério refinado e os créditos); devolve se fez. */
 export function craft(state, id) {
   const recipe = recipeById(id);
   if (!recipe || !canCraft(state, recipe)) return false;
   for (const [ore, kg] of Object.entries(recipe.cost)) state.storage[ore] = Math.max(0, state.storage[ore] - kg);
+  state.credits -= recipe.credits || 0;
   state.crafted.push(id);
   state.stats.crafted++;
   return true;

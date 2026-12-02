@@ -124,7 +124,7 @@ const tables = [];
     reachable('src/games/lasca-a-lasca/')
   ]);
   const fratura = await import('../src/games/fratura/config.js');
-  tables.push(['Fratura', [fratura.ORES, fratura.ROCKS, fratura.RECIPES].flatMap(list => fieldTexts(list)), reachable('src/games/fratura/')]);
+  tables.push(['Fratura', [...[fratura.ORES, fratura.ROCKS, fratura.RECIPES, fratura.PARTS].flatMap(list => fieldTexts(list)), ...fieldTexts(fratura.ORDERS, ['client', 'text'])], reachable('src/games/fratura/')]);
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
   const areas = await import('../src/games/continente-nevado/config/areas.js');
   const levels = await import('../src/games/continente-nevado/config/levels.js');
