@@ -3,6 +3,13 @@
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base comum dos jogos de arcade (`src/shared/arcade/`) tem as mudanças registradas no CHANGELOG da raiz.
 
+## [0.3.0] — 2026-12-01
+
+### Novo
+- **Idiomas**: o jogo fala o idioma do navegador (português do Brasil, português de Portugal, inglês, espanhol, francês e italiano), com um seletor
+  de idioma no menu. Menus, ajuda, avisos, caças e inimigos traduzidos.
+- Os recordes mostram o nome do caça no idioma da página (os novos guardam qual caça foi usado).
+
 ## [0.2.0] — 2026-12-01
 
 ### Novo

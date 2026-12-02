@@ -2,6 +2,8 @@
  * Tudo o que pode ser comprado em Lasca a Lasca, com preços e atributos, e os números do mundo.
  * Madeira em kg; cada kg vira PALITOS_PER_KG palitos na fábrica.
  */
+import { localize } from './i18n.js';
+
 export const PALITOS_PER_KG = 10000; // um palito tem ~0,1 g
 
 /* ---------- a pé: ferramentas (rate = kg/s arrancados; reach = alcance em m; kind = como se usa) ---------- */
@@ -88,3 +90,10 @@ export const REGROW = { stump: 90, grow: 120 }; // s como toco, s crescendo até
 /* ---------- jogador ---------- */
 export const PLAYER = { walk: 5, run: 8.5, jump: 5.2, gravity: 16, eye: 1.65, radius: 0.35 };
 export const OFFLINE = { hours: 8 };
+
+/* nomes e descrições no idioma da página */
+localize(TOOLS);
+localize(BAGS);
+localize(VEHICLES);
+localize(PALITOS);
+localize(SPECIES);

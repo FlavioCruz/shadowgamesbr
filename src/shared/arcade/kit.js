@@ -10,6 +10,7 @@ import { createParticles, createPopups, createShake, createStarfield } from './e
 import { createScore, createPilotGuard } from './pilot.js';
 import { createTrigger, fireVolley, updateBullets, drawBullets, hitTarget, blastArea } from './weapons.js';
 import { forEachHit, overlaps, removeDead } from './entities.js';
+import { t } from './i18n.js';
 import { WEAPONS, POWERUPS, POWER_SECONDS, RAPID_FIRE, createCapsule, updateCapsules, drawCapsule, rollPowerup, powerupName } from './powerups.js';
 
 const RESPAWN_DELAY = 1.8; // s entre explodir e a próxima nave (ou o fim de jogo)
@@ -32,7 +33,7 @@ export function createRunKit(env, { lives = 3, extraLifeEvery, targets = () => [
     extraLifeEvery,
     onExtraLife: () => {
       audio.play('extraLife');
-      banner('Vida extra!', 'good');
+      banner(t('Vida extra!'), 'good');
     }
   });
   const power = { weapon: null, weaponLeft: 0, rapidLeft: 0 };
@@ -76,7 +77,7 @@ export function createRunKit(env, { lives = 3, extraLifeEvery, targets = () => [
     if (kind === 'shield') guard.addShield();
     if (kind === 'life') score.addLife();
     audio.play(kind === 'life' ? 'extraLife' : 'pickup');
-    banner(powerupName(capsule.type) + '!', 'good');
+    banner(t('{name}!', { name: powerupName(capsule.type) }), 'good');
     particles.burst(capsule.x, capsule.y, { count: 18, speed: 120, colors: [POWERUPS[capsule.type].color, '#ffffff'], life: 0.5 });
   }
 
@@ -151,7 +152,7 @@ export function createRunKit(env, { lives = 3, extraLifeEvery, targets = () => [
       if (result === 'absorbed') {
         audio.play('shieldHit');
         particles.burst(ship.x, ship.y, { count: 22, speed: 140, colors: ['#9fe8ff', '#ffffff'], life: 0.5 });
-        banner('Escudo!', 'warn');
+        banner(t('Escudo!'), 'warn');
       }
       if (result !== 'destroyed') return false;
       explode(ship, ship.design, { big: true });
@@ -213,9 +214,9 @@ export function createRunKit(env, { lives = 3, extraLifeEvery, targets = () => [
 
     /** Placar comum (pontos, vidas, escudo, arma) mais os itens do jogo. */
     hud(items = []) {
-      const special = power.weapon ? { value: WEAPONS[power.weapon].name, gauge: power.weaponLeft / POWER_SECONDS } : { value: 'Canhões', gauge: undefined },
-        rapid = power.rapidLeft > 0 ? ' + rápido' : '';
-      return { score: score.score, lives: score.lives, shields: guard.shields, items: [{ id: 'weapon', label: 'Arma', value: special.value + rapid, gauge: special.gauge }, ...items] };
+      const special = power.weapon ? { value: WEAPONS[power.weapon].name, gauge: power.weaponLeft / POWER_SECONDS } : { value: t('Canhões'), gauge: undefined },
+        value = power.rapidLeft > 0 ? t('{weapon} + rápido', { weapon: special.value }) : special.value;
+      return { score: score.score, lives: score.lives, shields: guard.shields, items: [{ id: 'weapon', label: t('Arma'), value, gauge: special.gauge }, ...items] };
     }
   };
 }

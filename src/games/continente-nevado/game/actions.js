@@ -1,4 +1,5 @@
 /** Ações de alto nível disparadas pelo jogador: voltar à base, teletransportar, vender, recomeçar, novo inverno. */
+import { t } from '../i18n.js';
 import { money, volume, formatNumber } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
 import { FINE, COARSE, REG, snowState, trackLast, surfaceAt, LOOSE_F, LOOSE_C } from '../world/snowField.js';
@@ -34,7 +35,7 @@ export function teleport() {
   else state.hop += l + extra;
   if (state.inV) state.vc[state.cur] = 0;
   else state.bag = 0;
-  toast(`${volume(l)} teletransportados para a fábrica`, 'gold');
+  toast(t('{snow} teletransportados para a fábrica', { snow: volume(l) }), 'gold');
 }
 export function goBase() {
   if (state.inV) {
@@ -55,13 +56,13 @@ export function goBase() {
     view.yaw = 0;
     view.pitch = -0.12;
   }
-  toast('De volta à base inicial', 'gold');
+  toast(t('De volta à base inicial'), 'gold');
 }
 export function sellAction() {
   if (isClient()) return void netAct('sell'); // o caixa é da sala
   const r = sellStock();
   if (r) {
-    toast(`Vendeu ${formatNumber(r.count)} bonecos por ${money(r.value)}`, 'gold');
+    toast(t('Vendeu {n} bonecos por {money}', { n: formatNumber(r.count), money: money(r.value) }), 'gold');
     sfx.coin();
     floatFrom($('sMoney'), '+' + money(r.value));
   }
@@ -72,7 +73,7 @@ export function sellHopperAction() {
   if (isClient()) return void netAct('sellHop');
   const r = sellHopper();
   if (r) {
-    toast(`Vendeu ${volume(r.vol)} do funil por ${money(r.value)}`, 'gold');
+    toast(t('Vendeu {snow} do funil por {money}', { snow: volume(r.vol), money: money(r.value) }), 'gold');
     sfx.coin();
     floatFrom($('sMoney'), '+' + money(r.value));
   }
@@ -129,7 +130,7 @@ export function hardReset() {
     return;
   }
   resetWorld();
-  toast('Jogo recomeçado do zero.', 'gold');
+  toast(t('Jogo recomeçado do zero.'), 'gold');
 }
 /**
  * Modo Níveis: passa para o próximo nível. Tudo recomeça (com as mãos), menos o número do nível e os
@@ -173,6 +174,6 @@ export function newWinter() {
   const [x, y] = centerOf(document.body);
   burst(x, y, { n: 36, color: '#9fd3ff', spread: 260 });
   burst(x, y, { n: 18, color: '#ffffff', spread: 180 });
-  toast(`Novo inverno! +${formatNumber(gain)} Cristais de Gelo. Renda ×${incomeMult().toFixed(1)}`, 'gold');
+  toast(t('Novo inverno! +{n} Cristais de Gelo. Renda ×{mult}', { n: formatNumber(gain), mult: incomeMult().toFixed(1) }), 'gold');
   return true;
 }

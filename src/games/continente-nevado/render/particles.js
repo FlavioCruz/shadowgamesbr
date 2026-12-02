@@ -1,4 +1,4 @@
-/** Neve espirrada ao escavar e os flocos que caem em duas camadas (perto e longe). */
+/** Neve espirrada ao escavar, neve puxada pelas ferramentas e os flocos que caem em duas camadas (perto e longe). */
 import { weather } from '../game/weather.js';
 import { scene, camera } from './renderer.js';
 import { place } from './origin.js';
@@ -8,7 +8,7 @@ const bits = [];
 for (let i = 0; i < 140; i++) {
   const m = mesh(SP(0.1, 6, 4), mat.snow, 0, -1e5, 0, false);
   scene.add(m);
-  bits.push({ m, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0 });
+  bits.push({ m, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, t: 0, life: 1, size: 1, gravity: 1 });
 }
 let bitI = 0;
 export function spray(x, y, z, n, s) {
@@ -20,7 +20,30 @@ export function spray(x, y, z, n, s) {
     b.vx = (Math.random() - 0.5) * 3 * s;
     b.vy = (2 + Math.random() * 3) * Math.sqrt(s) * 1.5;
     b.vz = (Math.random() - 0.5) * 3 * s;
-    b.t = 0.8;
+    b.t = b.life = 0.8;
+    b.size = s;
+    b.gravity = 1;
+    b.m.scale.setScalar(s);
+  }
+}
+/**
+ * Neve puxada da neve mirada (x, y, z, num raio r) até a ferramenta (tx, ty, tz) em `life` s, sem
+ * gravidade e encolhendo (sopradores, aspiradores, lança e raio a pé).
+ */
+export function stream(x, y, z, r, tx, ty, tz, n, s, life = 0.45) {
+  for (let i = 0; i < n; i++) {
+    const b = bits[bitI++ % bits.length],
+      a = Math.random() * Math.PI * 2,
+      d = Math.sqrt(Math.random()) * r;
+    b.x = x + Math.cos(a) * d;
+    b.y = y + 0.05;
+    b.z = z + Math.sin(a) * d;
+    b.vx = (tx - b.x) / life;
+    b.vy = (ty - b.y) / life;
+    b.vz = (tz - b.z) / life;
+    b.t = b.life = life * (0.8 + Math.random() * 0.4);
+    b.size = s;
+    b.gravity = 0;
     b.m.scale.setScalar(s);
   }
 }
@@ -86,11 +109,12 @@ export function updateParticles(dt, now) {
   for (const b of bits) {
     if (b.t <= 0) continue;
     b.t -= dt;
-    b.vy -= 14 * dt;
+    b.vy -= 14 * dt * b.gravity;
     b.x += b.vx * dt;
     b.y += b.vy * dt;
     b.z += b.vz * dt;
     place(b.m, b.x, b.y, b.z);
+    if (!b.gravity) b.m.scale.setScalar(b.size * (0.35 + 0.65 * Math.max(0, b.t / b.life))); // some ao entrar no bocal
     if (b.t <= 0) b.m.position.y = -1e5;
   }
   const fsp = weather.blizzard > 0 ? 2.6 : 1,

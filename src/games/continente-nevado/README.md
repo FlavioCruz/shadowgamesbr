@@ -5,7 +5,9 @@ Jogo incremental em primeira pessoa: um continente de 1.000 × 1.000 km coberto 
 Três modos (escolhidos na tela inicial; cada um com o seu save):
 
 - **Infinito:** o continente inteiro, sem fim, com novos invernos e Cristais de Gelo.
-- **Níveis:** 10 lugares (`config/levels.js`), cada um com mapa próprio: chão, relevo e limites do tema
+- **Níveis:** 10 lugares (`config/levels.js`), cada um com mapa próprio: chão, relevo e limites do tema. A neve
+  passa no máximo 2 m da altura da partida (`TOP_MAX` em `world/level.js`); o resto do volume fica num fundo
+  afundado no formato do tema (rampa e piso plano nos lugares construídos, vale, bacia, planície e calhas nos naturais)
   (`world/level.js`) e o cenário (`render/levelScene.js`), com a fábrica pequena na borda sul. Limpar 99,5% da
   neve conclui o nível (`game/levelProgress.js`, que mede a neve no próprio terreno). Cada nível libera mais
   equipamento na loja e multiplica o dinheiro dos seguintes. Não neva e os buracos do nível inteiro são salvos, comprimidos.

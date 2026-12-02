@@ -1,7 +1,10 @@
+import '../shared/i18n-site.js';
+import { translatePage } from '../shared/i18n.js';
 import '../shared/site.css';
 import './home.css';
 import { addSnow } from '../shared/snow.js';
 
+translatePage();
 addSnow();
 
 /* filtro por categoria: os botões mostram só a seção escolhida (e guardam a escolha no endereço, #naves) */

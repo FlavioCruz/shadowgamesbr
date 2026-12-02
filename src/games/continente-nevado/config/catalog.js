@@ -1,4 +1,5 @@
 /** Tudo o que pode ser comprado na loja, com preços e atributos. */
+import { localize } from '../i18n.js';
 /**
  * Ferramentas a pé, da mais simples à mais poderosa. `id` é fixo (o save guarda a posição, convertida
  * pelos ids quando a lista muda). rate = m³/s coletados, r = raio da escavação (m), c = preço.
@@ -157,3 +158,6 @@ export const PERKS = [
 ];
 /** Ganhos enquanto o jogo está fechado: a frota e a fábrica continuam, até um limite de horas. */
 export const OFFLINE = { hours: 8, minSeconds: 60 };
+
+/* nomes e descrições no idioma da página */
+for (const list of [TOOLS, SLEDS, FOOT_UPGRADES, VEHICLES, VEHICLE_UPGRADES, FLEET, [HELPER_SPEED], DECORATIONS, PERKS]) localize(list);

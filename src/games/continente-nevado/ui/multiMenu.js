@@ -20,13 +20,14 @@ import { buy, grantBuy, renderShop } from './shop.js';
 import { toast } from './toast.js';
 import { ui, hudSnap } from './hud.js';
 import { sfx } from './sound.js';
+import { t } from '../i18n.js';
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 function renderPlayers() {
   const list = $('mpPlayers');
   if (!list) return;
   list.innerHTML = [...net.players.values()]
-    .map(p => `<li><i style="background:${hex(PLAYER_COLORS[p.color % 4])}"></i>${escapeHtml(p.name)}${p.host ? ' <small>(anfitrião)</small>' : ''}${p.pid === net.me.pid ? ' <small>(você)</small>' : ''}</li>`)
+    .map(p => `<li><i style="background:${hex(PLAYER_COLORS[p.color % 4])}"></i>${escapeHtml(p.name)}${p.host ? ` <small>${t('(anfitrião)')}</small>` : ''}${p.pid === net.me.pid ? ` <small>${t('(você)')}</small>` : ''}</li>`)
     .join('');
   $('mpCount').textContent = `${net.players.size}/${MULTI.maxPlayers}`;
 }
@@ -41,7 +42,7 @@ function inRoom() {
   $('mpRoom').hidden = false;
   $('mpCode').textContent = net.code;
   $('play').disabled = false;
-  $('play').textContent = isHost() ? 'Jogar' : 'Entrar no jogo';
+  $('play').textContent = isHost() ? t('Jogar') : t('Entrar no jogo');
   renderPlayers();
 }
 
@@ -51,24 +52,24 @@ export function initMultiMenu() {
   $('introMp').hidden = false;
   $('mpName').value = net.me.name;
   $('play').disabled = true;
-  $('play').textContent = 'Crie ou entre numa sala';
+  $('play').textContent = t('Crie ou entre numa sala');
   $('mpName').addEventListener('change', () => setMyName($('mpName').value));
   $('mpCreate').addEventListener('click', async () => {
-    setStatus('Criando a sala…');
+    setStatus(t('Criando a sala…'));
     $('mpCreate').disabled = $('mpJoin').disabled = true;
     try {
       await createRoom($('mpName').value);
       setStatus('');
       inRoom();
     } catch (e) {
-      setStatus('Não deu para criar a sala: ' + e.message + '. Tente de novo.', true);
+      setStatus(t('Não deu para criar a sala: {reason}. Tente de novo.', { reason: e.message }), true);
       $('mpCreate').disabled = $('mpJoin').disabled = false;
     }
   });
   const join = async () => {
     const code = $('mpCodeIn').value.replace(/\D/g, '');
-    if (code.length !== 4) return setStatus('O código tem 4 dígitos.', true);
-    setStatus('Entrando na sala ' + code + '…');
+    if (code.length !== 4) return setStatus(t('O código tem 4 dígitos.'), true);
+    setStatus(t('Entrando na sala {code}…', { code }));
     $('mpCreate').disabled = $('mpJoin').disabled = true;
     try {
       await joinRoomCode(code, $('mpName').value);
@@ -90,7 +91,7 @@ export function initMultiMenu() {
       ui();
       hudSnap();
     } catch (e) {
-      setStatus('Não deu para entrar: ' + e.message + '.', true);
+      setStatus(t('Não deu para entrar: {reason}.', { reason: e.message }), true);
       $('mpCreate').disabled = $('mpJoin').disabled = false;
     }
   };
@@ -102,24 +103,24 @@ export function initMultiMenu() {
 onNet(ev => {
   if (ev.type === 'players') renderPlayers();
   else if (ev.type === 'joined') {
-    toast(`${ev.name} entrou na sala`, 'gold');
+    toast(t('{name} entrou na sala', { name: ev.name }), 'gold');
     sfx.unlock();
-  } else if (ev.type === 'left') toast(`${ev.name} saiu da sala`);
+  } else if (ev.type === 'left') toast(t('{name} saiu da sala', { name: ev.name }));
   else if (ev.type === 'fleet') syncFleet(true);
   else if (ev.type === 'postos') buildPostos();
   else if (ev.type === 'buy') {
     // (anfitrião) pedido de compra de outro jogador: pessoal = desconta e libera; da sala = compra aqui
-    const who = net.players.get(ev.from)?.name || 'Alguém',
+    const who = net.players.get(ev.from)?.name || t('Alguém'),
       personal = ['tool', 'sled', 'boots', 'veh', 'fup', 'vup'].includes(String(ev.k).split(':')[0]);
     if (personal) {
       if (pay(ev.cost)) {
         ev.reply({ t: 'grant', k: ev.k });
-        toast(`${who} gastou ${money(ev.cost)} do caixa`, '');
+        toast(t('{name} gastou {money} do caixa', { name: who, money: money(ev.cost) }), '');
       } else ev.reply({ t: 'deny', k: ev.k });
     } else {
       const m0 = state.money;
       buy(ev.k, null, ev.at);
-      if (state.money < m0) toast(`${who} comprou para a sala (${money(m0 - state.money)})`, 'gold');
+      if (state.money < m0) toast(t('{name} comprou para a sala ({money})', { name: who, money: money(m0 - state.money) }), 'gold');
     }
     ui();
   } else if (ev.type === 'act') {
@@ -130,7 +131,7 @@ onNet(ev => {
     grantBuy(ev.k);
     renderShop();
   } else if (ev.type === 'deny') {
-    toast('O caixa da sala não tem dinheiro para isso agora.', 'warn');
+    toast(t('O caixa da sala não tem dinheiro para isso agora.'), 'warn');
     sfx.nope();
   } else if (ev.type === 'hostLeft') hostLeft();
 });
@@ -141,7 +142,7 @@ function hostLeft() {
   w.className = 'ui';
   w.id = 'mpGone';
   w.setAttribute('role', 'dialog');
-  w.innerHTML = `<div class="box"><h3>A sala fechou</h3><p>O anfitrião saiu do jogo. Crie uma sala nova ou entre em outra.</p><button class="btn" id="mpBack">Voltar ao menu</button></div>`;
+  w.innerHTML = `<div class="box"><h3>${t('A sala fechou')}</h3><p>${t('O anfitrião saiu do jogo. Crie uma sala nova ou entre em outra.')}</p><button class="btn" id="mpBack">${t('Voltar ao menu')}</button></div>`;
   document.body.appendChild(w);
   document.exitPointerLock?.();
   $('mpBack').addEventListener('click', () => location.reload());

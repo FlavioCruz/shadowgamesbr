@@ -26,7 +26,7 @@ export const categories = [
 export const games = [
   {
     slug: 'continente-nevado',
-    version: '2.6.0',
+    version: '2.7.0',
     category: 'incrementais',
     title: 'Continente Nevado',
     badge: '3D',
@@ -37,7 +37,7 @@ export const games = [
   },
   {
     slug: 'lasca-a-lasca',
-    version: '0.1.0',
+    version: '0.2.0',
     category: 'incrementais',
     title: 'Lasca a Lasca',
     badge: '3D',
@@ -48,7 +48,7 @@ export const games = [
   },
   {
     slug: 'patrulha-do-canion',
-    version: '0.2.0',
+    version: '0.3.0',
     category: 'naves',
     title: 'Patrulha do Cânion',
     badge: 'Arcade',
@@ -59,7 +59,7 @@ export const games = [
   },
   {
     slug: 'cinturao-perdido',
-    version: '0.2.0',
+    version: '0.3.0',
     category: 'naves',
     title: 'Cinturão Perdido',
     badge: 'Arcade',
@@ -70,7 +70,7 @@ export const games = [
   },
   {
     slug: 'invasao-vandull',
-    version: '0.2.0',
+    version: '0.3.0',
     category: 'naves',
     title: 'Invasão Vandull',
     badge: 'Arcade',

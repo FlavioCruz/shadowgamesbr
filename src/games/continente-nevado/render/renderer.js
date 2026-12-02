@@ -1,4 +1,5 @@
 /** Renderizador, cena, câmeras, luzes e pós-processamento (brilho, cor e vinheta). */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { showErr } from '../core/diagnostics.js';
 import { gfx } from '../core/settings.js';
@@ -9,7 +10,7 @@ export let renderer;
 try {
   renderer = new THREE.WebGLRenderer({ antialias: true, logarithmicDepthBuffer: true });
 } catch (e) {
-  $('prompt').textContent = 'Seu navegador não conseguiu abrir o modo 3D (WebGL).';
+  $('prompt').textContent = t('Seu navegador não conseguiu abrir o modo 3D (WebGL).');
   throw e;
 }
 renderer.setPixelRatio(Math.min(gfx().pixel, devicePixelRatio || 1));

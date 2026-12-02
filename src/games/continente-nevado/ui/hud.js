@@ -20,6 +20,7 @@ import { progress } from '../game/levelProgress.js';
 import { counter, pop } from './juice.js';
 import { toast } from './toast.js';
 import { sfx } from './sound.js';
+import { t } from '../i18n.js';
 
 /* dinheiro animado: o número corre até o valor novo em vez de pular */
 const moneyCounter = counter($('sMoney'), money);
@@ -46,7 +47,7 @@ export function ui() {
   if (gain < 1) winterHinted = false;
   else if (!winterHinted) {
     winterHinted = true;
-    toast(`Novo inverno disponível: +${formatNumber(gain)} Cristais de Gelo. Veja a aba Inverno na loja.`, 'gold');
+    toast(t('Novo inverno disponível: +{n} Cristais de Gelo. Veja a aba Inverno na loja.', { n: formatNumber(gain) }), 'gold');
     sfx.unlock();
   }
   $('sRate').textContent = money(earnings.rate) + '/s';
@@ -56,15 +57,15 @@ export function ui() {
   $('sLoad').textContent = `${volume(l)} / ${volume(c)}`;
   $('sBar').firstElementChild.style.width = Math.min(100, (l / c) * 100) + '%';
   $('sBar').classList.toggle('full', l >= c * 0.98);
-  $('sMen').textContent = state.auto ? 'venda automática' : formatNumber(Math.floor(state.men)) + ' bonecos';
+  $('sMen').textContent = state.auto ? t('venda automática') : t('{n} bonecos', { n: formatNumber(Math.floor(state.men)) });
   $('sellBtn').disabled = state.men < 1;
-  $('sellBtn').textContent = state.men >= 1 ? 'Vender ' + money(state.stock) : 'Vender';
+  $('sellBtn').textContent = state.men >= 1 ? t('Vender {value}', { value: money(state.stock) }) : t('Vender');
   $('sHop').textContent = volume(state.hop);
   $('hopBtn').disabled = state.hop < 1e-3;
-  $('hopBtn').textContent = state.hop >= 1e-3 ? 'Vender funil ' + money(hopperValue()) : 'Vender funil';
+  $('hopBtn').textContent = state.hop >= 1e-3 ? t('Vender funil {value}', { value: money(hopperValue()) }) : t('Vender funil');
   $('sFac').textContent = volume(facRate()) + '/s';
   const rem = lvl.on ? progress.rem : Math.max(0, TOTAL_SNOW - state.remH - state.remP);
-  if (lvl.on) $('sContL').textContent = 'Neve no nível';
+  if (lvl.on) $('sContL').textContent = t('Neve no nível');
   levelHud();
   // no mesmo formato dos outros valores (1.25K, 4.80M, 1.73Q…)
   $('sCont').textContent = volume(rem);
@@ -78,7 +79,7 @@ export function hudSlow(info) {
     x = inV ? ride.x : player.x,
     z = inV ? ride.z : player.z;
   $('sHere').textContent = depthLabel(snowAt(x, z));
-  $('sArea').textContent = lvl.on ? (here.zone >= 0 ? `${zoneName(here.zone)} · ${Math.floor(zonePct(here.zone) * 100)}% limpa` : lvl.def.n) : here.region ? here.region.n : '-';
+  $('sArea').textContent = lvl.on ? (here.zone >= 0 ? t('{zone} · {pct}% limpa', { zone: zoneName(here.zone), pct: Math.floor(zonePct(here.zone) * 100) }) : lvl.def.n) : here.region ? here.region.n : '-';
   $('sLayer').textContent = here.depth > 0.05 ? `${LAYERS[here.layer].n} · ${depthLabel(here.depth)}` : LAYERS[0].n;
   $('sAlt').textContent = Math.round(inV ? ride.y : player.y) + ' m';
   $('sClock').textContent = clock();
@@ -88,7 +89,7 @@ export function hudSlow(info) {
       el.style.transform = `rotate(${-(b - cy)}rad)`;
     };
   if (info.near) {
-    $('sNear').textContent = distanceLabel(info.nd) + (info.near.fac ? ' (fábrica)' : '');
+    $('sNear').textContent = info.near.fac ? t('{distance} (fábrica)', { distance: distanceLabel(info.nd) }) : distanceLabel(info.nd);
     arrow(info.near.x, info.near.z, $('aSt'));
   }
   $('chestRow').hidden = !state.det;
@@ -96,40 +97,36 @@ export function hudSlow(info) {
     if (chestInfo.nearest) {
       $('sChest').textContent = distanceLabel(chestInfo.nearest.d);
       arrow(chestInfo.nearest.x, chestInfo.nearest.z, $('aCh'));
-    } else $('sChest').textContent = 'nenhum por perto';
+    } else $('sChest').textContent = t('nenhum por perto');
   }
   const p = $('prompt');
-  let t,
+  let tip,
     w = false;
   const l = loadNow(),
     c = loadCap(),
     V = state.cur >= 0 ? VEHICLES[state.cur] : null;
   if (!inV && strike.target) {
-    t = strike.target.b.weak.has(strike.target.v) ? 'Ponto fraco! Segure para bater: racha 3× mais rápido' : 'Segure para bater no gelo · quebre a base e a coluna inteira cai';
+    tip = strike.target.b.weak.has(strike.target.v) ? t('Ponto fraco! Segure para bater: racha 3× mais rápido') : t('Segure para bater no gelo · quebre a base e a coluna inteira cai');
   } else if (l >= c * 0.98) {
-    t =
-      (inV ? V.n : 'Trenó') +
-      ' cheio! Siga a seta até um posto ou a fábrica' +
-      (state.tele ? ' (ou aperte R)' : ' (H volta à base)');
+    const load = { load: inV ? V.n : t('Trenó') };
+    tip = state.tele ? t('{load} cheio! Siga a seta até um posto ou a fábrica (ou aperte R)', load) : t('{load} cheio! Siga a seta até um posto ou a fábrica (H volta à base)', load);
     w = true;
   } else if (!inV && V && Math.hypot(player.x - ride.x, player.z - ride.z) < V.len / 2 + V.w / 2 + 5)
-    t = `Aperte E para entrar: ${V.n}`;
+    tip = t('Aperte E para entrar: {vehicle}', { vehicle: V.n });
   else if (inV)
-    t = V.fly
-      ? 'Segure clique/F para sugar · W/S acelera · A/D vira · Espaço sobe, X desce · E sai'
-      : 'Segure clique/F para coletar · W/S acelera · A/D vira · E sai';
+    tip = V.fly ? t('Segure clique/F para sugar · W/S acelera · A/D vira · Espaço sobe, X desce · E sai') : t('Segure clique/F para coletar · W/S acelera · A/D vira · E sai');
   else if (state.men >= 1 && !state.auto) {
-    t = `${formatNumber(Math.floor(state.men))} bonecos prontos: aperte Vender`;
+    tip = t('{n} bonecos prontos: aperte Vender', { n: formatNumber(Math.floor(state.men)) });
     w = true;
-  } else if (weather.blizzard > 0) t = 'Nevasca! Pouca visibilidade: siga as setas do painel';
+  } else if (weather.blizzard > 0) tip = t('Nevasca! Pouca visibilidade: siga as setas do painel');
   else if (!input.locked && !input.lockFail && !document.body.classList.contains('touch'))
-    t = 'Clique na tela para controlar a câmera com o mouse';
+    tip = t('Clique na tela para controlar a câmera com o mouse');
   else
-    t = document.body.classList.contains('touch')
-      ? 'Mire na neve e segure Escavar'
+    tip = document.body.classList.contains('touch')
+      ? t('Mire na neve e segure Escavar')
       : input.lockFail
-        ? 'Arraste para olhar · segure F para escavar'
-        : 'Mire na neve e segure o clique para escavar';
-  p.textContent = t;
+        ? t('Arraste para olhar · segure F para escavar')
+        : t('Mire na neve e segure o clique para escavar');
+  p.textContent = tip;
   p.classList.toggle('warn', w);
 }

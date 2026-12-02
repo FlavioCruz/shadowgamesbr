@@ -3,6 +3,20 @@
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 A base 3D comum (`src/shared/three/`) tem as mudanças registradas no CHANGELOG da raiz.
 
+## [0.2.0] — 2026-12-01
+
+### Novo
+- **Dá para ver a árvore sendo cortada**: no primeiro golpe aparece um entalhe de madeira clara no tronco, na
+  altura e do lado onde a ferramenta bate, e ele vai ficando mais fundo conforme a madeira acaba. A árvore treme
+  a cada pancada (mais forte com machado do que com as mãos), solta folhas da copa e as lascas pulam para o lado
+  de quem corta; a mira pisca a cada golpe. As lascas, o tremor e o som batem junto com a animação das mãos.
+- Puxada por um veículo, a árvore treme cada vez mais até sair do chão.
+- **Idiomas**: o jogo fala o idioma do navegador (português do Brasil, português de Portugal, inglês, espanhol, francês e italiano), com um seletor
+  de idioma na tela de início. A placa da fábrica, o dinheiro ($ ou €) e os nomes das ferramentas acompanham.
+
+### Corrigido
+- Preços menores que 0,01 (o do palito simples) apareciam como 0 na loja.
+
 ## [0.1.0] — 2026-12-01
 
 Primeira versão.

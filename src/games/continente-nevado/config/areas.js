@@ -4,6 +4,7 @@
  * área inteira, é um marco: aparece um letreiro e o caixa ganha um prêmio (segundos da renda atual).
  */
 import { hash2 } from '../core/noise.js';
+import { t, localize } from '../i18n.js';
 
 /** Camadas da neve por profundidade (m abaixo da superfície original). col = cor das paredes do buraco. */
 export const LAYERS = [
@@ -14,6 +15,7 @@ export const LAYERS = [
   { n: 'Gelo azul', d: 80, col: [0.58, 0.8, 0.98], secs: 110 },
   { n: 'Gelo milenar', d: 300, col: [0.4, 0.64, 0.94], secs: 180 }
 ];
+localize(LAYERS);
 export const layerAt = depth => {
   let i = 0;
   while (i < LAYERS.length - 1 && depth >= LAYERS[i + 1].d) i++;
@@ -21,8 +23,8 @@ export const layerAt = depth => {
 };
 
 /* ---------- regiões do continente (Infinito) ---------- */
-const PLACES = ['Vale', 'Planície', 'Colinas', 'Dunas', 'Campos', 'Bosque', 'Lagos', 'Serra', 'Desfiladeiro', 'Chapada', 'Baixada', 'Cordilheira', 'Pradaria', 'Enseada'];
-const OF = [
+export const PLACES = ['Vale', 'Planície', 'Colinas', 'Dunas', 'Campos', 'Bosque', 'Lagos', 'Serra', 'Desfiladeiro', 'Chapada', 'Baixada', 'Cordilheira', 'Pradaria', 'Enseada'];
+export const OF = [
   'do Vento Norte',
   'das Raposas',
   'do Urso Branco',
@@ -47,9 +49,9 @@ export const REGION = 2600;
 /** Região do ponto (x, z) do continente: { key, n }. */
 export function regionAt(x, z, half) {
   const d = Math.hypot(x, z);
-  if (d < 160) return { key: 'base', n: 'Base' };
-  if (d < 900) return { key: 'arredores', n: 'Arredores da base' };
-  if (Math.max(Math.abs(x), Math.abs(z)) > half * 0.96) return { key: 'muralha', n: 'Muralha de Gelo' };
+  if (d < 160) return { key: 'base', n: t('Base') };
+  if (d < 900) return { key: 'arredores', n: t('Arredores da base') };
+  if (Math.max(Math.abs(x), Math.abs(z)) > half * 0.96) return { key: 'muralha', n: t('Muralha de Gelo') };
   // a semente mais perto (Voronoi em células de REGION metros)
   const ci = Math.floor(x / REGION),
     cj = Math.floor(z / REGION);
@@ -66,7 +68,9 @@ export function regionAt(x, z, half) {
       }
     }
   const [i, j] = best;
-  return { key: i + ',' + j, n: PLACES[Math.floor(hash2(i + 11, j - 7) * PLACES.length)] + ' ' + OF[Math.floor(hash2(i - 5, j + 13) * OF.length)] };
+  const place = PLACES[Math.floor(hash2(i + 11, j - 7) * PLACES.length)],
+    of = OF[Math.floor(hash2(i - 5, j + 13) * OF.length)];
+  return { key: i + ',' + j, n: t('{place} {of}', { place: t(place), of: t(of) }) };
 }
 
 /* ---------- áreas de cada mapa (4 por mapa) ---------- */
@@ -84,3 +88,5 @@ export const ZONES = {
   planicie: ['Estrada de terra', 'Campo aberto', 'Celeiro', 'Turbinas'],
   geleira: ['Estação', 'Fendas', 'Seracs', 'Coração da geleira']
 };
+/* nomes das áreas no idioma da página */
+for (const theme of Object.keys(ZONES)) ZONES[theme] = ZONES[theme].map(name => t(name));

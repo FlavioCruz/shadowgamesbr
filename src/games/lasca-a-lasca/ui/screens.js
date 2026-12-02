@@ -4,6 +4,7 @@
  */
 import { money, durationLabel } from '../../../shared/format.js';
 import { kgLabel } from '../game/units.js';
+import { t } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 const CONFIRM_MS = 4000;
@@ -18,14 +19,14 @@ export function createScreens({ onPlay, onReset }) {
   reset.addEventListener('click', () => {
     if (performance.now() < confirmUntil) return onReset();
     confirmUntil = performance.now() + CONFIRM_MS;
-    reset.textContent = 'Tem certeza? Clique de novo';
-    setTimeout(() => (reset.textContent = 'Recomeçar do zero'), CONFIRM_MS);
+    reset.textContent = t('Tem certeza? Clique de novo');
+    setTimeout(() => (reset.textContent = t('Recomeçar do zero')), CONFIRM_MS);
   });
 
   return {
     /** Mostra a tela: 'start' (primeira vez) ou 'pause'. */
     show(kind) {
-      play.textContent = kind === 'pause' ? 'Continuar' : 'Jogar';
+      play.textContent = kind === 'pause' ? t('Continuar') : t('Jogar');
       overlay.hidden = false;
       play.focus({ preventScroll: true });
     },
@@ -40,7 +41,7 @@ export function createScreens({ onPlay, onReset }) {
       if (!(kg > 0)) return;
       const box = $('offline');
       box.hidden = false;
-      box.innerHTML = `<h3>Enquanto você estava fora</h3><p>Em ${durationLabel(seconds)}, a fábrica transformou <b>${kgLabel(kg)}</b> de madeira em palitos: <b>+${money(value)}</b>.</p>`;
+      box.innerHTML = `<h3>${t('Enquanto você estava fora')}</h3><p>${t('Em {time}, a fábrica transformou <b>{kg}</b> de madeira em palitos: <b>+{value}</b>.', { time: durationLabel(seconds), kg: kgLabel(kg), value: money(value) })}</p>`;
     }
   };
 }

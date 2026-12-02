@@ -2,6 +2,7 @@
  * A base inicial: fábrica de bonecos, hangar da frota, árvore de Natal, postes, bandeiras,
  * cerca, estátuas de bonecos e as grandes estruturas da frota (estação orbital, engenho e sol).
  */
+import { t } from '../i18n.js';
 import { clamp } from '../core/math.js';
 import { FACTORY_POS, HANGAR_POS } from '../config/constants.js';
 import { state } from '../game/state.js';
@@ -46,7 +47,7 @@ export function signTex(txt, bg = '#13203b') {
   x.font = '700 84px Fredoka, Nunito, sans-serif';
   x.textAlign = 'center';
   x.textBaseline = 'middle';
-  x.fillText(txt, 512, 86);
+  x.fillText(txt, 512, 86, 980); // texto comprido (outro idioma) encolhe para caber
   return new THREE.CanvasTexture(c);
 }
 const signM = (t, w, bg) =>
@@ -147,7 +148,7 @@ const canopyM = new THREE.MeshLambertMaterial({ color: 0xb8352c, side: THREE.Dou
     add(RB(3, 0.22, 0.45, 0.08), VM.white, x, 3.05, 8.2);
   }
   // letreiro
-  const sg = signM('FÁBRICA DE BONECOS', 15);
+  const sg = signM(t('FÁBRICA DE BONECOS'), 15);
   sg.position.set(0, 9.6, 8.24);
   fac.add(sg);
   // funil no telhado, com anéis
@@ -267,7 +268,7 @@ base.add(hang);
   add(B(0.1, 1.2, 12), winMat, -10.05, 4.6, 0, 0, 0, 0, false);
   add(B(16, 0.08, 10), VM.dark, 0, 0.04, 13);
   for (let k = -3; k <= 3; k++) add(B(0.3, 0.09, 1.6), VM.yel, k * 2.2, 0.06, 13.5);
-  const sg = signM('HANGAR DA FROTA', 12, '#244a8f');
+  const sg = signM(t('HANGAR DA FROTA'), 12, '#244a8f');
   sg.position.set(0, 11.1, 8.7);
   hang.add(sg);
   const bc = beacon(beaconB, 24);
@@ -373,7 +374,7 @@ base.add(xmas);
   base.add(fl);
 });
 {
-  const s = signM('BASE INICIAL', 4.4, '#e5483d');
+  const s = signM(t('BASE INICIAL'), 4.4, '#e5483d');
   s.position.set(6, 2.6, 10.06);
   base.add(
     s,

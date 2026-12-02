@@ -6,12 +6,18 @@ import { TOOLS, BAGS, VEHICLES, FACTORY, STRENGTH, REINFORCE, PALITOS_PER_KG } f
 import * as E from '../economy.js';
 import { formatNumber, money } from '../../../shared/format.js';
 import { kgLabel } from './units.js';
+import { t, localize } from '../i18n.js';
 
-export const TABS = [
-  { id: 'pe', name: 'A pé' },
-  { id: 'veiculos', name: 'Veículos' },
-  { id: 'fabrica', name: 'Fábrica' }
-];
+export const TABS = localize(
+  [
+    { id: 'pe', name: 'A pé' },
+    { id: 'veiculos', name: 'Veículos' },
+    { id: 'fabrica', name: 'Fábrica' }
+  ],
+  ['name']
+);
+const level = n => t('nível {n}', { n });
+const percent = mult => Math.round((mult - 1) * 100);
 
 /** status: 'buy' (pode comprar), 'owned' (já tem), 'use' (comprado, dá para usar/chamar), 'max'. */
 const item = (key, title, desc, cost, status, level = '') => ({ key, title, desc, cost, status, level });
@@ -24,24 +30,39 @@ export function shopItems(tab, state) {
 
 function footItems(state) {
   const tools = TOOLS.map((tool, i) =>
-    item(`tool:${i}`, tool.n, `${tool.d} Arranca ${kgLabel(tool.rate)}/s.`, tool.c, i <= state.tool ? 'owned' : 'buy', i === state.tool ? 'em uso' : '')
+    item(`tool:${i}`, tool.n, t('{text} Arranca {rate}/s.', { text: tool.d, rate: kgLabel(tool.rate) }), tool.c, i <= state.tool ? 'owned' : 'buy', i === state.tool ? t('em uso') : '')
   ).filter((entry, i) => i >= state.tool); // as que ficaram para trás somem
-  const bags = BAGS.map((bag, i) => item(`bag:${i}`, bag.n, `Leva ${kgLabel(bag.cap)} de madeira.`, bag.c, i <= state.bag ? 'owned' : 'buy', i === state.bag ? 'em uso' : '')).filter(
+  const bags = BAGS.map((bag, i) => item(`bag:${i}`, bag.n, t('Leva {kg} de madeira.', { kg: kgLabel(bag.cap) }), bag.c, i <= state.bag ? 'owned' : 'buy', i === state.bag ? t('em uso') : '')).filter(
     (entry, i) => i >= state.bag
   );
   return [
     ...tools,
-    item('strength', 'Força', `+${Math.round((STRENGTH.mult - 1) * 100)}% de velocidade para arrancar, a pé e com a garra dos veículos. Hoje: ${kgLabel(E.ripRate(state))}/s.`, E.strengthCost(state), 'buy', `nível ${state.strength}`),
+    item(
+      'strength',
+      t('Força'),
+      t('+{pct}% de velocidade para arrancar, a pé e com a garra dos veículos. Hoje: {rate}/s.', { pct: percent(STRENGTH.mult), rate: kgLabel(E.ripRate(state)) }),
+      E.strengthCost(state),
+      'buy',
+      level(state.strength)
+    ),
     ...bags,
-    item('reinforce', 'Reforço da carga', `+${Math.round((REINFORCE.mult - 1) * 100)}% de carga, a pé e na caçamba dos veículos. Hoje: ${kgLabel(E.bagCapacity(state))}.`, E.reinforceCost(state), 'buy', `nível ${state.reinforce}`)
+    item(
+      'reinforce',
+      t('Reforço da carga'),
+      t('+{pct}% de carga, a pé e na caçamba dos veículos. Hoje: {kg}.', { pct: percent(REINFORCE.mult), kg: kgLabel(E.bagCapacity(state)) }),
+      E.reinforceCost(state),
+      'buy',
+      level(state.reinforce)
+    )
   ];
 }
 
 function vehicleItems(state) {
   return VEHICLES.map(v => {
     const owned = !!state.vehicles[v.id],
-      desc = `${v.d} Carga ${kgLabel(E.vehicleCapacity(state, v))} · ${v.many > 1 ? `até ${v.many} árvores` : '1 árvore'} a cada ${formatNumber(E.vehiclePullTime(state, v))} s.`;
-    return item(`vehicle:${v.id}`, v.n, desc, v.c, owned ? 'use' : 'buy', owned ? (state.driving === v.id ? 'dirigindo' : 'na garagem') : '');
+      trees = v.many > 1 ? t('até {n} árvores', { n: v.many }) : t('1 árvore'),
+      desc = t('{text} Carga {kg} · {trees} a cada {s} s.', { text: v.d, kg: kgLabel(E.vehicleCapacity(state, v)), trees, s: formatNumber(E.vehiclePullTime(state, v)) });
+    return item(`vehicle:${v.id}`, v.n, desc, v.c, owned ? 'use' : 'buy', owned ? (state.driving === v.id ? t('dirigindo') : t('na garagem')) : '');
   });
 }
 
@@ -49,10 +70,24 @@ function factoryItems(state) {
   const next = state.palito + 1,
     perSecond = E.factoryRate(state) * PALITOS_PER_KG;
   return [
-    item('palito', E.palitoName(next), `Cada palito passa a valer ${money(E.palitoPrice(next))} (hoje: ${money(E.palitoPrice(state.palito))}).`, E.palitoCost(next), 'buy', E.palitoName(state.palito)),
-    item('machine', 'Máquina mais rápida', `+${Math.round((FACTORY.machine.mult - 1) * 100)}% de velocidade. Hoje: ${formatNumber(perSecond)} palitos/s.`, E.machineCost(state), 'buy', `nível ${state.machine}`),
-    item('line', 'Nova linha de produção', `Dobra o que a fábrica faz por segundo.`, E.lineCost(state), 'buy', `${state.lines + 1} linha${state.lines ? 's' : ''}`),
-    item('auto', 'Vendedor automático', 'Vende os palitos assim que ficam prontos (também com o jogo fechado).', FACTORY.autoSeller, state.auto ? 'owned' : 'buy')
+    item(
+      'palito',
+      E.palitoName(next),
+      t('Cada palito passa a valer {price} (hoje: {now}).', { price: money(E.palitoPrice(next)), now: money(E.palitoPrice(state.palito)) }),
+      E.palitoCost(next),
+      'buy',
+      E.palitoName(state.palito)
+    ),
+    item(
+      'machine',
+      t('Máquina mais rápida'),
+      t('+{pct}% de velocidade. Hoje: {n} palitos/s.', { pct: percent(FACTORY.machine.mult), n: formatNumber(perSecond) }),
+      E.machineCost(state),
+      'buy',
+      level(state.machine)
+    ),
+    item('line', t('Nova linha de produção'), t('Dobra o que a fábrica faz por segundo.'), E.lineCost(state), 'buy', state.lines ? t('{n} linhas', { n: state.lines + 1 }) : t('1 linha')),
+    item('auto', t('Vendedor automático'), t('Vende os palitos assim que ficam prontos (também com o jogo fechado).'), FACTORY.autoSeller, state.auto ? 'owned' : 'buy')
   ];
 }
 

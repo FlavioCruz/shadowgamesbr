@@ -3,6 +3,7 @@
  * quicam e são coletados ao passar perto, achados congelados e o valor extra do gelo na fábrica.
  * Os dados das formações ficam em world/ice.js; o desenho em render/iceRender.js.
  */
+import { t } from '../i18n.js';
 import { VEHICLES } from '../config/catalog.js';
 import { ICE, ICE_ITEMS, ice, iceHooks, hitVoxel, breakVoxel, vCenter, vCoords, iceRay, streamIce, updateIceSupport } from '../world/ice.js';
 import { surfaceAt } from '../world/snowField.js';
@@ -60,7 +61,7 @@ iceHooks.onBreak = (b, v, fell) => {
 iceHooks.onShatter = b => {
   feel.shake = Math.max(feel.shake, Math.min(0.5, 0.08 + b.vs * 0.06));
   sfx.crash();
-  toast('A formação de gelo despencou e se espatifou!', 'gold', 'shatter');
+  toast(t('A formação de gelo despencou e se espatifou!'), 'gold', 'shatter');
 };
 iceHooks.onItem = b => {
   const it = ICE_ITEMS[b.item];
@@ -72,7 +73,7 @@ iceHooks.onItem = b => {
   if (isClient()) netAct('bonus', v);
   else addIncome(v);
   sfx.chest();
-  toast(`Dentro do gelo: ${it.n}! +${money(v)}`, 'gold');
+  toast(t('Dentro do gelo: {item}! +{money}', { item: it.n, money: money(v) }), 'gold');
   floatAt(_c[0], _c[1] + 1.5, _c[2], '+' + money(v), '#ffd166');
   state.iceFinds = (state.iceFinds || 0) + 1;
 };
@@ -117,7 +118,7 @@ function impact(h, T) {
   feel.shake = Math.max(feel.shake, broke ? 0.12 : 0.05);
   sfx.ice(broke > 0);
   feel.shards.push({ x: h.x, y: h.y, z: h.z, n: broke ? 10 : 4 });
-  if (broke > 2) toast(`Derrubou ${broke} pedaços de gelo de uma vez!`, 'gold', 'topple');
+  if (broke > 2) toast(t('Derrubou {n} pedaços de gelo de uma vez!', { n: broke }), 'gold', 'topple');
 }
 /** Veículo coletando onde há gelo: tritura os pedaços que estão no raio da ferramenta. */
 export function crushIce(px, py, pz, r, dt) {
@@ -186,7 +187,7 @@ export function updateChunks(dt) {
     }
     if (!near) continue;
     if (room < c.vol) {
-      toast(c.vol > (state.inV ? vCap(state.cur) : sledCap()) ? 'Pedaço de gelo grande demais para a sua carga: use um trenó maior ou um veículo.' : 'Carga cheia: descarregue na fábrica para pegar o gelo.', 'warn', 'icefull');
+      toast(c.vol > (state.inV ? vCap(state.cur) : sledCap()) ? t('Pedaço de gelo grande demais para a sua carga: use um trenó maior ou um veículo.') : t('Carga cheia: descarregue na fábrica para pegar o gelo.'), 'warn', 'icefull');
       continue;
     }
     takeChunk(i, true);

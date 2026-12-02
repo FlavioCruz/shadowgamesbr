@@ -2,6 +2,7 @@
  * Os modelos do jogo, montados com as formas da base 3D comum: a fábrica de palitos (com o funil onde se
  * descarrega a madeira, a esteira e a placa com um palito gigante) e os três veículos que arrancam árvores.
  */
+import { t } from '../i18n.js';
 import { merge, mesh, B, CY, CO, RB, VM, PH, TX, vcMat } from '../../../shared/three/materials.js';
 import { addOutline } from '../../../shared/three/toon.js';
 
@@ -24,7 +25,7 @@ function signPlate(text, width, height, color = '#2a1a10', background = '#f4e3c0
   ctx.font = `bold ${Math.round(canvas.height * 0.62)}px Fredoka, Nunito, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 4);
+  ctx.fillText(text, canvas.width / 2, canvas.height / 2 + 4, canvas.width * 0.92); // palavra comprida (outro idioma) encolhe
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas) }));
 }
 
@@ -67,7 +68,7 @@ export function buildFactory() {
   const sign = new THREE.Mesh(merge([[B(8, 1.8, 0.25), 0x5a3b22, 0, 0, 0], ...toothpick(7.2, 0.18, 0, 1.35, 0.3)]), vcMat);
   sign.position.set(0, 7.9, 5.4);
   group.add(sign);
-  const plate = signPlate('PALITOS', 7.4, 1.4);
+  const plate = signPlate(t('PALITOS'), 7.4, 1.4);
   plate.position.set(0, 7.9, 5.54);
   group.add(plate);
   addOutline(group, 0.3);

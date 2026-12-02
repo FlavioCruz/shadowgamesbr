@@ -1,4 +1,5 @@
 /** Patrulha do Cânion: estilo River Raid, com os caças da UEE contra piratas e Vandull. */
+import { t } from './i18n.js';
 import { startArcade } from '../../shared/arcade/runner.js';
 import { touchPad, fireButton } from '../../shared/arcade/touch.js';
 import { createRun } from './run.js';
@@ -8,10 +9,10 @@ startArcade({
   slug: 'patrulha-do-canion',
   view: VIEW,
   background: '#05040d',
-  help: ['← → desviar das paredes', '↑ acelerar · ↓ frear', 'Espaço atira', 'Passe por cima dos tanques COMB para reabastecer (o tiro não os destrói)', 'Esc pausa'],
+  help: [t('← → desviar das paredes'), t('↑ acelerar · ↓ frear'), t('Espaço atira'), t('Passe por cima dos tanques COMB para reabastecer (o tiro não os destrói)'), t('Esc pausa')],
   foes: ['saqueador', 'caveira', 'lamina', 'ceifador'],
   touch: {
-    left: touchPad({ up: 'Acelerar', left: 'Esquerda', right: 'Direita', down: 'Frear' }),
+    left: touchPad({ up: t('Acelerar'), left: t('Esquerda'), right: t('Direita'), down: t('Frear') }),
     right: [fireButton()]
   },
   createRun

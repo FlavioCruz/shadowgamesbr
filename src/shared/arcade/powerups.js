@@ -2,6 +2,7 @@
  * Cápsulas de bônus que os inimigos deixam cair: armas por um tempo (tiro duplo, tiro triplo, canhão e
  * torpedos), tiro rápido, escudo e vida extra. O caça pega passando por cima.
  */
+import { localize } from './i18n.js';
 import { pickWeighted } from './math.js';
 
 /**
@@ -26,6 +27,9 @@ export const POWERUPS = {
   escudo: { kind: 'shield', label: '◈', color: '#9fe8ff', weight: 14, name: 'Escudo' },
   vida: { kind: 'life', label: '+1', color: '#ff5a6e', weight: 6, name: 'Vida extra' }
 };
+localize(WEAPONS, ['name']);
+localize(POWERUPS, ['name']);
+
 export const POWER_SECONDS = 18; // duração de uma arma especial ou do tiro rápido
 export const RAPID_FIRE = 1.8; // cadência com o tiro rápido
 const CAPSULE_RADIUS = 12;

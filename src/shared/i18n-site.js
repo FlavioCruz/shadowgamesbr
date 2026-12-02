@@ -1,0 +1,138 @@
+/**
+ * Traduções do site: página inicial, página 404, o que se repete nas páginas dos jogos (voltar, jogos
+ * parecidos, seletor de idioma) e os nomes, categorias e descrições de games.config.js.
+ * Cada entrada: 'original em pt-BR': [en, es, fr, it]. PORTUGAL: só o que muda em pt-PT.
+ */
+import { addTranslations } from './i18n.js';
+
+export const ENTRIES = {
+  /* ---------- página inicial ---------- */
+  'jogos para jogar no navegador': ['games to play in your browser', 'juegos para jugar en el navegador', 'jeux à jouer dans le navigateur', 'giochi da giocare nel browser'],
+  'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.': [
+    'Games to play right in your browser, free and with nothing to install. Pick one and start now: your progress is saved on your device.',
+    'Juegos para jugar directamente en el navegador, gratis y sin instalar nada. Elige uno y empieza ahora: el progreso se guarda en tu dispositivo.',
+    'Des jeux à jouer directement dans le navigateur, gratuits et sans rien installer. Choisissez-en un et commencez tout de suite : la progression est enregistrée sur votre appareil.',
+    'Giochi da giocare direttamente nel browser, gratis e senza installare nulla. Scegline uno e inizia subito: i progressi restano salvati sul tuo dispositivo.'
+  ],
+  'Os jogos salvam o progresso automaticamente neste navegador. Nada é enviado para servidor nenhum.': [
+    'The games save your progress automatically in this browser. Nothing is sent to any server.',
+    'Los juegos guardan el progreso automáticamente en este navegador. No se envía nada a ningún servidor.',
+    'Les jeux enregistrent la progression automatiquement dans ce navigateur. Rien n’est envoyé à aucun serveur.',
+    'I giochi salvano i progressi automaticamente in questo browser. Nulla viene inviato a nessun server.'
+  ],
+  'Categorias de jogos': ['Game categories', 'Categorías de juegos', 'Catégories de jeux', 'Categorie di giochi'],
+  Todos: ['All', 'Todos', 'Tous', 'Tutti'],
+  Jogar: ['Play', 'Jugar', 'Jouer', 'Gioca'],
+  Idioma: ['Language', 'Idioma', 'Langue', 'Lingua'],
+  Arcade: ['Arcade', 'Arcade', 'Arcade', 'Arcade'],
+  'Teclado e mouse ou toque': ['Keyboard and mouse or touch', 'Teclado y ratón o táctil', 'Clavier et souris ou tactile', 'Tastiera e mouse o touch'],
+  'Teclado, controle ou toque': ['Keyboard, gamepad or touch', 'Teclado, mando o táctil', 'Clavier, manette ou tactile', 'Tastiera, controller o touch'],
+
+  /* ---------- categorias ---------- */
+  Incrementais: ['Incremental', 'Incrementales', 'Incrémentaux', 'Incrementali'],
+  'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.': [
+    'Start with almost nothing and keep growing: every purchase makes you faster, until you become an industry. Your progress is saved.',
+    'Empieza casi sin nada y ve creciendo: cada compra te hace más rápido, hasta convertirte en una industria. El progreso se guarda.',
+    'Commencez avec presque rien et grandissez : chaque achat vous rend plus rapide, jusqu’à devenir une industrie. La progression est sauvegardée.',
+    'Inizia con quasi niente e cresci: ogni acquisto ti rende più veloce, fino a diventare un’industria. I progressi vengono salvati.'
+  ],
+  'Naves de fliperama': ['Arcade spaceships', 'Naves arcade', 'Vaisseaux d’arcade', 'Astronavi arcade'],
+  'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.': [
+    'Quick matches in the style of classic arcade games, with the same fighters, power-ups and high scores.',
+    'Partidas rápidas al estilo de las máquinas recreativas clásicas, con los mismos cazas, power-ups y récords.',
+    'Des parties rapides dans le style des bornes d’arcade classiques, avec les mêmes chasseurs, bonus et records.',
+    'Partite veloci nello stile dei classici cabinati arcade, con gli stessi caccia, potenziamenti e record.'
+  ],
+
+  /* ---------- os jogos ---------- */
+  'Continente Nevado': ['Snowy Continent', 'Continente Nevado', 'Continent Enneigé', 'Continente Innevato'],
+  'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível por nível.': [
+    'A 1,000 × 1,000 km continent buried in snow, in first person. Start with your bare hands, drive bigger and bigger vehicles, build a fleet and turn it all into snowmen. Play endlessly or level by level.',
+    'Un continente de 1.000 × 1.000 km enterrado en la nieve, en primera persona. Empieza con las manos, conduce vehículos cada vez más grandes, arma una flota y conviértelo todo en muñecos de nieve. Juega sin fin o nivel por nivel.',
+    'Un continent de 1 000 × 1 000 km enseveli sous la neige, à la première personne. Commencez à mains nues, conduisez des véhicules de plus en plus grands, montez une flotte et transformez tout en bonshommes de neige. Jouez sans fin ou niveau par niveau.',
+    'Un continente di 1.000 × 1.000 km sepolto nella neve, in prima persona. Inizia a mani nude, guida veicoli sempre più grandi, metti insieme una flotta e trasforma tutto in pupazzi di neve. Gioca all’infinito o livello per livello.'
+  ],
+  'Lasca a Lasca': ['Chip by Chip', 'Astilla a Astilla', 'Copeau par Copeau', 'Scheggia dopo Scheggia'],
+  'Uma floresta inteira e uma fábrica de palitos de dente, em primeira pessoa. Comece arrancando lascas com a mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.': [
+    'A whole forest and a toothpick factory, in first person. Start by ripping off splinters by hand, buy tools and chainsaws, and end up with vehicles that pull up several trees at once.',
+    'Un bosque entero y una fábrica de palillos de dientes, en primera persona. Empieza arrancando astillas con la mano, compra herramientas y motosierras y termina con vehículos que arrancan varios árboles a la vez.',
+    'Une forêt entière et une usine de cure-dents, à la première personne. Commencez par arracher des copeaux à la main, achetez des outils et des tronçonneuses et finissez avec des véhicules qui arrachent plusieurs arbres d’un coup.',
+    'Un’intera foresta e una fabbrica di stuzzicadenti, in prima persona. Inizia strappando schegge a mano, compra attrezzi e motoseghe e finisci con veicoli che sradicano diversi alberi in una volta.'
+  ],
+  'Patrulha do Cânion': ['Canyon Patrol', 'Patrulla del Cañón', 'Patrouille du Canyon', 'Pattuglia del Canyon'],
+  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.': [
+    'River Raid style: fly through an asteroid’s rift, dodge the walls, shoot down pirates and Vandull, refuel at the tanks and break through the pirate barriers.',
+    'Al estilo River Raid: vuela por la grieta de un asteroide, esquiva las paredes, derriba piratas y Vandull, reposta en los tanques y atraviesa las barreras piratas.',
+    'Dans le style de River Raid : volez dans la faille d’un astéroïde, évitez les parois, abattez pirates et Vandull, faites le plein aux réservoirs et percez les barrières pirates.',
+    'Nello stile di River Raid: vola nella spaccatura di un asteroide, schiva le pareti, abbatti pirati e Vandull, fai rifornimento ai serbatoi e sfonda le barriere pirata.'
+  ],
+  'Cinturão Perdido': ['Lost Belt', 'Cinturón Perdido', 'Ceinture Perdue', 'Cintura Perduta'],
+  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de você.': [
+    'Asteroids style: turn, thrust and shoot in a belt of rocks that break into pieces, while pirates and Vandull hunters come after you.',
+    'Al estilo Asteroids: gira, acelera y dispara en un cinturón de rocas que se parten en pedazos, mientras piratas y cazadores Vandull van tras de ti.',
+    'Dans le style d’Asteroids : tournez, accélérez et tirez dans une ceinture de rochers qui se brisent en morceaux, pendant que pirates et chasseurs Vandull vous traquent.',
+    'Nello stile di Asteroids: ruota, accelera e spara in una cintura di rocce che si spezzano, mentre pirati e cacciatori Vandull ti danno la caccia.'
+  ],
+  'Invasão Vandull': ['Vandull Invasion', 'Invasión Vandull', 'Invasion Vandull', 'Invasione Vandull'],
+  'No estilo dos invasores do espaço: a frota Vandull desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.': [
+    'Space-invaders style: the Vandull fleet descends in formation. Hold the line behind the rocks and don’t let the pirate raider get away.',
+    'Al estilo de los invasores del espacio: la flota Vandull desciende en formación. Mantén la línea detrás de las rocas y no dejes escapar al saqueador pirata.',
+    'Dans le style des envahisseurs de l’espace : la flotte Vandull descend en formation. Tenez la ligne derrière les rochers et ne laissez pas le pillard pirate s’échapper.',
+    'Nello stile degli invasori spaziali: la flotta Vandull scende in formazione. Tieni la linea dietro le rocce e non lasciar scappare il predone pirata.'
+  ],
+
+  /* ---------- nas páginas dos jogos ---------- */
+  '← Outros jogos': ['← Other games', '← Otros juegos', '← Autres jeux', '← Altri giochi'],
+  '← Todos os jogos': ['← All games', '← Todos los juegos', '← Tous les jeux', '← Tutti i giochi'],
+  'Jogos parecidos': ['Similar games', 'Juegos parecidos', 'Jeux similaires', 'Giochi simili'],
+  'Jogos parecidos:': ['Similar games:', 'Juegos parecidos:', 'Jeux similaires :', 'Giochi simili:'],
+  'Ligar o som': ['Turn sound on', 'Activar el sonido', 'Activer le son', 'Attiva l’audio'],
+  'Desligar o som': ['Turn sound off', 'Silenciar', 'Couper le son', 'Disattiva l’audio'],
+  Pausa: ['Pause', 'Pausa', 'Pause', 'Pausa'],
+  Continuar: ['Resume', 'Continuar', 'Reprendre', 'Riprendi'],
+
+  /* ---------- página 404 ---------- */
+  'Página não encontrada': ['Page not found', 'Página no encontrada', 'Page introuvable', 'Pagina non trovata'],
+  'Essa trilha está <span>coberta de neve</span>': [
+    'This trail is <span>covered in snow</span>',
+    'Este sendero está <span>cubierto de nieve</span>',
+    'Ce sentier est <span>couvert de neige</span>',
+    'Questo sentiero è <span>coperto di neve</span>'
+  ],
+  'A página que você procurou não existe (ou foi soterrada na última nevasca).': [
+    'The page you were looking for doesn’t exist (or got buried in the last blizzard).',
+    'La página que buscabas no existe (o quedó sepultada en la última ventisca).',
+    'La page que vous cherchiez n’existe pas (ou a été ensevelie par la dernière tempête de neige).',
+    'La pagina che cercavi non esiste (o è rimasta sepolta nell’ultima bufera).'
+  ],
+  'Voltar para a página inicial': ['Back to the home page', 'Volver a la página de inicio', 'Retour à l’accueil', 'Torna alla pagina iniziale']
+};
+
+export const PORTUGAL = {
+  'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.':
+    'Jogos para jogar diretamente no navegador, de graça e sem instalar nada. Escolha um e comece já: o progresso fica guardado no seu aparelho.',
+  'Os jogos salvam o progresso automaticamente neste navegador. Nada é enviado para servidor nenhum.':
+    'Os jogos guardam o progresso automaticamente neste navegador. Nada é enviado para nenhum servidor.',
+  'Teclado e mouse ou toque': 'Teclado e rato ou toque',
+  'Teclado, controle ou toque': 'Teclado, comando ou toque',
+  'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.':
+    'Comece com quase nada e vá crescendo: cada compra torna-o mais rápido, até se tornar uma indústria. O progresso fica guardado.',
+  'Naves de fliperama': 'Naves de arcada',
+  'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.':
+    'Partidas rápidas ao estilo das máquinas de arcada clássicas, com os mesmos caças, power-ups e recordes.',
+  'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível por nível.':
+    'Um continente de 1.000 × 1.000 km enterrado na neve, na primeira pessoa. Comece com as mãos, conduza veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível a nível.',
+  'Uma floresta inteira e uma fábrica de palitos de dente, em primeira pessoa. Comece arrancando lascas com a mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.':
+    'Uma floresta inteira e uma fábrica de palitos, na primeira pessoa. Comece a arrancar lascas à mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.',
+  'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.':
+    'Ao estilo River Raid: voe pela fenda de um asteroide, desvie-se das paredes, abata piratas e Vandull, reabasteça nos tanques e fure as barreiras piratas.',
+  'No estilo Asteroids: gire, acelere e atire num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de você.':
+    'Ao estilo Asteroids: rode, acelere e dispare num cinturão de rochas que se partem em pedaços, enquanto piratas e caçadores Vandull vêm atrás de si.',
+  'No estilo dos invasores do espaço: a frota Vandull desce em formação. Segure a linha atrás das rochas e não deixe o saqueador pirata escapar.':
+    'Ao estilo dos invasores do espaço: a frota Vandull desce em formação. Aguente a linha atrás das rochas e não deixe o saqueador pirata escapar.',
+  'Essa trilha está <span>coberta de neve</span>': 'Este trilho está <span>coberto de neve</span>',
+  'A página que você procurou não existe (ou foi soterrada na última nevasca).': 'A página que procurou não existe (ou ficou soterrada no último nevão).',
+  'Voltar para a página inicial': 'Voltar à página inicial'
+};
+
+addTranslations(ENTRIES, PORTUGAL);

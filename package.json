@@ -1,7 +1,7 @@
 {
   "name": "shadowgames",
   "private": true,
-  "version": "2.9.0",
+  "version": "2.10.0",
   "type": "module",
   "description": "Site da shadowgames: jogos para jogar no navegador.",
   "scripts": {
@@ -10,7 +10,8 @@
     "preview": "vite preview --port 4173 --strictPort",
     "test": "node tests/smoke.mjs",
     "assets": "node scripts/make-assets.mjs",
-    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs",
+    "test:i18n": "node tests/i18n.mjs",
+    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs && node tests/i18n.mjs",
     "balance": "sh scripts/balance-all.sh",
     "balance:long": "node scripts/balance-long.mjs ativo 12 8",
     "balance:niveis": "node scripts/balance-levels.mjs ativo",

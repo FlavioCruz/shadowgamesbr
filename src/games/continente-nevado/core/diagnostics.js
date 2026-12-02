@@ -2,6 +2,7 @@
  * Mostra erros na tela (para o jogador poder reportar) e detecta falhas de shader,
  * que fazem o terreno voltar para um material mais simples.
  */
+import { t } from '../i18n.js';
 import { gameVersion } from '../../../shared/version.js';
 
 const APP_VERSION = gameVersion('continente-nevado');
@@ -17,7 +18,7 @@ export function showErr(m) {
   if (seen.has(m)) return;
   seen.add(m);
   box.style.display = 'block';
-  box.textContent = `Erro (me mande este texto) · v${APP_VERSION}:\n` + [...seen].slice(-3).join('\n');
+  box.textContent = t('Erro (me mande este texto) · v{version}:', { version: APP_VERSION }) + '\n' + [...seen].slice(-3).join('\n');
 }
 const originalError = console.error.bind(console);
 console.error = (...a) => {

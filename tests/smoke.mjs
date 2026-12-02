@@ -14,9 +14,12 @@ const URL = (process.env.PREVIEW_URL || 'http://localhost:4173/').replace(/\/?$/
 const SHOTS = 'tests/screenshots';
 mkdirSync(SHOTS, { recursive: true });
 
+// os testes de cada jogo leem os textos em português: o navegador "fala" pt-BR (os outros idiomas têm
+// a seção própria, no fim)
+const PT = { locale: 'pt-BR' };
 const VIEWPORTS = {
-  desktop: { viewport: { width: 1366, height: 800 } },
-  celular: { ...devices['Pixel 7'] },
+  desktop: { ...PT, viewport: { width: 1366, height: 800 } },
+  celular: { ...devices['Pixel 7'], ...PT },
 };
 
 let failures = 0;
@@ -262,7 +265,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Continente: offline e novo inverno ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   const twoHoursAgo = Date.now() - 2 * 3600 * 1000;
   await ctx.addInitScript((t) => {
     if (sessionStorage.getItem('seeded')) return;
@@ -315,7 +318,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Continente: Vender funil e devolução (save da 1.4) ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -345,7 +348,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Continente: modo Níveis ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   const { page, errors } = await openPage(ctx, 'continente-nevado/?modo=niveis');
   ok(await page.locator('#start .mode[data-mode="niveis"][aria-pressed="true"]').count() === 1, 'tela inicial marca o modo Níveis');
   ok(await page.locator('#lvlList li').count() === 10 && await page.locator('#lvlList li.cur').count() === 1, 'lista mostra os 10 níveis, com o atual');
@@ -401,7 +404,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Continente: nível limpo e próximo nível ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -428,7 +431,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   console.log('\n=== Continente: multijogador ===');
   const browser = await launch();
   const open = async (name) => {
-    const ctx = await browser.newContext({ viewport: { width: 1100, height: 680 } });
+    const ctx = await browser.newContext({ ...PT, viewport: { width: 1100, height: 680 } });
     return openPage(ctx, 'continente-nevado/?modo=multi');
   };
   const H = await open('anfitrião');
@@ -469,7 +472,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Continente: dirigindo ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   await ctx.addInitScript(() => {
     if (sessionStorage.getItem('seeded')) return;
     sessionStorage.setItem('seeded', '1');
@@ -525,7 +528,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== sem WebGL ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1366, height: 800 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1366, height: 800 } });
   await ctx.addInitScript(() => {
     const orig = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (type, ...a) {
@@ -554,7 +557,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== Arcade: fim de jogo e recorde ===');
   const browser = await launch();
-  const ctx = await browser.newContext({ viewport: { width: 1100, height: 760 } });
+  const ctx = await browser.newContext({ ...PT, viewport: { width: 1100, height: 760 } });
   const { page, errors } = await openPage(ctx, 'patrulha-do-canion/');
   await page.click('#menu [data-act="play"]');
   await page.keyboard.down('Space');
@@ -573,11 +576,64 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await browser.close();
 }
 
+/* idiomas: cada página no idioma do navegador, sem texto faltando, e o seletor de idioma */
+{
+  console.log('\n=== idiomas ===');
+  const browser = await launch();
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'lasca-a-lasca/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
+  async function visitScreens(page, path) {
+    if (ARCADE.some((slug) => path.startsWith(slug))) {
+      await page.click('#menu [data-act="play"]');
+      await page.waitForTimeout(1200);
+      await page.keyboard.press('Escape');
+    } else if (path.startsWith('lasca-a-lasca')) {
+      await page.click('#play');
+      await page.keyboard.press('b');
+      for (const tab of ['pe', 'veiculos', 'fabrica']) await page.click(`#shop [data-tab="${tab}"]`);
+    } else if (path.startsWith('continente-nevado')) {
+      await page.click('#play');
+      await page.waitForTimeout(800);
+      await page.keyboard.press('b'); // o mouse fica travado no jogo: a loja abre pela tecla
+      await page.waitForSelector('#shop.open', { timeout: 15000 }).catch(() => {});
+      for (const tab of ['pe', 'veic', 'frota', 'fab', 'inv']) if (await page.locator(`.tab[data-tab="${tab}"]`).isVisible()) await page.click(`.tab[data-tab="${tab}"]`);
+    }
+    await page.waitForTimeout(400);
+  }
+  for (const [locale, lang] of [['en-US', 'en'], ['es-ES', 'es'], ['fr-FR', 'fr'], ['it-IT', 'it']]) {
+    const ctx = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
+    for (const path of PAGES) {
+      const { page, errors } = await openPage(ctx, path);
+      await visitScreens(page, path);
+      const htmlLang = await page.getAttribute('html', 'lang'),
+        missing = await page.evaluate(() => window.__i18nMissing || []);
+      ok(htmlLang === lang && !missing.length && !errors.length, `${locale} /${path}: tudo traduzido${missing.length ? ' — falta: ' + missing.slice(0, 6).join(' | ') : ''} ${noErrors(errors)}`);
+      await page.close();
+    }
+    await ctx.close();
+  }
+
+  const ctx = await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 800 } });
+  const { page } = await openPage(ctx, '');
+  ok((await page.getAttribute('html', 'lang')) === 'en' && (await page.textContent('#cat-incrementais')) === 'Incremental', 'idioma sem tradução (alemão) → inglês');
+  ok((await page.textContent('#naves .card h3')) === 'Canyon Patrol', 'os nomes dos jogos também são traduzidos');
+  await Promise.all([page.waitForNavigation(), page.selectOption('[data-lang-picker]', 'es')]);
+  ok((await page.getAttribute('html', 'lang')) === 'es' && (await page.textContent('#cat-incrementais')) === 'Incrementales', 'o seletor troca o idioma (espanhol)');
+  await page.goto(URL + 'patrulha-do-canion/', { waitUntil: 'networkidle' });
+  ok((await page.textContent('#title')) === 'Patrulla del Cañón', 'a escolha vale para os outros jogos');
+  await page.goto(URL + '?lang=pt-PT', { waitUntil: 'networkidle' });
+  ok((await page.getAttribute('html', 'lang')) === 'pt-PT' && (await page.textContent('.meta span')).includes('rato'), '?lang=pt-PT: português de Portugal ("rato", não "mouse")');
+  await page.goto(URL + 'lasca-a-lasca/?lang=en', { waitUntil: 'networkidle' });
+  await page.waitForFunction(() => document.getElementById('money').textContent.startsWith('$'), null, { timeout: 60000 }).catch(() => {});
+  ok((await page.textContent('#money')).startsWith('$') && (await page.textContent('#start h1')) === 'Chip by Chip', 'em inglês: dinheiro em $ e o nome do jogo traduzido');
+  await browser.close();
+}
+
 /* todos os links e recursos internos respondem 200 */
 {
   console.log('\n=== links e recursos ===');
   const browser = await launch();
-  const ctx = await browser.newContext();
+  const ctx = await browser.newContext(PT);
   const page = await ctx.newPage();
   const seen = new Set();
   for (const path of ['', ...games.map((g) => g.slug + '/'), '404.html']) {

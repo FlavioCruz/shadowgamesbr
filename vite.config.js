@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { games, categories, site, gameVersion, similarGames } from './games.config.js';
+import { languagePickerHtml } from './src/shared/i18n.js';
 
 // BASE_PATH: caminho onde o site fica publicado.
 //   '/'               -> usuario.github.io (repositório usuario.github.io) ou domínio próprio
@@ -26,7 +27,7 @@ const gameCard = (g) => `
         <div class="body">
           <h3>${esc(g.title)}</h3>
           <p>${esc(g.description)}</p>
-          <p class="meta">${esc(g.controls)} · <span class="ver">v${esc(g.version)}</span></p>
+          <p class="meta"><span>${esc(g.controls)}</span> · <span class="ver">v${esc(g.version)}</span></p>
           <a class="btn" href="./${g.slug}/">Jogar</a>
         </div>
       </article>`;
@@ -36,7 +37,7 @@ const usedCategories = () => categories.filter((c) => games.some((g) => g.catego
 /** Botões de filtro (links para as seções: sem JavaScript, levam até a categoria). */
 const gameFilters = () => {
   const chip = (id, name, count, current = false) =>
-    `<a class="chip" href="#${id}" data-filter="${id}" aria-current="${current}">${esc(name)} <span>${count}</span></a>`;
+    `<a class="chip" href="#${id}" data-filter="${id}" aria-current="${current}"><span>${esc(name)}</span> <span class="count">${count}</span></a>`;
   return `
   <nav class="filters" aria-label="Categorias de jogos">
     ${chip('todos', 'Todos', games.length, true)}
@@ -70,7 +71,9 @@ const similarLinks = (slug) => {
 };
 
 // Troca {{SITE_NAME}}, {{VERSION}} (do site), {{VERSION:<slug>}} (de um jogo), {{SITE_URL}}, {{BASE}},
-// <!--GAMES--> (filtros e seções da inicial) e <!--SIMILAR:<slug>--> nos HTML antes de o Vite processá-los.
+// <!--GAMES--> (filtros e seções da inicial), <!--SIMILAR:<slug>--> e <!--LANG--> (seletor de idioma)
+// nos HTML antes de o Vite processá-los. Os textos ficam em português: cada página traduz os seus
+// para o idioma do navegador (src/shared/i18n.js).
 const siteHtml = {
   name: 'site-html',
   transformIndexHtml: {
@@ -83,7 +86,8 @@ const siteHtml = {
         .replaceAll('{{SITE_URL}}', siteUrl)
         .replaceAll('{{BASE}}', base)
         .replace('<!--GAMES-->', gameFilters() + gameSections())
-        .replace(/<!--SIMILAR:([a-z0-9-]+)-->/g, (_, slug) => similarLinks(slug)),
+        .replace(/<!--SIMILAR:([a-z0-9-]+)-->/g, (_, slug) => similarLinks(slug))
+        .replaceAll('<!--LANG-->', languagePickerHtml()),
   },
 };
 

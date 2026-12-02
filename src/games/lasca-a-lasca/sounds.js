@@ -15,11 +15,11 @@ export const SOUNDS = {
   full: { wave: 'square', from: 220, to: 160, duration: 0.12, volume: 0.07 }
 };
 
-/** Som de cada jeito de usar a ferramenta e de quanto em quanto tempo ele toca (s). */
+/** Som de cada jeito de usar a ferramenta (toca a cada vez que ela pega na madeira). */
 export const TOOL_SOUND = {
-  rip: ['rip', 0.25],
-  stab: ['stab', 0.38],
-  swing: ['chop', 0.53],
-  saw: ['saw', 0.36],
-  buzz: ['buzz', 0.12]
+  rip: 'rip',
+  stab: 'stab',
+  swing: 'chop',
+  saw: 'saw',
+  buzz: 'buzz'
 };

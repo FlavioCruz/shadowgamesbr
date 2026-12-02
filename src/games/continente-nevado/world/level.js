@@ -3,6 +3,11 @@
  * de z0 (norte, o fundo) a zs (sul): uma faixa sem neve junto à borda sul, com a fábrica de frente para
  * a neve, e o campo de neve (z0…z1) no resto. Em volta, o relevo e o chão do tema e um barranco de neve
  * fixa (não se escava, não conta para a limpeza). Fora do modo Níveis, nada aqui tem efeito.
+ *
+ * A neve cresce para baixo: por cima ela passa no máximo 2 m da altura da partida (TOP_MAX); o resto do
+ * volume do nível fica num fundo afundado (lvl.basin metros). O formato do fundo é do tema: rampa reta
+ * saindo da fábrica até um piso plano (campo de futebol, estacionamento), o vale mais fundo no rio, a
+ * bacia do lago, a planície ondulada e as calhas da geleira. Mapas com pouca neve ficam planos.
  */
 import { clamp, smoothstep, lerp } from '../core/math.js';
 import { n2, fbm, hash2 } from '../core/noise.js';
@@ -21,7 +26,10 @@ export const lvl = {
   z0: 0,
   z1: 0,
   zs: 0,
-  depth: 0,
+  depth: 0, // neve média (m)
+  top: 0, // altura máxima da neve acima da partida (m, até TOP_MAX)
+  basin: 0, // quanto o fundo afunda (m)
+  ramp: 10, // comprimento da rampa que sai da fábrica e desce até o fundo (m)
   bankH: 0,
   bankW: 0,
   total: 0,
@@ -44,15 +52,34 @@ function setMap(d, n) {
   Object.assign(lvl, { on: true, n, def: d, theme: d.theme, W: d.W, L: d.L, x0: -d.W / 2, x1: d.W / 2, zs: 0, z1: -pad, z0: -pad - d.L, area: d.W * d.L });
   lvl.fac = { x: 0, z: -(fd / 2 + 1), s, yaw: Math.PI, r: 24 * s + 2 };
   lvl.spawn = { x: 0, z: -(fd + 3 + s), yaw: 0 };
-  // profundidade: a que dá o volume do nível com o formato dos montes deste mapa
-  // (a rampa junto à fábrica depende da profundidade: algumas voltas para acertar o volume)
-  lvl.depth = 1;
-  for (let k = 0; k < 4; k++) lvl.depth *= d.vol / Math.max(1e-6, sampleTotal());
-  lvl.total = sampleTotal();
-  // barranco baixo: muros, prédios e montanhas da borda ficam à mostra
-  lvl.bankH = clamp(lvl.depth * 0.5 + 0.6, 0.6, 2.5);
+  fitVolume(d.vol);
+  // barranco baixo, da altura da neve do campo: muros, prédios e montanhas da borda ficam à mostra
+  lvl.bankH = clamp(lvl.top * 0.8, 0.6, 2);
   lvl.bankW = Math.max(3, lvl.bankH * 3);
   return lvl;
+}
+/** A neve passa no máximo isto da altura da partida (m); o que sobra do volume vai para baixo. */
+export const TOP_MAX = 2;
+/* temas com piso construído (o fundo é plano, com rampa reta e muro de arrimo); os outros são naturais */
+const PAVED = new Set(['quintal', 'escola', 'rua', 'praca', 'campo', 'porto']);
+const rampFor = basin => (PAVED.has(lvl.theme) ? clamp(basin * 5, 8, lvl.L * 0.4) : clamp(basin * 4, 20, lvl.L * 0.35));
+/**
+ * Acerta a neve para dar o volume do nível: primeiro a camada de cima (até TOP_MAX); se ainda faltar,
+ * o fundo afunda (a rampa depende da profundidade: algumas voltas até acertar).
+ */
+function fitVolume(vol) {
+  Object.assign(lvl, { top: TOP_MAX, basin: 0, ramp: rampFor(0) });
+  const topVolume = sampleTotal();
+  if (vol <= topVolume) lvl.top = (TOP_MAX * vol) / Math.max(1e-6, topVolume);
+  else
+    for (let k = 0; k < 5; k++) {
+      lvl.ramp = rampFor(lvl.basin);
+      lvl.basin = 1;
+      const perMeter = sampleTotal() - topVolume;
+      lvl.basin = (vol - topVolume) / Math.max(1e-6, perMeter);
+    }
+  lvl.total = sampleTotal();
+  lvl.depth = lvl.total / lvl.area;
 }
 function sampleTotal() {
   const N = 160,
@@ -70,11 +97,15 @@ export function zoneAt(x, z) {
   return (z > (lvl.z0 + lvl.z1) / 2 ? 0 : 2) + (x < 0 ? 0 : 1);
 }
 /**
- * Neve natural do campo (m). Montes suaves do tamanho do mapa, mais neve acumulada pelo vento junto às
- * bordas (muros, cercas, encostas) e nada na faixa da fábrica.
+ * Neve natural do campo (m): a camada de cima (montes suaves, mais neve junto às bordas, rampa curta
+ * saindo da faixa da fábrica) mais o fundo afundado. A superfície fica sempre até TOP_MAX acima da partida.
  */
 export function levelSnowAt(x, z) {
   if (!inField(x, z)) return 0;
+  return Math.max(0, lvl.top * topShape(x, z) + lvl.basin * basinShape(x, z));
+}
+/** Forma da neve por cima (0…1). */
+function topShape(x, z) {
   const S = Math.max(lvl.W, lvl.L),
     k = 2.6 / S,
     drift = 0.5 + 0.55 * fbm(x * k + 7.3, z * k - 3.1, 3),
@@ -82,10 +113,34 @@ export function levelSnowAt(x, z) {
     // junto às bordas (menos a da fábrica) o vento empilha mais neve
     wd = Math.max(2, Math.min(lvl.W, lvl.L) * 0.07),
     wall = 1 - smoothstep(0, wd, Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0)),
-    // a neve começa em rampa junto à faixa da fábrica (mais longa quanto mais funda: dá para subir e ver o mapa)
-    edge = smoothstep(0, clamp(lvl.depth * 2.5, 4, lvl.L * 0.2), lvl.z1 - z);
-  return Math.max(0, (lvl.depth * (0.45 + 1.1 * drift + 0.6 * wall) + 0.03 * ripple) * edge);
+    edge = smoothstep(0, 6, lvl.z1 - z);
+  return clamp((0.45 + 1.1 * drift + 0.6 * wall) / 2.2 + 0.015 * ripple) * edge;
 }
+/**
+ * Quanto o fundo afunda (0…1, vezes lvl.basin), pelo tema. Sai da faixa da fábrica numa rampa (reta nos
+ * pisos construídos, suave nos naturais) e volta a subir junto às outras bordas.
+ */
+function basinShape(x, z) {
+  const t = lvl.theme,
+    side = Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0),
+    fromPad = lvl.z1 - z;
+  if (PAVED.has(t)) return clamp(fromPad / lvl.ramp) * smoothstep(0, 3, side); // piso plano, muro de arrimo de ~3 m
+  const ramp = smoothstep(0, lvl.ramp, fromPad);
+  if (t === 'vale') {
+    // mais fundo ao longo do rio, subindo para as encostas
+    const across = clamp(Math.abs(x - riverX(z)) / (lvl.W * 0.5));
+    return ramp * smoothstep(0, lvl.W * 0.1, side) * (1 - 0.55 * across * across + 0.12 * fbm(x / 90, z / 90, 2));
+  }
+  if (t === 'lago') return ramp * smoothstep(18, 18 + Math.min(lvl.W, lvl.L) * 0.25, side) * (0.9 + 0.1 * fbm(x / 120 + 3, z / 120, 2)); // bacia; a praia fica rasa
+  if (t === 'planicie') return ramp * smoothstep(0, 80, side) * (0.75 + 0.25 * fbm(x / 220 + 1, z / 220 - 4, 3));
+  if (t === 'geleira') {
+    const trough = Math.pow(1 - Math.abs(n2(x / 380 + 2, z / 140 - 1)), 6); // calhas compridas
+    return ramp * smoothstep(0, 140, side) * (0.65 + 0.2 * fbm(x / 500, z / 500, 3) + 0.35 * trough);
+  }
+  return ramp * smoothstep(0, 3, side);
+}
+/** Onde passa o rio congelado do vale. */
+const riverX = z => Math.sin(z / 140) * lvl.W * 0.12 + Math.sin(z / 47) * 8;
 /** Distância (m) de fora até a área jogável; ≤ 0 dentro. */
 function outside(x, z) {
   const dx = Math.max(lvl.x0 - x, 0, x - lvl.x1),
@@ -102,34 +157,27 @@ export function bankAt(x, z) {
   return lvl.bankH * smoothstep(0, lvl.bankW, o) * (0.8 + 0.4 * (0.5 + 0.5 * n2(x / 14 + 3, z / 14 - 8)));
 }
 /**
- * Relevo do mapa em relação à altura da base (m). As cidades são planas; o vale tem montanhas dos dois
- * lados, o lago margens e morros, a planície serras no horizonte e a geleira paredões de gelo.
+ * Relevo do mapa em relação à altura da base (m). Dentro do campo, o fundo afundado (a neve o enche até
+ * perto da altura da partida); a faixa da fábrica é plana. Fora: as cidades são planas; o vale tem
+ * montanhas dos dois lados, o lago margens e morros, a planície serras no horizonte e a geleira paredões
+ * de gelo (todos começando da altura da base na borda, sem degrau).
  */
 export function levelRelief(x, z) {
   const o = outside(x, z),
     t = lvl.theme;
+  if (o <= 0) return inField(x, z) ? -lvl.basin * basinShape(x, z) : 0;
   if (t === 'vale') {
-    const floor = Math.pow(Math.min(1, Math.abs(x) / (lvl.W / 2)), 2) * 6; // (limitado: fora do mapa não cresce)
-    if (o <= 0) return floor;
-    const ridge = 0.5 + 0.5 * fbm(x / 420 + 3, z / 420 - 1, 4);
-    return floor + Math.min(o * 0.9, 160 + 260 * ridge) + fbm(x / 60, z / 60, 3) * 14 * smoothstep(0, 40, o);
+    const sides = Math.pow(Math.min(1, Math.abs(x) / (lvl.W / 2)), 2) * 6 * smoothstep(0, 40, o),
+      ridge = 0.5 + 0.5 * fbm(x / 420 + 3, z / 420 - 1, 4);
+    return sides + Math.min(o * 0.9, 160 + 260 * ridge) + fbm(x / 60, z / 60, 3) * 14 * smoothstep(0, 40, o);
   }
-  if (t === 'lago') {
-    if (o <= 0) {
-      // o gelo fica um pouco abaixo da praia
-      if (z > lvl.z1) return 0;
-      return -0.8 * smoothstep(18, 30, Math.min(x - lvl.x0, lvl.x1 - x, z - lvl.z0));
-    }
-    return Math.min(o * 0.12, 70) + Math.max(0, fbm(x / 300 + 1, z / 300 + 2, 3)) * 60 * smoothstep(0, 200, o);
-  }
+  if (t === 'lago') return Math.min(o * 0.12, 70) + Math.max(0, fbm(x / 300 + 1, z / 300 + 2, 3)) * 60 * smoothstep(0, 200, o);
   if (t === 'planicie') {
-    const base = fbm(x / 400, z / 400, 2) * 3;
-    if (o <= 0) return base;
+    const base = fbm(x / 400, z / 400, 2) * 3 * smoothstep(0, 60, o);
     return base + Math.min(Math.max(0, o - 1800) * 0.35, 700) * (0.6 + 0.6 * (0.5 + 0.5 * fbm(x / 900, z / 900, 3)));
   }
   if (t === 'geleira') {
-    const swell = fbm(x / 700 + 5, z / 700 - 2, 3) * 18;
-    if (o <= 0) return swell;
+    const swell = fbm(x / 700 + 5, z / 700 - 2, 3) * 18 * smoothstep(0, 80, o);
     // paredões com o pé recortado e o topo arredondado (sem a quina reta de um "min")
     const cap = 140 + 120 * (0.5 + 0.5 * fbm(x / 500, z / 500, 3)),
       r = Math.max(0, o + fbm(x / 160 + 7, z / 160 - 3, 3) * 70 * smoothstep(0, 60, o));
@@ -271,8 +319,7 @@ export function levelGroundCol(x, z, out) {
   }
   if (t === 'vale') {
     // rio congelado serpenteando pelo vale; prado no fundo, cascalho e rocha nas encostas
-    const rx = Math.sin(z / 140) * lvl.W * 0.12 + Math.sin(z / 47) * 8;
-    if (inside && Math.abs(x - rx) < 9) return iceCol(x, z, out);
+    if (inside && Math.abs(x - riverX(z)) < 9) return iceCol(x, z, out);
     if (!inside) {
       const v = 0.05 * n2(x / 11, z / 11);
       return set(out, 0.45 + v, 0.45 + v, 0.47 + v);

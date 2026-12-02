@@ -63,14 +63,14 @@ npm test
 
 O teste (`tests/smoke.mjs`) abre as páginas em tamanho de desktop e de celular, confere que não há erros
 no console, joga um pouco do Continente Nevado (cava, abre a loja e troca as abas), testa a volta depois
-de horas fora (ganhos offline) e o novo inverno (prestígio), o aviso de “sem WebGL”, a 404 e todos os
-links internos. Os screenshots ficam em
+de horas fora (ganhos offline) e o novo inverno (prestígio), o aviso de “sem WebGL”, a 404, cada página
+em inglês, espanhol, francês e italiano (sem texto faltando) e todos os links internos. Os screenshots ficam em
 `tests/screenshots/`.
 
 ### Testes de unidade e balanceamento
 
 ```bash
-npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio e a curva do Continente Nevado
+npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio, a curva do Continente Nevado e as traduções
 npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogador (ativo, meio-termo, idle)
 npm run balance:long # várias temporadas seguidas, com novo inverno (onde a progressão trava?)
 npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos 10 níveis (-- --multi: a sala com 1 a 4 jogadores)
@@ -287,6 +287,28 @@ primeiro minuto e meio, machado entre 5 e 20 min, o primeiro veículo depois da 
 
 ---
 
+## Idiomas
+
+O site e os jogos falam o idioma do navegador: português do Brasil (o original), português de Portugal, inglês,
+espanhol, francês e italiano; qualquer outro idioma cai no inglês. O seletor de idioma (`<!--LANG-->` no HTML:
+no topo da inicial, na tela de início de cada jogo e nas Configurações do Continente) troca e guarda a escolha;
+`?lang=fr` no endereço também serve.
+
+- `src/shared/i18n.js` escolhe o idioma, guarda os dicionários e traduz: `t('Loja')` devolve o texto no idioma
+  da página (o português é a própria chave) e `t('{n} palitos/s', { n })` preenche os nomes entre chaves.
+  `localize(lista)` traduz os campos `n` e `d` das tabelas dos jogos; `translatePage()` traduz o HTML (textos
+  soltos um a um, frases com `<b>`/`<kbd>` no meio de uma vez; `translate="no"` deixa um texto como está).
+- Dicionários: `src/shared/i18n-site.js` (site e o que é comum), `src/shared/arcade/i18n.js` (base dos jogos de
+  arcade) e `src/games/<slug>/i18n.js` (cada jogo). Cada entrada é `'texto original': [en, es, fr, it]`; o
+  `PORTUGAL` de cada arquivo tem só o que muda em pt-PT (ecrã, rato, telemóvel…).
+- O `i18n.js` do jogo é o primeiro import da página: registra os dicionários e traduz o HTML antes de o resto
+  do jogo rodar. Nos jogos 3D, o three.js só é baixado depois.
+- `npm run test:i18n` confere as traduções (as quatro colunas, os mesmos `{nomes}` e a mesma marcação do
+  original) e se todo `t('…')` do código e todo nome das tabelas tem tradução nos dicionários da página.
+  O teste de fumaça abre cada página nos quatro idiomas e falha se sobrar texto sem tradução.
+
+---
+
 ## Adicionar um novo jogo
 
 Os links entre páginas são relativos (`./continente-nevado/`, `../`), então qualquer jogo novo funciona em qualquer
@@ -309,9 +331,12 @@ base path. Para adicionar, por exemplo, “Pista de Gelo”:
 4. **Imagens:** coloque uma miniatura 16:9 (ex.: 1280×720) em `public/img/pista-de-gelo.jpg` e uma imagem OG
    1200×630 em `public/og/pista-de-gelo.png`. Dá para gerar as duas acrescentando o jogo em
    `scripts/make-assets.mjs`.
-5. **Save:** use uma chave de `localStorage` própria e única (ex.: `'pistaDeGelo.v1'`) e guarde uma versão
+5. **Idiomas:** crie `src/games/pista-de-gelo/i18n.js` (copie o de um jogo parecido), importe-o como o
+   primeiro import da página e passe os textos do código por `t()`. Ponha `<!--LANG-->` no rodapé da tela de
+   início e o jogo em `tests/i18n.mjs` e na seção de idiomas de `tests/smoke.mjs`.
+6. **Save:** use uma chave de `localStorage` própria e única (ex.: `'pistaDeGelo.v1'`) e guarde uma versão
    do formato junto, como em `src/games/continente-nevado/game/persistence.js`.
-6. **Teste:** acrescente o jogo em `tests/smoke.mjs` (cartões da inicial, links e uma seção própria) e rode `npm run build`,
+7. **Teste:** acrescente o jogo em `tests/smoke.mjs` (cartões da inicial, links e uma seção própria) e rode `npm run build`,
    `npm run preview` e `npm test`.
 
 Com muitos jogos, a grade de cartões da inicial se reorganiza sozinha. Se um dia ela ficar longa demais,

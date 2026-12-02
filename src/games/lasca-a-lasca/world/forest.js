@@ -56,7 +56,7 @@ export function createForest(seed = WORLD.seed) {
     if (!grid.has(key)) grid.set(key, []);
     grid.get(key).push(tree);
   }
-  let version = 0; // muda a cada árvore mexida (para o desenho saber quando refazer)
+  let version = 0; // muda quando uma árvore começa a ser cortada, cai ou cresce de novo (o desenho refaz as listas)
 
   /** Árvores a até `radius` m de (x, z). */
   function near(x, z, radius) {
@@ -86,10 +86,11 @@ export function createForest(seed = WORLD.seed) {
 
   /** Tira até `kg` de madeira da árvore; devolve quanto tirou. Se acabou, ela cai (vira toco). */
   function take(tree, kg, now) {
-    const taken = Math.min(kg, tree.wood);
+    const taken = Math.min(kg, tree.wood),
+      untouched = tree.wood === tree.maxWood;
     tree.wood -= taken;
     if (tree.wood <= 1e-9) fell(tree, now);
-    version++;
+    if (untouched || tree.felledAt) version++;
     return taken;
   }
   /** A árvore inteira de uma vez (veículos); devolve a madeira dela. */

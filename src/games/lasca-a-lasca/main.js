@@ -1,7 +1,7 @@
-/* Ponto de entrada da página: confere se há WebGL, prepara o THREE global (base 3D comum) e carrega o jogo.
-   Sem WebGL, mostra um aviso amigável com link de volta para o início. */
+/* Ponto de entrada da página: traduz a página, confere se há WebGL, prepara o THREE global (base 3D comum)
+   e carrega o jogo. Sem WebGL, mostra um aviso amigável com link de volta para o início. */
+import './i18n.js'; // primeiro: traduz a página antes de tudo (o 3D, pesado, vem depois)
 import './style.css';
-import '../../shared/three/three-global.js';
 
 function hasWebGL() {
   try {
@@ -19,4 +19,7 @@ function noWebGL(error) {
 }
 
 if (!hasWebGL()) noWebGL();
-else import('./game.js').catch(noWebGL);
+else
+  import('../../shared/three/three-global.js')
+    .then(() => import('./game.js'))
+    .catch(noWebGL);

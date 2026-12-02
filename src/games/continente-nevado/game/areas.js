@@ -2,6 +2,7 @@
  * Marcos: região nova descoberta (Infinito), camada nova alcançada (todos os modos) e área do mapa limpa
  * (modos de mapa). Cada marco mostra um letreiro e paga um prêmio em segundos da renda atual.
  */
+import { t } from '../i18n.js';
 import { MAP_HALF } from '../config/constants.js';
 import { LAYERS, layerAt, regionAt, ZONES } from '../config/areas.js';
 import { lvl, zoneAt } from '../world/level.js';
@@ -23,10 +24,10 @@ function prize(secs, min) {
   else addIncome(v);
   return v;
 }
-let t = 0;
+let sinceCheck = 0;
 export function updateAreas(dt) {
-  if ((t += dt) < 0.4) return;
-  t = 0;
+  if ((sinceCheck += dt) < 0.4) return;
+  sinceCheck = 0;
   const x = state.inV ? ride.x : player.x,
     z = state.inV ? ride.z : player.z;
   if (!lvl.on) {
@@ -36,7 +37,8 @@ export function updateAreas(dt) {
       state.areas.push(r.key);
       if (state.areas.length > 500) state.areas.shift();
       const v = prize(45, 40);
-      banner('Nova região', r.n, `Descoberta! +${money(v)} · ${state.areas.length} região${state.areas.length > 1 ? 'ões' : ''} conhecida${state.areas.length > 1 ? 's' : ''}`);
+      const known = state.areas.length;
+      banner(t('Nova região'), r.n, known > 1 ? t('Descoberta! +{money} · {n} regiões conhecidas', { money: money(v), n: known }) : t('Descoberta! +{money} · 1 região conhecida', { money: money(v) }));
       sfx.unlock();
     }
   } else here.zone = zoneAt(x, z);
@@ -50,7 +52,7 @@ export function noteDig(x, z) {
     state.layersSeen |= 1 << i;
     const L = LAYERS[i],
       v = prize(L.secs, 20 * i);
-    banner('Nova camada', L.n, `${L.d} m abaixo da superfície · +${money(v)}`);
+    banner(t('Nova camada'), L.n, t('{d} m abaixo da superfície · +{money}', { d: L.d, money: money(v) }));
     sfx.chest();
   }
 }
@@ -64,7 +66,7 @@ export function checkZones() {
     state.zonesDone.push(k);
     // todos veem o letreiro; o prêmio é pago uma vez (pelo anfitrião, no multijogador)
     const v = isClient() ? 0 : prize(30, 15);
-    banner('Área limpa', names[k] || 'Área ' + (k + 1), `${state.zonesDone.length} de 4 áreas${v ? ` · +${money(v)}` : ''}`);
+    banner(t('Área limpa'), names[k] || t('Área {n}', { n: k + 1 }), t('{n} de 4 áreas', { n: state.zonesDone.length }) + (v ? ` · +${money(v)}` : ''));
     sfx.unlock();
   }
 }

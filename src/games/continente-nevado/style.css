@@ -1181,6 +1181,12 @@ body.driving #cross {
     sans-serif;
   color: var(--ice);
 }
+#settings .lang-row {
+  margin: 4px 0 14px;
+}
+#settings .lang-pick {
+  font-size: 15px;
+}
 #settings .slider {
   display: grid;
   grid-template-columns: 110px 1fr 46px;

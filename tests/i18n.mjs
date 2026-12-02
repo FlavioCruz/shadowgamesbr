@@ -1,0 +1,147 @@
+// Testes das traduções: escolha do idioma, dicionários completos e coerentes (mesmos {nomes} e mesma
+// marcação HTML do original) e todo texto que o código passa para t('…') com tradução.
+// Rodar: node tests/i18n.mjs
+import { readFileSync, readdirSync, statSync } from 'node:fs';
+import { join, relative } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { pickLanguage, matchLanguage, t, COLUMNS } from '../src/shared/i18n.js';
+
+const root = fileURLToPath(new URL('..', import.meta.url));
+let failed = 0;
+const ok = (condition, message) => {
+  if (!condition) failed++;
+  console.log(`${condition ? '  ✓' : '  ✘'} ${message}`);
+};
+
+console.log('Idioma');
+ok(matchLanguage('pt-BR') === 'pt-BR' && matchLanguage('pt') === 'pt-BR', 'pt e pt-BR → português do Brasil');
+ok(matchLanguage('pt-PT') === 'pt-PT' && matchLanguage('pt-AO') === 'pt-PT', 'pt-PT (e Angola…) → português de Portugal');
+ok(matchLanguage('en-US') === 'en' && matchLanguage('es-419') === 'es' && matchLanguage('fr-CA') === 'fr' && matchLanguage('it') === 'it', 'en-US, es-419, fr-CA, it → idioma base');
+ok(matchLanguage('de-DE') === null && matchLanguage('') === null, 'idioma sem tradução → nada');
+ok(pickLanguage({ browser: ['de-DE', 'fr-FR', 'en'] }) === 'fr', 'navegador: o primeiro idioma da lista que tem tradução');
+ok(pickLanguage({ browser: ['de-DE', 'ja'] }) === 'en', 'nenhum idioma conhecido → inglês');
+ok(pickLanguage({ saved: 'es', browser: ['fr'] }) === 'es', 'a escolha guardada vale mais que o navegador');
+ok(pickLanguage({ requested: 'it', saved: 'es', browser: ['fr'] }) === 'it', '?lang= no endereço vale mais que tudo');
+ok(t('Loja') === 'Loja' && t('{n} palitos', { n: 3 }) === '3 palitos', 'no Node (texto original): t() devolve o original, com os {nomes} preenchidos');
+
+/* ---------- dicionários ---------- */
+const DICTIONARIES = [
+  'src/shared/i18n-site.js',
+  'src/shared/arcade/i18n.js',
+  'src/games/patrulha-do-canion/i18n.js',
+  'src/games/cinturao-perdido/i18n.js',
+  'src/games/invasao-vandull/i18n.js',
+  'src/games/lasca-a-lasca/i18n.js',
+  'src/games/continente-nevado/i18n.js'
+];
+const all = new Map(); // original → { texts, file }
+const byFile = new Map(); // dicionário → os originais dele
+const portugal = new Map();
+const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
+const tags = text => [...text.matchAll(/<\/?([a-z0-9]+)/gi)].map(m => m[0].toLowerCase()).join('');
+
+console.log('Dicionários');
+for (const file of DICTIONARIES) {
+  const { ENTRIES, PORTUGAL = {} } = await import(new URL(`../${file}`, import.meta.url));
+  const problems = [];
+  byFile.set(file, new Set(Object.keys(ENTRIES)));
+  for (const [source, texts] of Object.entries(ENTRIES)) {
+    if (!Array.isArray(texts) || texts.length !== COLUMNS.length || texts.some(x => typeof x !== 'string' || !x.trim())) problems.push(`incompleta: ${source}`);
+    else
+      texts.forEach((text, i) => {
+        if (placeholders(text) !== placeholders(source)) problems.push(`{nomes} diferentes (${COLUMNS[i]}): ${source}`);
+        if (tags(text) !== tags(source)) problems.push(`marcação diferente (${COLUMNS[i]}): ${source}`);
+      });
+    const earlier = all.get(source);
+    if (earlier && earlier.texts.join('|') !== texts.join('|')) problems.push(`traduzida diferente em ${earlier.file}: ${source}`);
+    all.set(source, { texts, file });
+  }
+  for (const [source, text] of Object.entries(PORTUGAL)) {
+    if (placeholders(text) !== placeholders(source) || tags(text) !== tags(source)) problems.push(`pt-PT com {nomes} ou marcação diferentes: ${source}`);
+    if (text === source) problems.push(`pt-PT igual ao original (não precisa estar na lista): ${source}`);
+    portugal.set(source, file);
+  }
+  ok(!problems.length, `${file}: ${Object.keys(ENTRIES).length} textos em ${COLUMNS.join(', ')}${problems.length ? '\n      ' + problems.slice(0, 12).join('\n      ') : ''}`);
+}
+const strayPortugal = [...portugal.keys()].filter(source => !all.has(source));
+ok(!strayPortugal.length, `as versões de Portugal são de textos que existem${strayPortugal.length ? ': ' + strayPortugal.slice(0, 5).join(' | ') : ''}`);
+
+/* ---------- o código ---------- */
+/* cada página só carrega os dicionários dela: o texto precisa estar num desses */
+const SITE = 'src/shared/i18n-site.js',
+  ARCADE = 'src/shared/arcade/i18n.js';
+const PAGE_DICTIONARIES = {
+  'src/games/patrulha-do-canion/': [SITE, ARCADE, 'src/games/patrulha-do-canion/i18n.js'],
+  'src/games/cinturao-perdido/': [SITE, ARCADE, 'src/games/cinturao-perdido/i18n.js'],
+  'src/games/invasao-vandull/': [SITE, ARCADE, 'src/games/invasao-vandull/i18n.js'],
+  'src/games/lasca-a-lasca/': [SITE, 'src/games/lasca-a-lasca/i18n.js'],
+  'src/games/continente-nevado/': [SITE, 'src/games/continente-nevado/i18n.js'],
+  'src/shared/arcade/': [SITE, ARCADE],
+  'src/': [SITE]
+};
+const reachable = path => {
+  const prefix = Object.keys(PAGE_DICTIONARIES).find(p => path.split('\\').join('/').startsWith(p));
+  return text => PAGE_DICTIONARIES[prefix].some(file => byFile.get(file).has(text));
+};
+console.log('Código');
+function sources(dir) {
+  return readdirSync(dir).flatMap(name => {
+    const path = join(dir, name);
+    return statSync(path).isDirectory() ? sources(path) : /\.js$/.test(name) ? [path] : [];
+  });
+}
+const literal = /\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g;
+const untranslated = [];
+let calls = 0;
+for (const file of sources(join(root, 'src'))) {
+  const known = reachable(relative(root, file));
+  const code = readFileSync(file, 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|\s)\/\/.*$/gm, '$1'); // sem os comentários
+  for (const match of code.matchAll(literal)) {
+    const text = (match[1] ?? match[2] ?? match[3]).replace(/\\(.)/g, '$1');
+    calls++;
+    if (!known(text)) untranslated.push(`${relative(root, file)}: ${text}`);
+  }
+}
+ok(!untranslated.length, `${calls} chamadas t('…') no código, todas com tradução nos dicionários da página${untranslated.length ? '\n      ' + untranslated.slice(0, 25).join('\n      ') : ''}`);
+
+/* nomes e descrições traduzidos com localize() (vêm das tabelas do jogo) */
+const fieldTexts = (items, fields = ['n', 'd']) => (Array.isArray(items) ? items : Object.values(items)).flatMap(item => fields.map(f => item[f]).filter(v => typeof v === 'string'));
+const tables = [];
+{
+  const arcade = await import('../src/shared/arcade/fighters.js');
+  const factions = await import('../src/shared/arcade/factions.js');
+  const powerups = await import('../src/shared/arcade/powerups.js');
+  const arcadeOnly = reachable('src/shared/arcade/');
+  tables.push(['caças', fieldTexts(arcade.FIGHTERS, ['name', 'role', 'text']), arcadeOnly]);
+  tables.push(['facções e inimigos', [...fieldTexts(factions.FACTIONS, ['name', 'text']), ...fieldTexts(factions.ENEMIES, ['name'])], arcadeOnly]);
+  tables.push(['bônus', [...fieldTexts(powerups.WEAPONS, ['name']), ...fieldTexts(powerups.POWERUPS, ['name'])], arcadeOnly]);
+  const lasca = await import('../src/games/lasca-a-lasca/config.js');
+  tables.push(['Lasca a Lasca', [lasca.TOOLS, lasca.BAGS, lasca.VEHICLES, lasca.PALITOS, lasca.SPECIES].flatMap(list => fieldTexts(list)), reachable('src/games/lasca-a-lasca/')]);
+  const catalog = await import('../src/games/continente-nevado/config/catalog.js');
+  const areas = await import('../src/games/continente-nevado/config/areas.js');
+  const levels = await import('../src/games/continente-nevado/config/levels.js');
+  const ice = await import('../src/games/continente-nevado/world/ice.js');
+  tables.push([
+    'Continente Nevado',
+    [
+      ...[catalog.TOOLS, catalog.SLEDS, catalog.FOOT_UPGRADES, catalog.VEHICLES, catalog.VEHICLE_UPGRADES, catalog.FLEET, [catalog.HELPER_SPEED], catalog.DECORATIONS, catalog.PERKS].flatMap(list => fieldTexts(list)),
+      ...fieldTexts(areas.LAYERS),
+      ...areas.PLACES,
+      ...areas.OF,
+      ...Object.values(areas.ZONES).flat(),
+      ...fieldTexts(levels.LEVELS),
+      ...fieldTexts([levels.MULTI]),
+      ...fieldTexts(ice.ICE_ITEMS)
+    ],
+    reachable('src/games/continente-nevado/')
+  ]);
+  const { games, categories } = await import('../games.config.js');
+  tables.push(['games.config.js', [...fieldTexts(games, ['title', 'description', 'controls']), ...fieldTexts(categories, ['name', 'text'])], reachable('src/')]);
+}
+for (const [name, texts, known] of tables) {
+  const missing = texts.filter(text => !known(text));
+  ok(!missing.length, `${name}: ${texts.length} nomes e descrições com tradução${missing.length ? '\n      ' + missing.slice(0, 12).join('\n      ') : ''}`);
+}
+
+console.log(failed ? `\n${failed} verificação(ões) falharam.` : '\nTudo certo.');
+process.exit(failed ? 1 : 0);

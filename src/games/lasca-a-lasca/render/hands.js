@@ -90,19 +90,33 @@ export function setTool(id) {
 }
 
 /* ---------- animação ---------- */
-const anim = { act: 0, walk: 0 };
+const anim = { act: 0, walk: 0, phase: 0 };
 const SPEED = { rip: 1.7, stab: 2.6, swing: 1.9, saw: 2.8, buzz: 1 };
+/* em que pontos do ciclo (0 a 1) a ferramenta pega na madeira: puxão de cada mão, ponta da estocada,
+   fim do golpe, cada ida e volta do serrote, a corrente da motosserra sem parar */
+const BLOWS = {
+  rip: [0.25, 0.75],
+  stab: [0.25],
+  swing: [0.97],
+  saw: [0, 0.5],
+  buzz: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9]
+};
+/** Algum ponto de golpe ficou entre a fase anterior e a atual (o ciclo pode ter dado a volta)? */
+const crossed = (points, from, to) => points.some(p => (from <= to ? p > from && p <= to : p > from || p <= to));
 
 /**
  * kind: jeito de usar a ferramenta; acting: segurando o botão de arrancar; walking: 0 a 1 (velocidade).
- * Devolve a "fase" do golpe (0 a 1) para quem quiser sincronizar as lascas com a pancada.
+ * Devolve true no quadro em que a ferramenta pega na madeira (para as lascas, o tremor e o som baterem
+ * junto com a pancada).
  */
 export function animateHands(dt, { kind, acting, walking, time, visible }) {
   right.arm.visible = left.arm.visible = visible;
   anim.act += ((acting ? 1 : 0) - anim.act) * Math.min(1, dt * 10);
   anim.walk += walking * dt * 9;
   const phase = (time * SPEED[kind]) % 1,
-    bob = Math.sin(anim.walk) * 0.018 * walking,
+    blow = acting && anim.act > 0.5 && crossed(BLOWS[kind], anim.phase, phase);
+  anim.phase = phase;
+  const bob = Math.sin(anim.walk) * 0.018 * walking,
     a = anim.act;
   right.arm.position.copy(REST.right);
   left.arm.position.copy(REST.left);
@@ -115,7 +129,7 @@ export function animateHands(dt, { kind, acting, walking, time, visible }) {
   const spread = Math.min(1, Math.max(0.4, handsCamera.aspect / 1.4));
   right.arm.position.x *= spread;
   left.arm.position.x *= spread;
-  return phase;
+  return blow;
 }
 
 const MOVES = {

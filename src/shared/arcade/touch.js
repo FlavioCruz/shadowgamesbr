@@ -1,3 +1,5 @@
+import { t } from './i18n.js';
+
 /**
  * Botões de toque: cada um segura uma ação enquanto o dedo está em cima (vários dedos ao mesmo tempo).
  * layout = { left: [{ action, label, name, area? }], right: [...] }: grupo da esquerda e da direita.
@@ -46,7 +48,7 @@ export function touchPad(names) {
   const cross = 'up' in names || 'down' in names; // só esquerda/direita: uma fileira simples
   return Object.entries(names).map(([action, name]) => ({ action, label: ARROWS[action], name, area: cross ? action : undefined }));
 }
-export const fireButton = (name = 'Atirar') => ({ action: 'fire', label: 'FOGO', name });
+export const fireButton = (name = t('Atirar')) => ({ action: 'fire', label: t('FOGO'), name });
 export const specialButton = (label, name) => ({ action: 'special', label, name });
 
 /** Mostra os botões em aparelhos de toque (ou assim que a tela for tocada). */

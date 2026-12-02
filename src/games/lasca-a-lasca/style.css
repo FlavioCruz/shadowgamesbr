@@ -155,6 +155,15 @@ kbd {
   box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.45);
   pointer-events: none;
 }
+#cross.hit {
+  animation: crossHit 0.18s ease-out;
+}
+@keyframes crossHit {
+  from {
+    transform: scale(2.4);
+    background: #ffd166;
+  }
+}
 #target {
   left: 50%;
   top: calc(50% + 26px);

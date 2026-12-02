@@ -3,6 +3,7 @@
  * Aqui ficam nome, facção e desenho; quanto cada um aguenta, vale e como se move é de cada jogo.
  */
 import { DESIGNS } from './designs.js';
+import { localize } from './i18n.js';
 
 export const FACTIONS = {
   vandull: { name: 'Vandull', color: '#ff3d5a', text: 'Clãs alienígenas de naves-lâmina. Atacam em bando e não recuam.' },
@@ -17,3 +18,5 @@ export const ENEMIES = {
   caveira: { faction: 'piratas', name: 'Caveira', design: DESIGNS.caveira },
   corsario: { faction: 'piratas', name: 'Corsário', design: DESIGNS.corsario }
 };
+localize(FACTIONS, ['name', 'text']);
+localize(ENEMIES, ['name']);

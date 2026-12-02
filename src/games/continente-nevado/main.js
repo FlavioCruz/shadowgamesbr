@@ -1,4 +1,5 @@
 /** Ponto de entrada: carrega o save, monta o mundo e roda o laço de quadros. */
+import { t } from './i18n.js';
 import { diag, showErr } from './core/diagnostics.js';
 import { $ } from './core/dom.js';
 import { clamp } from './core/math.js';
@@ -43,7 +44,7 @@ const collapseFeel = e => {
   collapseFx({ ...e, top: e.h0 + e.h, floor: e.h0 });
   feel.shake = Math.max(feel.shake, Math.min(0.45, 0.12 + e.h * 0.03));
   sfx.crash();
-  toast('A parede de neve desabou: a neve solta sai bem mais rápido!', '', 'collapse');
+  toast(t('A parede de neve desabou: a neve solta sai bem mais rápido!'), '', 'collapse');
 };
 collapseHooks.onCollapse = e => {
   collapseFeel(e);
@@ -76,7 +77,7 @@ bindControls();
 renderShop();
 ui();
 hudSnap();
-if (state.started) $('play').textContent = 'Continuar';
+if (state.started) $('play').textContent = t('Continuar');
 initModeMenu();
 if (isMulti()) initMultiMenu();
 levelMapScales();
@@ -124,29 +125,29 @@ let last = performance.now(),
   fellBack = false,
   menuDrawn = 0;
 const startEl = $('start');
-function frame(t) {
+function frame(now) {
   requestAnimationFrame(frame);
-  const dt = clamp((t - last) / 1000, 0, 0.05);
-  last = t;
+  const dt = clamp((now - last) / 1000, 0, 0.05);
+  last = now;
   if (document.hidden) hiddenSim += dt;
   hudTick(dt);
   try {
     guardAgainstNaN();
     // pausado: o mundo para (a cena continua desenhada); no multijogador a sala segue
-    if (!pause.on || isMulti()) step(dt, t);
+    if (!pause.on || isMulti()) step(dt, now);
   } catch (e) {
     showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
   }
   if (diag.shaderFail && !fellBack) {
     fellBack = true;
     useFallbackMaterial();
-    toast('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.', 'warn');
+    toast(t('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.'), 'warn');
   }
   // com a tela inicial aberta (fundo opaco, cobre a cena) a cena só é desenhada nos primeiros quadros
   // (os shaders ficam compilados) e depois para: a máquina fica livre — no multijogador, o anfitrião
   // responde logo a quem entra na sala
   if (startEl.hidden) menuDrawn = 0;
-  if (startEl.hidden || menuDrawn++ < 3) renderFrame(t, dt, env.night, weather.k);
+  if (startEl.hidden || menuDrawn++ < 3) renderFrame(now, dt, env.night, weather.k);
   try {
     if ((uiT += dt) > 0.15) {
       uiT = 0;

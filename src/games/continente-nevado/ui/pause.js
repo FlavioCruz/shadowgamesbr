@@ -2,6 +2,7 @@
  * Menu de pausa (Esc ou o botão ⏸): o jogo para e dá para continuar ou voltar à tela inicial
  * (onde ficam a escolha de modo e a lista de níveis).
  */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { save } from '../game/persistence.js';
 import { state } from '../game/state.js';
@@ -39,7 +40,7 @@ export function toMainMenu() {
   $('pause').hidden = true;
   const start = $('start');
   start.querySelectorAll('.offline').forEach(e => e.remove()); // resumos da abertura já foram vistos
-  $('play').textContent = 'Continuar';
+  $('play').textContent = t('Continuar');
   refreshStartMenu();
   start.hidden = false;
   start.scrollTop = 0;

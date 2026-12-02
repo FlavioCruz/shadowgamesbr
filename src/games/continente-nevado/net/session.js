@@ -11,6 +11,7 @@
  *   jogador → anfitrião: hello, pose, digs, unload, buy, act, loadout
  *   anfitrião → jogador: welcome (estado + mapa escavado), shared, digs, poses, players, grant, deny, done, full
  */
+import { t } from '../i18n.js';
 import { hostRoom, joinRoom } from './transport.js';
 import { PLAYER_KEY } from '../config/constants.js';
 import { MULTI } from '../config/levels.js';
@@ -33,7 +34,7 @@ function loadMe() {
     if (m && m.pid) return m;
   } catch (e) {}
   const pid = Math.random().toString(36).slice(2, 10);
-  return { pid, name: 'Jogador ' + pid.slice(0, 3).toUpperCase() };
+  return { pid, name: t('Jogador {id}', { id: pid.slice(0, 3).toUpperCase() }) };
 }
 export const net = {
   role: null, // 'host' | 'client' | null
@@ -147,7 +148,7 @@ function hostMsg(c, m) {
     const color = [0, 1, 2, 3].find(i => !used.has(i)) ?? 1;
     c.pid = m.pid;
     net.conns.set(m.pid, c);
-    net.players.set(m.pid, { pid: m.pid, name: String(m.name || 'Jogador').slice(0, 16), color });
+    net.players.set(m.pid, { pid: m.pid, name: String(m.name || t('Jogador')).slice(0, 16), color });
     c.send({ t: 'welcome', color, code: net.code, shared: sharedSnap(), world: exportWorld(), players: playersList(), loadout: (state.mp || {})[m.pid] || null, poses: posesSnap() });
     sendAll({ t: 'players', list: playersList() }, m.pid);
     emit({ type: 'players' });
@@ -200,7 +201,7 @@ export function joinRoomCode(code, name) {
             resolve(m);
           } else if (m.t === 'full') {
             leave();
-            reject(new Error(`a sala já tem ${MULTI.maxPlayers} jogadores`));
+            reject(new Error(t('a sala já tem {n} jogadores', { n: MULTI.maxPlayers })));
           } else
             try {
               clientMsg(m);

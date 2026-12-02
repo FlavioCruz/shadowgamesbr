@@ -231,7 +231,7 @@ export function step(dt, now) {
   updateLods();
   updateCamera(inV, ix, iz, dt);
   updateSkyObjects(dt, camW);
-  updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit, strike);
+  updateViewmodel(dt, inV, ix, gait.walkT, digState.digT, dg && !!hit, strike, hit);
   updateParticles(dt, now);
   updateRemotePlayers(dt, now / 1000);
   updateChunks(dt);

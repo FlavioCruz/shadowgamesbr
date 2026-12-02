@@ -2,6 +2,7 @@
  * Desenho do cânion: paredes de rocha com borda de neon, ilhas, depósitos de combustível e barreiras.
  * Tudo em coordenadas do mundo (quem chama já deslocou a câmera).
  */
+import { t } from './i18n.js';
 import { SEGMENT, VIEW, GATE } from './config.js';
 import { edgeY } from './canyon.js';
 
@@ -114,7 +115,8 @@ function drawCraters(ctx, edges) {
   }
 }
 
-/** Depósito de combustível: tanque listrado com as letras COMB. */
+/** Depósito de combustível: tanque listrado com as letras COMB (no idioma da página: FUEL, CARB…). */
+const DEPOT_LETTERS = t('COMB').split('');
 export function drawDepot(ctx, depot, time) {
   const width = 28,
     height = 44,
@@ -132,7 +134,7 @@ export function drawDepot(ctx, depot, time) {
   ctx.font = '7px "Press Start 2P", monospace';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  'COMB'.split('').forEach((letter, i) => ctx.fillText(letter, depot.x, y + (i + 0.5) * (height / 4) + 0.5));
+  DEPOT_LETTERS.forEach((letter, i) => ctx.fillText(letter, depot.x, y + (i + 0.5) * (height / DEPOT_LETTERS.length) + 0.5));
   ctx.restore();
 }
 

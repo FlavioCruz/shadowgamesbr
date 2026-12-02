@@ -3,6 +3,7 @@
  * piratas e Vandull, reabastece passando por cima dos tanques (que o tiro não destrói), pega as cápsulas
  * de bônus e fura as barreiras do fim de cada seção. Morreu: volta ao começo da última seção alcançada.
  */
+import { t } from './i18n.js';
 import { createRunKit } from '../../shared/arcade/kit.js';
 import { clamp, lerp, rotatePoint } from '../../shared/arcade/math.js';
 import { overlaps, removeDead } from '../../shared/arcade/entities.js';
@@ -88,7 +89,7 @@ export function createRun(env) {
       audio.play('alarm');
     }
     if (fuel <= 0) {
-      banner('Sem combustível!', 'warn');
+      banner(t('Sem combustível!'), 'warn');
       hitShip({ force: true });
     }
   }
@@ -107,7 +108,7 @@ export function createRun(env) {
     if (now === section) return;
     section = now;
     checkpoint = Math.max(checkpoint, now);
-    banner(`Seção ${now + 1}`);
+    banner(t('Seção {n}', { n: now + 1 }));
   }
 
   /* ---------- colisões ---------- */
@@ -224,8 +225,8 @@ export function createRun(env) {
 
     hud: () =>
       kit.hud([
-        { id: 'fuel', label: 'Combustível', gauge: fuel, warn: fuel < FUEL.low },
-        { id: 'section', label: 'Seção', value: String(Math.max(1, section + 1)) }
+        { id: 'fuel', label: t('Combustível'), gauge: fuel, warn: fuel < FUEL.low },
+        { id: 'section', label: t('Seção'), value: String(Math.max(1, section + 1)) }
       ]),
     get over() {
       return kit.over;

@@ -3,6 +3,7 @@
  * árvore na mira até a carga encher; de veículo, arranca a árvore inteira; nos dois casos a madeira vai
  * para o funil da fábrica, que a transforma em palitos (e dinheiro).
  */
+import { t } from './i18n.js';
 import { createLoop } from '../../shared/arcade/loop.js';
 import { createAudio } from '../../shared/arcade/audio.js';
 import { createStore } from '../../shared/arcade/storage.js';
@@ -15,7 +16,8 @@ import './render/ground.js';
 import { updateForestView, updateTreeAnimations, fallTree, liftTree } from './render/forestView.js';
 import { buildFactory } from './render/models.js';
 import { setTool, animateHands } from './render/hands.js';
-import { burstChips, burstLanding, puffSmoke, updateParticles } from './render/particles.js';
+import { burstChips, burstLanding, dropLeaves, puffSmoke, updateParticles } from './render/particles.js';
+import { markCut, shakeTree, updateCutTrees } from './render/cutView.js';
 import { createControls } from './game/controls.js';
 import { createPlayer } from './game/player.js';
 import { createGarage } from './game/garage.js';
@@ -32,11 +34,19 @@ const HUD_EVERY = 0.1; // s
 const SAVE_EVERY = 10;
 const REGROW_EVERY = 2;
 const SMOKE_EVERY = 0.7;
-const CHIPS_EVERY = 0.12;
 const FLOAT_EVERY = 0.45;
+const PULL_SHAKE_EVERY = 0.14; // s entre os trancos de um veículo puxando árvores
 const INCOME_WINDOW = 3; // s de média da renda mostrada
 const CHIMNEY = new THREE.Vector3(-5, 12, -2);
 const VEHICLE_DEPOSIT_REACH = 5; // o veículo é grande: descarrega um pouco mais longe
+/* cada pancada na árvore: quantas lascas voam, quanto ela treme (rad) e a chance de soltar uma folha */
+const BLOW_FX = {
+  rip: { chips: 2, shake: 0.005, leaf: 0.1 },
+  stab: { chips: 3, shake: 0.009, leaf: 0.2 },
+  swing: { chips: 7, shake: 0.028, leaf: 0.7 },
+  saw: { chips: 3, shake: 0.008, leaf: 0.25 },
+  buzz: { chips: 3, shake: 0.006, leaf: 0.12 }
+};
 
 /* ---------- mundo e estado ---------- */
 loadState();
@@ -63,11 +73,12 @@ addEventListener('touchstart', () => document.body.classList.add('touch-on'), { 
 let mode = 'start',
   driving = state.driving ? garage.get(state.driving) : null,
   aim = null, // { tree, distance } na mira (a pé) ou a árvore na frente da garra (de veículo)
+  cutting = null, // { tree, hit }: a árvore que perdeu madeira neste passo e onde a ferramenta pega
   hasRipped = false,
   wasLocked = false,
   lockLostAt = -Infinity;
 const ESC_ECHO_MS = 300; // o Esc que soltou o mouse pode chegar também como tecla: não despausa de novo
-const timers = { hud: 0, save: 0, regrow: 0, smoke: 0, chips: 0, float: 0, toolSound: 0 },
+const timers = { hud: 0, save: 0, regrow: 0, smoke: 0, float: 0, pullShake: 0 },
   gathered = { kg: 0 },
   income = { rate: 0, lastEarned: state.earned };
 
@@ -124,6 +135,7 @@ function walk(dt, now) {
   camera.position.set(eye.x, eye.y, eye.z);
   camera.rotation.set(pitch, yaw, 0);
   aim = forest.pick(eye, player.aim(), TOOLS[state.tool].reach, heightAt, now);
+  cutting = null;
   if (aim && input.isDown('act') && !shop.open) rip(dt, now, eye);
 }
 
@@ -138,22 +150,27 @@ function rip(dt, now, eye) {
   hasRipped = true;
   const direction = player.aim(),
     hit = { x: eye.x + direction.x * aim.distance, y: eye.y + direction.y * aim.distance, z: eye.z + direction.z * aim.distance };
-  if ((timers.chips += dt) > CHIPS_EVERY) {
-    timers.chips = 0;
-    burstChips(hit, 2 + Math.min(6, state.tool));
-  }
-  const [sound, every] = TOOL_SOUND[TOOLS[state.tool].kind];
-  if ((timers.toolSound += dt) > every) {
-    timers.toolSound = 0;
-    audio.play(sound);
-  }
+  markCut(tree, hit, player.body);
+  cutting = { tree, hit };
   if (tree.felledAt) treeDown(tree);
+}
+
+/** A ferramenta pegou na madeira (no ritmo da animação das mãos): lascas, tremor, folhas, som e a mira pisca. */
+function strike() {
+  const { tree, hit } = cutting,
+    { kind } = TOOLS[state.tool],
+    fx = BLOW_FX[kind];
+  burstChips(hit, fx.chips + Math.min(4, state.tool), player.eye());
+  shakeTree(tree, player.body, fx.shake);
+  if (Math.random() < fx.leaf) dropLeaves(tree);
+  audio.play(TOOL_SOUND[kind]);
+  hud.pulseCross();
 }
 
 function treeDown(tree) {
   aim = null;
   audio.play('creak');
-  hud.float(`${SPECIES[tree.kind].n} derrubado!`, 'good');
+  hud.float(t('{tree} derrubado!', { tree: SPECIES[tree.kind].n }), 'good');
   fallTree(tree, player.body, landing => {
     burstLanding(landing);
     audio.play('fall');
@@ -185,6 +202,12 @@ function drive(dt, now) {
     capacity = E.vehicleCapacity(state, driving.def),
     { pulled, targets } = garage.pull(driving, dt, input.isDown('act') && !shop.open, forest, now, { load: cargo.load, capacity, pullTime: E.vehiclePullTime(state, driving.def) });
   aim = targets.length ? { tree: targets[0] } : null;
+  if (driving.pull > 0)
+    everySoMany('pullShake', PULL_SHAKE_EVERY, dt, () => {
+      // a garra puxando: as árvores tremem cada vez mais até sair do chão
+      for (const tree of targets) shakeTree(tree, driving, 0.006 + 0.03 * driving.pull);
+      if (Math.random() < 0.4) dropLeaves(targets[0]);
+    });
   for (const tree of pulled) {
     const wood = forest.uproot(tree, now);
     cargo.load += wood;
@@ -203,7 +226,7 @@ function useVehicle(key) {
   const id = key.split(':')[1];
   if (driving?.id !== id) garage.spawn(id);
   shop.toggle(false);
-  hud.float('Seu veículo está na garagem, ao lado da fábrica', 'good');
+  hud.float(t('Seu veículo está na garagem, ao lado da fábrica'), 'good');
 }
 
 /* ---------- fábrica ---------- */
@@ -217,7 +240,7 @@ function unloadAtFactory() {
 function deposit(kg, empty) {
   state.stock += kg;
   empty();
-  hud.float(`+${kgLabel(kg)} no funil`, 'good');
+  hud.float(t('+{kg} no funil', { kg: kgLabel(kg) }), 'good');
   audio.play('deposit');
 }
 
@@ -229,7 +252,7 @@ function buyItem(key) {
   if (result.effect === 'tool') setTool(TOOLS[state.tool].id);
   if (result.effect.startsWith('vehicle:')) {
     garage.spawn(result.effect.split(':')[1]);
-    hud.float('Veículo novo na garagem, ao lado da fábrica!', 'good');
+    hud.float(t('Veículo novo na garagem, ao lado da fábrica!'), 'good');
   }
   shop.render();
   save();
@@ -245,7 +268,7 @@ document.getElementById('pauseBtn').addEventListener('click', pause);
 const muteBtn = document.getElementById('muteBtn');
 const paintMute = () => {
   muteBtn.textContent = audio.muted ? '🔇' : '🔊';
-  muteBtn.setAttribute('aria-label', audio.muted ? 'Ligar o som' : 'Desligar o som');
+  muteBtn.setAttribute('aria-label', audio.muted ? t('Ligar o som') : t('Desligar o som'));
 };
 muteBtn.addEventListener('click', () => {
   audio.unlock();
@@ -257,12 +280,13 @@ paintMute();
 /* ---------- placar ---------- */
 function promptText() {
   if (mode !== 'play') return '';
-  if (driving) return state.vehicles[driving.id].load >= E.vehicleCapacity(state, driving.def) ? 'Carga cheia: leve até o funil da fábrica' : 'Segure o clique (ou F) perto de uma árvore para arrancá-la · E desce';
-  if (state.carried >= E.bagCapacity(state) - 1e-9) return 'Carga cheia! Leve a madeira até o funil vermelho da fábrica';
+  if (driving)
+    return state.vehicles[driving.id].load >= E.vehicleCapacity(state, driving.def) ? t('Carga cheia: leve até o funil da fábrica') : t('Segure o clique (ou F) perto de uma árvore para arrancá-la · E desce');
+  if (state.carried >= E.bagCapacity(state) - 1e-9) return t('Carga cheia! Leve a madeira até o funil vermelho da fábrica');
   const near = garage.nearest(player.body.x, player.body.z);
-  if (near) return `Aperte E para subir: ${near.def.n}`;
-  if (!hasRipped) return aim ? 'Segure o clique (ou F) para arrancar lascas' : 'Mire num tronco de árvore';
-  if (!controls.isLocked() && !document.body.classList.contains('touch-on') && !shop.open) return 'Clique na tela para olhar com o mouse';
+  if (near) return t('Aperte E para subir: {vehicle}', { vehicle: near.def.n });
+  if (!hasRipped) return aim ? t('Segure o clique (ou F) para arrancar lascas') : t('Mire num tronco de árvore');
+  if (!controls.isLocked() && !document.body.classList.contains('touch-on') && !shop.open) return t('Clique na tela para olhar com o mouse');
   return '';
 }
 
@@ -332,14 +356,16 @@ function draw() {
   updateSky(dt);
   updateForestView(forest, camera.position, Date.now(), dt);
   updateTreeAnimations(dt);
+  updateCutTrees(dt);
   updateParticles(dt);
-  animateHands(dt, {
+  const blow = animateHands(dt, {
     kind: TOOLS[state.tool].kind,
     acting: mode === 'play' && !driving && !!aim && input.isDown('act'),
     walking: Math.min(1, player.body.speed / 5),
     time: clock,
     visible: !driving
   });
+  if (blow && cutting && !cutting.tree.felledAt) strike();
   render(!driving);
 }
 

@@ -8,6 +8,7 @@
  */
 import { DESIGNS } from './designs.js';
 import { clamp } from './math.js';
+import { t, localize } from './i18n.js';
 
 export const FIGHTERS = [
   {
@@ -68,6 +69,8 @@ export const FIGHTERS = [
   }
 ];
 
+localize(FIGHTERS, ['name', 'role', 'text']);
+
 export const fighterById = id => FIGHTERS.find(fighter => fighter.id === id) || FIGHTERS[0];
 
 /** Dano por segundo, contando todos os canhões e o tiro que atravessa. */
@@ -77,8 +80,8 @@ const MAX_DPS = 12;
 const MAX_SHIELDS = 1;
 /** Barras da tela de escolha (0 a 1). */
 export const fighterStats = fighter => [
-  { label: 'Velocidade', value: fighter.speed },
-  { label: 'Manobra', value: fighter.agility },
-  { label: 'Poder de fogo', value: clamp(damagePerSecond(fighter) / MAX_DPS, 0.1, 1) },
-  { label: 'Escudo', value: (fighter.shields + 1) / (MAX_SHIELDS + 1) }
+  { label: t('Velocidade'), value: fighter.speed },
+  { label: t('Manobra'), value: fighter.agility },
+  { label: t('Poder de fogo'), value: clamp(damagePerSecond(fighter) / MAX_DPS, 0.1, 1) },
+  { label: t('Escudo'), value: (fighter.shields + 1) / (MAX_SHIELDS + 1) }
 ];

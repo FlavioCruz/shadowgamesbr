@@ -85,7 +85,7 @@ export function startArcade(game) {
   }
 
   function finishRun() {
-    const result = recordScore(store.get().scores, { score: run.score, fighterName: fighter().name, at: Date.now() });
+    const result = recordScore(store.get().scores, { score: run.score, fighter: fighter().id, fighterName: fighter().name, at: Date.now() });
     store.update({ scores: result.scores });
     ui.showGameOver({ score: run.score, scores: result.scores, rank: result.rank });
     audio.play('gameOver');

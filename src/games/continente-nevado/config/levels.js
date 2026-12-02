@@ -13,6 +13,8 @@
  * de frota; -1 = nenhum). É o que faz cada nível pedir equipamento maior: o Quintal é só na pá, a moto
  * chega no Pátio, o trator na Praça… e a Fortaleza só na Geleira.
  */
+import { localize } from '../i18n.js';
+
 const U = (tool, sled, veh, fleet) => ({ tool, sled, veh, fleet });
 export const LEVELS = [
   { n: 'Quintal', theme: 'quintal', W: 22, L: 18, vol: 138, fac: 0.3, unlock: U(2, 2, -1, 0) },
@@ -31,6 +33,8 @@ export const LEVELS = [
  * dinheiro ×8. Calibrado com o simulador (npm run balance:niveis -- --multi): ~50 min com 4 jogadores,
  * ~57 min com 2 e ~80 min sozinho (cada jogador compra o próprio equipamento com o caixa da sala).
  */
+localize(LEVELS);
+
 export const MULTI = {
   n: 'Geleira eterna',
   theme: 'geleira',
@@ -43,6 +47,7 @@ export const MULTI = {
   maxPlayers: 4
 };
 /** Cada nível concluído multiplica o dinheiro dos níveis seguintes por este valor. */
+localize([MULTI]);
 export const LEVEL_MULT = 1.5;
 /** O nível termina com esta fração da neve limpa (o resto some na comemoração). */
 export const LEVEL_DONE = 0.995;

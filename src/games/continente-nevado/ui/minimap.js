@@ -1,4 +1,5 @@
 /** Minimapa em relevo sombreado, com escalas de 1 km até o continente inteiro. */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { clamp, lerp } from '../core/math.js';
 import { distanceLabel } from '../core/format.js';
@@ -16,13 +17,13 @@ export function levelMapScales() {
   if (!lvl.on) return;
   const r = Math.ceil(levelView().r / 10) * 10;
   MAPR.splice(0, MAPR.length, r, Math.max(1000, r * 4));
-  $('mapScale').textContent = 'raio ' + distanceLabel(MAPR[mapI]);
+  $('mapScale').textContent = t('raio {distance}', { distance: distanceLabel(MAPR[mapI]) });
 }
 let mapI = 0;
 export const mapTimer = { t: 9 };
 export const nextMap = () => {
   mapI = (mapI + 1) % MAPR.length;
-  $('mapScale').textContent = 'raio ' + distanceLabel(MAPR[mapI]);
+  $('mapScale').textContent = t('raio {distance}', { distance: distanceLabel(MAPR[mapI]) });
   mapTimer.t = 9;
 };
 $('mapBtn').addEventListener('click', nextMap);

@@ -2,11 +2,14 @@
  * Formatação de números para a interface, no estilo dos jogos idle:
  * 1.25K, 4.80M, 12.4B, 1T, 22AA, 31BB… (ponto como separador decimal).
  *
- * - abaixo de 1.000: até 2 casas para números pequenos (0.05, 1.5), inteiro a partir de 10;
+ * - abaixo de 1.000: 2 algarismos significativos abaixo de 0.1 (0.05, 0.002), até 2 casas até 10 (0.25,
+ *   1.5) e inteiro a partir de 10;
  * - de 1.000 em diante: 3 algarismos significativos (1.25K, 12.4K, 125K) e o sufixo do milhar;
  *   valores exatos ficam sem casas (1T, 2K);
  * - depois de T (10¹²) vêm AA (10¹⁵), BB (10¹⁸), … ZZ, e então AAA, BBB…
  */
+import { lang } from './i18n.js';
+
 const NAMED = ['', 'K', 'M', 'B', 'T'];
 
 /** Sufixo do grupo de milhar `i` (0 = nenhum, 1 = K, …, 5 = AA, 6 = BB…). */
@@ -18,6 +21,7 @@ export function suffix(i) {
 
 function small(a) {
   if (a === 0) return '0';
+  if (a < 0.1) return String(+a.toPrecision(2)); // 0.05, 0.002 (o preço de um palito não vira 0)
   if (a < 10) return String(+a.toFixed(a < 1 ? 2 : 1)); // 0.05, 1.5, 2
   return String(Math.floor(a));
 }
@@ -40,7 +44,9 @@ export const formatNumber = n => {
   }
   return sign + s + suffix(tier);
 };
-export const money = n => 'R$ ' + formatNumber(n);
+/* o dinheiro dos jogos: real no Brasil, dólar nas Américas e no inglês, euro nos outros */
+const CURRENCY = { 'pt-BR': 'R$ ', 'pt-PT': '€ ', en: '$', es: '$', fr: '€ ', it: '€ ' };
+export const money = n => (CURRENCY[lang] ?? '$') + formatNumber(n);
 export const volume = n => formatNumber(n) + ' m³';
 export const distanceLabel = m => (m < 1000 ? Math.round(m) + ' m' : formatNumber(m / 1000) + ' km');
 export const depthLabel = m => (m < 1 ? Math.round(m * 100) + ' cm' : m < 1000 ? formatNumber(m) + ' m' : formatNumber(m / 1000) + ' km');

@@ -4,6 +4,7 @@
  */
 import { money, formatNumber } from '../../../shared/format.js';
 import { kgLabel } from '../game/units.js';
+import { t } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 const FLOAT_LIFE_MS = 900;
@@ -12,7 +13,8 @@ export function createHud() {
   const nodes = Object.fromEntries(
     ['money', 'income', 'loadName', 'load', 'loadBar', 'stock', 'factoryRate', 'ready', 'readyRow', 'sellBtn', 'rawBtn', 'target', 'targetName', 'targetWood', 'prompt', 'floats'].map(id => [id, $(id)])
   );
-  const shown = {};
+  const shown = {},
+    cross = $('cross');
   /** Só mexe no DOM quando o texto muda. */
   function text(id, value) {
     if (shown[id] === value) return;
@@ -31,12 +33,12 @@ export function createHud() {
       nodes.loadBar.style.setProperty('--fill', Math.min(1, view.load / view.capacity).toFixed(3));
       nodes.loadBar.classList.toggle('full', view.load >= view.capacity - 1e-6);
       text('stock', kgLabel(view.stock));
-      text('factoryRate', `${formatNumber(view.palitosPerSecond)} palitos/s`);
+      text('factoryRate', t('{n} palitos/s', { n: formatNumber(view.palitosPerSecond) }));
       nodes.readyRow.hidden = view.auto;
       text('ready', `${formatNumber(view.readyPalitos)} (${money(view.readyValue)})`);
       nodes.sellBtn.disabled = view.readyValue <= 0;
       nodes.rawBtn.disabled = view.stock <= 0;
-      text('rawBtn', view.stock > 0 ? `Vender madeira crua (${money(view.rawValue)})` : 'Vender madeira crua');
+      text('rawBtn', view.stock > 0 ? t('Vender madeira crua ({value})', { value: money(view.rawValue) }) : t('Vender madeira crua'));
       this.target(view.target);
       text('prompt', view.prompt || '');
     },
@@ -44,8 +46,14 @@ export function createHud() {
       nodes.target.hidden = !target;
       if (!target) return;
       text('targetName', target.name);
-      text('targetWood', `${kgLabel(target.wood)} de ${kgLabel(target.maxWood)}`);
+      text('targetWood', t('{wood} de {max}', { wood: kgLabel(target.wood), max: kgLabel(target.maxWood) }));
       nodes.target.querySelector('i').style.width = `${(100 * target.wood) / target.maxWood}%`;
+    },
+    /** A mira pisca: a ferramenta acabou de pegar na madeira. */
+    pulseCross() {
+      cross.classList.remove('hit');
+      void cross.offsetWidth; // recomeça a animação mesmo no meio da anterior
+      cross.classList.add('hit');
     },
     /** Número subindo do centro da tela. */
     float(label, tone = '') {

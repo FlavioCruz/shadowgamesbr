@@ -1,4 +1,5 @@
 /** Entrar, sair, chamar e dirigir o veículo. */
+import { t } from '../i18n.js';
 import { clamp, lerp } from '../core/math.js';
 import { distanceLabel } from '../core/format.js';
 import { MAP_HALF } from '../config/constants.js';
@@ -46,7 +47,7 @@ export function toggleVehicle() {
     return;
   }
   if (state.cur < 0) {
-    toast('Você ainda não tem veículo. Compre um na loja (B).', '', 'noveh');
+    toast(t('Você ainda não tem veículo. Compre um na loja (B).'), '', 'noveh');
     return;
   }
   const V = VEHICLES[state.cur],
@@ -56,7 +57,7 @@ export function toggleVehicle() {
     view.lookYaw = 0;
     view.lookPitch = -0.08;
     ride.speed = 0;
-  } else toast(`${V.n} está a ${distanceLabel(d)}. Chame pela loja se estiver longe.`, '', 'far');
+  } else toast(t('{vehicle} está a {distance}. Chame pela loja se estiver longe.', { vehicle: V.n, distance: distanceLabel(d) }), '', 'far');
 }
 export function exitVehicle() {
   const V = VEHICLES[state.cur],
@@ -110,7 +111,7 @@ export function driveVehicle(dt, ix, iz) {
         pn = Math.atan2(hf - hb, V.len);
       if ((pn > 0.62 && ride.speed > 0) || (pn < -0.62 && ride.speed < 0)) {
         ride.speed *= -0.2;
-        toast('Íngreme demais! Escave a parede à frente para passar.', 'warn', 'steep');
+        toast(t('Íngreme demais! Escave a parede à frente para passar.'), 'warn', 'steep');
       } else {
         ride.x = nx;
         ride.z = nz;

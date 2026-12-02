@@ -1,4 +1,5 @@
 /** Baús enterrados a profundidades aleatórias. Aparecem quando você escava até eles. */
+import { t } from '../i18n.js';
 import { hash2 } from '../core/noise.js';
 import { money } from '../core/format.js';
 import { VEHICLES } from '../config/catalog.js';
@@ -91,7 +92,7 @@ export function updateChests(dt, qx, qz, inV, V) {
       state.totalEarned = (state.totalEarned || 0) + v;
       chestSet.add(c.key);
       state.chests = [...chestSet];
-      toast(`Baú enterrado! +${money(v)}`, 'gold');
+      toast(t('Baú enterrado! +{money}', { money: money(v) }), 'gold');
       sfx.chest();
       floatFrom($('sMoney'), '+' + money(v));
       floatAt(c.x, gy + 2, c.z, '+' + money(v), '#ffd166');

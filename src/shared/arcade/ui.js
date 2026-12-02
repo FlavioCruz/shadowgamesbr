@@ -2,7 +2,8 @@
  * Telas dos jogos de arcade (DOM): menu com a escolha do caça, placar durante o jogo, pausa e fim de
  * jogo. A página traz o título, a descrição e o link para os outros jogos; o resto é montado aqui.
  */
-import { FIGHTERS, fighterStats } from './fighters.js';
+import { FIGHTERS, fighterStats, fighterById } from './fighters.js';
+import { t, lang } from './i18n.js';
 import { FACTIONS, ENEMIES } from './factions.js';
 import { paintIcon } from './sprites.js';
 import { bestScore } from './storage.js';
@@ -10,7 +11,7 @@ import { el, actionButton, wireActions } from '../dom.js';
 import { POWERUPS, createCapsule, drawCapsule, powerupName } from './powerups.js';
 
 const MAX_LIFE_ICONS = 5;
-const formatScore = value => Math.floor(value).toLocaleString('pt-BR');
+const formatScore = value => Math.floor(value).toLocaleString(lang);
 
 const button = actionButton;
 const isTyping = element => element && /^(BUTTON|A|INPUT|SELECT|TEXTAREA)$/.test(element.tagName);
@@ -43,7 +44,7 @@ export function createArcadeUi(root, { game, store, audio, handlers }) {
 
 /* ---------- palco: canvas, placar e faixa de avisos ---------- */
 function buildStage(root) {
-  const canvas = el('canvas', 'screen', { 'aria-label': 'Tela do jogo' }),
+  const canvas = el('canvas', 'screen', { 'aria-label': t('Tela do jogo') }),
     hud = el('div', 'hud'),
     banner = el('div', 'banner', { 'aria-live': 'polite' }),
     stage = el('div', 'stage', {}, canvas, hud, banner),
@@ -64,9 +65,9 @@ function showBanner(node, text, tone) {
 function buildMenu(overlay, { game, store, audio, handlers }) {
   const slot = overlay.querySelector('[data-slot="menu"]'),
     fighterText = el('p', 'fighter-text'),
-    picker = el('div', 'fighters', { role: 'radiogroup', 'aria-label': 'Caças' }),
+    picker = el('div', 'fighters', { role: 'radiogroup', 'aria-label': t('Caças') }),
     scores = el('ol', 'scores-list'),
-    play = button('btn-play', 'Jogar', 'play');
+    play = button('btn-play', t('Jogar'), 'play');
   play.setAttribute('data-focus', '');
 
   const cards = FIGHTERS.map(fighter => {
@@ -104,7 +105,7 @@ function buildMenu(overlay, { game, store, audio, handlers }) {
   const mute = button('btn-icon', '', 'mute');
   paintMute(mute, audio.muted);
   slot.append(
-    el('h2', 'pick-title', {}, 'Escolha seu caça'),
+    el('h2', 'pick-title', {}, t('Escolha seu caça')),
     picker,
     fighterText,
     el('div', 'actions', {}, play, mute),
@@ -112,10 +113,10 @@ function buildMenu(overlay, { game, store, audio, handlers }) {
       'div',
       'info',
       {},
-      el('section', 'info-box', {}, el('h3', '', {}, 'Recordes'), scores),
-      el('section', 'info-box', {}, el('h3', '', {}, 'Controles'), el('ul', 'help', {}, ...game.help.map(line => el('li', '', {}, line)))),
-      el('section', 'info-box', {}, el('h3', '', {}, 'Inimigos'), buildFoes(game.foes)),
-      el('section', 'info-box', {}, el('h3', '', {}, 'Bônus'), buildPowerupLegend())
+      el('section', 'info-box', {}, el('h3', '', {}, t('Recordes')), scores),
+      el('section', 'info-box', {}, el('h3', '', {}, t('Controles')), el('ul', 'help', {}, ...game.help.map(line => el('li', '', {}, line)))),
+      el('section', 'info-box', {}, el('h3', '', {}, t('Inimigos')), buildFoes(game.foes)),
+      el('section', 'info-box', {}, el('h3', '', {}, t('Bônus')), buildPowerupLegend())
     )
   );
   wireButtons(overlay, handlers);
@@ -154,7 +155,7 @@ function buildPowerupLegend() {
     'div',
     'powerups',
     {},
-    el('p', 'mut', {}, 'Inimigos abatidos às vezes soltam cápsulas. Passe por cima para pegar:'),
+    el('p', 'mut', {}, t('Inimigos abatidos às vezes soltam cápsulas. Passe por cima para pegar:')),
     ...Object.keys(POWERUPS).map(type => el('span', 'powerup', {}, el('canvas', 'powerup-art', { width: 26, height: 26, 'data-powerup': type }), powerupName(type)))
   );
 }
@@ -170,10 +171,13 @@ function paintCapsuleIcon(canvas) {
 function fillScores(list, scores) {
   list.replaceChildren(
     ...(scores.length
-      ? scores.map(entry => el('li', '', {}, el('b', '', {}, formatScore(entry.score)), ` · ${entry.fighterName || ''}`))
-      : [el('li', 'empty', {}, 'Nenhum ainda. Seja o primeiro!')])
+      ? scores.map(entry => el('li', '', {}, el('b', '', {}, formatScore(entry.score)), ` · ${fighterLabel(entry)}`))
+      : [el('li', 'empty', {}, t('Nenhum ainda. Seja o primeiro!'))])
   );
 }
+
+/** O caça de um recorde no idioma da página (recordes antigos só guardavam o nome, em português). */
+const fighterLabel = entry => (entry.fighter ? fighterById(entry.fighter).name : entry.fighterName ? t(entry.fighterName) : '');
 
 /* ---------- pausa e fim de jogo ---------- */
 function overlayPanel(root, className, ...children) {
@@ -183,9 +187,9 @@ function overlayPanel(root, className, ...children) {
 }
 
 function buildPause(root, handlers) {
-  const resume = button('btn-play', 'Continuar', 'resume');
+  const resume = button('btn-play', t('Continuar'), 'resume');
   resume.setAttribute('data-focus', '');
-  const overlay = overlayPanel(root, 'pause', el('h2', 'over-title', {}, 'Pausa'), resume, button('btn-ghost', 'Menu', 'menu'));
+  const overlay = overlayPanel(root, 'pause', el('h2', 'over-title', {}, t('Pausa')), resume, button('btn-ghost', t('Menu'), 'menu'));
   wireButtons(overlay, handlers);
   return overlay;
 }
@@ -194,24 +198,24 @@ function buildGameOver(root, handlers) {
   const points = el('b'),
     record = el('p', 'record'),
     scores = el('ol', 'scores-list'),
-    again = button('btn-play', 'Jogar de novo', 'play');
+    again = button('btn-play', t('Jogar de novo'), 'play');
   again.setAttribute('data-focus', '');
   const overlay = overlayPanel(
     root,
     'over',
-    el('h2', 'over-title', {}, 'Fim de jogo'),
-    el('p', 'final', {}, 'Pontos ', points),
+    el('h2', 'over-title', {}, t('Fim de jogo')),
+    el('p', 'final', {}, t('Pontos') + ' ', points),
     record,
     scores,
-    el('div', 'actions', {}, again, button('btn-ghost', 'Trocar de caça', 'menu')),
-    el('a', 'back', { href: '../' }, '← Todos os jogos')
+    el('div', 'actions', {}, again, button('btn-ghost', t('Trocar de caça'), 'menu')),
+    el('a', 'back', { href: '../' }, t('← Todos os jogos'))
   );
   wireButtons(overlay, handlers);
   return {
     overlay,
     fill({ score, scores: list, rank }) {
       points.textContent = formatScore(score);
-      record.textContent = rank === 0 ? 'Novo recorde!' : rank > 0 ? `${rank + 1}º melhor resultado` : `Recorde: ${formatScore(bestScore(list))}`;
+      record.textContent = rank === 0 ? t('Novo recorde!') : rank > 0 ? t('{n}º melhor resultado', { n: rank + 1 }) : t('Recorde: {score}', { score: formatScore(bestScore(list)) });
       record.classList.toggle('new', rank === 0);
       fillScores(scores, list);
     }
@@ -223,7 +227,7 @@ const wireButtons = (container, handlers) => wireActions(container, handlers);
 
 function paintMute(node, muted) {
   node.textContent = muted ? '🔇' : '🔊';
-  node.setAttribute('aria-label', muted ? 'Ligar o som' : 'Desligar o som');
+  node.setAttribute('aria-label', muted ? t('Ligar o som') : t('Desligar o som'));
   node.setAttribute('aria-pressed', String(muted));
 }
 
@@ -232,13 +236,13 @@ function buildHud(container, handlers, audio) {
   const score = el('span', 'hud-score', {}, '0'),
     best = el('b', '', {}, '0'),
     items = el('div', 'hud-items'),
-    lives = el('span', 'hud-lives', { 'aria-label': 'Vidas' }),
+    lives = el('span', 'hud-lives', { 'aria-label': t('Vidas') }),
     pauseButton = button('hud-btn', 'II', 'pause'),
     mute = button('hud-btn', '', 'mute');
-  pauseButton.setAttribute('aria-label', 'Pausa');
+  pauseButton.setAttribute('aria-label', t('Pausa'));
   paintMute(mute, audio.muted);
   container.append(
-    el('div', 'hud-left', {}, score, el('small', '', {}, 'Recorde ', best)),
+    el('div', 'hud-left', {}, score, el('small', '', {}, t('Recorde') + ' ', best)),
     items,
     el('div', 'hud-right', {}, lives, pauseButton, mute)
   );
@@ -267,8 +271,8 @@ function buildHud(container, handlers, audio) {
     if (key === lastLives) return;
     lastLives = key;
     const icons = Array.from({ length: Math.min(count, MAX_LIFE_ICONS) }, () => el('canvas', 'life', { width: 16, height: 16 }));
-    lives.replaceChildren(...icons, count > MAX_LIFE_ICONS ? `×${count}` : '', shields > 0 ? el('span', 'shield', { title: 'Escudo' }, '◈'.repeat(shields)) : '');
-    lives.setAttribute('aria-label', `${count} vidas`);
+    lives.replaceChildren(...icons, count > MAX_LIFE_ICONS ? `×${count}` : '', shields > 0 ? el('span', 'shield', { title: t('Escudo') }, '◈'.repeat(shields)) : '');
+    lives.setAttribute('aria-label', t('{n} vidas', { n: count }));
     requestAnimationFrame(() => icons.forEach(icon => paintIcon(icon, design)));
   }
 

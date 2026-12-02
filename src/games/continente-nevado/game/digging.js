@@ -1,4 +1,5 @@
 /** Escavar a pé (onde a câmera mira) ou com o veículo (na frente dele, ou embaixo do dirigível). */
+import { t } from '../i18n.js';
 import { clamp } from '../core/math.js';
 import { volume } from '../core/format.js';
 import { TOOLS, SLEDS, VEHICLES } from '../config/catalog.js';
@@ -43,10 +44,10 @@ export function updateDigging(dt, now) {
     }
     if (dg) {
       digState.digT += dt * 9;
-      if (!hit) toast('Mire na neve para escavar.', '', 'aim');
+      if (!hit) toast(t('Mire na neve para escavar.'), '', 'aim');
       else {
         const room = sledCap() - state.bag;
-        if (room <= 1e-4) toast('Trenó cheio! Leve a neve até a fábrica ou um posto.', 'warn', 'full');
+        if (room <= 1e-4) toast(t('Trenó cheio! Leve a neve até a fábrica ou um posto.'), 'warn', 'full');
         else {
           const vol = toolRate() * dt,
             got = digAt(hit.x, hit.z, T.r, vol, room);
@@ -54,8 +55,7 @@ export function updateDigging(dt, now) {
           state.bag += got;
           state.remP += got;
           if (got > 0) noteDig(hit.x, hit.z);
-          digState.gotAcc += got;
-          if (got > 0 && Math.random() < dt * 20) spray(hit.x, hit.y, hit.z, 2, 0.6);
+          digState.gotAcc += got; // (a neve voando a pé sai no ritmo da animação: render/viewmodel.js)
         }
       }
     }
@@ -74,7 +74,7 @@ export function updateDigging(dt, now) {
       px = ride.x;
       pz = ride.z;
       ok = ride.y - surfaceAt(px, pz) < 160;
-      if (!ok) toast('Alto demais para sugar. Desça com X.', 'warn', 'high');
+      if (!ok) toast(t('Alto demais para sugar. Desça com X.'), 'warn', 'high');
     } else {
       const o = V.len / 2 + V.r * 0.5;
       px = ride.x + fx * o;
@@ -82,7 +82,7 @@ export function updateDigging(dt, now) {
     }
     if (ok) {
       const room = vCap(state.cur) - state.vc[state.cur];
-      if (room <= 1e-3) toast(`${V.n} cheio! Leve a carga até um posto ou a fábrica.`, 'warn', 'full');
+      if (room <= 1e-3) toast(t('{vehicle} cheio! Leve a carga até um posto ou a fábrica.', { vehicle: V.n }), 'warn', 'full');
       else {
         const vol = vRate(state.cur) * dt,
           got = digAt(px, pz, V.r, vol, room);

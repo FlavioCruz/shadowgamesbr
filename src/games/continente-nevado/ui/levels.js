@@ -12,14 +12,16 @@ import { state } from '../game/state.js';
 import { progress, levelMult, allLevelsDone } from '../game/levelProgress.js';
 import { sfx } from './sound.js';
 import { burst, centerOf } from './juice.js';
+import { t, lang } from '../i18n.js';
 
 /** A tela inicial está fechada (jogando)? */
 const startHidden = () => {
   const s = document.getElementById('start');
   return !s || s.hidden;
 };
-const pct = f => (Math.floor(f * 1000) / 10).toLocaleString('pt-BR', { minimumFractionDigits: 1 }) + '%';
-const mult = m => '×' + (m < 100 ? m.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) : Math.round(m).toLocaleString('pt-BR'));
+const pct = f => (Math.floor(f * 1000) / 10).toLocaleString(lang, { minimumFractionDigits: 1 }) + '%';
+const mult = m => '×' + (m < 100 ? m.toLocaleString(lang, { maximumFractionDigits: 2 }) : Math.round(m).toLocaleString(lang));
+const players = n => (n > 1 ? t('{n} jogadores', { n }) : t('1 jogador'));
 
 /** Tela inicial: botões de modo, texto do modo e, no modo Níveis, a lista de níveis. */
 export function initModeMenu() {
@@ -44,14 +46,14 @@ export function refreshStartMenu() {
   list.innerHTML = LEVELS.map((L, i) => {
     const n = i + 1,
       st = n < state.lv ? 'done' : n === state.lv ? 'cur' : 'lock',
-      t = st === 'done' && done[i] ? ` · ${durationLabel(done[i])}` : '';
-    return `<li class="${st}"><b>${n}</b><span>${L.n}<small>${L.W} × ${L.L} m${t}</small></span><i>${st === 'done' ? '✓' : st === 'cur' ? '▶' : '🔒'}</i></li>`;
+      time = st === 'done' && done[i] ? ` · ${durationLabel(done[i])}` : '';
+    return `<li class="${st}"><b>${n}</b><span>${L.n}<small>${L.W} × ${L.L} m${time}</small></span><i>${st === 'done' ? '✓' : st === 'cur' ? '▶' : '🔒'}</i></li>`;
   }).join('');
   $('lvlSum').innerHTML = allLevelsDone()
-    ? `<b>Você limpou os ${LEVELS.length} níveis!</b> Continue no último nível com dinheiro ${mult(levelMult())}, ou recomece pela loja.`
-    : `Nível <b>${state.lv}</b> de ${LEVELS.length}: <b>${LEVELS[state.lv - 1].n}</b> · dinheiro <b>${mult(levelMult())}</b>` +
-      (state.lvT > 5 ? ` · <b>${pct(progress.frac)}</b> limpo` : '');
-  if (!state.started || state.lvT < 1) $('play').textContent = allLevelsDone() ? 'Continuar' : `Jogar nível ${state.lv}`;
+    ? t('<b>Você limpou os {n} níveis!</b> Continue no último nível com dinheiro {mult}, ou recomece pela loja.', { n: LEVELS.length, mult: mult(levelMult()) })
+    : t('Nível <b>{n}</b> de {total}: <b>{name}</b> · dinheiro <b>{mult}</b>', { n: state.lv, total: LEVELS.length, name: LEVELS[state.lv - 1].n, mult: mult(levelMult()) }) +
+      (state.lvT > 5 ? ' · ' + t('<b>{pct}</b> limpo', { pct: pct(progress.frac) }) : '');
+  if (!state.started || state.lvT < 1) $('play').textContent = allLevelsDone() ? t('Continuar') : t('Jogar nível {n}', { n: state.lv });
 }
 
 /** Painel do nível no topo (modo Níveis): nome, barra de limpeza e multiplicador. */
@@ -62,15 +64,17 @@ export function levelHud() {
   const box = $('lvlBox');
   box.hidden = false;
   if (isMulti()) {
-    $('lvlName').textContent = net.code ? `Sala ${net.code} · ${lvl.def.n} · ${net.players.size} jogador${net.players.size > 1 ? 'es' : ''}` : lvl.def.n;
+    $('lvlName').textContent = net.code ? t('Sala {code} · {name} · {players}', { code: net.code, name: lvl.def.n, players: players(net.players.size) }) : lvl.def.n;
     box.querySelector('.bar i').style.width = progress.frac * 100 + '%';
-    $('lvlInfo').textContent = `${pct(progress.frac)} limpo · faltam ${volume(progress.rem)} · dinheiro ${mult(levelMult())}`;
+    $('lvlInfo').textContent = levelInfo();
     return;
   }
-  $('lvlName').textContent = `Nível ${Math.min(state.lv, LEVELS.length)} · ${lvl.def.n}`;
+  $('lvlName').textContent = t('Nível {n} · {name}', { n: Math.min(state.lv, LEVELS.length), name: lvl.def.n });
   box.querySelector('.bar i').style.width = progress.frac * 100 + '%';
-  $('lvlInfo').textContent = `${pct(progress.frac)} limpo · faltam ${volume(progress.rem)} · dinheiro ${mult(levelMult())}`;
+  $('lvlInfo').textContent = levelInfo();
 }
+
+const levelInfo = () => t('{pct} limpo · faltam {rest} · dinheiro {mult}', { pct: pct(progress.frac), rest: volume(progress.rem), mult: mult(levelMult()) });
 
 /** O nível ficou limpo: comemoração e botão para o próximo (espera a tela inicial sair). */
 let pending = false;
@@ -93,16 +97,22 @@ export function levelComplete() {
   w.id = 'lvlDone';
   w.setAttribute('role', 'dialog');
   w.innerHTML = `<div class="box">
-    <h3>Nível ${state.lv} limpo! 🎉</h3>
-    <p><b>${lvl.def.n}</b> sem nenhum floco de neve, em <b>${durationLabel(state.lvT)}</b>. Você ganhou <b>${money(state.earned)}</b> neste nível.</p>
+    <h3>${t('Nível {n} limpo! 🎉', { n: state.lv })}</h3>
+    <p>${t('<b>{name}</b> sem nenhum floco de neve, em <b>{time}</b>. Você ganhou <b>{money}</b> neste nível.', { name: lvl.def.n, time: durationLabel(state.lvT), money: money(state.earned) })}</p>
     ${
       last
-        ? `<p>Esse era o último nível. <b>Você limpou todos!</b> Mais níveis em breve.</p>`
-        : `<p>O próximo nível, <b>${LEVELS[state.lv].n}</b> (${LEVELS[state.lv].W} × ${LEVELS[state.lv].L} m), começa do zero, com as mãos, mas todo o dinheiro vale <b>${mult(next)}</b> (era ${mult(levelMult())}).</p>`
+        ? `<p>${t('Esse era o último nível. <b>Você limpou todos!</b> Mais níveis em breve.')}</p>`
+        : `<p>${t('O próximo nível, <b>{name}</b> ({w} × {l} m), começa do zero, com as mãos, mas todo o dinheiro vale <b>{mult}</b> (era {before}).', {
+            name: LEVELS[state.lv].n,
+            w: LEVELS[state.lv].W,
+            l: LEVELS[state.lv].L,
+            mult: mult(next),
+            before: mult(levelMult())
+          })}</p>`
     }
     <div class="actions">
-      <button class="btn" id="nextLvl">${last ? 'Ver os níveis' : `Ir para o nível ${state.lv + 1}`}</button>
-      ${last ? `<button class="btn blue" id="goInf">Jogar o Infinito</button>` : `<button class="ghost" id="stayLvl">Ficar mais um pouco</button>`}
+      <button class="btn" id="nextLvl">${last ? t('Ver os níveis') : t('Ir para o nível {n}', { n: state.lv + 1 })}</button>
+      ${last ? `<button class="btn blue" id="goInf">${t('Jogar o Infinito')}</button>` : `<button class="ghost" id="stayLvl">${t('Ficar mais um pouco')}</button>`}
     </div>
   </div>`;
   document.body.appendChild(w);
@@ -131,7 +141,10 @@ function multiDone() {
   w.className = 'ui';
   w.id = 'lvlDone';
   w.setAttribute('role', 'dialog');
-  w.innerHTML = `<div class="box"><h3>Geleira limpa! 🎉</h3><p>A sala tirou toda a neve da Geleira eterna em <b>${durationLabel(state.lvT)}</b>, com <b>${net.players.size}</b> jogador${net.players.size > 1 ? 'es' : ''}.</p><div class="actions"><button class="btn" id="mpOk">Continuar</button></div></div>`;
+  w.innerHTML = `<div class="box"><h3>${t('Geleira limpa! 🎉')}</h3><p>${t('A sala tirou toda a neve da Geleira eterna em <b>{time}</b>, com {players}.', {
+    time: durationLabel(state.lvT),
+    players: players(net.players.size)
+  })}</p><div class="actions"><button class="btn" id="mpOk">${t('Continuar')}</button></div></div>`;
   document.body.appendChild(w);
   document.exitPointerLock?.();
   $('mpOk').addEventListener('click', () => w.remove());
@@ -142,7 +155,7 @@ function levelReminder() {
   const b = document.createElement('button');
   b.className = 'ui btn';
   b.id = 'lvlNext';
-  b.textContent = `Ir para o nível ${state.lv + 1} →`;
+  b.textContent = t('Ir para o nível {n}', { n: state.lv + 1 }) + ' →';
   b.addEventListener('click', () => import('../game/actions.js').then(a => a.advanceLevel()));
   document.body.appendChild(b);
 }
@@ -156,9 +169,13 @@ export function refundNotice() {
       box.insertBefore(d, box.querySelector('.actions'));
     };
   if (state.refund)
-    show(`<h3>Novidades da versão 2.0</h3><p>A Exportação de neve virou o botão <b>Vender funil</b> e os veículos agora têm velocidade máxima. O que você tinha gasto nisso voltou para o seu dinheiro:</p><div class="gain">+${money(state.refund)}</div>`);
+    show(
+      `<h3>${t('Novidades da versão {v}', { v: '2.0' })}</h3><p>${t('A Exportação de neve virou o botão <b>Vender funil</b> e os veículos agora têm velocidade máxima. O que você tinha gasto nisso voltou para o seu dinheiro:')}</p><div class="gain">+${money(state.refund)}</div>`
+    );
   if (state.refundHelp)
-    show(`<h3>Novidades da versão 2.6</h3><p>Os ajudantes agora andam pelo terreno de verdade: cavam até encher a bolsa e levam a neve até a fábrica. Cada tipo vai até 5 (as estruturas da base, 1) e melhora com <b>Velocidade</b>. O que você tinha pago pelos que passaram do limite voltou para o seu dinheiro:</p><div class="gain">+${money(state.refundHelp)}</div>`);
+    show(
+      `<h3>${t('Novidades da versão {v}', { v: '2.6' })}</h3><p>${t('Os ajudantes agora andam pelo terreno de verdade: cavam até encher a bolsa e levam a neve até a fábrica. Cada tipo vai até 5 (as estruturas da base, 1) e melhora com <b>Velocidade</b>. O que você tinha pago pelos que passaram do limite voltou para o seu dinheiro:')}</p><div class="gain">+${money(state.refundHelp)}</div>`
+    );
   delete state.refund;
   delete state.refundHelp;
 }

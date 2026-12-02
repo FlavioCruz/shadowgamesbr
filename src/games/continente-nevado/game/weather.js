@@ -1,4 +1,5 @@
 /** Nevascas: de tempos em tempos a neve cai mais forte e o ar fica turvo (névoa leve). */
+import { t } from '../i18n.js';
 import { toast } from '../ui/toast.js';
 import { isMapMode } from '../config/mode.js';
 /**
@@ -16,7 +17,7 @@ export function updateWeather(dt) {
   } else if ((weather.next -= dt) <= 0) {
     weather.blizzard = 40;
     weather.next = 200 + Math.random() * 160;
-    toast('Nevasca! O ar ficou turvo.', 'warn');
+    toast(t('Nevasca! O ar ficou turvo.'), 'warn');
   }
   const target = weather.blizzard > 0 ? 1 : 0;
   weather.k += (target - weather.k) * Math.min(1, dt / 4); // ~4 s para entrar e para sair

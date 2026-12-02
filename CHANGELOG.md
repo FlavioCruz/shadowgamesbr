@@ -13,6 +13,26 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.10.0] — 2026-12-01
+
+Os jogos em vários idiomas.
+
+### Novo
+- **Idiomas**: o site e os cinco jogos falam o idioma do navegador: português do Brasil, português de Portugal, inglês, espanhol, francês e italiano.
+  Navegador em outro idioma → inglês. Um seletor no topo da página inicial, na tela de início de cada jogo e nas
+  Configurações do Continente Nevado troca o idioma (a escolha fica guardada; `?lang=en` no endereço também serve).
+- Base comum de tradução (`src/shared/i18n.js`): o texto em português é a chave, cada página registra os seus
+  dicionários e o HTML é traduzido assim que a página abre. Dinheiro em R$ (Brasil), $ (inglês e espanhol) ou €.
+- Versões dos jogos: Continente Nevado 2.7.0 (também com as animações de coletar a neve e, no modo Níveis, a
+  neve crescendo para baixo), Lasca a Lasca 0.2.0 (também com o entalhe nas árvores sendo cortadas), Patrulha do
+  Cânion, Cinturão Perdido e Invasão Vandull 0.3.0.
+- Testes: `tests/i18n.mjs` confere que todo texto tem as quatro traduções, com os mesmos `{nomes}` e a mesma
+  marcação do original, e que cada página tem os textos que usa; o teste de fumaça abre cada página em inglês,
+  espanhol, francês e italiano e falha se sobrar texto sem tradução.
+
+### Corrigido
+- Números menores que 0,01 apareciam como 0 (`src/shared/format.js`).
+
 ## [2.9.0] — 2026-12-01
 
 Categorias de jogos e um jogo novo.

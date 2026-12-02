@@ -4,6 +4,7 @@
  * quando. Às vezes uma rocha ou nave abatida solta uma cápsula de bônus, que flutua por alguns segundos.
  * Limpou o campo: começa a próxima onda, com mais rochas e mais rápidas.
  */
+import { t } from './i18n.js';
 import { createRunKit } from '../../shared/arcade/kit.js';
 import { lerp, heading, pickOne, distanceSquared, randomBetween } from '../../shared/arcade/math.js';
 import { move, wrapInside, forEachHit, overlaps, removeDead, forEachWrappedCopy } from '../../shared/arcade/entities.js';
@@ -39,7 +40,7 @@ export function createRun(env) {
   function startWave() {
     wave++;
     rocks = createWave(wave, view, rng, ship, WAVES);
-    banner(`Onda ${wave}`);
+    banner(t('Onda {n}', { n: wave }));
   }
 
   /* ---------- caça ---------- */
@@ -246,8 +247,8 @@ export function createRun(env) {
 
     hud: () =>
       kit.hud([
-        { id: 'wave', label: 'Onda', value: String(Math.max(1, wave)) },
-        { id: 'hyper', label: 'Hiperespaço', gauge: 1 - hyperspaceIn / HYPERSPACE.cooldown }
+        { id: 'wave', label: t('Onda'), value: String(Math.max(1, wave)) },
+        { id: 'hyper', label: t('Hiperespaço'), gauge: 1 - hyperspaceIn / HYPERSPACE.cooldown }
       ]),
     get over() {
       return kit.over;

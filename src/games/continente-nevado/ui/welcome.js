@@ -1,4 +1,5 @@
 /** "Enquanto você estava fora…": resumo dos ganhos offline. */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { money, volume, formatNumber, durationLabel } from '../core/format.js';
 import { offlineHours, hopperValue } from '../game/economy.js';
@@ -7,13 +8,16 @@ import { burst, floatFrom, centerOf } from './juice.js';
 
 function summaryHtml(off) {
   const away = durationLabel(off.seconds),
-    cap = off.capped ? ` <span class="mut">(contam até ${offlineHours()} h)</span>` : '';
-  const what = `Os ajudantes tiraram <b>${volume(off.mined)}</b> de neve e a fábrica moldou <b>${formatNumber(off.made)}</b> bonecos.`;
+    cap = off.capped ? ` <span class="mut">${t('(contam até {h} h)', { h: offlineHours() })}</span>` : '';
+  const what = t('Os ajudantes tiraram <b>{snow}</b> de neve e a fábrica moldou <b>{n}</b> bonecos.', { snow: volume(off.mined), n: formatNumber(off.made) });
   const got = off.auto
     ? `<div class="gain">+${money(off.value)}</div>`
-    : `<div class="gain">${money(off.value)}</div><p class="mut">em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).</p>`;
-  const exp = off.hop > 1 ? `<p class="mut">A neve que a fábrica não deu conta está no funil (<b>${volume(off.hop)}</b>): aperte <b>Vender funil</b> para ganhar <b>${money(hopperValue(off.hop))}</b> por ela.</p>` : '';
-  return `<h3>Enquanto você estava fora</h3><p>Você ficou fora <b>${away}</b>${cap}. ${what}</p>${got}${exp}`;
+    : `<div class="gain">${money(off.value)}</div><p class="mut">${t('em bonecos esperando na fábrica: aperte <b>Vender</b> (ou compre o Vendedor automático).')}</p>`;
+  const exp =
+    off.hop > 1
+      ? `<p class="mut">${t('A neve que a fábrica não deu conta está no funil (<b>{snow}</b>): aperte <b>Vender funil</b> para ganhar <b>{money}</b> por ela.', { snow: volume(off.hop), money: money(hopperValue(off.hop)) })}</p>`
+      : '';
+  return `<h3>${t('Enquanto você estava fora')}</h3><p>${t('Você ficou fora <b>{time}</b>', { time: away })}${cap}. ${what}</p>${got}${exp}`;
 }
 /** Comemora a coleta (som, partículas e o valor subindo do dinheiro). */
 function celebrate(off) {
@@ -44,7 +48,7 @@ export function showOffline(off) {
   w.className = 'ui';
   w.id = 'welcome';
   w.setAttribute('role', 'dialog');
-  w.innerHTML = `<div class="box offline">${summaryHtml(off)}<button class="btn" id="collect">${off.auto ? 'Coletar' : 'Continuar'}</button></div>`;
+  w.innerHTML = `<div class="box offline">${summaryHtml(off)}<button class="btn" id="collect">${off.auto ? t('Coletar') : t('Continuar')}</button></div>`;
   document.body.appendChild(w);
   const close = () => {
     w.remove();

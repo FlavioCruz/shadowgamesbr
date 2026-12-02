@@ -4,6 +4,7 @@
  * vale pontos-surpresa e sempre solta uma cápsula de bônus (os Vandull às vezes também); a cápsula cai e o
  * caça pega passando por baixo. A formação chegou ao chão: fim de jogo.
  */
+import { t } from './i18n.js';
 import { createRunKit } from '../../shared/arcade/kit.js';
 import { clamp, lerp, randomBetween, pickOne } from '../../shared/arcade/math.js';
 import { forEachHit, overlaps, removeDead } from '../../shared/arcade/entities.js';
@@ -33,7 +34,7 @@ export function createRun(env) {
     nextWaveIn = 0,
     note = 0;
   kit.guard.respawn(RESPAWN_PROTECTION);
-  banner('Os Vandull chegaram!', 'warn');
+  banner(t('Os Vandull chegaram!'), 'warn');
 
   /* ---------- jogador ---------- */
   function drive(dt) {
@@ -61,7 +62,7 @@ export function createRun(env) {
 
   function invade() {
     if (!ship.alive) return;
-    banner('Invasão!', 'warn');
+    banner(t('Invasão!'), 'warn');
     ship.alive = false;
     kit.explode(ship, ship.design, { big: true });
     kit.endGame();
@@ -138,7 +139,7 @@ export function createRun(env) {
     if ((nextWaveIn -= dt) > 0) return;
     wave++;
     formation = createFormation(wave, VIEW.width);
-    banner(`Onda ${wave}`);
+    banner(t('Onda {n}', { n: wave }));
   }
 
   return {
@@ -179,7 +180,7 @@ export function createRun(env) {
       ctx.restore();
     },
 
-    hud: () => kit.hud([{ id: 'wave', label: 'Onda', value: String(wave) }]),
+    hud: () => kit.hud([{ id: 'wave', label: t('Onda'), value: String(wave) }]),
     get over() {
       return kit.over;
     },

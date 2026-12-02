@@ -9,6 +9,7 @@ import { merge, CY, SP } from './materials.js';
  * sobrepõem e ficam mais estreitas para cima; no topo, uma bola de neve.
  * Sem neve (snow: false), sobram só as saias verdes e uma ponta.
  */
+export const PINE_BARK = 0x6b4428;
 const jit = (i, k) => hash2(i * 17 + k * 131, k * 7 - i * 3);
 export function skirt(r, h, seg, droop, seed, hs = 2) {
   const g = new THREE.ConeGeometry(r, h, seg, hs),
@@ -59,10 +60,11 @@ export function snowCap(r, h, seg, cover, seed, rad = seg * 2) {
 /**
  * Pinheiro em camadas: tiers = [[altura da base, raio, altura], …], trunk = [raio, altura], green = cores
  * das saias (alternadas). low: modelo simples para longe (mesma silhueta, bem menos triângulos);
- * snow: false tira o manto de neve (floresta de verão).
+ * snow: false tira o manto de neve (floresta de verão); withTrunk: false desenha só a copa (para quem
+ * monta um tronco próprio, como as árvores sendo cortadas em Lasca a Lasca).
  */
-export function stylePine(tiers, trunk, green, seed, low = false, { snow = true } = {}) {
-  const parts = [[CY(trunk[0] * 0.7, trunk[0], trunk[1], low ? 5 : 7), 0x6b4428, 0, trunk[1] / 2, 0]];
+export function stylePine(tiers, trunk, green, seed, low = false, { snow = true, withTrunk = true } = {}) {
+  const parts = withTrunk ? [[CY(trunk[0] * 0.7, trunk[0], trunk[1], low ? 5 : 7), PINE_BARK, 0, trunk[1] / 2, 0]] : [];
   tiers.forEach(([y, r, h], k) => {
     const seg = low ? 7 : 9 + (k % 2) * 2,
       c = green[k % green.length];
@@ -77,10 +79,10 @@ export function stylePine(tiers, trunk, green, seed, low = false, { snow = true 
 /**
  * Árvore de copa em tufos (eucalipto, carvalho…): tronco, galhos e bolas de folhas de tons diferentes.
  * trunk = [raio, altura]; branches = [[ângulo, altura, comprimento, inclinação]]; tufts = [[x, y, z, raio]].
- * low: modelo simples para longe.
+ * low: modelo simples para longe; withTrunk: false desenha só galhos e copa.
  */
-export function tuftTree({ trunk: [radius, height], bark, branches = [], tufts, greens, low = false }) {
-  const parts = [[CY(radius * 0.7, radius, height, low ? 6 : 9), bark, 0, height / 2, 0]];
+export function tuftTree({ trunk: [radius, height], bark, branches = [], tufts, greens, low = false, withTrunk = true }) {
+  const parts = withTrunk ? [[CY(radius * 0.7, radius, height, low ? 6 : 9), bark, 0, height / 2, 0]] : [];
   for (const [angle, y, length, tilt] of branches)
     parts.push([CY(radius * 0.22, radius * 0.38, length, low ? 4 : 6), bark, Math.cos(angle) * length * 0.35, y, -Math.sin(angle) * length * 0.35, 0, angle, -tilt]);
   tufts.forEach(([x, y, z, r], i) => parts.push([SP(r, low ? 7 : 12, low ? 5 : 9), greens[i % greens.length], x, y, z]));

@@ -1,4 +1,5 @@
 /** Liga teclado, mouse, toque e botões da interface às ações do jogo. */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { clamp } from '../core/math.js';
 import { distanceLabel } from '../core/format.js';
@@ -210,7 +211,7 @@ export function bindControls() {
     tryLock();
     cvs.focus();
   });
-  if (state.started) $('play').textContent = 'Continuar';
+  if (state.started) $('play').textContent = t('Continuar');
   $('shopBtn').addEventListener('click', () => toggleShop());
   $('closeShop').addEventListener('click', () => toggleShop(false));
   $('baseBtn').addEventListener('click', () => goBase());
@@ -220,7 +221,7 @@ export function bindControls() {
   const muteBtn = $('muteBtn'),
     showMute = () => {
       muteBtn.textContent = isMuted() ? '🔇' : '🔊';
-      muteBtn.setAttribute('aria-label', isMuted() ? 'Ligar o som' : 'Desligar o som');
+      muteBtn.setAttribute('aria-label', isMuted() ? t('Ligar o som') : t('Desligar o som'));
       muteBtn.setAttribute('aria-pressed', String(isMuted()));
     };
   showMute();
@@ -233,7 +234,7 @@ export function bindControls() {
   });
   let armed = -1e9;
   // no modo Níveis, recomeçar apaga só o progresso dos níveis (volta ao nível 1)
-  const resetLabel = isLevels() ? 'Recomeçar do nível 1' : isMulti() ? 'Recomeçar a Geleira (sala)' : 'Recomeçar do zero';
+  const resetLabel = isLevels() ? t('Recomeçar do nível 1') : isMulti() ? t('Recomeçar a Geleira (sala)') : t('Recomeçar do zero');
   $('reset').textContent = resetLabel;
   $('reset').addEventListener('click', () => {
     const r = $('reset');
@@ -246,7 +247,7 @@ export function bindControls() {
     }
     armed = performance.now();
     r.classList.add('arm');
-    r.textContent = isLevels() ? 'Clique de novo para voltar ao nível 1' : 'Clique de novo para apagar tudo';
+    r.textContent = isLevels() ? t('Clique de novo para voltar ao nível 1') : t('Clique de novo para apagar tudo');
     setTimeout(() => {
       r.classList.remove('arm');
       r.textContent = resetLabel;

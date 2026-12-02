@@ -2,9 +2,10 @@
 import { el, wireActions } from '../../../shared/dom.js';
 import { money } from '../../../shared/format.js';
 import { TABS, shopItems } from '../game/shopItems.js';
+import { t } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
-const ACTION_LABEL = { owned: 'Comprado', use: 'Usar', max: 'Máximo' };
+const ACTION_LABEL = { owned: t('Comprado'), use: t('Usar'), max: t('Máximo') };
 
 export function createShop({ state, onBuy, onUse, onToggle }) {
   const panel = $('shop'),

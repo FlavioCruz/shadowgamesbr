@@ -1,4 +1,5 @@
 /** Painel de Configurações: volumes (geral, efeitos, música), mudo e qualidade dos gráficos. */
+import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { settings, storeSettings, GFX } from '../core/settings.js';
 import { applyVolumes, unlockAudio, sfx } from './sound.js';
@@ -6,9 +7,9 @@ import { applyGraphics } from '../render/renderer.js';
 import { applyOutlineSetting } from '../render/toon.js';
 
 const GFX_INFO = {
-  baixo: 'Resolução menor, sem sombras e sem brilho: para computadores e celulares mais fracos.',
-  medio: 'Equilíbrio entre beleza e desempenho.',
-  alto: 'Resolução máxima, sombras nítidas e brilho: para placas de vídeo boas.'
+  baixo: t('Resolução menor, sem sombras e sem brilho: para computadores e celulares mais fracos.'),
+  medio: t('Equilíbrio entre beleza e desempenho.'),
+  alto: t('Resolução máxima, sombras nítidas e brilho: para placas de vídeo boas.')
 };
 let onClose = null;
 function show() {

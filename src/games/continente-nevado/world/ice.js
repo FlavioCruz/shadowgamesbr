@@ -10,6 +10,7 @@
  * Aqui só os dados e as regras; os pedaços soltos, a coleta e o desenho ficam em game/iceGame.js e
  * render/iceRender.js. No modo Infinito as formações vêm do hash da posição; nos mapas, de config/levels.js.
  */
+import { localize } from '../i18n.js';
 import { clamp } from '../core/math.js';
 import { hash2 } from '../core/noise.js';
 import { groundAt, snowBaseAt } from './terrain.js';
@@ -29,6 +30,7 @@ export const ICE_ITEMS = [
   { n: 'Cristal azul', secs: 100, min: 90, col: 0x5fd0ff },
   { n: 'Mamute bebê (dormindo)', secs: 160, min: 150, col: 0x8a5a32 }
 ];
+localize(ICE_ITEMS);
 /** As formações carregadas agora (chave → formação) e o que já foi quebrado (salvo em state.ice). */
 export const ice = { blocks: new Map(), version: 0, saved: null };
 
