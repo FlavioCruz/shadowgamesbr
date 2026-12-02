@@ -5,6 +5,20 @@ A versão do jogo fica em `games.config.js` (campo `version`). Formato e regras:
 Até a 2.6.0, o site e o jogo tinham uma versão só, e o histórico dessas versões (da 1.0.0 à 2.6.0) está no
 [CHANGELOG.md da raiz](../../../CHANGELOG.md). As próximas versões do Continente Nevado ficam aqui.
 
+## [2.8.0] — 2026-12-02
+
+### Mudou
+- **O dirigível agora é o último e o maior veículo**: trocou de lugar com a fortaleza-mineradora. Está 2,4 vezes
+  maior (envelope, aletas e gôndola), ganhou dois motores com hélices nas laterais e passou a ser o mais forte
+  (coleta, capacidade e alcance maiores) e o mais caro. A fortaleza fica no penúltimo lugar.
+- Quem já tinha comprado um dos dois continua com o mesmo veículo (e as melhorias dele): o save passa para a
+  versão 8 e troca as posições na garagem, também nas frotas do multijogador.
+
+### Corrigido
+- **A caixa vermelha de erro não aparece mais na tela.** Os erros vão só para o Sentry (com a pilha e os
+  últimos passos do jogador); a troca automática para a neve simples quando a placa de vídeo recusa o shader
+  continua.
+
 ## [2.7.1] — 2026-12-02
 
 ### Corrigido

@@ -158,6 +158,19 @@ console.log('\n=== retrocompatibilidade (saves reais de cada versão, em tests/f
   eq([state.crystals, state.prestiges, state.earned], [15, 1, 7e6], 'save novo que passou pelo jogo original mantém cristais e temporada');
 }
 
+console.log('\n=== dirigível no topo (2.8.0) ===');
+{
+  // v7 → v8: o dirigível e a fortaleza trocaram de lugar; quem tinha cada um continua com o mesmo
+  const own = VEHICLES.map((_, i) => i === 10),
+    vc = VEHICLES.map((_, i) => (i === 10 ? 123 : 0)),
+    vup = VEHICLES.flatMap((_, i) => (i === 10 ? [1, 2, 3] : [0, 0, 0]));
+  const m8 = P.migrate({ v: 7, s: { ...freshState(), own, vc, vup, cur: 10, mp: { amigo: { own: [...own], cur: 10 } } } });
+  const D = VEHICLES.findIndex(v => v.id === 'dirigivel');
+  eq([m8.v, m8.s.own[D], m8.s.vc[D], m8.s.vup.slice(D * 3, D * 3 + 3), m8.s.cur, m8.s.mp.amigo.cur], [P.SAVE_VERSION, true, 123, [1, 2, 3], D, D], 'v7 → v8: quem tinha o dirigível continua com ele (carga, melhorias e em uso)');
+  ok(D === VEHICLES.length - 1 && VEHICLES.every((v, i) => i === 0 || (v.rate > VEHICLES[i - 1].rate && v.c > VEHICLES[i - 1].c)), 'o dirigível é o último e o mais forte; cada veículo coleta mais e custa mais que o anterior');
+  ok(VEHICLES[D].len > VEHICLES.find(v => v.id === 'fortaleza').len, 'o dirigível é o maior veículo');
+}
+
 console.log('\n=== a pé (1.4.0) ===');
 {
   // v4 → v5: entraram ferramentas no meio da lista; quem tinha o soprador continua com o soprador
@@ -294,7 +307,7 @@ console.log('\n=== modo Níveis (2.0) ===');
   replaceState({ lv: 1 });
   eq([E.unlocked('tool', 2), E.unlocked('tool', 3), E.unlocked('veh', 0), E.unlocked('fleet', 1)], [true, false, false, false], 'nível 1: só pás e vizinhos (sem veículos)');
   replaceState({ lv: 2 });
-  eq([E.unlocked('veh', 0), E.unlocked('veh', 1), E.unlockLevel('veh', VEHICLES.length - 1)], [true, false, LEVELS.length], 'nível 2 libera a moto; a fortaleza só no último');
+  eq([E.unlocked('veh', 0), E.unlocked('veh', 1), E.unlockLevel('veh', VEHICLES.length - 1)], [true, false, LEVELS.length], 'nível 2 libera a moto; o dirigível (o maior) só no último');
   ok(LEVELS.every((Lv, i) => i === 0 || ['tool', 'sled', 'veh', 'fleet'].every((k) => Lv.unlock[k] >= LEVELS[i - 1].unlock[k])), 'cada nível libera pelo menos o que o anterior liberava');
   replaceState({ lv: 4, crystals: 500 });
   near(E.incomeMult(), LEVEL_MULT ** 3, 'nível 4: dinheiro × 1,5³ (cristais não contam no modo Níveis)');

@@ -209,9 +209,6 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       ok(cov.length === 0, `botões do painel livres para tocar em ${vp.width}×${vp.height} ${cov.join(', ')}`);
     }
     await page.setViewportSize(opts.viewport);
-    // o jogo mostra seus próprios erros numa caixa vermelha (core/diagnostics.js)
-    const errBox = await page.evaluate(() => [...document.body.children].some((d) => d.style.background === 'rgb(91, 26, 26)' && d.style.display !== 'none'));
-    ok(!errBox, 'caixa de erros do jogo não apareceu');
     const similar = await page.$$eval('#start .similar a', (as) => as.map((a) => a.getAttribute('href')));
     ok(similar.join() === similarGames('continente-nevado').map((g) => `../${g.slug}/`).join(), `tela do jogo sugere os jogos parecidos (${similar.join(', ')})`);
     ok(errors.length === 0, `Continente sem erros no console ${noErrors(errors)}`);

@@ -2,7 +2,7 @@
 import { t } from './i18n.js';
 import { frameMeter, log, reportError, tag, timing } from '../../shared/telemetry.js';
 import { settings } from './core/settings.js';
-import { diag, showErr } from './core/diagnostics.js';
+import { diag } from './core/diagnostics.js';
 import { $ } from './core/dom.js';
 import { clamp } from './core/math.js';
 import { state, player, ride, view } from './game/state.js';
@@ -145,7 +145,6 @@ function frame(now) {
     // pausado: o mundo para (a cena continua desenhada); no multijogador a sala segue
     if (!pause.on || isMulti()) step(dt, now);
   } catch (e) {
-    showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
     reportError(e, { stage: 'passo do jogo', modo: mode.id });
   }
   if (diag.shaderFail && !fellBack) {
@@ -177,7 +176,7 @@ function frame(now) {
       save();
     }
   } catch (e) {
-    showErr('ui: ' + e.message);
+    reportError(e, { stage: 'interface' });
   }
 }
 requestAnimationFrame(frame);

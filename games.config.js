@@ -26,7 +26,7 @@ export const categories = [
 export const games = [
   {
     slug: 'continente-nevado',
-    version: '2.7.1',
+    version: '2.8.0',
     category: 'incrementais',
     title: 'Continente Nevado',
     badge: '3D',

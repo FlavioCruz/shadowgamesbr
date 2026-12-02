@@ -56,8 +56,9 @@ export const VEHICLES = [
   { id: 'tuneladora', n: 'Tuneladora de neve', rate: 1200, cap: 1.2e4, r: 12, sp: 9, c: 9e6, len: 22, w: 9, seat: [0, 8.5, 6], trk: 0.7, d: 'Uma cabeça de corte giratória que atravessa montanhas de neve.' },
   { id: 'draga', n: 'Draga de neve colossal', rate: 3000, cap: 3e4, r: 22, sp: 10, c: 3e7, len: 34, w: 18, seat: [0, 15.5, -9.5], trk: 1.2, d: 'Abre trincheiras do tamanho de rios.' },
   { id: 'rodacacambas', n: 'Escavadeira de roda de caçambas', rate: 9000, cap: 1e5, r: 34, sp: 6, c: 1.2e8, len: 60, w: 24, seat: [0, 20, 4], trk: 1.6, d: 'Uma roda de caçambas de prédio girando sem parar.' },
-  { id: 'dirigivel', n: 'Dirigível aspirador', rate: 2.5e4, cap: 3e5, r: 55, sp: 70, c: 4e8, len: 60, w: 24, seat: [0, 2.1, -4], fly: 1, trk: 0, d: 'Voa e suga a neve por baixo. Espaço sobe, X desce.' },
-  { id: 'fortaleza', n: 'Fortaleza-mineradora polar', rate: 2e5, cap: 3e6, r: 130, sp: 28, c: 6e9, len: 95, w: 60, seat: [0, 38, -35], trk: 2.5, d: 'Uma cidade sobre esteiras que devora montanhas de neve.' }
+  { id: 'fortaleza', n: 'Fortaleza-mineradora polar', rate: 2.5e4, cap: 3e5, r: 55, sp: 28, c: 4e8, len: 95, w: 60, seat: [0, 38, -35], trk: 2.5, d: 'Uma cidade sobre esteiras que devora montanhas de neve.' },
+  // o maior de todos: balão de ~144 m (render/vehicleModels.js); seat acompanha a gôndola, que é 1,4× maior
+  { id: 'dirigivel', n: 'Dirigível aspirador', rate: 2e5, cap: 3e6, r: 130, sp: 60, c: 6e9, len: 144, w: 58, seat: [0, 2.9, -5.6], fly: 1, trk: 0, d: 'Um dirigível colossal que voa e suga a neve por baixo. Espaço sobe, X desce.' }
 ];
 /** Índice de cada veículo pelo id. */
 export const VEH_INDEX = Object.fromEntries(VEHICLES.map((v, i) => [v.id, i]));

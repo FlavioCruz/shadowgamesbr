@@ -540,7 +540,14 @@ export function buildVeh(id, { driver = false } = {}) {
     add(cw, RB(6, 5, 6, 1), VM.dark, 0, 0, 6);
     for (const s of [-1, 1]) add(cw, CY(0.3, 0.3, 8, 8), VM.yel, s * 1.5, -1, 2, 1.2);
   } else if (id === 'dirigivel') {
-    // dirigível: envelope torneado com nariz e cauda, aletas, gôndola com janelas, motores e mangueira
+    // dirigível, o maior veículo: envelope torneado com nariz e cauda, aletas, gôndola com janelas, motores
+    // e mangueira. O balão é desenhado em 60 m e ampliado AIRSHIP_SCALE vezes; a gôndola, GONDOLA_SCALE
+    // vezes (o assento em config/catalog.js acompanha).
+    const AIRSHIP_SCALE = 2.4,
+      GONDOLA_SCALE = 1.4,
+      big = grp(g);
+    big.scale.setScalar(AIRSHIP_SCALE);
+    body.scale.setScalar(GONDOLA_SCALE);
     // raio do envelope ao longo do comprimento (z de -30 na frente a +30 na cauda, mais fina)
     const envR = z => {
       const u = (z + 30) / 60;
@@ -548,8 +555,8 @@ export function buildVeh(id, { driver = false } = {}) {
     };
     const pts = [];
     for (let k = 0; k <= 32; k++) pts.push(new THREE.Vector2(envR(-30 + (k * 60) / 32), -30 + (k * 60) / 32));
-    add(g, new THREE.LatheGeometry(pts, 36), VM.envelope, 0, 24, 0, P2);
-    for (const z of [-14, -2, 10]) add(g, new THREE.TorusGeometry(envR(z) + 0.05, 0.22, 6, 48), VM.red, 0, 24, z);
+    add(big, new THREE.LatheGeometry(pts, 36), VM.envelope, 0, 24, 0, P2);
+    for (const z of [-14, -2, 10]) add(big, new THREE.TorusGeometry(envR(z) + 0.05, 0.22, 6, 48), VM.red, 0, 24, z);
     // quatro aletas na cauda (perfil curvo, finas)
     const fin = new THREE.Shape();
     fin.moveTo(0, 0);
@@ -559,9 +566,22 @@ export function buildVeh(id, { driver = false } = {}) {
     fin.closePath();
     const finG = new THREE.ExtrudeGeometry(fin, { depth: 0.5, bevelEnabled: true, bevelThickness: 0.15, bevelSize: 0.15, bevelSegments: 2 });
     for (let k = 0; k < 4; k++) {
-      const fg = grp(g, 0, 24, 0);
+      const fg = grp(big, 0, 24, 0);
       fg.rotation.z = (k * Math.PI) / 2;
       add(fg, finG, VM.red, 0.25, envR(22) - 0.6, 18, 0, -P2, 0);
+    }
+    // dois motores grandes nos flancos do balão, com hélices (giram com os da gôndola)
+    for (const s of [-1, 1]) {
+      const pod = grp(big, s * (envR(4) + 0.6), 19, 4);
+      add(pod, CY(0.18, 0.18, 2.2, 8), VM.dark, -s * 0.9, 0.9, 0, 0, 0, P2);
+      add(pod, CY(1.1, 1.3, 4.2, 16), VM.white, 0, 0, 0, P2);
+      add(pod, CO(1.1, 1.4, 16), VM.red, 0, 0, -2.8, -P2);
+      const hub = grp(pod, 0, 0, 2.3);
+      hub.rotation.x = P2; // o eixo de giro (y) fica apontando para trás, como nas hélices da gôndola
+      const blades = grp(hub);
+      for (let k = 0; k < 3; k++) add(blades, RB(0.4, 0.12, 2.6, 0.05), VM.dark, Math.cos((k / 3) * Math.PI * 2) * 1.3, 0, Math.sin((k / 3) * Math.PI * 2) * 1.3, 0, -(k / 3) * Math.PI * 2, 0);
+      add(blades, SP(0.4, 10, 8), VM.chrome);
+      anim.spin.push([blades]);
     }
     add(body, RB(5, 3.2, 12, 1.2), VM.red, 0, 1.6, 0);
     for (let k = 0; k < 6; k++) for (const s of [-1, 1]) add(body, RB(0.1, 1, 1.2, 0.05), winMat, s * 2.52, 2.1, -4.2 + k * 1.7);
@@ -569,7 +589,8 @@ export function buildVeh(id, { driver = false } = {}) {
     add(body, RB(3, 0.3, 2.4, 0.1), VM.dark, 0, 0.6, -6.6);
     if (driver) anim.driver = makeDriver(body, 0, 0.8, -6.3, 1.5, { wheel: true, lean: 0.05 });
     for (const s of [-1, 1]) {
-      for (const z of [-3, 3]) add(g, CY(0.15, 0.15, 10, 6), VM.dark, s * 2, 7.5, z, 0, 0, -s * 0.18);
+      // cabos da gôndola (topo a ~4,5 m) até a barriga do balão (~29 m)
+      for (const z of [-4, 4]) add(g, CY(0.22, 0.22, 25, 6), VM.dark, s * 3, 16.7, z, 0, 0, -s * 0.18);
       add(body, CY(1, 1.2, 3.4, 16), VM.white, s * 5, 3, 3, P2);
       add(body, CO(1, 1.2, 16), VM.white, s * 5, 3, 1, -P2);
       add(body, CY(0.15, 0.15, 3, 8), VM.dark, s * 3.6, 3, 3, 0, 0, P2);

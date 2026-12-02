@@ -247,7 +247,6 @@ export const ENTRIES = {
   'Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.': ['Your graphics card didn’t accept the detailed snow; using the simple mode.', 'Tu tarjeta gráfica no aceptó la nieve detallada; usando el modo simple.', 'Votre carte graphique n’a pas accepté la neige détaillée ; mode simple activé.', 'La tua scheda video non ha accettato la neve dettagliata; uso la modalità semplice.'],
   'Baú enterrado! +{money}': ['Buried chest! +{money}', '¡Cofre enterrado! +{money}', 'Coffre enfoui ! +{money}', 'Forziere sepolto! +{money}'],
   'Seu navegador não conseguiu abrir o modo 3D (WebGL).': ['Your browser couldn’t open 3D mode (WebGL).', 'Tu navegador no pudo abrir el modo 3D (WebGL).', 'Votre navigateur n’a pas pu ouvrir le mode 3D (WebGL).', 'Il tuo browser non è riuscito ad aprire la modalità 3D (WebGL).'],
-  'Erro (me mande este texto) · v{version}:': ['Error (send me this text) · v{version}:', 'Error (envíame este texto) · v{version}:', 'Erreur (envoyez-moi ce texte) · v{version} :', 'Errore (mandami questo testo) · v{version}:'],
   'FÁBRICA DE BONECOS': ['SNOWMAN FACTORY', 'FÁBRICA DE MUÑECOS', 'USINE DE BONSHOMMES', 'FABBRICA DI PUPAZZI'],
   'HANGAR DA FROTA': ['FLEET HANGAR', 'HANGAR DE LA FLOTA', 'HANGAR DE LA FLOTTE', 'HANGAR DELLA FLOTTA'],
   'BASE INICIAL': ['STARTING BASE', 'BASE INICIAL', 'BASE DE DÉPART', 'BASE INIZIALE'],
@@ -505,7 +504,12 @@ export const ENTRIES = {
   'Escavadeira de roda de caçambas': ['Bucket-wheel excavator', 'Excavadora de rueda de cangilones', 'Excavatrice à roue-pelle', 'Escavatore a ruota di tazze'],
   'Uma roda de caçambas de prédio girando sem parar.': ['A building-sized bucket wheel spinning nonstop.', 'Una rueda de cangilones del tamaño de un edificio girando sin parar.', 'Une roue-pelle grande comme un immeuble qui tourne sans arrêt.', 'Una ruota di tazze grande come un palazzo che gira senza sosta.'],
   'Dirigível aspirador': ['Vacuum airship', 'Dirigible aspirador', 'Dirigeable aspirateur', 'Dirigibile aspiratore'],
-  'Voa e suga a neve por baixo. Espaço sobe, X desce.': ['Flies and sucks up snow from below. Space goes up, X goes down.', 'Vuela y aspira la nieve desde abajo. Espacio sube, X baja.', 'Vole et aspire la neige par en dessous. Espace monte, X descend.', 'Vola e aspira la neve dal basso. Spazio sale, X scende.'],
+  'Um dirigível colossal que voa e suga a neve por baixo. Espaço sobe, X desce.': [
+    'A colossal airship that flies and sucks up snow from below. Space goes up, X goes down.',
+    'Un dirigible colosal que vuela y aspira la nieve desde abajo. Espacio sube, X baja.',
+    'Un dirigeable colossal qui vole et aspire la neige par en dessous. Espace monte, X descend.',
+    'Un dirigibile colossale che vola e aspira la neve dal basso. Spazio sale, X scende.'
+  ],
   'Fortaleza-mineradora polar': ['Polar mining fortress', 'Fortaleza minera polar', 'Forteresse minière polaire', 'Fortezza mineraria polare'],
   'Uma cidade sobre esteiras que devora montanhas de neve.': ['A city on tracks that devours mountains of snow.', 'Una ciudad sobre orugas que devora montañas de nieve.', 'Une ville sur chenilles qui dévore des montagnes de neige.', 'Una città su cingoli che divora montagne di neve.'],
   Motor: ['Engine', 'Motor', 'Moteur', 'Motore'],

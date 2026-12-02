@@ -1,8 +1,7 @@
 /** Renderizador, cena, câmeras, luzes e pós-processamento (brilho, cor e vinheta). */
-import { tagGpu } from '../../../shared/telemetry.js';
+import { tagGpu, log, reportError } from '../../../shared/telemetry.js';
 import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
-import { showErr } from '../core/diagnostics.js';
 import { gfx } from '../core/settings.js';
 import './toon.js'; // rampa de desenho e luz de recorte (antes de qualquer material compilar)
 
@@ -102,7 +101,7 @@ gl_FragColor=vec4(clamp(c,0.,1.),1.);}`
   }
 } catch (e) {
   composer = null;
-  showErr('pós-processamento desligado: ' + e.message);
+  log('warn', 'pós-processamento desligado ao iniciar', { motivo: String(e.message) });
 }
 function resize() {
   const w = wrap.clientWidth,
@@ -150,7 +149,7 @@ export function renderFrame(t, dt, night, haze = 0) {
       done = true;
     } catch (e) {
       composer = null;
-      showErr('pós-processamento desligado: ' + e.message);
+      log('warn', 'pós-processamento desligado durante o jogo', { motivo: String(e.message) });
     }
   }
   if (!done)
@@ -161,6 +160,6 @@ export function renderFrame(t, dt, night, haze = 0) {
       renderer.clearDepth();
       renderer.render(vmScene, vmCam);
     } catch (e) {
-      showErr('render: ' + e.message);
+      reportError(e, { stage: 'desenho' });
     }
 }

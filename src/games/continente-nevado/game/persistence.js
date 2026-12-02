@@ -28,7 +28,7 @@ import { LOOSE_F, LOOSE_C } from '../world/snowField.js';
 const APP_VERSION = gameVersion('continente-nevado');
 
 /** Versão do formato do save. A chave continua a mesma para não perder o progresso de ninguém. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 /** Chave do save do modo atual (cada modo tem o seu) e da cópia de segurança só com a economia. */
 export const saveKey = () => (isMulti() ? MULTI_KEY : isLevels() ? LEVELS_KEY : STORAGE_KEY);
 export const backupKey = () => saveKey() + '.bak';
@@ -238,6 +238,13 @@ export function migrate(d) {
     }
     d.v = 7;
   }
+  if (d.v < 8) {
+    // v7 → v8 (versão 2.8.0): o dirigível e a fortaleza trocaram de lugar (o dirigível agora é o maior e o
+    // último). own/vc/vup/cur guardam a posição na lista: quem tinha um continua com o mesmo veículo.
+    swapVehicleSlots(d.s, 10, 11);
+    for (const loadout of Object.values(d.s.mp || {})) if (loadout && typeof loadout === 'object') swapVehicleSlots(loadout, 10, 11);
+    d.v = 8;
+  }
   return d;
 }
 
@@ -301,6 +308,17 @@ export function save() {
       persistence.lastOk = false;
     }
   }
+}
+/** Troca dois veículos de lugar no que o save guarda por posição (comprado, carga, melhorias e o em uso). */
+function swapVehicleSlots(s, a, b) {
+  const swap = (arr, i, j) => {
+    if (Array.isArray(arr) && arr.length > Math.max(i, j)) [arr[i], arr[j]] = [arr[j], arr[i]];
+  };
+  swap(s.own, a, b);
+  swap(s.vc, a, b);
+  for (let k = 0; k < 3; k++) swap(s.vup, a * 3 + k, b * 3 + k);
+  if (s.cur === a) s.cur = b;
+  else if (s.cur === b) s.cur = a;
 }
 /** Lê o save (ou a cópia de segurança) e posiciona jogador, veículo e câmera. */
 export function load() {
