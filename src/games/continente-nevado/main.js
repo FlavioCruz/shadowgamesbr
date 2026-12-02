@@ -1,10 +1,12 @@
 /** Ponto de entrada: carrega o save, monta o mundo e roda o laço de quadros. */
 import { t } from './i18n.js';
+import { frameMeter, log, reportError, tag, timing } from '../../shared/telemetry.js';
+import { settings } from './core/settings.js';
 import { diag, showErr } from './core/diagnostics.js';
 import { $ } from './core/dom.js';
 import { clamp } from './core/math.js';
 import { state, player, ride, view } from './game/state.js';
-import { load, save } from './game/persistence.js';
+import { load, save, persistence } from './game/persistence.js';
 import { step, frameInfo } from './game/simulation.js';
 import { spawnVehicle } from './game/vehicleControl.js';
 import { surfaceAt } from './world/snowField.js';
@@ -26,7 +28,7 @@ import { unlockAudio } from './ui/sound.js';
 import { drawMap, mapTimer, levelMapScales } from './ui/minimap.js';
 import { initModeMenu, refundNotice } from './ui/levels.js';
 import { measureLevel } from './game/levelProgress.js';
-import { isLevels, isMulti, isMapMode } from './config/mode.js';
+import { mode, isLevels, isMulti, isMapMode } from './config/mode.js';
 import { initMultiMenu } from './ui/multiMenu.js';
 import { collapseHooks, applyCollapse } from './world/snowField.js';
 import { collapseFx } from './render/iceRender.js';
@@ -60,10 +62,15 @@ if (import.meta.env.DEV)
   Promise.all([import('./net/session.js'), import('./world/snowField.js'), import('./world/ice.js'), import('./game/iceGame.js'), import('./render/fleet.js')]).then(
     ([n, sf, ic, ig, fl]) => (window.__cn = { state, player, view, ride, net: n.net, snowAt: sf.snowAt, surfaceAt: sf.surfaceAt, sf, ice: ic.ice, iceMod: ic, chunks: ig.chunks, units: fl.units })
   );
+tag('modo', mode.id);
+tag('graficos', settings.gfx);
+if (persistence.loadedFrom === 'cópia de segurança') log('warn', 'save principal ilegível: carregou a cópia de segurança', { modo: mode.id });
 if (isMapMode()) {
+  const t0 = performance.now();
   setupLevelBase(lvl);
   buildLevelScene(lvl);
   measureLevel();
+  timing('continente.montar_mapa', performance.now() - t0, { nivel: String(lvl.n), tema: lvl.theme });
   document.querySelectorAll('.infOnly').forEach(e => (e.hidden = true));
 }
 // ganhos do tempo em que o jogo ficou fechado (desde o último save)
@@ -125,8 +132,10 @@ let last = performance.now(),
   fellBack = false,
   menuDrawn = 0;
 const startEl = $('start');
+const meter = frameMeter({ game: 'continente-nevado', modo: mode.id });
 function frame(now) {
   requestAnimationFrame(frame);
+  if (startEl.hidden && !document.hidden) meter((now - last) / 1000); // (com a tela inicial aberta a cena quase não é desenhada)
   const dt = clamp((now - last) / 1000, 0, 0.05);
   last = now;
   if (document.hidden) hiddenSim += dt;
@@ -137,10 +146,12 @@ function frame(now) {
     if (!pause.on || isMulti()) step(dt, now);
   } catch (e) {
     showErr('step: ' + e.message + ' ' + ((e.stack || '').split('\n')[1] || ''));
+    reportError(e, { stage: 'passo do jogo', modo: mode.id });
   }
   if (diag.shaderFail && !fellBack) {
     fellBack = true;
     useFallbackMaterial();
+    log('warn', 'a placa de vídeo recusou o shader da neve: modo simples', { graficos: settings.gfx });
     toast(t('Sua placa de vídeo não aceitou a neve detalhada; usando o modo simples.'), 'warn');
   }
   // com a tela inicial aberta (fundo opaco, cobre a cena) a cena só é desenhada nos primeiros quadros

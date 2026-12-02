@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { readFileSync } from 'node:fs';
 import { games, categories, site, gameVersion, similarGames } from './games.config.js';
 import { languagePickerHtml } from './src/shared/i18n.js';
+import { sentryVitePlugin } from '@sentry/vite-plugin';
 
 // BASE_PATH: caminho onde o site fica publicado.
 //   '/'               -> usuario.github.io (repositório usuario.github.io) ou domínio próprio
@@ -91,13 +92,28 @@ const siteHtml = {
   },
 };
 
+// Mapas do código para o Sentry (os erros do site publicado apontam a linha do código original). Só no
+// deploy, que tem o SENTRY_AUTH_TOKEN (secret do repositório): os mapas vão para o Sentry e são apagados
+// antes de publicar. O nome da versão é o mesmo do Sentry.init (src/shared/telemetry-sentry.js).
+const sentryUpload = process.env.SENTRY_AUTH_TOKEN
+  ? sentryVitePlugin({
+      org: 'shadowgames',
+      project: 'shadowgames-web',
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: { name: `shadowgames@${version}` },
+      sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
+      telemetry: false,
+    })
+  : null;
+
 export default defineConfig({
   base,
   // site com várias páginas: caminhos inexistentes dão 404 (em vez de cair no index.html)
   appType: 'mpa',
-  plugins: [siteHtml],
+  plugins: [siteHtml, sentryUpload].filter(Boolean),
   define: { __APP_VERSION__: JSON.stringify(version) },
   build: {
+    sourcemap: sentryUpload ? 'hidden' : false,
     // three r128 inteiro tem ~600 kB minificado; o aviso padrão (500 kB) não ajuda aqui.
     chunkSizeWarningLimit: 700,
     rollupOptions: {

@@ -14,6 +14,7 @@
  */
 import './arcade.css';
 import { createLoop } from './loop.js';
+import { startTelemetry, frameMeter } from '../telemetry.js';
 import { createScreen } from './screen.js';
 import { createInput } from './input.js';
 import { createAudio } from './audio.js';
@@ -29,7 +30,10 @@ const MENU_STAR_DRIFT = 18; // unidades/s que o céu do menu rola
 const RESTART_GUARD_MS = 900; // logo depois de morrer, um Espaço ainda apertado não recomeça o jogo
 
 export function startArcade(game) {
+  startTelemetry({ game: game.slug });
   const root = document.getElementById('arcade');
+  const meter = frameMeter({ game: game.slug });
+  let lastFrame = performance.now();
   const store = createStore(`arcade.${game.slug}`, SAVE_VERSION, { fighter: FIGHTERS[0].id, scores: [] }),
     settings = createStore('arcade.settings', SAVE_VERSION, { muted: false }),
     audio = createAudio(settings),
@@ -117,6 +121,9 @@ export function startArcade(game) {
   }
 
   function render() {
+    const now = performance.now();
+    meter((now - lastFrame) / 1000);
+    lastFrame = now;
     screen.beginFrame(game.background);
     if (run && mode !== 'menu') {
       run.render(screen.ctx, time);

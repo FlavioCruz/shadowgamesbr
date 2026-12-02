@@ -11,7 +11,7 @@ import { TOOLS, BAGS, SPECIES, FACTORY_SPOT, PALITOS_PER_KG } from './config.js'
 import * as E from './economy.js';
 import { state, loadState, saveState, resetState } from './state.js';
 import { createForest } from './world/forest.js';
-import { scene, camera, canvas, render, updateSky } from './render/scene.js';
+import { scene, camera, canvas, render, updateSky, renderer } from './render/scene.js';
 import './render/ground.js';
 import { updateForestView, updateTreeAnimations, fallTree, liftTree } from './render/forestView.js';
 import { buildFactory } from './render/models.js';
@@ -28,6 +28,7 @@ import { createShop } from './ui/shop.js';
 import { createScreens } from './ui/screens.js';
 import { SOUNDS, TOOL_SOUND } from './sounds.js';
 import { heightAt } from './world/terrain.js';
+import { frameMeter, tagGpu } from '../../shared/telemetry.js';
 
 const STEP = 1 / 60;
 const HUD_EVERY = 0.1; // s
@@ -348,10 +349,14 @@ function update(dt) {
 
 let lastFrame = performance.now(),
   clock = 0;
+const meter = frameMeter({ game: 'lasca-a-lasca' });
+tagGpu(renderer.getContext());
 function draw() {
   const now = performance.now(),
-    dt = Math.min(0.1, (now - lastFrame) / 1000);
+    frameTime = (now - lastFrame) / 1000,
+    dt = Math.min(0.1, frameTime);
   lastFrame = now;
+  meter(frameTime);
   clock += dt;
   updateSky(dt);
   updateForestView(forest, camera.position, Date.now(), dt);

@@ -2,6 +2,9 @@
    e carrega o jogo. Sem WebGL, mostra um aviso amigável com link de volta para o início. */
 import './i18n.js'; // primeiro: traduz a página antes de tudo (o 3D, pesado, vem depois)
 import './style.css';
+import { startTelemetry, log, reportError } from '../../shared/telemetry.js';
+
+startTelemetry({ game: 'lasca-a-lasca' });
 
 function hasWebGL() {
   try {
@@ -13,7 +16,10 @@ function hasWebGL() {
 }
 
 function noWebGL(error) {
-  if (error) console.warn('Lasca a Lasca: não foi possível iniciar o 3D.', error);
+  if (error) {
+    console.warn('Lasca a Lasca: não foi possível iniciar o 3D.', error);
+    reportError(error, { stage: 'abrir o 3D' });
+  } else log('warn', 'navegador sem WebGL', { game: 'lasca-a-lasca' });
   document.getElementById('start')?.remove();
   document.getElementById('nowebgl').hidden = false;
 }

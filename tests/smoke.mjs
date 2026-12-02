@@ -419,6 +419,8 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.click('#nextLvl');
   await page.waitForLoadState('networkidle');
   await page.waitForSelector('#play');
+  // o texto do botão vem do jogo, que carrega depois do 3D (a página já aparece traduzida antes)
+  await page.waitForFunction(() => document.getElementById('play').textContent.trim() !== 'Jogar', null, { timeout: 30000 }).catch(() => {});
   const sv = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.niveis.v1')).s);
   ok(sv.lv === 2 && sv.money === 0 && sv.tool === 0 && sv.lvTimes.length === 1, 'nível 2 começa do zero (com as mãos), guardando o tempo do 1');
   ok((await page.textContent('#play')).trim() === 'Jogar nível 2' && /×1,5/.test(await page.textContent('#lvlSum')), 'tela inicial: Jogar nível 2, dinheiro ×1,5');

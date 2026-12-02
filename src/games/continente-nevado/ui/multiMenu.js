@@ -21,6 +21,7 @@ import { toast } from './toast.js';
 import { ui, hudSnap } from './hud.js';
 import { sfx } from './sound.js';
 import { t } from '../i18n.js';
+import { log } from '../../../shared/telemetry.js';
 
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 function renderPlayers() {
@@ -63,6 +64,7 @@ export function initMultiMenu() {
       inRoom();
     } catch (e) {
       setStatus(t('Não deu para criar a sala: {reason}. Tente de novo.', { reason: e.message }), true);
+      log('warn', 'multijogador: não deu para criar a sala', { motivo: String(e.message) });
       $('mpCreate').disabled = $('mpJoin').disabled = false;
     }
   });
@@ -92,6 +94,7 @@ export function initMultiMenu() {
       hudSnap();
     } catch (e) {
       setStatus(t('Não deu para entrar: {reason}.', { reason: e.message }), true);
+      log('warn', 'multijogador: não deu para entrar na sala', { motivo: String(e.message) });
       $('mpCreate').disabled = $('mpJoin').disabled = false;
     }
   };

@@ -287,6 +287,27 @@ primeiro minuto e meio, machado entre 5 e 20 min, o primeiro veículo depois da 
 
 ---
 
+## Monitoramento (Sentry)
+
+O site publicado manda para o Sentry (organização `shadowgames`, projeto `shadowgames-web`) os erros, alguns
+logs e medidas de desempenho, para investigar problemas em aparelhos de verdade. No `npm run dev` e nos
+testes em localhost nada é enviado (`?telemetria` no endereço liga, para conferir localmente).
+
+- `src/shared/telemetry.js` é a parte leve, importada por cada página: `startTelemetry({ game })`, `log()`,
+  `reportError()`, `timing()`, `tag()`, `tagGpu()` e `frameMeter()`. O SDK (`telemetry-sentry.js`) vem num
+  pedaço separado, baixado em paralelo; o que acontecer antes de ele chegar fica guardado e é enviado depois.
+- O que vai: erros com a pilha e os últimos passos (inclusive os avisos e erros do console), o rastro da
+  abertura da página com as Web Vitals (20% das visitas), a gravação da sessão só quando há erro, e as medidas
+  dos jogos: tempo até o primeiro quadro, tempo médio e pior quadro, FPS e travadas a cada 30 s, tempo para
+  montar o mapa de um nível. Marcações: jogo, versão do jogo, idioma, toque, placa de vídeo, modo e gráficos.
+- Sem cookies e sem IP (`dataCollection.userInfo: false`); os campos de texto não aparecem na gravação.
+- Mapas do código: com o secret `SENTRY_AUTH_TOKEN` no repositório, o deploy gera os mapas, envia para o
+  Sentry (`@sentry/vite-plugin` em `vite.config.js`) e os apaga antes de publicar. Sem o secret, o build segue
+  sem eles e as pilhas aparecem minificadas.
+- Para olhar pelo terminal: `sentry issue list shadowgames/shadowgames-web`, `sentry issue view <ID>`.
+
+---
+
 ## Idiomas
 
 O site e os jogos falam o idioma do navegador: português do Brasil (o original), português de Portugal, inglês,

@@ -36,6 +36,8 @@ jobs:
         env:
           BASE_PATH: ${{ steps.pages.outputs.base_path }}/
           SITE_URL: ${{ steps.pages.outputs.base_url }}/
+          # mapas do código para o Sentry (opcional: sem o secret, o build segue sem eles)
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
 
       - uses: actions/upload-pages-artifact@v3
         with:

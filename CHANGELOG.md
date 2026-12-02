@@ -13,6 +13,22 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.11.0] — 2026-12-02
+
+Monitoramento de erros e desempenho.
+
+### Novo
+- **Sentry** no site publicado: erros (com a pilha, os últimos passos e a gravação da sessão quando há erro),
+  logs e medidas de desempenho de cada jogo (tempo até o primeiro quadro, tempo de quadro, FPS, travadas,
+  tempo para montar o mapa de um nível), marcados com o jogo, a versão, o idioma, o aparelho e a placa de
+  vídeo. Sem cookies e sem IP. Nada é enviado no desenvolvimento nem nos testes. Detalhes no README.
+- O deploy envia os mapas do código para o Sentry quando o repositório tem o secret `SENTRY_AUTH_TOKEN`.
+- O rodapé da página inicial diz o que é enviado (relatórios anônimos de erros e desempenho, sem cookies).
+
+### Testes
+- O teste de fumaça espera o botão "Jogar nível 2" aparecer (o texto vem do jogo, que agora carrega depois
+  de a página já estar traduzida).
+
 ## [2.10.0] — 2026-12-01
 
 Os jogos em vários idiomas.

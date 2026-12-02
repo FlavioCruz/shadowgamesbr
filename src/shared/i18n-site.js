@@ -14,11 +14,11 @@ export const ENTRIES = {
     'Des jeux à jouer directement dans le navigateur, gratuits et sans rien installer. Choisissez-en un et commencez tout de suite : la progression est enregistrée sur votre appareil.',
     'Giochi da giocare direttamente nel browser, gratis e senza installare nulla. Scegline uno e inizia subito: i progressi restano salvati sul tuo dispositivo.'
   ],
-  'Os jogos salvam o progresso automaticamente neste navegador. Nada é enviado para servidor nenhum.': [
-    'The games save your progress automatically in this browser. Nothing is sent to any server.',
-    'Los juegos guardan el progreso automáticamente en este navegador. No se envía nada a ningún servidor.',
-    'Les jeux enregistrent la progression automatiquement dans ce navigateur. Rien n’est envoyé à aucun serveur.',
-    'I giochi salvano i progressi automaticamente in questo browser. Nulla viene inviato a nessun server.'
+  'Os jogos salvam o progresso automaticamente neste navegador. Para corrigir problemas, enviamos relatórios anônimos de erros e desempenho, sem cookies.': [
+    'The games save your progress automatically in this browser. To fix problems, we send anonymous error and performance reports, with no cookies.',
+    'Los juegos guardan el progreso automáticamente en este navegador. Para corregir problemas, enviamos informes anónimos de errores y rendimiento, sin cookies.',
+    'Les jeux enregistrent la progression automatiquement dans ce navigateur. Pour corriger les problèmes, nous envoyons des rapports anonymes d’erreurs et de performances, sans cookies.',
+    'I giochi salvano i progressi automaticamente in questo browser. Per correggere i problemi inviamo rapporti anonimi su errori e prestazioni, senza cookie.'
   ],
   'Categorias de jogos': ['Game categories', 'Categorías de juegos', 'Catégories de jeux', 'Categorie di giochi'],
   Todos: ['All', 'Todos', 'Tous', 'Tutti'],
@@ -111,8 +111,8 @@ export const ENTRIES = {
 export const PORTUGAL = {
   'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.':
     'Jogos para jogar diretamente no navegador, de graça e sem instalar nada. Escolha um e comece já: o progresso fica guardado no seu aparelho.',
-  'Os jogos salvam o progresso automaticamente neste navegador. Nada é enviado para servidor nenhum.':
-    'Os jogos guardam o progresso automaticamente neste navegador. Nada é enviado para nenhum servidor.',
+  'Os jogos salvam o progresso automaticamente neste navegador. Para corrigir problemas, enviamos relatórios anônimos de erros e desempenho, sem cookies.':
+    'Os jogos guardam o progresso automaticamente neste navegador. Para corrigir problemas, enviamos relatórios anónimos de erros e desempenho, sem cookies.',
   'Teclado e mouse ou toque': 'Teclado e rato ou toque',
   'Teclado, controle ou toque': 'Teclado, comando ou toque',
   'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.':

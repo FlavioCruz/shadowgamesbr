@@ -1,4 +1,5 @@
 /** Renderizador, cena, câmeras, luzes e pós-processamento (brilho, cor e vinheta). */
+import { tagGpu } from '../../../shared/telemetry.js';
 import { t } from '../i18n.js';
 import { $ } from '../core/dom.js';
 import { showErr } from '../core/diagnostics.js';
@@ -13,6 +14,7 @@ try {
   $('prompt').textContent = t('Seu navegador não conseguiu abrir o modo 3D (WebGL).');
   throw e;
 }
+tagGpu(renderer.getContext());
 renderer.setPixelRatio(Math.min(gfx().pixel, devicePixelRatio || 1));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
