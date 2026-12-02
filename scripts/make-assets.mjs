@@ -33,6 +33,12 @@ const THEMES = {
     accent: '#e8c58f',
     decor: '<div class="hill green"></div><div class="hill green b"></div>',
   },
+  moon: {
+    font: 'Fredoka',
+    background: 'radial-gradient(900px 480px at 78% -10%,#4a3a5e 0,transparent 70%),#120f1f',
+    accent: '#f0a35e',
+    decor: '<div class="hill moon"></div><div class="hill moon b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -52,6 +58,8 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.b{left:520px;bottom:-350px;background:#d8e8fb}
   .hill.green{background:#4b8c45}
   .hill.green.b{background:#3f7f3c}
+  .hill.moon{background:#6b5f66}
+  .hill.moon.b{background:#594e57}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
   .flake{position:absolute;border-radius:50%;background:#fff}
   .txt{position:absolute;left:84px;top:120px;width:680px}
@@ -66,7 +74,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   ${Array.from({ length: 46 }, (_, i) => {
     const s = 3 + ((i * 37) % 9), x = (i * 263) % 1200, y = (i * 151) % 470;
     if (theme === 'forest' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
-    const star = theme === 'space' ? Math.max(2, s / 3) : s;
+    const star = theme === 'space' || theme === 'moon' ? Math.max(2, s / 3) : s;
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${star}px;height:${star}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
   ${t.decor}
@@ -89,6 +97,23 @@ const pineAndToothpick = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/20
   </g>
 </svg>`;
 
+/** Rocha rachando no laser, com fragmentos de minério (Fratura). */
+const crackingRock = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <polygon points="58,232 40,172 80,108 150,88 216,116 244,178 222,234" fill="#c9a26b" ${OUTLINE}/>
+  <polygon points="80,108 150,88 142,146 92,158" fill="#dcb886"/>
+  <polygon points="150,88 216,116 196,160 142,146" fill="#b58d5a"/>
+  <polygon points="58,232 40,172 92,158 120,232" fill="#a88552"/>
+  <circle cx="146" cy="150" r="26" fill="#ff7a2a" opacity=".55"/>
+  <circle cx="146" cy="150" r="12" fill="#fff2c8"/>
+  <polyline points="150,88 140,128 160,166 142,206 150,234" fill="none" stroke="#fff2c8" stroke-width="7" stroke-linejoin="round"/>
+  <polyline points="160,166 206,186" fill="none" stroke="#fff2c8" stroke-width="5"/>
+  <line x1="300" y1="300" x2="150" y2="154" stroke="#ff9a4a" stroke-width="16" opacity=".55"/>
+  <line x1="300" y1="300" x2="150" y2="154" stroke="#fff6e0" stroke-width="5"/>
+  <polygon points="28,120 44,104 58,118 44,134" fill="#5ff2ff" ${OUTLINE}/>
+  <polygon points="236,64 254,54 262,74 244,82" fill="#ffc83a" ${OUTLINE}/>
+  <polygon points="22,236 34,224 46,238 32,248" fill="#e07a38" ${OUTLINE}/>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -97,6 +122,7 @@ const DOWN = Math.PI;
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
+  { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
     file: 'patrulha-do-canion', theme: 'space', title: 'Patrulha', accent: 'do Cânion', tag: 'ARCADE', size: 38,
@@ -145,6 +171,23 @@ const THUMBS = [
       await p.click('#play');
       await p.waitForTimeout(4000);
       await p.evaluate(() => ['hud', 'corner', 'prompt', 'cross'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+    },
+  },
+  {
+    file: 'fratura',
+    prepare: async (ctx) =>
+      ctx.addInitScript(() => {
+        if (!sessionStorage.getItem('demo')) {
+          localStorage.setItem('fratura', JSON.stringify({ v: 1, data: { started: true, power: 0.6, crafted: ['scanner'], player: { x: 2.6, z: 13.2, yaw: 2.68, pitch: -0.14 } } }));
+          sessionStorage.setItem('demo', '1');
+        }
+      }),
+    play: async (p) => {
+      await p.click('#play');
+      await p.waitForTimeout(1500);
+      await p.keyboard.down('KeyF');
+      await p.waitForTimeout(2600);
+      await p.evaluate(() => ['hud', 'corner', 'prompt', 'cross', 'scan'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
     },
   },
   ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'].map((file) => ({

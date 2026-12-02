@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fratura</title>
+    <meta name="description" content="Mineração manual em 3D, em primeira pessoa, numa lua de poeira: carregue a rocha com o laser na faixa certa até ela rachar, colete os fragmentos de minério, refine pela pureza e fabrique o seu equipamento." />
+    <meta name="theme-color" content="#2a2440" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}fratura/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Fratura" />
+    <meta property="og:description" content="Mineração manual numa lua de poeira: segure a carga do laser na faixa certa, rache a rocha, colete o minério e fabrique o seu equipamento." />
+    <meta property="og:url" content="{{SITE_URL}}fratura/" />
+    <meta property="og:image" content="{{SITE_URL}}og/fratura.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/fratura/main.js"></script>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div class="ui" id="cross"></div>
+
+    <div class="ui" id="hud">
+      <div class="panel">
+        <small>Mochila</small>
+        <b id="bagText">0 g</b>
+        <div class="bar" id="bagBar"><i></i></div>
+        <div class="chips" id="bagOres"></div>
+      </div>
+      <div class="panel">
+        <small>Laser</small>
+        <span class="mini">Potência <b id="powerText">50%</b></span>
+        <div class="bar power" id="powerBar"><i></i></div>
+        <span class="mini hint">Roda do mouse ou Q e E</span>
+      </div>
+    </div>
+
+    <div class="ui" id="gauge" hidden>
+      <small>Carga</small>
+      <div class="meter"><span class="window" id="meterWindow"></span><span class="mark" id="meterMark"></span></div>
+      <small id="gaugeZone"></small>
+      <div class="bar" id="fractureBar"><i></i></div>
+      <small>Fratura</small>
+    </div>
+    <div class="ui" id="scan" hidden>
+      <b id="scanName"></b>
+      <div id="scanBody"></div>
+    </div>
+    <div class="ui" id="compass" hidden><span id="compassArrow" aria-hidden="true">▲</span><small id="compassText"></small></div>
+    <div class="ui" id="prompt" aria-live="polite"></div>
+    <div class="ui" id="floats" aria-hidden="true"></div>
+    <div class="ui" id="toasts" aria-live="polite"></div>
+    <div class="ui" id="corner">
+      <button class="btn sm alt" id="pauseBtn" type="button" aria-label="Pausa" translate="no">II</button>
+      <button class="btn sm alt" id="muteBtn" type="button" aria-label="Desligar o som">🔊</button>
+    </div>
+
+    <aside class="ui" id="bench" hidden aria-label="Bancada">
+      <header>
+        <h2>Bancada</h2>
+        <button class="btn sm alt" id="closeBench" type="button">Fechar</button>
+      </header>
+      <h3>Depósito (minério refinado)</h3>
+      <div class="chips" id="storage"></div>
+      <h3>Receitas</h3>
+      <div id="recipes"></div>
+    </aside>
+
+    <div class="ui" id="touch" aria-hidden="true">
+      <div class="stick"><i></i></div>
+      <div class="power-buttons">
+        <button type="button" data-hold="powerUp">+</button>
+        <button type="button" data-hold="powerDown">−</button>
+      </div>
+      <div class="buttons">
+        <button type="button" data-hold="jump">PULAR</button>
+        <button type="button" data-hold="bench">BANCADA</button>
+        <button type="button" data-hold="collect">COLETAR</button>
+        <button type="button" data-hold="act" class="big">LASER</button>
+      </div>
+    </div>
+
+    <section id="start" class="overlay">
+      <div class="box">
+        <h1>Fratura</h1>
+        <p class="lead">
+          Uma lua de poeira, um posto de mineração e uma ferramenta laser na mão. Carregue a rocha com o laser até a
+          faixa certa e segure ali até ela rachar, sem passar do ponto. Puxe os fragmentos de minério, leve para a
+          refinaria do posto e fabrique na bancada um equipamento melhor para as rochas mais duras (e mais ricas).
+        </p>
+        <ul class="help">
+          <li><b>WASD</b> andar · <b>mouse</b> olhar · <b>Shift</b> correr · <b>Espaço</b> pular (a gravidade é baixa)</li>
+          <li>Mire numa rocha e <b>segure o clique</b> (ou <b>F</b>): a carga sobe. A <b>roda do mouse</b> (ou <b>Q</b> e <b>E</b>) muda a potência</li>
+          <li>Deixe a carga na <b>faixa verde</b> até a fratura encher. Acima dela a rocha <b>estoura</b> e perde minério</li>
+          <li><b>Botão direito</b> (ou <b>C</b>) puxa os fragmentos. Volte ao posto: a refinaria descarrega a mochila sozinha</li>
+          <li>Na <b>bancada</b> (<b>B</b>, ao lado do posto), fabrique mochilas, scanner e cabeças de laser mais fortes</li>
+        </ul>
+        <div class="actions">
+          <button class="btn" id="play" type="button">Jogar</button>
+          <button class="btn alt" id="reset" type="button">Recomeçar do zero</button>
+        </div>
+        <details class="opts">
+          <summary>Configurações</summary>
+          <div class="opt">
+            <label for="optVolume">Volume</label>
+            <input type="range" id="optVolume" min="0" max="100" step="5" />
+            <output id="optVolumeOut" for="optVolume"></output>
+          </div>
+          <div class="opt">
+            <label for="optSens">Sensibilidade do olhar</label>
+            <input type="range" id="optSens" min="30" max="300" step="10" />
+            <output id="optSensOut" for="optSens"></output>
+          </div>
+          <div class="opt">
+            <label for="optQuality">Gráficos</label>
+            <select id="optQuality"></select>
+          </div>
+        </details>
+        <details class="opts">
+          <summary>Estatísticas</summary>
+          <dl id="stats"></dl>
+        </details>
+        <!--SIMILAR:fratura-->
+        <p class="foot"><a class="back" href="../">← Outros jogos</a> · <span class="ver">v{{VERSION:fratura}}</span> · <!--LANG--></p>
+      </div>
+    </section>
+
+    <div id="nowebgl" class="overlay" hidden>
+      <div class="box">
+        <h1>Sem 3D por aqui</h1>
+        <p class="lead">Este navegador não conseguiu abrir o modo 3D (WebGL). Tente outro navegador ou atualize o seu.</p>
+        <p><a class="back" href="../">← Outros jogos</a></p>
+      </div>
+    </div>
+  </body>
+</html>

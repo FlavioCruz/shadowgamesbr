@@ -7,12 +7,13 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/`           | Página inicial com um cartão para cada jogo                    |
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
+| `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
 | `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
-A inicial agrupa os jogos por **categoria** (Incrementais, Naves de fliperama), com botões de filtro que guardam a
+A inicial agrupa os jogos por **categoria** (Incrementais, Exploração, Naves de fliperama), com botões de filtro que guardam a
 escolha no endereço (`/#naves`); cada jogo diz a sua em `games.config.js` (`category`) e a tela de cada jogo
 sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo marcador `<!--SIMILAR:<slug>-->`).
 
@@ -21,7 +22,8 @@ Star Citizen, com desenho próprio) contra os Xarn e os Piratas. Cada um guarda 
 melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`. O Lasca a Lasca guarda o
 progresso em `lascaALasca` (com a versão do formato; `meta` é o que passa de uma rodada para a outra no
 reflorestamento), o som e o volume em `lascaALasca.som` e as configurações (sensibilidade, gráficos) em
-`lascaALasca.config`.
+`lascaALasca.config`. O Fratura guarda o progresso em `fratura` (depósito, receitas, mochila, rochas quebradas),
+o som em `fratura.som` e as configurações em `fratura.config`.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
@@ -106,7 +108,7 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
@@ -121,6 +123,16 @@ src/games/lasca-a-lasca/
                     árvores douradas e reflorestamento: progress.js)
   render/           cena, chão, floresta, modelos, mãos, partículas, ajudantes (crewView.js), gráficos
   ui/               placar, loja, telas, configurações e estatísticas
+src/games/fratura/
+  main.js, game.js  confere o WebGL e liga tudo (mirar, laser, feixe trator, posto, bancada, placar)
+  config.js         minérios, rochas, laser, receitas da bancada, mapa e jogador
+  mining.js         a mineração sem tela (puro e testável): carga, faixa certa, fratura, sobrecarga,
+                    fragmentos, refino e receitas
+  state.js          save
+  world/            terreno (dunas e crateras) e as rochas (posição, tipo, minério, mira e o que volta)
+  game/             controles e jogador
+  render/           cena (céu, planeta), chão, rochas, posto, ferramenta e feixes, efeitos, gráficos
+  ui/               placar, bancada, telas
 src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
   config.js        todos os números do jogo

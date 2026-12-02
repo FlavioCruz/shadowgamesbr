@@ -13,6 +13,26 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.13.0] — 2026-12-02
+
+Um jogo novo e novidades no Lasca a Lasca e no Continente Nevado.
+
+### Novo
+- **Fratura** (0.1.0), em `/fratura/`: mineração manual em 3D, em primeira pessoa, numa lua de poeira. Segure a
+  carga do laser na faixa certa até a rocha rachar, puxe os fragmentos com o feixe trator, refine pela pureza
+  no posto e fabrique o equipamento na bancada. Categoria nova na página inicial: **Exploração**.
+- **Lasca a Lasca 0.3.0**: ajudantes que cortam e levam a madeira sozinhos, reflorestamento com Sementes
+  douradas, árvores douradas, conquistas, metas com prêmio, configurações e estatísticas (veja o CHANGELOG do
+  jogo).
+- **Continente Nevado 2.8.0**: o dirigível passa a ser o último, o maior e o mais forte veículo; a caixa
+  vermelha de erro não aparece mais na tela (os erros vão só para o Sentry).
+- O som comum dos jogos aceita volume (usado nas configurações do Lasca e do Fratura).
+
+### Testes
+- `tests/fratura.mjs` (rochas, laser, fragmentos, refino, bancada, save) entra no `npm run test:unit`; o teste
+  de fumaça abre o Fratura, racha a primeira rocha (teclado e toque), confere o aviso sem WebGL e os idiomas.
+- Lasca: testes dos ajudantes, do reflorestamento, das conquistas e metas; o simulador conta tudo isso.
+
 ## [2.12.0] — 2026-12-02
 
 Vandull vira Xarn.

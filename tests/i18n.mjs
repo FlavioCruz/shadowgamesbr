@@ -32,7 +32,8 @@ const DICTIONARIES = [
   'src/games/cinturao-perdido/i18n.js',
   'src/games/invasao-xarn/i18n.js',
   'src/games/lasca-a-lasca/i18n.js',
-  'src/games/continente-nevado/i18n.js'
+  'src/games/continente-nevado/i18n.js',
+  'src/games/fratura/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -76,6 +77,7 @@ const PAGE_DICTIONARIES = {
   'src/games/invasao-xarn/': [SITE, ARCADE, 'src/games/invasao-xarn/i18n.js'],
   'src/games/lasca-a-lasca/': [SITE, 'src/games/lasca-a-lasca/i18n.js'],
   'src/games/continente-nevado/': [SITE, 'src/games/continente-nevado/i18n.js'],
+  'src/games/fratura/': [SITE, 'src/games/fratura/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -121,6 +123,8 @@ const tables = [];
     [lasca.TOOLS, lasca.BAGS, lasca.VEHICLES, lasca.PALITOS, lasca.SPECIES, lasca.HELPERS, lasca.ACHIEVEMENTS, lasca.GOALS, lasca.ENDLESS_GOALS].flatMap(list => fieldTexts(list)),
     reachable('src/games/lasca-a-lasca/')
   ]);
+  const fratura = await import('../src/games/fratura/config.js');
+  tables.push(['Fratura', [fratura.ORES, fratura.ROCKS, fratura.RECIPES].flatMap(list => fieldTexts(list)), reachable('src/games/fratura/')]);
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
   const areas = await import('../src/games/continente-nevado/config/areas.js');
   const levels = await import('../src/games/continente-nevado/config/levels.js');

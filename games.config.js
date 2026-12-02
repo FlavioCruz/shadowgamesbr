@@ -12,6 +12,11 @@ export const categories = [
     text: 'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.',
   },
   {
+    id: 'exploracao',
+    name: 'Exploração',
+    text: 'Saia pelo mapa em 3D atrás de recursos, junte o que encontrar e fabrique um equipamento melhor a cada viagem.',
+  },
+  {
     id: 'naves',
     name: 'Naves de fliperama',
     text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
@@ -45,6 +50,17 @@ export const games = [
       'Uma floresta inteira e uma fábrica de palitos de dente, em primeira pessoa. Comece arrancando lascas com a mão, compre ferramentas e motosserras e termine com veículos que arrancam várias árvores de uma vez.',
     controls: 'Teclado e mouse ou toque',
     image: 'img/lasca-a-lasca.jpg',
+  },
+  {
+    slug: 'fratura',
+    version: '0.1.0',
+    category: 'exploracao',
+    title: 'Fratura',
+    badge: '3D',
+    description:
+      'Mineração manual numa lua de poeira, em primeira pessoa: segure a carga do laser na faixa certa até a rocha rachar, colete os fragmentos, refine pela pureza e fabrique o seu equipamento.',
+    controls: 'Teclado e mouse ou toque',
+    image: 'img/fratura.jpg',
   },
   {
     slug: 'patrulha-do-canion',

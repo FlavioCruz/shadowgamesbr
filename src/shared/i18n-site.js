@@ -36,6 +36,13 @@ export const ENTRIES = {
     'Commencez avec presque rien et grandissez : chaque achat vous rend plus rapide, jusqu’à devenir une industrie. La progression est sauvegardée.',
     'Inizia con quasi niente e cresci: ogni acquisto ti rende più veloce, fino a diventare un’industria. I progressi vengono salvati.'
   ],
+  Exploração: ['Exploration', 'Exploración', 'Exploration', 'Esplorazione'],
+  'Saia pelo mapa em 3D atrás de recursos, junte o que encontrar e fabrique um equipamento melhor a cada viagem.': [
+    'Head out across a 3D map for resources, gather what you find and make better gear on every trip.',
+    'Sal por el mapa en 3D en busca de recursos, junta lo que encuentres y fabrica un equipo mejor en cada viaje.',
+    'Parcourez une carte en 3D à la recherche de ressources, ramassez ce que vous trouvez et fabriquez un meilleur équipement à chaque voyage.',
+    'Esplora una mappa in 3D in cerca di risorse, raccogli ciò che trovi e costruisci un equipaggiamento migliore a ogni viaggio.'
+  ],
   'Naves de fliperama': ['Arcade spaceships', 'Naves arcade', 'Vaisseaux d’arcade', 'Astronavi arcade'],
   'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.': [
     'Quick matches in the style of classic arcade games, with the same fighters, power-ups and high scores.',
@@ -58,6 +65,13 @@ export const ENTRIES = {
     'Un bosque entero y una fábrica de palillos de dientes, en primera persona. Empieza arrancando astillas con la mano, compra herramientas y motosierras y termina con vehículos que arrancan varios árboles a la vez.',
     'Une forêt entière et une usine de cure-dents, à la première personne. Commencez par arracher des copeaux à la main, achetez des outils et des tronçonneuses et finissez avec des véhicules qui arrachent plusieurs arbres d’un coup.',
     'Un’intera foresta e una fabbrica di stuzzicadenti, in prima persona. Inizia strappando schegge a mano, compra attrezzi e motoseghe e finisci con veicoli che sradicano diversi alberi in una volta.'
+  ],
+  Fratura: ['Fracture', 'Fractura', 'Fracture', 'Frattura'],
+  'Mineração manual numa lua de poeira, em primeira pessoa: segure a carga do laser na faixa certa até a rocha rachar, colete os fragmentos, refine pela pureza e fabrique o seu equipamento.': [
+    'Hand mining on a dusty moon, in first person: hold the laser’s charge in the sweet spot until the rock cracks, collect the fragments, refine by purity and make your own gear.',
+    'Minería manual en una luna de polvo, en primera persona: mantén la carga del láser en la franja justa hasta que la roca se raje, recoge los fragmentos, refina según la pureza y fabrica tu equipo.',
+    'Minage à la main sur une lune de poussière, à la première personne : tenez la charge du laser dans la bonne zone jusqu’à ce que la roche se fende, ramassez les fragments, raffinez selon la pureté et fabriquez votre équipement.',
+    'Estrazione manuale su una luna polverosa, in prima persona: tieni la carica del laser nella fascia giusta finché la roccia non si spacca, raccogli i frammenti, raffina in base alla purezza e costruisci il tuo equipaggiamento.'
   ],
   'Patrulha do Cânion': ['Canyon Patrol', 'Patrulla del Cañón', 'Patrouille du Canyon', 'Pattuglia del Canyon'],
   'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.': [

@@ -260,6 +260,44 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Fratura (3D): a primeira rocha já está na mira; segurando o laser na potência do começo ela racha */
+  {
+    const { page, errors, status } = await openPage(ctx, 'fratura/');
+    ok(status === 200, `Fratura carrega (HTTP ${status})`);
+    ok(await page.locator('#start').isVisible() && (await page.textContent('#start .ver')).trim() === 'v' + gameVersion('fratura'), `tela de início com a versão do jogo (v${gameVersion('fratura')})`);
+    ok((await page.getAttribute('#start a.back', 'href')) === '../', 'tela de início tem link para os outros jogos');
+    await page.click('#play');
+    ok(await page.locator('#start').isHidden(), 'Jogar fecha a tela de início');
+    await page.waitForSelector('#scan:not([hidden])', { timeout: 60000 }).catch(() => {});
+    ok(/Arenito/.test(await page.textContent('#scanName')), `começa com uma rocha de arenito na mira (${await page.textContent('#scanName')})`);
+    const cracked = () => page.waitForFunction(() => /feixe trator|Fratura!/.test(document.getElementById('prompt').textContent + document.getElementById('floats').textContent), null, { timeout: 90000 }).then(() => true, () => false);
+    let broke;
+    if (name === 'celular') {
+      ok(await page.locator('#touch [data-hold="act"]').isVisible() && await page.locator('#touch [data-hold="powerUp"]').isVisible(), 'botões LASER e de potência na tela');
+      const box = await page.locator('#touch [data-hold="act"]').boundingBox();
+      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+      await page.mouse.down();
+      await page.waitForSelector('#gauge:not([hidden])', { timeout: 30000 }).catch(() => {});
+      ok(await page.locator('#gauge').isVisible(), 'segurando LASER, o medidor de carga aparece');
+      broke = await cracked();
+      await page.mouse.up();
+    } else {
+      await page.keyboard.down('KeyF');
+      await page.waitForSelector('#gauge:not([hidden])', { timeout: 30000 }).catch(() => {});
+      ok(await page.locator('#gauge').isVisible(), 'segurando F, o medidor de carga aparece');
+      broke = await cracked();
+      await page.keyboard.up('KeyF');
+    }
+    ok(broke, 'a carga na faixa verde racha a rocha');
+    await page.screenshot({ path: `${SHOTS}/${name}-fratura.png` });
+    // no computador o mouse fica travado no jogo (os cliques vão para o 3D): a pausa vem pela tecla P
+    if (name === 'celular') await page.click('#pauseBtn');
+    else await page.keyboard.press('KeyP');
+    ok(await page.locator('#start').isVisible() && (await page.textContent('#play')) === 'Continuar', 'pausa mostra a tela com "Continuar"');
+    ok(errors.length === 0, `Fratura sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   await browser.close();
 }
 
@@ -302,7 +340,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1200);
   ok((await page.textContent('#sMoney')).trim() === 'R$ 0', 'dinheiro recomeçou do zero');
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 7 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
+  ok(saved.v === 8 && saved.s.crystals >= 10 && saved.s.prestiges === 1, `save gravou os cristais (${saved.s.crystals}) e o inverno`);
   // logo depois do inverno não dá para repetir: a aba mostra o próximo cristal, que exige mais ganho total
   await page.keyboard.press('b');
   await page.click('.tab[data-tab="inv"]');
@@ -340,7 +378,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await page.waitForTimeout(1500);
   await page.evaluate(() => dispatchEvent(new Event('pagehide'))); // o jogo grava no pagehide
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('continenteNevado.v1')));
-  ok(saved.v === 7 && saved.s.hop < 1 && saved.s.export === undefined, `funil vendido e save no formato 7 (funil ${saved.s.hop.toFixed(2)} m³)`);
+  ok(saved.v === 8 && saved.s.hop < 1 && saved.s.export === undefined, `funil vendido e save no formato 8 (funil ${saved.s.hop.toFixed(2)} m³)`);
   ok(kg((await page.textContent('#sMoney')).replace('R$ ', '')) > m0, 'dinheiro subiu com a venda');
   ok(errors.length === 0, `sem erros no console ${noErrors(errors)}`);
   await browser.close();
@@ -539,7 +577,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       return /webgl/i.test(type) ? null : orig.call(this, type, ...a);
     };
   });
-  for (const slug of ['continente-nevado', 'lasca-a-lasca']) {
+  for (const slug of ['continente-nevado', 'lasca-a-lasca', 'fratura']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#nowebgl').isVisible(), `${slug}: aviso amigável aparece`);
     ok(await page.locator('#start').count() === 0, `${slug}: tela de início some`);
@@ -584,7 +622,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'lasca-a-lasca/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -595,6 +633,9 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('#play');
       await page.keyboard.press('b');
       for (const tab of ['pe', 'ajudantes', 'veiculos', 'fabrica', 'reflorestar', 'conquistas']) await page.click(`#shop [data-tab="${tab}"]`);
+    } else if (path.startsWith('fratura')) {
+      await page.click('#play');
+      await page.waitForTimeout(1500); // a rocha na mira: o scanner e as dicas
     } else if (path.startsWith('continente-nevado')) {
       await page.click('#play');
       await page.waitForTimeout(800);
