@@ -9,11 +9,16 @@ import { addOutline } from '../../../shared/three/toon.js';
 import { growthOf } from '../world/forest.js';
 import { heightAt } from '../world/terrain.js';
 import { scene } from './scene.js';
-import { MODELS, STUMP } from './treeModels.js';
+import { MODELS, GOLDEN_MODELS, STUMP, modelFor } from './treeModels.js';
 import { syncCutTrees, cutVersion, releaseCutTree, removeTreeModel } from './cutView.js';
 
 const NEAR = 75; // até aqui: modelo detalhado com contorno
-const FAR = 240; // até aqui: modelo simples (depois, a neblina esconde)
+const view = { far: 240 }; // até aqui: modelo simples (depois, a neblina esconde); menor no gráfico leve
+/** Até onde a floresta é desenhada (m): o gráfico leve desenha menos árvores. */
+export function setForestRange(far) {
+  view.far = far;
+  last.time = Infinity; // refaz as listas no próximo quadro
+}
 const REBUILD_MOVE = 6; // m andados para refazer as listas
 const REBUILD_EVERY = 1; // s (mudas crescendo)
 const SAPLING_MIN = 0.15; // tamanho da muda recém-plantada
@@ -34,6 +39,10 @@ function instanced(geometry, capacity, { outline = false, shadow = true } = {}) 
 const layers = Object.fromEntries(
   Object.entries(MODELS).map(([kind, model]) => [kind, { near: instanced(model.near, 700, { outline: true }), far: instanced(model.far, 3500, { shadow: false }) }])
 );
+const goldenLayers = Object.fromEntries(
+  Object.entries(GOLDEN_MODELS).map(([kind, model]) => [kind, { near: instanced(model.near, 60, { outline: true }), far: instanced(model.far, 160, { shadow: false }) }])
+);
+const allLayers = [...Object.values(layers), ...Object.values(goldenLayers)];
 const stumps = instanced(STUMP, 1500, { outline: true });
 
 /* ---------- listas de instâncias ---------- */
@@ -54,25 +63,25 @@ export function updateForestView(forest, viewer, now, dt) {
   if (!moved && forest.version === last.version && cutVersion() === last.cutVersion && last.time < REBUILD_EVERY) return;
   const cutting = syncCutTrees(forest.near(viewer.x, viewer.z, NEAR));
   Object.assign(last, { x: viewer.x, z: viewer.z, version: forest.version, cutVersion: cutVersion(), time: 0 });
-  for (const layer of Object.values(layers)) layer.near.count = layer.far.count = 0;
+  for (const layer of allLayers) layer.near.count = layer.far.count = 0;
   stumps.count = 0;
-  for (const tree of forest.near(viewer.x, viewer.z, FAR)) {
+  for (const tree of forest.near(viewer.x, viewer.z, view.far)) {
     if (cutting.has(tree.id)) continue;
     const growth = growthOf(tree, now),
       far = (tree.x - viewer.x) ** 2 + (tree.z - viewer.z) ** 2 > NEAR * NEAR,
-      layer = layers[tree.kind][far ? 'far' : 'near'];
+      layer = (tree.golden ? goldenLayers : layers)[tree.kind][far ? 'far' : 'near'];
     if (growth <= 0) {
       if (!far) place(stumps, tree.x, tree.z, tree.yaw, tree.r / 0.35);
     } else if (layer.count < layer.instanceMatrix.count) place(layer, tree.x, tree.z, tree.yaw, tree.scale * (growth < 1 ? SAPLING_MIN + (1 - SAPLING_MIN) * growth : 1));
   }
-  for (const mesh of [...Object.values(layers).flatMap(l => [l.near, l.far]), stumps]) mesh.instanceMatrix.needsUpdate = true;
+  for (const mesh of [...allLayers.flatMap(l => [l.near, l.far]), stumps]) mesh.instanceMatrix.needsUpdate = true;
 }
 
 /* ---------- árvore caindo e árvore arrancada ---------- */
 const animations = [];
 function treeMesh(tree) {
   const pivot = new THREE.Group(),
-    mesh = new THREE.Mesh(MODELS[tree.kind].near, vcMat);
+    mesh = new THREE.Mesh(modelFor(tree).near, vcMat);
   mesh.castShadow = true;
   mesh.rotation.y = tree.yaw;
   mesh.scale.setScalar(tree.scale);

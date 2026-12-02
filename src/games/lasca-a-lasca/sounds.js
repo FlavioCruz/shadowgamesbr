@@ -12,7 +12,10 @@ export const SOUNDS = {
   deposit: { wave: 'sine', from: 500, to: 1100, duration: 0.16, volume: 0.14 },
   buy: { wave: 'sine', from: 520, to: 1480, duration: 0.2, volume: 0.16 },
   sell: { wave: 'square', from: 1200, to: 1900, duration: 0.09, volume: 0.07 },
-  full: { wave: 'square', from: 220, to: 160, duration: 0.12, volume: 0.07 }
+  full: { wave: 'square', from: 220, to: 160, duration: 0.12, volume: 0.07 },
+  goal: { wave: 'square', from: 520, to: 1040, duration: 0.25, volume: 0.08 },
+  achievement: { wave: 'triangle', from: 660, to: 1760, duration: 0.45, volume: 0.16 },
+  golden: { wave: 'sine', from: 880, to: 2400, duration: 0.7, volume: 0.18 }
 };
 
 /** Som de cada jeito de usar a ferramenta (toca a cada vez que ela pega na madeira). */

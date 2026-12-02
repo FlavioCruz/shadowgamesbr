@@ -19,7 +19,9 @@ sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo ma
 Os três jogos de arcade usam os mesmos caças (Gládio, Vespa, Flecha e Sabre, inspirados em caças famosos de
 Star Citizen, com desenho próprio) contra os Xarn e os Piratas. Cada um guarda o caça escolhido e os 5
 melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.settings`. O Lasca a Lasca guarda o
-progresso em `lascaALasca` (com a versão do formato) e o som em `lascaALasca.som`.
+progresso em `lascaALasca` (com a versão do formato; `meta` é o que passa de uma rodada para a outra no
+reflorestamento), o som e o volume em `lascaALasca.som` e as configurações (sensibilidade, gráficos) em
+`lascaALasca.config`.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
@@ -114,10 +116,11 @@ src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e aj
 src/games/lasca-a-lasca/
   main.js, game.js  confere o WebGL e liga tudo (modos, a pé, veículos, fábrica, placar)
   config.js, economy.js, state.js   catálogo e números, fórmulas, save
-  world/            terreno e floresta (pura e testável: árvores, mira, queda e rebrota)
-  game/             controles, jogador, veículos, loja
-  render/           cena, chão, floresta, modelos, mãos, partículas
-  ui/               placar, loja, telas
+  world/            terreno e floresta (pura e testável: árvores, mira, queda, rebrota e as douradas)
+  game/             controles, jogador, veículos, loja, ajudantes (crew.js) e progresso (conquistas, metas,
+                    árvores douradas e reflorestamento: progress.js)
+  render/           cena, chão, floresta, modelos, mãos, partículas, ajudantes (crewView.js), gráficos
+  ui/               placar, loja, telas, configurações e estatísticas
 src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
   config.js        todos os números do jogo
@@ -282,8 +285,9 @@ Continente, os arquivos antigos (`render/materials.js`, `render/toon.js`, `core/
 O Lasca a Lasca também reaproveita da base de arcade os controles por ação, o save versionado e o som sintetizado.
 
 O balanceamento do Lasca a Lasca tem simulador próprio (`npm run balance:lasca`): um jogador ativo que compra o
-que se paga mais rápido, usando os números e fórmulas do jogo. `tests/lasca.mjs` confere a curva (canivete no
-primeiro minuto e meio, machado entre 5 e 20 min, o primeiro veículo depois da motosserra e antes de 1 h…).
+que se paga mais rápido, usando os números e fórmulas do jogo (com os ajudantes, as conquistas e as metas).
+`tests/lasca.mjs` confere a curva (canivete no primeiro minuto e meio, machado entre 5 e 20 min, o primeiro
+veículo depois da motosserra e antes de 1 h, o primeiro ajudante nos primeiros 15 min…).
 
 ---
 

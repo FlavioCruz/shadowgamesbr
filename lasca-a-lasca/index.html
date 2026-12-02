@@ -47,6 +47,16 @@
           <button class="btn sm" id="sellBtn" type="button">Vender</button>
         </div>
         <button class="btn sm alt" id="rawBtn" type="button" title="Vende a madeira do funil crua, pela metade do preço do palito simples">Vender madeira crua</button>
+        <span class="mini" id="crewRow" hidden>Ajudantes <b id="crew"></b></span>
+      </div>
+      <div class="panel" id="goal">
+        <small>Meta</small>
+        <b id="goalText"></b>
+        <div class="bar" id="goalBar"><i></i></div>
+        <div class="row">
+          <span class="mini" id="goalCount"></span>
+          <span class="mini">Prêmio <b id="goalPrize"></b></span>
+        </div>
       </div>
     </div>
 
@@ -57,6 +67,7 @@
     </div>
     <div class="ui" id="prompt" aria-live="polite"></div>
     <div class="ui" id="floats" aria-hidden="true"></div>
+    <div class="ui" id="toasts" aria-live="polite"></div>
     <div class="ui" id="corner">
       <button class="btn sm" id="shopBtn" type="button">Loja <kbd>B</kbd></button>
       <button class="btn sm alt" id="pauseBtn" type="button" aria-label="Pausa" translate="no">II</button>
@@ -96,11 +107,33 @@
           <li>Leve a madeira até o <b>funil vermelho</b> da fábrica; <b>B</b> abre a loja</li>
           <li>Com um veículo: <b>E</b> sobe e desce, <b>segure o clique</b> para arrancar a árvore inteira</li>
           <li>As árvores derrubadas voltam a crescer. A fábrica continua trabalhando com o jogo fechado.</li>
+          <li>Contrate <b>ajudantes</b> para cortar sozinhos, cumpra as <b>metas</b> e procure as <b>árvores douradas</b>; o <b>reflorestamento</b> rende Sementes douradas.</li>
         </ul>
         <div class="actions">
           <button class="btn" id="play" type="button">Jogar</button>
           <button class="btn alt" id="reset" type="button">Recomeçar do zero</button>
         </div>
+        <details class="opts">
+          <summary>Configurações</summary>
+          <div class="opt">
+            <label for="optVolume">Volume</label>
+            <input type="range" id="optVolume" min="0" max="100" step="5" />
+            <output id="optVolumeOut" for="optVolume"></output>
+          </div>
+          <div class="opt">
+            <label for="optSens">Sensibilidade do olhar</label>
+            <input type="range" id="optSens" min="30" max="300" step="10" />
+            <output id="optSensOut" for="optSens"></output>
+          </div>
+          <div class="opt">
+            <label for="optQuality">Gráficos</label>
+            <select id="optQuality"></select>
+          </div>
+        </details>
+        <details class="opts">
+          <summary>Estatísticas</summary>
+          <dl id="stats"></dl>
+        </details>
         <!--SIMILAR:lasca-a-lasca-->
         <p class="foot"><a class="back" href="../">← Outros jogos</a> · <span class="ver">v{{VERSION:lasca-a-lasca}}</span> · <!--LANG--></p>
       </div>

@@ -243,8 +243,13 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     // no computador o mouse fica travado no jogo (como em todo jogo em primeira pessoa): a loja abre com B
     if (name === 'celular') await page.click('#shopBtn');
     else await page.keyboard.press('b');
-    ok(await page.locator('#shop').isVisible() && (await page.locator('#shop .tab').count()) === 3, `Loja abre (${name === 'celular' ? 'botão' : 'tecla B'}) com as abas A pé, Veículos e Fábrica`);
+    ok(await page.locator('#shop').isVisible() && (await page.locator('#shop .tab').count()) === 6, `Loja abre (${name === 'celular' ? 'botão' : 'tecla B'}) com as seis abas (A pé, Ajudantes, Veículos, Fábrica, Reflorestar, Conquistas)`);
     ok((await page.locator('#shopList .item').count()) > 0, 'a loja lista os itens');
+    await page.click('#shop [data-tab="ajudantes"]');
+    ok((await page.locator('#shopList [data-key="helper:aprendiz"]').count()) === 1, 'aba Ajudantes: o aprendiz para contratar');
+    await page.click('#shop [data-tab="conquistas"]');
+    ok((await page.locator('#shopList .item.locked').count()) > 10, 'aba Conquistas: as conquistas por fazer');
+    ok((await page.textContent('#goalText')).trim().length > 0, `a meta aparece no placar ("${(await page.textContent('#goalText')).trim()}")`);
     await page.click('#closeShop');
     ok(await page.locator('#shop').isHidden(), 'Fechar fecha a loja');
     await page.click('#pauseBtn');
@@ -589,7 +594,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     } else if (path.startsWith('lasca-a-lasca')) {
       await page.click('#play');
       await page.keyboard.press('b');
-      for (const tab of ['pe', 'veiculos', 'fabrica']) await page.click(`#shop [data-tab="${tab}"]`);
+      for (const tab of ['pe', 'ajudantes', 'veiculos', 'fabrica', 'reflorestar', 'conquistas']) await page.click(`#shop [data-tab="${tab}"]`);
     } else if (path.startsWith('continente-nevado')) {
       await page.click('#play');
       await page.waitForTimeout(800);

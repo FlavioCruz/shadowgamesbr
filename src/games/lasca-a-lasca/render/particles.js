@@ -9,8 +9,8 @@ import { SPECIES } from '../config.js';
 const GRAVITY = 9.8;
 
 /** gravity: fração da gravidade (folha solta cai devagar); drift: balanço de lado (folhas). */
-function pool(geometry, color, capacity, { gravity = 1, drift = 0, grows = false } = {}) {
-  const mesh = new THREE.InstancedMesh(geometry, new THREE.MeshLambertMaterial({ color }), capacity);
+function pool(geometry, color, capacity, { gravity = 1, drift = 0, grows = false, basic = false } = {}) {
+  const mesh = new THREE.InstancedMesh(geometry, basic ? new THREE.MeshBasicMaterial({ color }) : new THREE.MeshLambertMaterial({ color }), capacity);
   mesh.count = 0;
   mesh.frustumCulled = false;
   scene.add(mesh);
@@ -20,6 +20,8 @@ const chips = pool(new THREE.BoxGeometry(0.07, 0.03, 0.12), 0xe8c58f, 260);
 const leaves = pool(new THREE.BoxGeometry(0.14, 0.02, 0.1), 0x4b8c45, 220);
 const drifting = pool(new THREE.BoxGeometry(0.16, 0.02, 0.11), 0x5a9a4c, 120, { gravity: 0.06, drift: 1.2 });
 const smoke = pool(new THREE.SphereGeometry(0.5, 8, 6), 0xe6e9ee, 40, { gravity: 0, grows: true });
+/* brilhos das árvores douradas: sem luz (brilham também na sombra), sobem devagar */
+const sparkles = pool(new THREE.OctahedronGeometry(0.07), 0xffe08a, 120, { gravity: 0, basic: true });
 
 /** toward: ponto para onde as partículas tendem a ir (as lascas pulam para o lado de quem bate). */
 function spawn(kind, x, y, z, { count, speed, up, life, spread = 1, toward = null }) {
@@ -58,6 +60,18 @@ export function burstLanding(point) {
   spawn(leaves, point.x, point.y + 1, point.z, { count: 40, speed: 5, up: 3, life: 1.8, spread: 1.6 });
   spawn(chips, point.x, point.y + 0.5, point.z, { count: 20, speed: 4, up: 3, life: 1.2 });
 }
+/** Brilhos subindo em volta da copa de uma árvore dourada. */
+export function sparkle(tree, count = 2) {
+  const top = SPECIES[tree.kind].height * tree.scale,
+    ground = heightAt(tree.x, tree.z);
+  for (let i = 0; i < count; i++) {
+    const a = Math.random() * Math.PI * 2,
+      r = (0.5 + Math.random() * 2) * tree.scale;
+    spawn(sparkles, tree.x + Math.cos(a) * r, ground + top * (0.3 + Math.random() * 0.6), tree.z + Math.sin(a) * r, { count: 1, speed: 0.15, up: 0.5, life: 2.2 });
+  }
+}
+/** Chuva de brilhos quando uma árvore dourada cai. */
+export const burstGold = point => spawn(sparkles, point.x, point.y + 1.5, point.z, { count: 60, speed: 3, up: 2.5, life: 2.4, spread: 1.4 });
 /** Uma baforada de fumaça na chaminé. */
 export const puffSmoke = point => spawn(smoke, point.x, point.y, point.z, { count: 1, speed: 0.3, up: 1.6, life: 5 });
 
@@ -88,5 +102,5 @@ function step(kind, dt) {
 }
 
 export function updateParticles(dt) {
-  for (const kind of [chips, leaves, drifting, smoke]) step(kind, dt);
+  for (const kind of [chips, leaves, drifting, smoke, sparkles]) step(kind, dt);
 }

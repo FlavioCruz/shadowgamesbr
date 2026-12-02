@@ -8,7 +8,7 @@ import { merge, CY, vcMat } from '../../../shared/three/materials.js';
 import { addOutline } from '../../../shared/three/toon.js';
 import { heightAt } from '../world/terrain.js';
 import { scene } from './scene.js';
-import { MODELS } from './treeModels.js';
+import { modelFor } from './treeModels.js';
 
 const UP = new THREE.Vector3(0, 1, 0);
 const NOTCH = {
@@ -109,7 +109,7 @@ function carve(band, depth) {
  * golpe de verdade (senão, o primeiro golpe muda o entalhe de lugar).
  */
 function track(tree, mark) {
-  const model = MODELS[tree.kind],
+  const model = modelFor(tree),
     pivot = new THREE.Group(), // na base da árvore; inclina quando ela treme
     body = new THREE.Group(); // com o giro e o tamanho da árvore
   const roof = Math.min(model.trunk.height - NOTCH.above, Math.max(NOTCH.lowest, mark.height) / tree.scale),

@@ -37,7 +37,7 @@ export const games = [
   },
   {
     slug: 'lasca-a-lasca',
-    version: '0.2.0',
+    version: '0.3.0',
     category: 'incrementais',
     title: 'Lasca a Lasca',
     badge: '3D',

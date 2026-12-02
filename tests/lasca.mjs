@@ -7,10 +7,13 @@ const E = await import(G + 'economy.js');
 const S = await import(G + 'state.js');
 const F = await import(G + 'world/forest.js');
 const T = await import(G + 'world/terrain.js');
-const { shopItems, buy } = await import(G + 'game/shopItems.js');
-const { simulate, minuteOf } = await import('../scripts/balance-lasca.mjs');
+const { shopItems, buy, TABS } = await import(G + 'game/shopItems.js');
+const P = await import(G + 'game/progress.js');
+const { createCrew, crossesFactory, waypoint } = await import(G + 'game/crew.js');
+const { simulate, minuteOf, playerSupply } = await import('../scripts/balance-lasca.mjs');
 
 let failures = 0;
+const kgOf = kg => `${kg.toFixed(2)} kg`;
 const ok = (cond, msg) => {
   console.log(`${cond ? '  ✔' : '  ✘'} ${msg}`);
   if (!cond) failures++;
@@ -84,7 +87,7 @@ console.log('\n=== economia ===');
   const value = E.sellPalitos(f);
   ok(f.money === value && value > 0 && f.readyPalitos === 0, 'vender os palitos prontos');
   const raw = E.sellRawWood(f);
-  near(raw, (10 - C.FACTORY.base) * E.rawValuePerKg(), 'madeira crua vendida pela metade do palito simples');
+  near(raw, (10 - C.FACTORY.base) * E.rawValuePerKg(f), 'madeira crua vendida pela metade do palito simples');
   const idle = S.freshState();
   Object.assign(idle, { stock: 1e9, auto: true });
   const off = E.offlineProgress(idle, 100 * 3600);
@@ -105,7 +108,7 @@ console.log('\n=== loja ===');
   ok(buy(s, 'auto').ok && s.auto && s.money === before - C.FACTORY.autoSeller + 50, 'o vendedor automático vende o que estava pronto');
   const poor = S.freshState();
   ok(!buy(poor, 'tool:1').ok && poor.money === 0, 'sem dinheiro não compra');
-  ok(['pe', 'veiculos', 'fabrica'].every(tab => shopItems(tab, s).length > 0), 'as três abas têm itens');
+  ok(TABS.every(tab => shopItems(tab.id, s).length > 0), `as ${TABS.length} abas têm itens`);
 }
 
 console.log('\n=== save ===');
@@ -114,6 +117,111 @@ console.log('\n=== save ===');
   ok(fixed.money === 0 && fixed.tool === C.TOOLS.length - 1 && fixed.bag === 0, 'números inválidos voltam ao padrão');
   ok(Object.keys(fixed.vehicles).join() === 'trator' && fixed.vehicles.trator.load === 0 && fixed.driving === null, 'veículos desconhecidos somem do save');
   ok(Array.isArray(fixed.trees), 'lista de árvores sempre é lista');
+  const meta = S.sanitize({ helpers: { aprendiz: 99, fantasma: 2 }, meta: { seeds: -4, achievements: ['lasca', 'lasca', 'nada'], stats: { trees: 'x', golden: 3 }, goal: { i: 2.7 } } });
+  ok(meta.helpers.aprendiz === C.HELPER_MAX && !('fantasma' in meta.helpers), 'ajudantes: no máximo 5 de cada, tipos desconhecidos somem');
+  ok(meta.meta.seeds === 0 && meta.meta.achievements.join() === 'lasca' && meta.meta.stats.trees === 0 && meta.meta.stats.golden === 3 && meta.meta.goal.i === 2, 'sementes, conquistas, estatísticas e meta corrigidas');
+  ok(S.sanitize({}).meta.stats.playSeconds === 0, 'save antigo (sem nada disso) começa do zero');
+}
+
+console.log('\n=== ajudantes ===');
+{
+  const s = S.freshState();
+  s.money = 1e12;
+  const first = E.helperCost(s, C.HELPERS[0]);
+  ok(buy(s, 'helper:aprendiz').ok && s.helpers.aprendiz === 1 && E.helperCost(s, C.HELPERS[0]) === Math.round(first * C.HELPER_GROWTH), 'contratar um ajudante; o próximo do mesmo tipo custa mais');
+  for (let i = 0; i < 10; i++) buy(s, 'helper:aprendiz');
+  ok(s.helpers.aprendiz === C.HELPER_MAX && !buy(s, 'helper:aprendiz').ok, `no máximo ${C.HELPER_MAX} de cada tipo`);
+  ok(shopItems('ajudantes', s).find(i => i.key === 'helper:aprendiz').status === 'max', 'na loja, o tipo completo aparece como máximo');
+  const before = E.helperSupply(s, C.HELPERS[0]);
+  ok(buy(s, 'training').ok && E.helperSupply(s, C.HELPERS[0]) > before, 'o Treino da equipe aumenta o que cada ajudante traz');
+  s.strength = 4;
+  s.reinforce = 4;
+  ok(E.helperRate(s, C.HELPERS[0]) > C.HELPERS[0].rate * E.trainingMult(s) && E.helperBag(s, C.HELPERS[0]) > C.HELPERS[0].bag, 'a Força e o Reforço do jogador valem para os ajudantes');
+  ok(C.HELPERS.every((h, i) => i === 0 || (h.rate > C.HELPERS[i - 1].rate && h.c > C.HELPERS[i - 1].c)), 'cada tipo de ajudante corta mais e custa mais que o anterior');
+
+  ok(crossesFactory({ x: 0, z: -30 }, { x: 4, z: 10 }) && !crossesFactory({ x: 30, z: 0 }, { x: 4, z: 10.4 }), 'sabe quando o caminho passa por dentro da fábrica');
+  const corner = waypoint({ x: 0, z: -30 }, { x: 4.2, z: 10.4 });
+  ok(corner.x !== 4.2 && !crossesFactory({ x: 0, z: -30 }, corner), 'quem vem de trás da fábrica contorna por uma quina');
+  const next = waypoint(corner, { x: 4.2, z: 10.4 });
+  ok(next !== corner && !crossesFactory(corner, next), 'e de lá segue para a próxima (não fica parado na quina)');
+
+  const game = S.freshState();
+  game.helpers = { lenhador: 2 };
+  const forest = F.createForest(),
+    crew = createCrew({ state: game, forest });
+  crew.sync();
+  ok(crew.members.length === 2, 'um boneco para cada ajudante contratado');
+  let now = Date.now(),
+    events = [],
+    targets = new Set();
+  for (let t = 0; t < 600 && !events.some(e => e.type === 'deposit'); t += 0.1) {
+    now += 100;
+    events.push(...crew.update(0.1, now));
+    for (const m of crew.members) if (m.tree) targets.add(`${m.index}:${m.tree.id}`);
+    const busy = crew.members.filter(m => m.tree).map(m => m.tree.id);
+    if (new Set(busy).size !== busy.length) targets.add('repetida');
+  }
+  const deposit = events.find(e => e.type === 'deposit');
+  ok(!targets.has('repetida'), 'dois ajudantes nunca vão na mesma árvore');
+  ok(events.some(e => e.type === 'chop') && forest.trees.some(t => t.wood < t.maxWood), 'os ajudantes cortam as árvores de verdade');
+  ok(deposit && game.stock > 0 && Math.abs(game.stock - game.meta.stats.helperKg) < 1e-9, `levam a madeira até o funil (${deposit ? kgOf(deposit.kg) : 'nada'})`);
+  game.helpers = {};
+  crew.sync();
+  ok(crew.members.length === 0, 'sem ajudantes contratados, ninguém na floresta');
+
+  const idle = S.freshState();
+  Object.assign(idle, { helpers: { serrador: 3 }, auto: true });
+  const off = E.offlineProgress(idle, 3600);
+  near(off.brought, E.crewSupply(idle) * 3600, 'com o jogo fechado os ajudantes continuam trazendo madeira');
+  ok(off.value > 0, 'e a fábrica transforma em dinheiro');
+}
+
+console.log('\n=== árvores douradas, conquistas, metas e reflorestamento ===');
+{
+  const forest = F.createForest(),
+    golden = forest.trees.filter(t => t.golden);
+  ok(golden.length > forest.trees.length * 0.005 && golden.length < forest.trees.length * 0.03, `árvores douradas são raras (${golden.length} de ${forest.trees.length})`);
+  ok(golden.every(t => t.id >= C.STARTERS.length) && F.createForest().trees.filter(t => t.golden).length === golden.length, 'sempre as mesmas, e nenhuma entre as três do começo');
+  const s = S.freshState();
+  s.machine = 5;
+  const prize = P.treeFelled(s, golden[0]);
+  near(prize, E.goldenPrize(s), 'derrubar uma dourada paga o prêmio');
+  ok(s.money === prize && s.meta.stats.golden === 1 && s.meta.stats.trees === 1 && P.treeFelled(s, forest.trees[0]) === 0, 'e conta (as comuns só contam)');
+
+  const a = S.freshState(),
+    base = E.incomeMultiplier(a);
+  ok(P.checkAchievements(a).length === 0, 'começa sem conquistas');
+  a.meta.stats.ripped = 0.01;
+  ok(P.checkAchievements(a).map(x => x.id).join() === 'lasca' && P.checkAchievements(a).length === 0, 'a conquista é liberada uma vez só');
+  near(E.incomeMultiplier(a), base * (1 + C.ACHIEVEMENT_BONUS), 'cada conquista: +2% de renda');
+  ok(new Set(C.ACHIEVEMENTS.map(x => x.id)).size === C.ACHIEVEMENTS.length, 'conquistas com ids diferentes');
+
+  const g = S.freshState();
+  let goal = P.currentGoal(g);
+  ok(goal.i === 0 && !goal.done, 'a primeira meta começa');
+  g.meta.stats.ripped = 1;
+  g.meta.stats.deposited = 5; // antes de a meta do funil começar: não conta
+  const done = P.checkGoal(g, 0);
+  ok(done && g.money === done.prize && done.prize >= C.GOALS[0].prize && P.currentGoal(g).i === 1, 'meta cumprida: paga o prêmio e começa a próxima');
+  ok(!P.currentGoal(g).done, 'metas de contador contam só a partir do começo delas');
+  g.meta.stats.deposited += C.GOALS[1].at;
+  ok(P.currentGoal(g).done, 'e se cumprem com o que se faz depois');
+  near(P.goalPrize(g, { prize: 10, seconds: 60 }, 100), 6000, 'prêmio: o que for maior, o fixo ou segundos da renda');
+  const endless = S.freshState();
+  P.startGoal(endless, C.GOALS.length);
+  const t1 = endless.meta.goal.target;
+  P.startGoal(endless, C.GOALS.length + C.ENDLESS_GOALS.length);
+  ok(endless.meta.goal.target > t1, 'depois das metas da lista vêm as sem fim, cada vez maiores');
+
+  ok(E.seedsFor(0) === 0 && E.seedsFor(C.REFOREST.unit * 8) === 2 && E.nextSeedAt(C.REFOREST.unit * 8) === C.REFOREST.unit * 27, 'sementes: raiz cúbica do que se ganhou na rodada');
+  const r = S.freshState();
+  Object.assign(r, { earned: C.REFOREST.unit * 27, money: 5000, tool: 5, helpers: { lenhador: 2 }, palito: 3 });
+  r.meta.achievements.push('lasca');
+  ok(P.reforest(r) === 3, 'reflorestar dá as sementes');
+  ok(r.money === 0 && r.tool === 0 && !Object.keys(r.helpers).length && r.palito === 0 && r.earned === 0, 'e recomeça a rodada');
+  ok(r.meta.seeds === 3 && r.meta.achievements.includes('lasca') && r.meta.stats.reforests === 1, 'ficam as sementes, as conquistas e as estatísticas');
+  near(E.incomeMultiplier(r), (1 + 3 * C.REFOREST.perSeed) * (1 + C.ACHIEVEMENT_BONUS), 'cada semente: +10% de renda');
+  ok(P.reforest(r) === 0 && r.meta.seeds === 3, 'sem ganhar nada na rodada, não dá para reflorestar');
 }
 
 console.log('\n=== curva (simulador, jogador ativo) ===');
@@ -131,6 +239,11 @@ console.log('\n=== curva (simulador, jogador ativo) ===');
   ok(tractor > tools[6] && tractor < 60, `o primeiro veículo vem depois da motosserra, antes de 1 h (${show(tractor)})`);
   ok(harvester > tractor && harvester < 120, `arrancadora depois do trator, antes de 2 h (${show(harvester)})`);
   ok(feller > harvester && feller < 180, `cortadeira depois da arrancadora, antes de 3 h (${show(feller)})`);
+  const helper = at('helper:aprendiz');
+  ok(helper < 15, `o primeiro ajudante nos primeiros 15 min (${show(helper)})`);
+  const hour = simulate(60).state,
+    share = E.crewSupply(hour) / playerSupply(hour);
+  ok(share > 0.03 && share < 0.6, `com 1 h de jogo os ajudantes trazem entre 3% e 60% do que o jogador traz (${Math.round(share * 100)}%)`);
   const pauses = log.slice(1).map((entry, i) => entry.minute - log[i].minute).filter((gap, i) => log[i + 1].minute < 60);
   ok(Math.max(...pauses) < 8, `na primeira hora nunca passa de 8 min sem comprar nada (${Math.max(...pauses).toFixed(1)} min)`);
 }

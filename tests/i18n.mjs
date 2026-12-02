@@ -116,7 +116,11 @@ const tables = [];
   tables.push(['facções e inimigos', [...fieldTexts(factions.FACTIONS, ['name', 'text']), ...fieldTexts(factions.ENEMIES, ['name'])], arcadeOnly]);
   tables.push(['bônus', [...fieldTexts(powerups.WEAPONS, ['name']), ...fieldTexts(powerups.POWERUPS, ['name'])], arcadeOnly]);
   const lasca = await import('../src/games/lasca-a-lasca/config.js');
-  tables.push(['Lasca a Lasca', [lasca.TOOLS, lasca.BAGS, lasca.VEHICLES, lasca.PALITOS, lasca.SPECIES].flatMap(list => fieldTexts(list)), reachable('src/games/lasca-a-lasca/')]);
+  tables.push([
+    'Lasca a Lasca',
+    [lasca.TOOLS, lasca.BAGS, lasca.VEHICLES, lasca.PALITOS, lasca.SPECIES, lasca.HELPERS, lasca.ACHIEVEMENTS, lasca.GOALS, lasca.ENDLESS_GOALS].flatMap(list => fieldTexts(list)),
+    reachable('src/games/lasca-a-lasca/')
+  ]);
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
   const areas = await import('../src/games/continente-nevado/config/areas.js');
   const levels = await import('../src/games/continente-nevado/config/levels.js');

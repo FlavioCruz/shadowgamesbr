@@ -1,6 +1,7 @@
 /**
- * O placar durante o jogo: dinheiro e renda, a carga (a pé ou do veículo), a fábrica, a árvore na mira,
- * avisos e os números que sobem do centro da tela ("+12 g").
+ * O placar durante o jogo: dinheiro e renda, a carga (a pé ou do veículo), a fábrica (e os ajudantes), a
+ * meta atual, a árvore na mira, avisos, os números que sobem do centro da tela ("+12 g") e os avisos do
+ * alto da tela (conquistas, metas, árvores douradas).
  */
 import { money, formatNumber } from '../../../shared/format.js';
 import { kgLabel } from '../game/units.js';
@@ -8,10 +9,12 @@ import { t } from '../i18n.js';
 
 const $ = id => document.getElementById(id);
 const FLOAT_LIFE_MS = 900;
+const TOAST_MS = 4200;
+const TOASTS_MAX = 3;
 
 export function createHud() {
   const nodes = Object.fromEntries(
-    ['money', 'income', 'loadName', 'load', 'loadBar', 'stock', 'factoryRate', 'ready', 'readyRow', 'sellBtn', 'rawBtn', 'target', 'targetName', 'targetWood', 'prompt', 'floats'].map(id => [id, $(id)])
+    ['money', 'income', 'loadName', 'load', 'loadBar', 'stock', 'factoryRate', 'ready', 'readyRow', 'sellBtn', 'rawBtn', 'target', 'targetName', 'targetWood', 'prompt', 'floats', 'goal', 'goalText', 'goalCount', 'goalBar', 'goalPrize', 'toasts', 'crewRow', 'crew'].map(id => [id, $(id)])
   );
   const shown = {},
     cross = $('cross');
@@ -41,6 +44,26 @@ export function createHud() {
       text('rawBtn', view.stock > 0 ? t('Vender madeira crua ({value})', { value: money(view.rawValue) }) : t('Vender madeira crua'));
       this.target(view.target);
       text('prompt', view.prompt || '');
+      nodes.crewRow.hidden = !view.crew;
+      if (view.crew) text('crew', t('{n} trabalhando · {kg}/s', { n: view.crew.count, kg: kgLabel(view.crew.supply) }));
+      this.goal(view.goal);
+    },
+    /** A meta atual: texto, andamento e o prêmio. */
+    goal(goal) {
+      text('goalText', goal.text);
+      text('goalCount', goal.count);
+      text('goalPrize', money(goal.prize));
+      nodes.goalBar.style.setProperty('--fill', Math.min(1, goal.progress).toFixed(3));
+    },
+    /** Aviso que aparece no alto da tela e some sozinho (conquista, meta cumprida, árvore dourada). */
+    toast(title, detail = '', tone = '') {
+      const node = document.createElement('div');
+      node.className = `toast ${tone}`;
+      node.append(Object.assign(document.createElement('b'), { textContent: title }));
+      if (detail) node.append(Object.assign(document.createElement('span'), { textContent: detail }));
+      nodes.toasts.append(node);
+      while (nodes.toasts.children.length > TOASTS_MAX) nodes.toasts.firstChild.remove();
+      setTimeout(() => node.remove(), TOAST_MS);
     },
     target(target) {
       nodes.target.hidden = !target;

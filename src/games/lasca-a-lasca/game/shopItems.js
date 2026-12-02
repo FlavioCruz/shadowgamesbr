@@ -2,7 +2,7 @@
  * A loja, sem tela: os itens de cada aba (título, descrição, preço, situação) e o que cada compra faz no
  * estado. A tela (ui/shop.js) só desenha e repassa os cliques.
  */
-import { TOOLS, BAGS, VEHICLES, FACTORY, STRENGTH, REINFORCE, PALITOS_PER_KG } from '../config.js';
+import { TOOLS, BAGS, VEHICLES, FACTORY, STRENGTH, REINFORCE, PALITOS_PER_KG, HELPERS, HELPER_MAX, TRAINING, REFOREST, ACHIEVEMENTS, ACHIEVEMENT_BONUS } from '../config.js';
 import * as E from '../economy.js';
 import { formatNumber, money } from '../../../shared/format.js';
 import { kgLabel } from './units.js';
@@ -11,20 +11,32 @@ import { t, localize } from '../i18n.js';
 export const TABS = localize(
   [
     { id: 'pe', name: 'A pé' },
+    { id: 'ajudantes', name: 'Ajudantes' },
     { id: 'veiculos', name: 'Veículos' },
-    { id: 'fabrica', name: 'Fábrica' }
+    { id: 'fabrica', name: 'Fábrica' },
+    { id: 'reflorestar', name: 'Reflorestar' },
+    { id: 'conquistas', name: 'Conquistas' }
   ],
   ['name']
 );
+/** As abas com coisas para comprar (as outras só mostram o andamento). */
+export const BUY_TABS = ['pe', 'ajudantes', 'veiculos', 'fabrica'];
 const level = n => t('nível {n}', { n });
 const percent = mult => Math.round((mult - 1) * 100);
 
-/** status: 'buy' (pode comprar), 'owned' (já tem), 'use' (comprado, dá para usar/chamar), 'max'. */
-const item = (key, title, desc, cost, status, level = '') => ({ key, title, desc, cost, status, level });
+/**
+ * status: 'buy' (pode comprar), 'owned' (já tem), 'use' (comprado, dá para usar/chamar), 'max',
+ * 'done' (conquista feita), 'locked' (ainda não dá), 'info' (só informação).
+ * extra: label (texto no lugar do preço), confirm (pede um segundo clique).
+ */
+const item = (key, title, desc, cost, status, level = '', extra = {}) => ({ key, title, desc, cost, status, level, ...extra });
 
 export function shopItems(tab, state) {
   if (tab === 'pe') return footItems(state);
+  if (tab === 'ajudantes') return helperItems(state);
   if (tab === 'veiculos') return vehicleItems(state);
+  if (tab === 'reflorestar') return reforestItems(state);
+  if (tab === 'conquistas') return achievementItems(state);
   return factoryItems(state);
 }
 
@@ -54,6 +66,70 @@ function footItems(state) {
       'buy',
       level(state.reinforce)
     )
+  ];
+}
+
+function helperItems(state) {
+  const helpers = HELPERS.map(h => {
+    const count = E.helpersOf(state, h.id),
+      desc = t('{text} Corta {rate}/s e leva {kg} por viagem: uns {supply}/s no funil.', {
+        text: h.d,
+        rate: kgLabel(E.helperRate(state, h)),
+        kg: kgLabel(E.helperBag(state, h)),
+        supply: kgLabel(E.helperSupply(state, h))
+      });
+    return item(`helper:${h.id}`, h.n, desc, E.helperCost(state, h), count >= HELPER_MAX ? 'max' : 'buy', `${count}/${HELPER_MAX}`);
+  });
+  return [
+    ...helpers,
+    item(
+      'training',
+      t('Treino da equipe'),
+      t('+{pct}% de velocidade para os ajudantes cortarem e andarem (a Força e o Reforço da carga valem para eles também). A equipe toda leva {supply}/s ao funil.', {
+        pct: percent(TRAINING.mult),
+        supply: kgLabel(E.crewSupply(state))
+      }),
+      E.trainingCost(state),
+      'buy',
+      level(state.training)
+    )
+  ];
+}
+
+function reforestItems(state) {
+  const seeds = E.seedsFor(state.earned),
+    { meta } = state;
+  const info = item(
+    'seeds',
+    t('Sementes douradas: {n}', { n: formatNumber(meta.seeds) }),
+    t('Cada semente dá +{pct}% de renda para sempre. Com as conquistas, a renda está multiplicada por {mult}.', { pct: Math.round(REFOREST.perSeed * 100), mult: formatNumber(E.incomeMultiplier(state)) }),
+    0,
+    'info'
+  );
+  const desc = t('Replanta a floresta e recomeça do zero: dinheiro, ferramentas, veículos, ajudantes e fábrica. Ficam as sementes, as conquistas e as estatísticas.'),
+    next = t('A próxima semente vem quando o que você ganhou nesta rodada passar de {next}.', { next: money(E.nextSeedAt(state.earned)) });
+  const action =
+    seeds > 0
+      ? item('reforest', t('Reflorestar e ganhar {n} sementes', { n: formatNumber(seeds) }), `${desc} ${next}`, 0, 'buy', '', { label: `+${formatNumber(seeds)} 🌰`, confirm: true })
+      : item('reforest', t('Reflorestar'), `${desc} ${next}`, 0, 'locked', '', { label: '🔒' });
+  return [info, action];
+}
+
+function achievementItems(state) {
+  const done = state.meta.achievements;
+  const head = item(
+    'achievements',
+    t('{n} de {total} conquistas', { n: done.length, total: ACHIEVEMENTS.length }),
+    t('Cada conquista dá +{pct}% de renda para sempre (hoje: +{now}%).', { pct: Math.round(ACHIEVEMENT_BONUS * 100), now: Math.round(ACHIEVEMENT_BONUS * 100 * done.length) }),
+    0,
+    'info'
+  );
+  return [
+    head,
+    ...ACHIEVEMENTS.map(a => {
+      const got = done.includes(a.id);
+      return item(`achievement:${a.id}`, a.n, t(a.d, { n: formatNumber(a.at ?? 1), money: money(a.at ?? 0) }), 0, got ? 'done' : 'locked', '', { label: got ? `+${Math.round(ACHIEVEMENT_BONUS * 100)}%` : '🔒' });
+    })
   ];
 }
 
@@ -142,6 +218,24 @@ const PURCHASES = {
     apply: () => {
       state.vehicles[id] = { load: 0 };
       return `vehicle:${id}`;
+    }
+  }),
+  helper: (state, id) => {
+    const helper = E.helperById(id);
+    return {
+      cost: helper ? E.helperCost(state, helper) : Infinity,
+      can: () => Boolean(helper) && E.helpersOf(state, id) < HELPER_MAX,
+      apply: () => {
+        state.helpers[id] = E.helpersOf(state, id) + 1;
+        return 'crew';
+      }
+    };
+  },
+  training: state => ({
+    cost: E.trainingCost(state),
+    apply: () => {
+      state.training++;
+      return 'crew';
     }
   }),
   palito: state => ({

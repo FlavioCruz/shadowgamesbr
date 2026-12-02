@@ -22,8 +22,16 @@ export const SOUNDS = {
   gameOver: { wave: 'triangle', from: 440, to: 70, duration: 1.2, volume: 0.2 }
 };
 
-/** settings: onde fica o som ligado/desligado; sounds: o catálogo de receitas (o dos jogos de arcade, por padrão). */
+const MASTER = 0.8;
+/**
+ * settings: onde fica o som ligado/desligado (e, se o jogo tiver, o volume de 0 a 1); sounds: o catálogo
+ * de receitas (o dos jogos de arcade, por padrão).
+ */
 export function createAudio(settings, sounds = SOUNDS) {
+  const volume = () => {
+    const v = settings.get().volume;
+    return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) : 1;
+  };
   let context = null,
     master = null,
     noiseBuffer = null;
@@ -34,7 +42,7 @@ export function createAudio(settings, sounds = SOUNDS) {
     if (!AudioContext) return;
     context = new AudioContext();
     master = context.createGain();
-    master.gain.value = 0.8;
+    master.gain.value = MASTER * volume();
     master.connect(context.destination);
     noiseBuffer = makeNoise(context);
   }
@@ -84,7 +92,15 @@ export function createAudio(settings, sounds = SOUNDS) {
     get muted() {
       return settings.get().muted;
     },
-    toggleMute: () => settings.update({ muted: !settings.get().muted }).muted
+    toggleMute: () => settings.update({ muted: !settings.get().muted }).muted,
+    get volume() {
+      return volume();
+    },
+    /** Volume de 0 a 1 (guardado junto com o som ligado/desligado). */
+    setVolume(value) {
+      settings.update({ volume: Math.max(0, Math.min(1, +value || 0)) });
+      if (master) master.gain.value = MASTER * volume();
+    }
   };
 }
 

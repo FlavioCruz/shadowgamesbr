@@ -1,7 +1,8 @@
 /**
  * Os modelos das espécies, usados pela floresta instanciada, pelas árvores sendo cortadas e pelas que
  * caem: o detalhado (perto, com contorno), o simples (longe) e a copa sem o tronco (a árvore em corte
- * ganha um tronco próprio, com o entalhe). O toco é o mesmo para todas.
+ * ganha um tronco próprio, com o entalhe). O toco é o mesmo para todas. As árvores douradas usam os mesmos
+ * modelos com a copa pintada de ouro.
  */
 import { stylePine, tuftTree, PINE_BARK } from '../../../shared/three/trees.js';
 import { merge, CY } from '../../../shared/three/materials.js';
@@ -57,3 +58,23 @@ export const STUMP = merge([
   [CY(0.32, 0.42, 0.5, 10), 0x6b4a2f, 0, 0.25, 0],
   [CY(0.3, 0.3, 0.04, 10), 0xe2c48e, 0, 0.51, 0]
 ]);
+
+/** A mesma geometria com o verde da copa trocado por dourado (a casca continua igual). */
+function goldenize(geometry) {
+  const out = geometry.clone(),
+    color = out.attributes.color;
+  for (let i = 0; i < color.count; i++) {
+    const r = color.getX(i),
+      g = color.getY(i),
+      b = color.getZ(i);
+    if (g <= r * 1.1 || g <= b) continue; // casca
+    const light = Math.min(1.2, 0.72 + (r + g + b) / 3);
+    color.setXYZ(i, 1.0 * light, 0.78 * light, 0.2 * light);
+  }
+  return out;
+}
+export const GOLDEN_MODELS = Object.fromEntries(
+  Object.entries(MODELS).map(([kind, model]) => [kind, { near: goldenize(model.near), far: goldenize(model.far), crown: goldenize(model.crown), trunk: model.trunk }])
+);
+/** O modelo da árvore (dourado se ela for dourada). */
+export const modelFor = tree => (tree.golden ? GOLDEN_MODELS : MODELS)[tree.kind];

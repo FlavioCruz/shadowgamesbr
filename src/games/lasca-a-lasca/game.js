@@ -1,7 +1,8 @@
 /**
  * Lasca a Lasca: liga o mundo, a tela e os controles e cuida do ciclo do jogo. A pé, arranca lascas da
  * árvore na mira até a carga encher; de veículo, arranca a árvore inteira; nos dois casos a madeira vai
- * para o funil da fábrica, que a transforma em palitos (e dinheiro).
+ * para o funil da fábrica, que a transforma em palitos (e dinheiro). Os ajudantes fazem o mesmo sozinhos;
+ * conquistas, metas e árvores douradas dão dinheiro e renda, e o reflorestamento recomeça com sementes.
  */
 import { t } from './i18n.js';
 import { createLoop } from '../../shared/arcade/loop.js';
@@ -10,18 +11,24 @@ import { createStore } from '../../shared/arcade/storage.js';
 import { TOOLS, BAGS, SPECIES, FACTORY_SPOT, PALITOS_PER_KG } from './config.js';
 import * as E from './economy.js';
 import { state, loadState, saveState, resetState } from './state.js';
-import { createForest } from './world/forest.js';
+import { createForest, growthOf } from './world/forest.js';
 import { scene, camera, canvas, render, updateSky, renderer } from './render/scene.js';
 import './render/ground.js';
 import { updateForestView, updateTreeAnimations, fallTree, liftTree } from './render/forestView.js';
 import { buildFactory } from './render/models.js';
 import { setTool, animateHands } from './render/hands.js';
-import { burstChips, burstLanding, dropLeaves, puffSmoke, updateParticles } from './render/particles.js';
+import { burstChips, burstLanding, burstGold, dropLeaves, puffSmoke, sparkle, updateParticles } from './render/particles.js';
 import { markCut, shakeTree, updateCutTrees } from './render/cutView.js';
 import { createControls } from './game/controls.js';
 import { createPlayer } from './game/player.js';
 import { createGarage } from './game/garage.js';
+import { createCrew } from './game/crew.js';
+import * as P from './game/progress.js';
+import { updateCrewView } from './render/crewView.js';
+import { applyQuality, defaultQuality } from './render/quality.js';
+import { createSettings } from './ui/settings.js';
 import { buy } from './game/shopItems.js';
+import { money, formatNumber } from '../../shared/format.js';
 import { kgLabel } from './game/units.js';
 import { createHud } from './ui/hud.js';
 import { createShop } from './ui/shop.js';
@@ -40,6 +47,12 @@ const PULL_SHAKE_EVERY = 0.14; // s entre os trancos de um veículo puxando árv
 const INCOME_WINDOW = 3; // s de média da renda mostrada
 const CHIMNEY = new THREE.Vector3(-5, 12, -2);
 const VEHICLE_DEPOSIT_REACH = 5; // o veículo é grande: descarrega um pouco mais longe
+const PROGRESS_EVERY = 0.5; // s entre as conferências de conquistas e metas
+const SPARKLE_EVERY = 0.25;
+const SPARKLE_WITHIN = 45; // m: as douradas brilham perto do jogador
+const CREW_FX_WITHIN = 60; // m: golpes dos ajudantes com entalhe e tremor (mais longe, só a madeira some)
+const CREW_CHIPS_WITHIN = 30; // m: lascas e som dos golpes dos ajudantes
+const CREW_FALL_WITHIN = 150; // m: a árvore derrubada por um ajudante cai de verdade
 /* cada pancada na árvore: quantas lascas voam, quanto ela treme (rad) e a chance de soltar uma folha */
 const BLOW_FX = {
   rip: { chips: 2, shake: 0.005, leaf: 0.1 },
@@ -55,19 +68,25 @@ const forest = createForest();
 forest.importChanges(state.trees);
 const offline = state.savedAt ? E.offlineProgress(state, (Date.now() - state.savedAt) / 1000) : null;
 scene.add(buildFactory());
+const crew = createCrew({ state, forest });
+crew.sync();
 const garage = createGarage();
 for (const id of Object.keys(state.vehicles)) garage.spawn(id);
 const player = createPlayer(state.player);
 setTool(TOOLS[state.tool].id);
 
-/* ---------- controles, som e telas ---------- */
-const controls = createControls({ canvas, touch: document.getElementById('touch') }),
+/* ---------- controles, som, configurações e telas ---------- */
+const config = createStore('lascaALasca.config', 1, { sensitivity: 1, quality: defaultQuality() });
+applyQuality(config.get().quality);
+const controls = createControls({ canvas, touch: document.getElementById('touch'), sensitivity: () => config.get().sensitivity }),
   { input } = controls,
-  audio = createAudio(createStore('lascaALasca.som', 1, { muted: false }), SOUNDS),
+  audio = createAudio(createStore('lascaALasca.som', 1, { muted: false, volume: 0.8 }), SOUNDS),
+  settings = createSettings({ config, audio, onQuality: applyQuality }),
   hud = createHud(),
   shop = createShop({ state, onBuy: buyItem, onUse: useVehicle, onToggle: open => (open ? controls.releaseLock() : null) }),
   screens = createScreens({ onPlay: play, onReset: resetGame });
 if (offline) screens.showOffline(offline);
+settings.showStats(state);
 if (matchMedia('(pointer: coarse)').matches) document.body.classList.add('touch-on');
 addEventListener('touchstart', () => document.body.classList.add('touch-on'), { once: true, passive: true });
 
@@ -77,9 +96,10 @@ let mode = 'start',
   cutting = null, // { tree, hit }: a árvore que perdeu madeira neste passo e onde a ferramenta pega
   hasRipped = false,
   wasLocked = false,
+  leaving = false, // recomeçando ou reflorestando: a página recarrega sem salvar por cima
   lockLostAt = -Infinity;
 const ESC_ECHO_MS = 300; // o Esc que soltou o mouse pode chegar também como tecla: não despausa de novo
-const timers = { hud: 0, save: 0, regrow: 0, smoke: 0, float: 0, pullShake: 0 },
+const timers = { hud: 0, save: 0, regrow: 0, smoke: 0, float: 0, pullShake: 0, progress: 0, sparkle: 0 },
   gathered = { kg: 0 },
   income = { rate: 0, lastEarned: state.earned };
 
@@ -88,6 +108,10 @@ function play() {
   audio.unlock();
   screens.hide();
   mode = 'play';
+  if (state.reforested) {
+    hud.toast(t('A floresta foi replantada!'), t('+{n} sementes douradas: a renda agora vale {mult}×', { n: state.reforested, mult: E.incomeMultiplier(state).toFixed(1) }), 'gold');
+    state.reforested = 0;
+  }
   input.setCaptureKeys(true);
   if (!document.body.classList.contains('touch-on')) controls.requestLock();
 }
@@ -98,10 +122,20 @@ function pause() {
   input.releaseAll();
   controls.releaseLock();
   screens.show('pause');
+  settings.showStats(state);
   save();
 }
 function resetGame() {
+  leaving = true;
   resetState();
+  location.reload();
+}
+/** Reflorestar: ganha as sementes, recomeça a rodada e recarrega a página (a floresta nasce de novo). */
+function reforestGame() {
+  const seeds = P.reforest(state);
+  if (!seeds) return audio.play('full');
+  leaving = true;
+  saveState();
   location.reload();
 }
 document.addEventListener('pointerlockchange', () => {
@@ -113,7 +147,7 @@ document.addEventListener('pointerlockchange', () => {
   wasLocked = controls.isLocked();
 });
 document.addEventListener('visibilitychange', () => document.hidden && pause());
-addEventListener('pagehide', save);
+addEventListener('pagehide', () => leaving || save());
 
 function handleKeys() {
   if (input.take('pause') && performance.now() - lockLostAt > ESC_ECHO_MS) {
@@ -147,6 +181,7 @@ function rip(dt, now, eye) {
   const tree = aim.tree,
     taken = forest.take(tree, Math.min(E.ripRate(state) * dt, room), now);
   state.carried += taken;
+  state.meta.stats.ripped += taken;
   gathered.kg += taken;
   hasRipped = true;
   const direction = player.aim(),
@@ -176,6 +211,15 @@ function treeDown(tree) {
     burstLanding(landing);
     audio.play('fall');
   });
+  felled(tree);
+}
+/** Conta a árvore caída (de quem for) e, se for dourada, paga o prêmio. */
+function felled(tree, by = t('Você')) {
+  const prize = P.treeFelled(state, tree);
+  if (!prize) return;
+  burstGold({ x: tree.x, y: heightAt(tree.x, tree.z), z: tree.z });
+  audio.play('golden');
+  hud.toast(t('Árvore dourada!'), t('{who} derrubou uma árvore dourada: +{value}', { who: by, value: money(prize) }), 'gold');
 }
 
 /* ---------- veículos ---------- */
@@ -215,6 +259,7 @@ function drive(dt, now) {
     liftTree(tree, garage.loadPoint(driving));
     hud.float(`+${kgLabel(wood)}`, 'good');
     audio.play('pull');
+    felled(tree);
   }
   garage.showLoad(driving, cargo.load, capacity);
   garage.chaseCamera(driving, dt);
@@ -240,17 +285,78 @@ function unloadAtFactory() {
 }
 function deposit(kg, empty) {
   state.stock += kg;
+  state.meta.stats.deposited += kg;
   empty();
   hud.float(t('+{kg} no funil', { kg: kgLabel(kg) }), 'good');
   audio.play('deposit');
 }
 
+/* ---------- ajudantes ---------- */
+/** O que os ajudantes fizeram neste passo: golpes (perto: entalhe, tremor, lascas e som), árvores caindo. */
+function crewEvents(events) {
+  const viewer = camera.position,
+    within = (x, z, d) => (x - viewer.x) ** 2 + (z - viewer.z) ** 2 < d * d;
+  for (const event of events) {
+    const { member, tree } = event;
+    if (event.type === 'chop' && within(tree.x, tree.z, CREW_FX_WITHIN)) {
+      const ground = heightAt(tree.x, tree.z),
+        hit = { x: tree.x + (member.x - tree.x) * 0.45, y: ground + 1.1, z: tree.z + (member.z - tree.z) * 0.45 };
+      markCut(tree, hit, member);
+      shakeTree(tree, member, BLOW_FX[member.def.kind].shake * 0.7);
+      if (within(tree.x, tree.z, CREW_CHIPS_WITHIN)) {
+        burstChips(hit, 3, member);
+        audio.play(TOOL_SOUND[member.def.kind], { volume: SOUNDS[TOOL_SOUND[member.def.kind]].volume * 0.35 });
+      }
+    } else if (event.type === 'felled') {
+      if (within(tree.x, tree.z, CREW_FALL_WITHIN))
+        fallTree(tree, member, landing => {
+          burstLanding(landing);
+          if (within(landing.x, landing.z, CREW_CHIPS_WITHIN * 2)) audio.play('fall', { volume: 0.2 });
+        });
+      felled(tree, event.member.def.n);
+    }
+  }
+}
+
+/* ---------- conquistas, metas e árvores douradas ---------- */
+function checkProgress() {
+  for (const def of P.checkAchievements(state)) {
+    hud.toast(t('Conquista: {name}', { name: def.n }), t('+2% de renda para sempre'), 'gold');
+    audio.play('achievement');
+  }
+  const goal = P.checkGoal(state, income.rate);
+  if (goal) {
+    hud.toast(t('Meta cumprida!'), t('Prêmio: +{value}', { value: money(goal.prize) }), 'good');
+    audio.play('goal');
+  }
+}
+/** Brilhos em volta das árvores douradas adultas perto do jogador. */
+function sparkleGolden(now) {
+  for (const tree of forest.near(camera.position.x, camera.position.z, SPARKLE_WITHIN)) if (tree.golden && growthOf(tree, now) >= 1) sparkle(tree, 1);
+}
+function goalView() {
+  const goal = P.currentGoal(state),
+    kgGoal = ['ripped', 'deposited'].includes(goal.def.stat),
+    amount = n => (kgGoal ? kgLabel(n) : formatNumber(n));
+  return {
+    text: t(goal.def.n, { n: formatNumber(goal.target), kg: kgLabel(goal.target) }),
+    count: goal.target > 1 || kgGoal ? `${amount(goal.progress)} / ${amount(goal.target)}` : '',
+    progress: goal.progress / goal.target,
+    prize: P.goalPrize(state, goal.def, income.rate)
+  };
+}
+
 /* ---------- compras e vendas ---------- */
 function buyItem(key) {
+  if (key === 'reforest') return reforestGame();
   const result = buy(state, key);
   if (!result.ok) return audio.play('full');
   audio.play('buy');
   if (result.effect === 'tool') setTool(TOOLS[state.tool].id);
+  if (result.effect === 'crew') {
+    crew.sync();
+    hud.float(t('O ajudante sai do funil da fábrica'), 'good');
+  }
   if (result.effect.startsWith('vehicle:')) {
     garage.spawn(result.effect.split(':')[1]);
     hud.float(t('Veículo novo na garagem, ao lado da fábrica!'), 'good');
@@ -304,7 +410,9 @@ function hudView() {
     auto: state.auto,
     readyPalitos: state.readyPalitos,
     readyValue: state.readyValue,
-    rawValue: state.stock * E.rawValuePerKg(),
+    rawValue: state.stock * E.rawValuePerKg(state),
+    crew: E.helperCount(state) ? { count: E.helperCount(state), supply: E.crewSupply(state) } : null,
+    goal: goalView(),
     target: aim ? { name: SPECIES[aim.tree.kind].n, wood: aim.tree.wood, maxWood: aim.tree.maxWood } : null,
     prompt: promptText()
   };
@@ -330,10 +438,14 @@ function update(dt) {
     else walk(dt, now);
     unloadAtFactory();
   }
-  E.runFactory(state, dt); // a fábrica trabalha sempre (também na pausa)
+  crewEvents(crew.update(dt, now)); // os ajudantes e a fábrica trabalham sempre (também na pausa)
+  E.runFactory(state, dt);
+  if (mode === 'play') state.meta.stats.playSeconds += dt;
   income.rate += ((state.earned - income.lastEarned) / dt - income.rate) * Math.min(1, dt / INCOME_WINDOW);
   income.lastEarned = state.earned;
   everySoMany('regrow', REGROW_EVERY, dt, () => forest.regrow(now));
+  everySoMany('progress', PROGRESS_EVERY, dt, checkProgress);
+  everySoMany('sparkle', SPARKLE_EVERY, dt, () => sparkleGolden(now));
   everySoMany('save', SAVE_EVERY, dt, save);
   everySoMany('smoke', SMOKE_EVERY, dt, () => puffSmoke(CHIMNEY));
   everySoMany('float', FLOAT_EVERY, dt, () => {
@@ -363,6 +475,7 @@ function draw() {
   updateTreeAnimations(dt);
   updateCutTrees(dt);
   updateParticles(dt);
+  updateCrewView(crew, camera.position, dt, clock);
   const blow = animateHands(dt, {
     kind: TOOLS[state.tool].kind,
     acting: mode === 'play' && !driving && !!aim && input.isDown('act'),

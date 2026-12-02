@@ -47,7 +47,7 @@ export const VEHICLES = [
 export const FACTORY = {
   base: 0.08, // kg/s que a fábrica transforma em palitos sem melhorias
   machine: { mult: 1.12, c0: 10, g: 1.42 }, // Máquina mais rápida: sem teto
-  lines: { mult: 2, c0: 200, g: 12 }, // Nova linha de produção: dobra
+  lines: { mult: 2, c0: 200, g: 11 }, // Nova linha de produção: dobra
   rawSale: 0.5, // madeira vendida crua vale metade do palito simples
   autoSeller: 150
 };
@@ -62,6 +62,95 @@ export const PALITOS = [
   { n: 'Palito de luxo com estojo', price: 0.064, c: 35000000 }
 ];
 export const PALITO_EXTRA = { mult: 2, g: 20 };
+
+/*
+ * ---------- ajudantes: lenhadores que andam pela floresta, cortam e levam a madeira ao funil ----------
+ * rate = kg/s cortando; bag = kg que levam por viagem; speed = m/s andando; kind = como usam a ferramenta
+ * (o mesmo jeito das mãos do jogador); shirt e hat = cores do boneco. Até HELPER_MAX de cada tipo; cada um
+ * a mais custa HELPER_GROWTH vezes o anterior. O Treino da equipe deixa todos mais rápidos (sem teto).
+ */
+export const HELPERS = [
+  { id: 'aprendiz', n: 'Aprendiz com canivete', rate: 0.04, bag: 0.5, speed: 2.4, c: 25, kind: 'stab', shirt: 0x6fa8dc, hat: 0x3d6e9c, d: 'Tira lascas pequenas e leva no bolso.' },
+  { id: 'lenhador', n: 'Lenhador com machado', rate: 0.45, bag: 6, speed: 2.8, c: 700, kind: 'swing', shirt: 0xc0392b, hat: 0x7d2219, d: 'Camisa xadrez, machado e um cesto nas costas.' },
+  { id: 'serrador', n: 'Serrador', rate: 1.6, bag: 30, speed: 3, c: 9000, kind: 'saw', shirt: 0xe67e22, hat: 0x8a4a12, d: 'Serra o tronco e leva um fardo de toras.' },
+  { id: 'motosserrista', n: 'Motosserrista', rate: 6, bag: 120, speed: 3.2, c: 150000, kind: 'buzz', shirt: 0xf1c40f, hat: 0xe5483d, d: 'Capacete, protetor de ouvido e uma motosserra.' },
+  { id: 'mestre', n: 'Mestre lenhador', rate: 25, bag: 600, speed: 3.6, c: 3500000, kind: 'buzz', shirt: 0x2c3e50, hat: 0xffd166, d: 'Derruba e carrega como uma equipe inteira.' }
+];
+export const HELPER_MAX = 5;
+export const HELPER_GROWTH = 1.7;
+export const TRAINING = { mult: 1.25, c0: 250, g: 2.6 };
+/* a Força e o Reforço do jogador valem para os ajudantes pela metade (em níveis) */
+export const HELPER_SHARE = { strength: 0.5, reinforce: 0.5 };
+/* o vai e vem: s descarregando no funil, m de ida até as árvores (média, para a conta com o jogo fechado),
+   onde descarregam (na frente do funil) e até onde vão buscar árvore (m da fábrica) */
+export const CREW = { unload: 1.5, distance: 45, hopper: { x: 4.2, z: 10.4 }, search: [40, 90, 160], maxFromFactory: 220 };
+
+/* ---------- reflorestamento: recomeça a floresta e ganha Sementes douradas (cada uma +10% de renda) ---------- */
+export const REFOREST = { unit: 1e6, perSeed: 0.1 }; // sementes = raiz cúbica do que ganhou na rodada / unit
+
+/* ---------- árvores douradas: raras; derrubar uma paga GOLDEN.seconds da fábrica no máximo (pelo menos min) ---------- */
+export const GOLDEN = { chance: 0.012, seconds: 90, min: 25 };
+
+/*
+ * ---------- conquistas: cada uma dá +2% de renda para sempre ----------
+ * stat = contador das estatísticas (meta.stats) que precisa chegar em `at`; ou have = o que precisa ter agora.
+ * Descrições com {money} ou {n} são preenchidas na tela.
+ */
+export const ACHIEVEMENT_BONUS = 0.02;
+export const ACHIEVEMENTS = [
+  { id: 'lasca', n: 'Primeira lasca', d: 'Arranque a primeira lasca de madeira.', stat: 'ripped', at: 0.001 },
+  { id: 'arvore', n: 'Madeira!', d: 'Derrube a primeira árvore.', stat: 'trees', at: 1 },
+  { id: 'clareira', n: 'Clareira aberta', d: 'Derrube {n} árvores.', stat: 'trees', at: 50 },
+  { id: 'maoPesada', n: 'Mão pesada', d: 'Derrube {n} árvores.', stat: 'trees', at: 500 },
+  { id: 'florestaVolta', n: 'A floresta sempre volta', d: 'Derrube {n} árvores.', stat: 'trees', at: 5000 },
+  { id: 'motor', n: 'Ronco de motor', d: 'Compre a motosserra.', have: 'chainsaw' },
+  { id: 'raiz', n: 'Pela raiz', d: 'Compre o primeiro veículo.', have: 'vehicle' },
+  { id: 'vendedor', n: 'Negócio próprio', d: 'Contrate o vendedor automático.', have: 'auto' },
+  { id: 'luxo', n: 'Requinte', d: 'Fabrique o palito de luxo com estojo.', have: 'luxury' },
+  { id: 'milhaoPalitos', n: 'Um milhão de palitos', d: 'Fabrique {n} palitos.', stat: 'palitos', at: 1e6 },
+  { id: 'bilhaoPalitos', n: 'Palito para o mundo inteiro', d: 'Fabrique {n} palitos.', stat: 'palitos', at: 1e9 },
+  { id: 'milhar', n: 'Primeiro milhar', d: 'Ganhe {money} no total.', stat: 'earned', at: 1e3 },
+  { id: 'milhao', n: 'Milionário da madeira', d: 'Ganhe {money} no total.', stat: 'earned', at: 1e6 },
+  { id: 'bilhao', n: 'Barão do palito', d: 'Ganhe {money} no total.', stat: 'earned', at: 1e9 },
+  { id: 'dourada', n: 'Brilho na mata', d: 'Derrube uma árvore dourada.', stat: 'golden', at: 1 },
+  { id: 'cacador', n: 'Caçador de ouro', d: 'Derrube {n} árvores douradas.', stat: 'golden', at: 10 },
+  { id: 'contratando', n: 'Contratando', d: 'Contrate o primeiro ajudante.', have: 'helper' },
+  { id: 'equipe', n: 'Equipe completa', d: 'Tenha {n} ajudantes trabalhando.', have: 'crew', at: 15 },
+  { id: 'ciclo', n: 'Ciclo da floresta', d: 'Reflorestar pela primeira vez.', stat: 'reforests', at: 1 },
+  { id: 'guardiao', n: 'Guardião da floresta', d: 'Reflorestar {n} vezes.', stat: 'reforests', at: 5 }
+];
+
+/*
+ * ---------- metas: uma de cada vez, com prêmio em dinheiro ----------
+ * stat = contador (conta a partir do começo da meta); have = o que precisa ter (como nas conquistas).
+ * prize = dinheiro fixo, ou seconds = tantos segundos da renda do momento (o que for maior).
+ * Depois da última, as metas sem fim (ENDLESS_GOALS) se repetem, cada vez maiores.
+ */
+export const GOALS = [
+  { n: 'Arranque {kg} de madeira', stat: 'ripped', at: 0.1, prize: 1 },
+  { n: 'Leve {kg} de madeira ao funil', stat: 'deposited', at: 0.3, prize: 2 },
+  { n: 'Compre o canivete', have: 'tool', at: 1, prize: 3 },
+  { n: 'Compre a sacola de pano', have: 'bag', at: 1, prize: 4 },
+  { n: 'Contrate um ajudante', have: 'helper', prize: 10 },
+  { n: 'Compre o formão e martelo', have: 'tool', at: 2, prize: 15 },
+  { n: 'Contrate o vendedor automático', have: 'auto', prize: 30, seconds: 30 },
+  { n: 'Tenha {n} ajudantes', have: 'crew', at: 3, prize: 40, seconds: 60 },
+  { n: 'Compre o machado de lenhador', have: 'tool', at: 4, prize: 80, seconds: 60 },
+  { n: 'Derrube uma árvore', stat: 'trees', at: 1, prize: 120, seconds: 90 },
+  { n: 'Tenha {n} linhas de produção', have: 'lines', at: 2, prize: 200, seconds: 90 },
+  { n: 'Contrate um lenhador com machado', have: 'helperType', at: 1, prize: 300, seconds: 90 },
+  { n: 'Compre a motosserra', have: 'tool', at: 6, prize: 1000, seconds: 120 },
+  { n: 'Derrube {n} árvores', stat: 'trees', at: 10, prize: 1500, seconds: 120 },
+  { n: 'Derrube uma árvore dourada', stat: 'golden', at: 1, prize: 2000, seconds: 120 },
+  { n: 'Compre um veículo', have: 'vehicle', prize: 5000, seconds: 180 },
+  { n: 'Tenha {n} ajudantes', have: 'crew', at: 10, prize: 10000, seconds: 180 },
+  { n: 'Reflorestar (na aba Reflorestar da loja)', stat: 'reforests', at: 1, prize: 100, seconds: 60 }
+];
+export const ENDLESS_GOALS = [
+  { n: 'Derrube {n} árvores', stat: 'trees', at: 20, grow: 10, prize: 100, seconds: 150 },
+  { n: 'Fabrique {n} palitos', stat: 'palitos', factorySeconds: 240, prize: 100, seconds: 150 },
+  { n: 'Derrube uma árvore dourada', stat: 'golden', at: 1, prize: 100, seconds: 240 }
+];
 
 /* ---------- mundo ---------- */
 export const WORLD = {
@@ -97,3 +186,5 @@ localize(BAGS);
 localize(VEHICLES);
 localize(PALITOS);
 localize(SPECIES);
+localize(HELPERS);
+localize(ACHIEVEMENTS, ['n']); // as descrições têm {n} ou {money}: a tela traduz e preenche

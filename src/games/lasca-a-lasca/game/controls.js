@@ -27,7 +27,8 @@ const MOUSE_SENSITIVITY = 0.0024; // rad por pixel
 const TOUCH_SENSITIVITY = 0.006;
 const STICK_RADIUS = 46; // px até o direcional ficar no máximo
 
-export function createControls({ canvas, touch }) {
+/** sensitivity(): multiplicador do giro do olhar (Configurações), 1 = padrão. */
+export function createControls({ canvas, touch, sensitivity = () => 1 }) {
   const input = createInput({ keymap: KEYMAP }),
     look = { yaw: 0, pitch: 0 },
     stick = { x: 0, y: 0 };
@@ -50,8 +51,8 @@ export function createControls({ canvas, touch }) {
   addEventListener('mouseup', event => event.button === 0 && input.release('act'));
   addEventListener('mousemove', event => {
     if (!isLocked()) return;
-    look.yaw -= event.movementX * MOUSE_SENSITIVITY;
-    look.pitch -= event.movementY * MOUSE_SENSITIVITY;
+    look.yaw -= event.movementX * MOUSE_SENSITIVITY * sensitivity();
+    look.pitch -= event.movementY * MOUSE_SENSITIVITY * sensitivity();
   });
 
   /* ---------- toque: arrastar para olhar ---------- */
@@ -62,8 +63,8 @@ export function createControls({ canvas, touch }) {
   });
   canvas.addEventListener('pointermove', event => {
     if (!lookFinger || event.pointerId !== lookFinger.id) return;
-    look.yaw -= (event.clientX - lookFinger.x) * TOUCH_SENSITIVITY;
-    look.pitch -= (event.clientY - lookFinger.y) * TOUCH_SENSITIVITY;
+    look.yaw -= (event.clientX - lookFinger.x) * TOUCH_SENSITIVITY * sensitivity();
+    look.pitch -= (event.clientY - lookFinger.y) * TOUCH_SENSITIVITY * sensitivity();
     [lookFinger.x, lookFinger.y] = [event.clientX, event.clientY];
   });
   const endLook = event => lookFinger?.id === event.pointerId && (lookFinger = null);

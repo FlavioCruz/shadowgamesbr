@@ -1,17 +1,27 @@
 /**
  * A floresta: cada árvore com posição, espécie, tamanho, madeira (kg) e, se foi derrubada, quando caiu.
  * Árvore derrubada vira toco, depois muda, e cresce de novo até adulta (REGROW): a floresta não acaba.
- * Gerada da semente (sempre a mesma floresta); o save guarda só as árvores mexidas.
+ * Gerada da semente (sempre a mesma floresta); o save guarda só as árvores mexidas. Umas poucas são
+ * douradas (GOLDEN): derrubar uma dá um prêmio.
  */
 import { createRng, pickWeighted, randomBetween } from '../../../shared/arcade/math.js';
 import { fbm } from '../../../shared/noise.js';
-import { WORLD, SPECIES, REGROW, STARTERS } from '../config.js';
+import { WORLD, SPECIES, REGROW, STARTERS, GOLDEN } from '../config.js';
 
 const GRID = 16; // m por célula do índice espacial
 const DENSITY_SCALE = 90; // tamanho das manchas mais e menos densas
 const MIN_GROWTH_TO_CUT = 1; // só árvore adulta pode ser cortada
 
 const cellKey = (x, z) => `${Math.floor(x / GRID)},${Math.floor(z / GRID)}`;
+
+/** Número de 0 a 1 que só depende do id (as douradas não mexem no sorteio do resto da floresta). */
+function hash01(n) {
+  let h = Math.imul(n ^ 0x9e3779b9, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+/** Árvore dourada: rara, sempre a mesma, nunca uma das três do começo. */
+export const isGolden = (id, seed = WORLD.seed) => id >= STARTERS.length && hash01(id * 31 + seed) < GOLDEN.chance;
 
 /** Gera as árvores (puro): uma por célula da grade, pulando a clareira e as manchas ralas. */
 export function generateTrees(seed = WORLD.seed) {
@@ -21,7 +31,8 @@ export function generateTrees(seed = WORLD.seed) {
   const add = (x, z, kind, scale) => {
     const species = SPECIES[kind],
       maxWood = Math.round(species.wood * scale ** 3);
-    trees.push({ id: trees.length, x, z, kind, scale, yaw: rng() * Math.PI * 2, r: species.r * scale, maxWood, wood: maxWood, felledAt: 0 });
+    const id = trees.length;
+    trees.push({ id, x, z, kind, scale, yaw: rng() * Math.PI * 2, r: species.r * scale, maxWood, wood: maxWood, felledAt: 0, golden: isGolden(id, seed) });
   };
   for (const [x, z, kind] of STARTERS) add(x, z, kind, 1);
   const cells = Math.ceil(WORLD.radius / WORLD.cell);

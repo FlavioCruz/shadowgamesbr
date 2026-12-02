@@ -36,12 +36,13 @@ export function createScreens({ onPlay, onReset }) {
     get visible() {
       return !overlay.hidden;
     },
-    /** Resumo do tempo fora (só se a fábrica fez algo). */
-    showOffline({ seconds, kg, value }) {
-      if (!(kg > 0)) return;
+    /** Resumo do tempo fora (só se a fábrica ou os ajudantes fizeram algo). */
+    showOffline({ seconds, kg, value, brought = 0 }) {
+      if (!(kg > 0) && !(brought > 0)) return;
       const box = $('offline');
       box.hidden = false;
-      box.innerHTML = `<h3>${t('Enquanto você estava fora')}</h3><p>${t('Em {time}, a fábrica transformou <b>{kg}</b> de madeira em palitos: <b>+{value}</b>.', { time: durationLabel(seconds), kg: kgLabel(kg), value: money(value) })}</p>`;
+      const crew = brought > 0 ? `<p>${t('Os ajudantes trouxeram <b>{kg}</b> de madeira para o funil.', { kg: kgLabel(brought) })}</p>` : '';
+      box.innerHTML = `<h3>${t('Enquanto você estava fora')}</h3>${crew}<p>${t('Em {time}, a fábrica transformou <b>{kg}</b> de madeira em palitos: <b>+{value}</b>.', { time: durationLabel(seconds), kg: kgLabel(kg), value: money(value) })}</p>`;
     }
   };
 }
