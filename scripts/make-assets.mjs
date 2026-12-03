@@ -45,6 +45,12 @@ const THEMES = {
     accent: '#ffb03a',
     decor: '<div class="city"></div><div class="ground"></div>',
   },
+  arcane: {
+    font: 'Cinzel',
+    background: 'radial-gradient(900px 480px at 78% -10%,#5a3a8a 0,transparent 70%),linear-gradient(#140f1f,#241a38)',
+    accent: '#e8c26a',
+    decor: '<div class="hill green"></div><div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -56,7 +62,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -146,6 +152,32 @@ const shadowSoldier = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/
   </g>
 </svg>`;
 
+/** Bruxo de chapéu pontudo soltando uma bola de fogo numa parede de blocos que desmorona (Ruína Arcana). */
+const wizardBlast = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <g ${OUTLINE}>
+    <rect x="196" y="150" width="30" height="30" fill="#e6dcc6"/><rect x="226" y="150" width="30" height="30" fill="#e6dcc6"/>
+    <rect x="196" y="180" width="30" height="30" fill="#a97b4a"/><rect x="226" y="180" width="30" height="30" fill="#e6dcc6"/>
+    <rect x="196" y="210" width="30" height="30" fill="#7d7e80"/><rect x="226" y="210" width="30" height="30" fill="#7d7e80"/>
+    <rect x="232" y="104" width="24" height="24" fill="#caa653" transform="rotate(18 244 116)"/>
+    <rect x="206" y="96" width="18" height="18" fill="#e6dcc6" transform="rotate(-24 215 105)"/>
+    <rect x="252" y="128" width="16" height="16" fill="#a97b4a" transform="rotate(35 260 136)"/>
+  </g>
+  <circle cx="186" cy="138" r="30" fill="#ff7a2a" opacity=".55"/>
+  <circle cx="186" cy="138" r="19" fill="#ffd27a" ${OUTLINE}/>
+  <path d="M120 120 Q150 110 170 132" stroke="#ffb46a" stroke-width="6" fill="none" stroke-linecap="round" opacity=".8"/>
+  <g transform="translate(84 252)">
+    <path d="M-34 0 L-22 -96 L22 -96 L34 0 Z" fill="#3b3f9a" ${OUTLINE}/>
+    <rect x="-24" y="-60" width="48" height="8" fill="#e8c26a"/>
+    <rect x="-16" y="-128" width="32" height="32" rx="4" fill="#e8b896" ${OUTLINE}/>
+    <rect x="-18" y="-108" width="36" height="20" rx="4" fill="#ddd" ${OUTLINE}/>
+    <path d="M-40 -126 L40 -126 L8 -150 L18 -196 L-6 -152 Z" fill="#2a2f7a" ${OUTLINE}/>
+    <rect x="-30" y="-131" width="60" height="7" fill="#e8c26a"/>
+    <path d="M14 -80 L42 -112" stroke="#3b3f9a" stroke-width="16" stroke-linecap="round"/>
+    <path d="M40 -110 L70 -132" stroke="#4a2e1a" stroke-width="6" stroke-linecap="round"/>
+    <circle cx="72" cy="-133" r="6" fill="#c9a7ff"/>
+  </g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -155,6 +187,7 @@ const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
+  { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
   { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
@@ -230,6 +263,26 @@ const THUMBS = [
       await p.waitForTimeout(3500);
       await p.evaluate(() => (document.getElementById('menu').hidden = true));
       await p.waitForTimeout(400);
+    },
+  },
+  {
+    file: 'ruina-arcana',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'media' } } }))),
+    play: async (p) => {
+      // a vila do fundo do menu (com as bolas de fogo de vez em quando), sem o menu na frente
+      await p.waitForFunction(() => window.__ruina?.app.demo, null, { timeout: 60000 });
+      await p.evaluate(() => (document.getElementById('menu').hidden = true));
+      await p.waitForTimeout(6000);
+      // uma bola de fogo numa casa (fogo e fumaça na foto)
+      await p.evaluate(() => {
+        const d = window.__ruina.app.demo;
+        const v = d.info.places.villages[0];
+        const b = v.buildings.filter((x) => x.kind !== 'well')[1];
+        const pt = [(b.x + b.w / 2) * 0.5, (b.y + 4) * 0.5, (b.z + b.d / 2) * 0.5];
+        d.sim.ws.blast(pt[0], pt[1], pt[2], 2.6, 5, { fire: 0.9 });
+        d.fx.explode(pt, 2.6, 0xff6a20);
+      });
+      await p.waitForTimeout(2500);
     },
   },
   ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'].map((file) => ({

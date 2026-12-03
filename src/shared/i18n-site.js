@@ -44,11 +44,11 @@ export const ENTRIES = {
     'Esplora una mappa in 3D in cerca di risorse, raccogli ciò che trovi e costruisci un equipaggiamento migliore a ogni viaggio.'
   ],
   Ação: ['Action', 'Acción', 'Action', 'Azione'],
-  'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.': [
-    '2D shootouts aiming with the mouse: pick a class, build your kit and play the story, against bots or with friends.',
-    'Tiroteos en 2D apuntando con el ratón: elige la clase, arma tu equipo y juega la historia, contra bots o con amigos.',
-    'Des fusillades en 2D en visant à la souris : choisissez la classe, composez l’équipement et jouez l’histoire, contre des bots ou entre amis.',
-    'Sparatorie in 2D mirando con il mouse: scegli la classe, prepara l’equipaggiamento e gioca la storia, contro i bot o con gli amici.'
+  'Combate em tempo real: escolha o seu estilo, suba de nível e jogue a história, contra bots ou com os amigos.': [
+    'Real-time combat: pick your style, level up and play the story, against bots or with friends.',
+    'Combate en tiempo real: elige tu estilo, sube de nivel y juega la historia, contra bots o con amigos.',
+    'Du combat en temps réel : choisissez votre style, montez de niveau et jouez l’histoire, contre des bots ou entre amis.',
+    'Combattimento in tempo reale: scegli il tuo stile, sali di livello e gioca la storia, contro i bot o con gli amici.'
   ],
   'Naves de fliperama': ['Arcade spaceships', 'Naves arcade', 'Vaisseaux d’arcade', 'Astronavi arcade'],
   'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.': [
@@ -86,6 +86,13 @@ export const ENTRIES = {
     'Disparos de plataformas en 2D apuntando con el ratón. Cinco clases, tres equipos por clase y 50 niveles de especialización que desbloquean mejores armas. Juega la campaña contra los Xarn, contra bots o con amigos en una sala.',
     'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
     'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
+  ],
+  'Ruína Arcana': ['Arcane Ruin', 'Ruina Arcana', 'Ruine arcanique', 'Rovina Arcana'],
+  'Bruxaria medieval em 3D com destruição quase total: queime, corte, inunde e derrube um mundo feito de blocos. Cinco escolas de magia de Novato a Mestre, uma história contra ladrões, cavaleiros e bruxos, arenas contra bots e multijogador.': [
+    'Medieval witchcraft in 3D with near-total destruction: burn, cut, flood and topple a world made of blocks. Five schools of magic from Novice to Master, a story against thieves, knights and wizards, arenas against bots and multiplayer.',
+    'Brujería medieval en 3D con destrucción casi total: quema, corta, inunda y derriba un mundo hecho de bloques. Cinco escuelas de magia de Novato a Maestro, una historia contra ladrones, caballeros y brujos, arenas contra bots y multijugador.',
+    'De la sorcellerie médiévale en 3D avec une destruction presque totale : brûlez, tranchez, inondez et abattez un monde fait de blocs. Cinq écoles de magie de Novice à Maître, une histoire contre voleurs, chevaliers et sorciers, des arènes contre des bots et du multijoueur.',
+    'Stregoneria medievale in 3D con distruzione quasi totale: brucia, taglia, allaga e abbatti un mondo fatto di blocchi. Cinque scuole di magia da Novizio a Maestro, una storia contro ladri, cavalieri e stregoni, arene contro i bot e multigiocatore.'
   ],
   'Teclado e mouse, controle ou toque': ['Keyboard and mouse, gamepad or touch', 'Teclado y ratón, mando o táctil', 'Clavier et souris, manette ou tactile', 'Tastiera e mouse, controller o touch'],
   'Patrulha do Cânion': ['Canyon Patrol', 'Patrulla del Cañón', 'Patrouille du Canyon', 'Pattuglia del Canyon'],
@@ -158,9 +165,7 @@ export const PORTUGAL = {
   'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.':
     'Comece com quase nada e vá crescendo: cada compra torna-o mais rápido, até se tornar uma indústria. O progresso fica guardado.',
   'Naves de fliperama': 'Naves de arcada',
-  'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.':
-    'Tiroteio em 2D com a mira no rato: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.',
-  'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.':
+    'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.':
     'Tiroteio de plataformas em 2D com a mira no rato. Cinco classes, três kits por classe e 50 níveis de especialização que desbloqueiam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.',
   'Teclado e mouse, controle ou toque': 'Teclado e rato, comando ou toque',
   'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.':

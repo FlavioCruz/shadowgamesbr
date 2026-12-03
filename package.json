@@ -1,7 +1,7 @@
 {
   "name": "shadowgames",
   "private": true,
-  "version": "2.14.0",
+  "version": "2.15.0",
   "type": "module",
   "description": "Site da shadowgames: jogos para jogar no navegador.",
   "scripts": {
@@ -11,7 +11,7 @@
     "test": "node tests/smoke.mjs",
     "assets": "node scripts/make-assets.mjs",
     "test:i18n": "node tests/i18n.mjs",
-    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs && node tests/fratura.mjs && node tests/brigada.mjs && node tests/i18n.mjs",
+    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs && node tests/fratura.mjs && node tests/brigada.mjs && node tests/ruina.mjs && node tests/i18n.mjs",
     "balance": "sh scripts/balance-all.sh",
     "balance:long": "node scripts/balance-long.mjs ativo 12 8",
     "balance:niveis": "node scripts/balance-levels.mjs ativo",
@@ -19,7 +19,8 @@
     "test:lasca": "node tests/lasca.mjs",
     "test:fratura": "node tests/fratura.mjs",
     "balance:lasca": "node scripts/balance-lasca.mjs 240",
-    "test:brigada": "node tests/brigada.mjs"
+    "test:brigada": "node tests/brigada.mjs",
+    "test:ruina": "node tests/ruina.mjs"
   },
   "engines": {
     "node": ">=20.19"

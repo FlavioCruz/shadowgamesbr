@@ -1,0 +1,279 @@
+/**
+ * Os bonecos: montados com caixas (o mesmo jeito de bloco do mundo), com pernas, braços, cabeça e o que
+ * cada um leva — o chapéu pontudo e a varinha do bruxo, a armadura e o escudo do cavaleiro, o capuz do
+ * ladrão, o arco do arqueiro. Animação por código: andar, conjurar, golpear, levar dano, cair.
+ */
+import * as THREE from 'three';
+
+const mats = new Map();
+const mat = (color, extra = {}) => {
+  const key = color + JSON.stringify(extra);
+  if (!mats.has(key)) mats.set(key, new THREE.MeshPhongMaterial({ color, shininess: 8, specular: 0x111111, ...extra }));
+  return mats.get(key);
+};
+const box = (w, h, d, color, x = 0, y = 0, z = 0, extra) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color, extra));
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+};
+const pivot = (x, y, z, ...kids) => {
+  const g = new THREE.Group();
+  g.position.set(x, y, z);
+  for (const k of kids) g.add(k);
+  return g;
+};
+
+export const ROBES = [0x3b3f9a, 0x8a2d3a, 0x2d6a4a, 0x5a3a8a, 0x8a6a2a, 0x2a6a8a, 0x6a2a6a, 0x3a3a3a];
+export const TEAM_ROBES = [0x2f62c8, 0xc8452f];
+const SKIN = [0xe8b896, 0xc98e6a, 0x9a6a48, 0xf2cfae];
+
+/* aparência de cada tipo: cores e acessórios */
+const LOOKS = {
+  ladrao: { tunic: 0x5a4a38, legs: 0x3a3028, hood: 0x3a342c, weapon: 'adaga' },
+  arqueiro: { tunic: 0x4a6a3a, legs: 0x4a3a28, hood: 0x3a5230, weapon: 'arco' },
+  guerreiro: { tunic: 0x7a5a3a, legs: 0x4a3a2a, helm: 0x7a7a80, weapon: 'machado', beard: 0x6a4a2a },
+  cavaleiro: { tunic: 0xa8acb4, legs: 0x8a8e96, helm: 0xb8bcc4, plate: true, weapon: 'espada', shield: 0x2f4a8a, tabard: 0x2f4a8a },
+  besteiro: { tunic: 0x8a8e96, legs: 0x5a5048, helm: 0x9a9ea6, weapon: 'besta', tabard: 0x7a2a2a },
+  mago: { robe: 0x4a4a52, hat: 0x2a2a30, trim: 0xb070ff, weapon: 'varinha' },
+  chefeLadrao: { tunic: 0x3a2a22, legs: 0x2a2018, hood: 0x1a1612, weapon: 'adaga', scale: 1.15, cape: 0x6a1a1a },
+  barao: { tunic: 0x6a2a2a, legs: 0x3a2a2a, helm: 0xd0a040, plate: true, weapon: 'espada', shield: 0x8a2a2a, scale: 1.2, cape: 0x8a1a1a },
+  graomestre: { tunic: 0xd8dce4, legs: 0xb8bcc4, helm: 0xe8ecf4, plate: true, weapon: 'martelo', shield: 0xe0c050, scale: 1.3, cape: 0xf0f0f0, tabard: 0xc8a030 },
+  arquimaga: { robe: 0x1a1a24, hat: 0x0e0e14, trim: 0xff3a6a, weapon: 'cajado', scale: 1.15, cape: 0x3a0a1a },
+  lobo: { quad: true, color: 0x9fd0ff, glow: true },
+  golem: { golem: true, color: 0x8a8a92 },
+  elemental: { golem: true, color: 0xff6a20, glow: true },
+  sosia: { wizard: true, ghost: true }
+};
+
+function humanoid(look, robeColor, skin) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const parts = {};
+  const tunic = look.robe ?? look.tunic ?? robeColor;
+  const legsColor = look.legs ?? 0x3a3a44;
+  // pernas
+  parts.legL = pivot(-0.13, 0.86, 0, box(0.2, 0.84, 0.22, legsColor, 0, -0.42, 0), box(0.22, 0.14, 0.3, 0x3a2a1e, 0, -0.8, -0.04));
+  parts.legR = pivot(0.13, 0.86, 0, box(0.2, 0.84, 0.22, legsColor, 0, -0.42, 0), box(0.22, 0.14, 0.3, 0x3a2a1e, 0, -0.8, -0.04));
+  body.add(parts.legL, parts.legR);
+  // tronco (bruxo: manto que desce até o joelho)
+  const torso = new THREE.Group();
+  torso.position.y = 0.86;
+  body.add(torso);
+  parts.torso = torso;
+  if (look.robe != null || look.wizard) {
+    torso.add(box(0.52, 0.66, 0.32, tunic, 0, 0.33, 0));
+    torso.add(box(0.6, 0.5, 0.38, tunic, 0, -0.18, 0));
+    torso.add(box(0.54, 0.08, 0.34, look.trim ?? 0xd8b850, 0, 0.02, 0));
+  } else {
+    torso.add(box(0.5, 0.68, 0.3, tunic, 0, 0.34, 0));
+    if (look.plate) torso.add(box(0.54, 0.4, 0.34, look.tunic, 0, 0.46, 0, { shininess: 60, specular: 0x666666 }));
+    if (look.tabard) torso.add(box(0.36, 0.7, 0.32, look.tabard, 0, 0.2, -0.01));
+    torso.add(box(0.52, 0.08, 0.32, 0x3a2a1a, 0, 0.04, 0));
+  }
+  if (look.cape) torso.add(box(0.5, 1.0, 0.06, look.cape, 0, 0.1, 0.19));
+  // cabeça
+  const head = pivot(0, 0.72, 0, box(0.3, 0.3, 0.3, skin, 0, 0.15, 0));
+  torso.add(head);
+  parts.head = head;
+  head.add(box(0.06, 0.05, 0.02, 0x1a1a1a, -0.07, 0.18, -0.155), box(0.06, 0.05, 0.02, 0x1a1a1a, 0.07, 0.18, -0.155));
+  if (look.beard) head.add(box(0.26, 0.14, 0.06, look.beard, 0, 0.04, -0.16));
+  if (look.robe != null || look.wizard) {
+    // chapéu pontudo, com a ponta caída
+    const hat = look.hat ?? tunic;
+    head.add(box(0.5, 0.05, 0.5, hat, 0, 0.32, 0));
+    head.add(box(0.3, 0.2, 0.3, hat, 0, 0.44, 0));
+    head.add(box(0.2, 0.2, 0.2, hat, 0, 0.62, 0.02));
+    const tip = pivot(0, 0.72, 0.04, box(0.12, 0.2, 0.12, hat, 0, 0.08, 0.02));
+    tip.rotation.x = 0.5;
+    head.add(tip);
+    head.add(box(0.31, 0.05, 0.31, look.trim ?? 0xd8b850, 0, 0.36, 0));
+    if (!look.robe) head.add(box(0.24, 0.18, 0.06, 0xd8d8d8, 0, 0.02, -0.16));
+  } else if (look.hood) {
+    head.add(box(0.36, 0.2, 0.36, look.hood, 0, 0.26, 0.02));
+    head.add(box(0.36, 0.3, 0.08, look.hood, 0, 0.12, 0.17));
+    head.add(box(0.34, 0.1, 0.06, look.hood, 0, 0.05, -0.16));
+  } else if (look.helm) {
+    head.add(box(0.36, 0.22, 0.36, look.helm, 0, 0.24, 0, { shininess: 70, specular: 0x777777 }));
+    if (look.plate) head.add(box(0.34, 0.12, 0.04, look.helm, 0, 0.12, -0.17, { shininess: 70, specular: 0x777777 }), box(0.28, 0.03, 0.02, 0x111111, 0, 0.16, -0.19));
+  }
+  // braços (pivô no ombro)
+  const arm = side => {
+    const a = pivot(side * 0.33, 0.62, 0, box(0.16, 0.62, 0.18, look.plate ? look.tunic : tunic, 0, -0.28, 0), box(0.14, 0.12, 0.14, skin, 0, -0.62, 0));
+    torso.add(a);
+    return a;
+  };
+  parts.armL = arm(-1);
+  parts.armR = arm(1);
+  // na mão direita
+  const hand = new THREE.Group();
+  hand.position.set(0, -0.64, 0);
+  parts.armR.add(hand);
+  parts.hand = hand;
+  const w = look.weapon || 'varinha';
+  if (w === 'varinha') {
+    hand.add(box(0.04, 0.04, 0.42, 0x4a2e1a, 0, 0, -0.18));
+    const tip = box(0.06, 0.06, 0.06, 0xffffff, 0, 0, -0.4, { emissive: 0x8a7aff });
+    hand.add(tip);
+    parts.tip = tip;
+  } else if (w === 'cajado') {
+    hand.add(box(0.06, 1.6, 0.06, 0x2a1a12, 0, 0.2, 0));
+    const tip = box(0.14, 0.14, 0.14, 0xff3a6a, 0, 1.02, 0, { emissive: 0xff1a4a });
+    hand.add(tip);
+    parts.tip = tip;
+  } else if (w === 'espada') hand.add(box(0.06, 0.06, 0.18, 0x3a2a1a, 0, 0, 0), box(0.24, 0.04, 0.05, 0x8a8a90, 0, 0, -0.1), box(0.06, 0.03, 0.8, 0xd0d4dc, 0, 0, -0.5, { shininess: 90, specular: 0x999999 }));
+  else if (w === 'machado') hand.add(box(0.05, 0.05, 0.9, 0x5a3a22, 0, 0, -0.3), box(0.04, 0.28, 0.22, 0x9a9ea6, 0, 0.08, -0.72));
+  else if (w === 'martelo') hand.add(box(0.06, 0.06, 1.1, 0x4a3a2a, 0, 0, -0.4), box(0.3, 0.3, 0.42, 0xc8a030, 0, 0, -0.95));
+  else if (w === 'adaga') hand.add(box(0.04, 0.03, 0.38, 0xc8ccd4, 0, 0, -0.22));
+  else if (w === 'arco') {
+    const bow = new THREE.Group();
+    bow.add(box(0.04, 1.2, 0.05, 0x6a4a2a, 0, 0, 0), box(0.04, 0.3, 0.05, 0x6a4a2a, 0, 0.62, 0.1), box(0.04, 0.3, 0.05, 0x6a4a2a, 0, -0.62, 0.1), box(0.01, 1.4, 0.01, 0xdddddd, 0, 0, 0.2));
+    bow.rotation.x = Math.PI / 2;
+    hand.add(bow);
+  } else if (w === 'besta') hand.add(box(0.1, 0.1, 0.7, 0x4a3a2a, 0, 0, -0.2), box(0.7, 0.05, 0.06, 0x6a6a70, 0, 0, -0.45));
+  if (look.shield) {
+    const sh = box(0.08, 0.7, 0.56, look.shield, -0.12, -0.42, -0.05);
+    sh.add(box(0.02, 0.5, 0.1, 0xd8c060, -0.05, 0, 0));
+    parts.armL.add(sh);
+  }
+  const s = look.scale ?? 1;
+  g.scale.setScalar(s);
+  return { group: g, body, parts };
+}
+
+function quadruped(look) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const extra = look.glow ? { emissive: 0x2a6aaa, transparent: true, opacity: 0.85 } : {};
+  const c = look.color;
+  body.add(box(0.36, 0.34, 0.9, c, 0, 0.62, 0, extra));
+  const head = pivot(0, 0.78, -0.5, box(0.3, 0.28, 0.32, c, 0, 0, -0.08, extra), box(0.16, 0.14, 0.2, c, 0, -0.04, -0.3, extra), box(0.07, 0.12, 0.06, c, -0.09, 0.18, -0.02, extra), box(0.07, 0.12, 0.06, c, 0.09, 0.18, -0.02, extra));
+  body.add(head);
+  const tail = pivot(0, 0.72, 0.45, box(0.1, 0.1, 0.4, c, 0, 0.05, 0.18, extra));
+  tail.rotation.x = -0.5;
+  body.add(tail);
+  const leg = (x, z) => {
+    const l = pivot(x, 0.5, z, box(0.12, 0.5, 0.12, c, 0, -0.25, 0, extra));
+    body.add(l);
+    return l;
+  };
+  const parts = { legFL: leg(-0.13, -0.32), legFR: leg(0.13, -0.32), legBL: leg(-0.13, 0.32), legBR: leg(0.13, 0.32), head };
+  return { group: g, body, parts, quad: true };
+}
+
+function golem(look) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const extra = look.glow ? { emissive: 0xaa3a08 } : {};
+  const c = look.color;
+  const dark = look.glow ? 0x8a2a08 : 0x6a6a72;
+  const parts = {};
+  parts.legL = pivot(-0.32, 1.1, 0, box(0.42, 1.1, 0.46, dark, 0, -0.55, 0, extra));
+  parts.legR = pivot(0.32, 1.1, 0, box(0.42, 1.1, 0.46, dark, 0, -0.55, 0, extra));
+  body.add(parts.legL, parts.legR);
+  const torso = pivot(0, 1.1, 0, box(1.2, 1.0, 0.8, c, 0, 0.55, 0, extra), box(0.9, 0.3, 0.7, dark, 0, 0.05, 0, extra));
+  body.add(torso);
+  parts.torso = torso;
+  const head = pivot(0, 1.1, -0.1, box(0.5, 0.42, 0.46, c, 0, 0.2, 0, extra), box(0.32, 0.06, 0.04, look.glow ? 0xffee88 : 0x7ad8ff, 0, 0.24, -0.24, { emissive: look.glow ? 0xffcc44 : 0x3aa8ff }));
+  torso.add(head);
+  parts.head = head;
+  parts.armL = pivot(-0.78, 0.95, 0, box(0.4, 1.2, 0.44, c, 0, -0.55, 0, extra), box(0.5, 0.42, 0.5, dark, 0, -1.25, 0, extra));
+  parts.armR = pivot(0.78, 0.95, 0, box(0.4, 1.2, 0.44, c, 0, -0.55, 0, extra), box(0.5, 0.42, 0.5, dark, 0, -1.25, 0, extra));
+  torso.add(parts.armL, parts.armR);
+  return { group: g, body, parts };
+}
+
+/** Monta o boneco de um personagem. */
+export function buildModel(a) {
+  const skin = SKIN[a.id % SKIN.length];
+  let m;
+  if (a.kind === 'wizard') m = humanoid({ wizard: true, trim: 0xd8b850 }, a.team >= 0 && a.team < 2 && a.teamColors ? TEAM_ROBES[a.team] : ROBES[(a.robe ?? a.id) % ROBES.length], skin);
+  else {
+    const look = LOOKS[a.def.look] || LOOKS.ladrao;
+    if (look.quad) m = quadruped(look);
+    else if (look.golem) m = golem(look);
+    else if (look.wizard) m = humanoid({ wizard: true }, ROBES[(a.robe ?? 0) % ROBES.length], skin);
+    else m = humanoid(look, look.tunic, skin);
+    if (look.ghost) {
+      m.group.traverse(o => {
+        if (o.isMesh) {
+          o.material = o.material.clone();
+          o.material.transparent = true;
+          o.material.opacity = 0.55;
+          o.material.emissive = new THREE.Color(0x5a3a8a);
+          o.castShadow = false;
+        }
+      });
+    }
+  }
+  m.group.userData.actor = a.id;
+  return m;
+}
+
+/** Anima o boneco a partir do estado do personagem. */
+export function poseModel(m, a, dt, time) {
+  const g = m.group;
+  g.position.set(a.x, a.y, a.z);
+  // gira suave
+  const target = a.yaw;
+  let dy = target - g.rotation.y;
+  while (dy > Math.PI) dy -= Math.PI * 2;
+  while (dy < -Math.PI) dy += Math.PI * 2;
+  g.rotation.y += dy * Math.min(1, dt * 14);
+  const p = m.parts;
+  const speed = Math.hypot(a.vx, a.vz);
+  const walk = Math.sin(a.anim.walk * (m.quad ? 5 : 3.2)) * Math.min(1, speed / 3);
+  if (!a.alive) {
+    // cai de lado
+    m.dead = Math.min(1, (m.dead || 0) + dt * 2.5);
+    m.body.rotation.x = -m.dead * 1.45;
+    m.body.position.y = 0.15 * m.dead;
+    return;
+  }
+  m.dead = 0;
+  m.body.rotation.x = 0;
+  m.body.position.y = 0;
+  if (m.quad) {
+    p.legFL.rotation.x = walk * 0.8;
+    p.legBR.rotation.x = walk * 0.8;
+    p.legFR.rotation.x = -walk * 0.8;
+    p.legBL.rotation.x = -walk * 0.8;
+    p.head.rotation.x = (a.anim.swing || 0) > 0 ? 0.4 : Math.sin(time * 3) * 0.05;
+    return;
+  }
+  p.legL.rotation.x = walk * 0.7;
+  p.legR.rotation.x = -walk * 0.7;
+  p.armL.rotation.x = -walk * 0.5;
+  p.armR.rotation.x = walk * 0.5;
+  p.armL.rotation.z = 0;
+  p.armR.rotation.z = 0;
+  if (!a.onGround && a.vy > 1) {
+    p.legL.rotation.x = 0.5;
+    p.legR.rotation.x = -0.3;
+  }
+  const pitch = a.pitch || 0;
+  if (a.kind === 'wizard' || a.def?.mage || a.def?.decoy) {
+    // varinha apontada para a mira; conjurando, o braço estica
+    const castK = (a.anim.cast || 0) > 0 ? 1 : a.channel ? 1 : 0.55;
+    p.armR.rotation.x = Math.PI / 2 * castK + pitch * castK - (1 - castK) * 0.1 + walk * 0.2 * (1 - castK);
+    if (a.channel) p.armL.rotation.x = Math.PI / 2 * 0.8 + pitch;
+    p.head.rotation.x = -pitch * 0.5;
+  } else if ((a.anim.swing || 0) > 0) {
+    // golpe: braço sobe e desce
+    const k = a.anim.swing;
+    p.armR.rotation.x = k > 0.25 ? 2.6 : -0.6 + k * 4;
+    if (p.torso) p.torso.rotation.y = (k > 0.25 ? 0.3 : -0.3) * (m.parts.legL ? 1 : 0);
+  } else if (p.torso) p.torso.rotation.y = 0;
+  if ((a.anim.hurt || 0) > 0 && p.torso) p.torso.rotation.x = -a.anim.hurt * 0.8;
+  else if (p.torso) p.torso.rotation.x = 0;
+  if ((a.anim.block || 0) > 0) p.armL.rotation.x = 1.4;
+}
+
+export function disposeModel(m) {
+  m.group.traverse(o => {
+    if (o.isMesh) o.geometry.dispose();
+  });
+}

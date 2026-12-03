@@ -34,7 +34,8 @@ const DICTIONARIES = [
   'src/games/lasca-a-lasca/i18n.js',
   'src/games/continente-nevado/i18n.js',
   'src/games/fratura/i18n.js',
-  'src/games/brigada-sombra/i18n.js'
+  'src/games/brigada-sombra/i18n.js',
+  'src/games/ruina-arcana/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -80,6 +81,7 @@ const PAGE_DICTIONARIES = {
   'src/games/continente-nevado/': [SITE, 'src/games/continente-nevado/i18n.js'],
   'src/games/fratura/': [SITE, 'src/games/fratura/i18n.js'],
   'src/games/brigada-sombra/': [SITE, 'src/games/brigada-sombra/i18n.js'],
+  'src/games/ruina-arcana/': [SITE, 'src/games/ruina-arcana/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -143,6 +145,26 @@ const tables = [];
         ...lines
       ],
       reachable('src/games/brigada-sombra/')
+    ]);
+  }
+  {
+    const R = '../src/games/ruina-arcana/';
+    const spells = await import(R + 'config/spells.js'),
+      creatures = await import(R + 'config/creatures.js'),
+      maps = await import(R + 'config/maps.js'),
+      story = await import(R + 'config/story.js'),
+      progression = await import(R + 'config/progression.js'),
+      match = await import(R + 'core/match.js');
+    const lines = story.MISSIONS.flatMap(m => [...m.brief, ...m.ending, ...m.steps.flatMap(s => s.radio || [])].map(l => l.text));
+    const steps = story.MISSIONS.flatMap(m => m.steps.map(s => s.text).filter(Boolean));
+    tables.push([
+      'Ruína Arcana',
+      [
+        ...[spells.SCHOOLS, spells.TIERS, spells.SPELLS, creatures.CREATURES, creatures.DIFFICULTY, maps.ARENAS, maps.STORY_MAPS, story.SPEAKERS, story.CHAPTERS, story.MISSIONS, progression.TITLES, match.MODES].flatMap(list => fieldTexts(list)),
+        ...lines,
+        ...steps
+      ],
+      reachable('src/games/ruina-arcana/')
     ]);
   }
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');

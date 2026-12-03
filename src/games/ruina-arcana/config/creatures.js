@@ -1,0 +1,46 @@
+/**
+ * Quem anda pelo mundo além dos bruxos: ladrões, arqueiros, guerreiros, cavaleiros, besteiros, magos
+ * inimigos e os chefes; e as invocações (lobo, golem, espadas, elemental de fogo, sósia).
+ *
+ *   hp, speed (m/s), armor (0..1: corta o dano de corte e de golpe), shield (chance de bloquear de
+ *   frente o que vem voando), weapon: melee (alcance, dano, intervalo) ou bow (dano, velocidade da
+ *   flecha, intervalo), mage: lista de magias que usa, resist: { fire, frost, shock } (0..1),
+ *   look: aparência (render/actors.js), xp: experiência para quem derruba.
+ */
+import { localize } from '../i18n.js';
+
+export const CREATURES = {
+  ladrao: { n: 'Ladrão', hp: 55, speed: 5.6, armor: 0, look: 'ladrao', weapon: { kind: 'melee', reach: 1.6, dmg: 9, every: 0.75 }, xp: 20 },
+  arqueiro: { n: 'Arqueiro', hp: 50, speed: 4.6, armor: 0, look: 'arqueiro', weapon: { kind: 'bow', dmg: 12, speed: 38, every: 1.9, range: 45 }, keep: 18, xp: 24 },
+  guerreiro: { n: 'Guerreiro', hp: 95, speed: 4.8, armor: 0.2, look: 'guerreiro', weapon: { kind: 'melee', reach: 2, dmg: 15, every: 1.1 }, xp: 32 },
+  cavaleiro: { n: 'Cavaleiro', hp: 170, speed: 4.1, armor: 0.45, shield: 0.6, look: 'cavaleiro', weapon: { kind: 'melee', reach: 2.1, dmg: 20, every: 1.3 }, resist: { shock: -0.3 }, xp: 55 },
+  besteiro: { n: 'Besteiro', hp: 80, speed: 4.2, armor: 0.3, look: 'besteiro', weapon: { kind: 'bow', dmg: 22, speed: 55, every: 2.8, range: 55, bolt: true }, keep: 22, xp: 40 },
+  mago: { n: 'Mago do Conclave', hp: 110, speed: 4.6, armor: 0, look: 'mago', mage: ['faisca', 'bola', 'gelo', 'escudo', 'centelha'], mana: 160, keep: 16, xp: 70 },
+  // chefes
+  dente: { n: 'Dente-de-Lobo', hp: 520, speed: 5.2, armor: 0.15, look: 'chefeLadrao', weapon: { kind: 'melee', reach: 2.2, dmg: 22, every: 0.8 }, boss: true, xp: 300 },
+  barao: { n: 'Barão Ulrico', hp: 750, speed: 4.2, armor: 0.4, shield: 0.4, look: 'barao', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1.1 }, boss: true, xp: 400 },
+  graomestre: { n: 'Grão-Mestre Bertrand', hp: 1100, speed: 4.4, armor: 0.55, shield: 0.7, look: 'graomestre', weapon: { kind: 'melee', reach: 2.6, dmg: 32, every: 1.2 }, resist: { shock: -0.2, fire: 0.2 }, boss: true, xp: 600 },
+  vesper: { n: 'Arquimaga Vésper', hp: 1300, speed: 5, armor: 0, look: 'arquimaga', mage: ['bola', 'centelha', 'cruzado', 'gelo', 'meteoro', 'barreira', 'passo', 'torrente'], mana: 999, keep: 22, boss: true, resist: { fire: 0.3 }, xp: 900 },
+  // invocações
+  lobo: { n: 'Lobo Espiritual', hp: 70, speed: 7.5, armor: 0, look: 'lobo', weapon: { kind: 'melee', reach: 1.5, dmg: 12, every: 0.6 }, summon: true, small: true },
+  golem: { n: 'Golem de Pedra', hp: 320, speed: 3.8, armor: 0.5, look: 'golem', weapon: { kind: 'melee', reach: 2.6, dmg: 34, every: 1.5, smash: true }, summon: true, big: true, resist: { fire: 0.6 } },
+  elemental: { n: 'Elemental de Fogo', hp: 380, speed: 4.4, armor: 0.2, look: 'elemental', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1, burn: true }, summon: true, big: true, resist: { fire: 1 }, aura: 'fire' },
+  sosia: { n: 'Sósia', hp: 1, speed: 5.5, armor: 0, look: 'sosia', summon: true, decoy: true }
+};
+localize(Object.values(CREATURES), ['n']);
+for (const [id, c] of Object.entries(CREATURES)) c.id = id;
+
+/** Bruxos (o jogador e os bots das arenas). */
+export const WIZARD = { hp: 100, mana: 100, manaRegen: 11, speed: 4.8, sprint: 7.4, jump: 7.4 };
+
+export const BOT_NAMES = ['Merlinda', 'Aldebrando', 'Isolda', 'Gaspar', 'Briolanja', 'Teobaldo', 'Morgélia', 'Fradique', 'Urraca', 'Bartolomeu', 'Leonor', 'Tristão'];
+
+/** Dificuldade dos bots e dos inimigos: mira, reação e o quanto de dano levam/causam. */
+export const DIFFICULTY = {
+  facil: { n: 'Fácil', aim: 0.16, react: 0.9, dmgTaken: 1.25, dmgDone: 0.6, spells: 0.55 },
+  normal: { n: 'Normal', aim: 0.09, react: 0.55, dmgTaken: 1, dmgDone: 0.85, spells: 0.8 },
+  dificil: { n: 'Difícil', aim: 0.05, react: 0.32, dmgTaken: 0.85, dmgDone: 1, spells: 1 },
+  lendario: { n: 'Lendário', aim: 0.025, react: 0.2, dmgTaken: 0.7, dmgDone: 1.2, spells: 1.15 }
+};
+localize(Object.values(DIFFICULTY), ['n']);
+export const DIFFICULTY_IDS = Object.keys(DIFFICULTY);

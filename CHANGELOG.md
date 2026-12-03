@@ -13,6 +13,21 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.15.0] — 2026-12-03
+
+Um jogo novo.
+
+### Novo
+- **Ruína Arcana** (0.1.0), em `/ruina-arcana/`: bruxaria medieval em 3D num mundo de voxels quase todo
+  destrutível — fogo que se espalha, lâminas que cortam árvores e paredes, água que escorre e o que perde o
+  apoio desaba. 33 magias em cinco escolas (de Novato a Mestre, com nível por escola), história em 4 capítulos
+  e 12 missões, arenas contra bots (todos contra todos, times e duelo), campo livre com todas as magias e
+  multijogador em sala com código. Está na categoria **Ação**, que ganhou um texto mais geral.
+
+### Mudou
+- `three` também é usado como módulo ES (import de `three`) pela Ruína Arcana, sem o objeto global; os outros
+  jogos 3D continuam como estavam.
+
 ## [2.14.0] — 2026-12-03
 
 Um jogo novo.

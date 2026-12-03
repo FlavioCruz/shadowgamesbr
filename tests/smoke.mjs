@@ -215,6 +215,59 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Ruína Arcana (3D, voxels): menu, grimório, campo livre (conjura), pausa e a primeira missão.
+     Gráficos no "Leve" (o WebGL por software é lento). */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('ruinaArcana')) localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8 } } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'ruina-arcana/');
+    ok(status === 200, `Ruína Arcana carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('ruina-arcana'), `menu com a versão do jogo (v${gameVersion('ruina-arcana')})`);
+    await page.click('#menu [data-go="book"]');
+    ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 33 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 33 magias em 5 escolas, as fortes bloqueadas');
+    await page.click('#bookClose');
+    await page.click('#menu [data-go="arena"]');
+    ok((await page.locator('#arenaForm select').count()) === 5, 'Contra bots: mapa, modo, bots, dificuldade e tempo');
+    await page.click('#arena [data-go="menu"]');
+    await page.click('#menu [data-go="sandbox"]');
+    await page.click('#sandboxGo');
+    const started = await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started && (await page.locator('#slots .slot').count()) === 6, 'campo livre: o mundo é gerado e a partida começa com as 6 magias');
+    if (name === 'celular') {
+      ok(await page.locator('#touch [data-touch="cast"]').isVisible(), 'no celular: botão de conjurar');
+      await page.evaluate(() => {
+        const b = document.querySelector('#touch [data-touch="cast"]');
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: r.x + 5, clientY: r.y + 5, bubbles: true }));
+        setTimeout(() => b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', clientX: r.x + 5, clientY: r.y + 5, bubbles: true })), 400);
+      });
+    } else await page.mouse.click(700, 380);
+    await page.waitForFunction(() => window.__ruina.app.run?.me.stats.casts > 0, null, { timeout: 20000 }).catch(() => {});
+    const casts = await page.evaluate(() => window.__ruina.app.run?.me.stats.casts ?? 0);
+    ok(casts > 0, `conjura a magia escolhida (${casts})`);
+    await page.waitForTimeout(800);
+    await page.screenshot({ path: `${SHOTS}/${name}-ruina-arcana.png` });
+    // o clique travou o mouse no jogo: o Esc solta e pausa (no celular, o botão de pausa)
+    if (name === 'celular') await page.click('#pauseBtn');
+    else await page.keyboard.press('Escape');
+    await page.locator('#pause').waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    ok((await page.locator('#pause').isVisible()) && (await page.locator('#summon').isVisible()), 'pausa do campo livre com "Chamar inimigos"');
+    await page.click('#quit');
+    ok(await page.locator('#menu').isVisible(), 'Sair da partida volta ao menu');
+    await page.click('#menu [data-go="story"]');
+    ok((await page.locator('#chapters .mission').count()) === 12 && (await page.locator('#chapters .mission:disabled').count()) === 11, 'história: 12 missões, só a primeira liberada');
+    await page.click('[data-mission="1-1"]');
+    ok((await page.locator('#brief').isVisible()) && /Pedravale/.test(await page.textContent('#briefLines')), 'briefing da missão 1-1');
+    await page.click('#briefGo');
+    await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+    ok(/Pedravale/.test(await page.textContent('#objective')), `o objetivo aparece no painel (${await page.textContent('#objective')})`);
+    await page.click('#pauseBtn');
+    await page.click('#quit');
+    ok(errors.length === 0, `Ruína Arcana sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
      software (~2 quadros/s sem GPU), então o teste começa com um save que põe o jogador
      150 m ao sul da base, já na neve. O save só existe neste navegador de teste. */
@@ -610,6 +663,56 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await browser.close();
 }
 
+/* Ruína Arcana: multijogador (duas janelas na mesma sala; o mundo muda igual nas duas) */
+{
+  console.log('\n=== Ruína Arcana: multijogador ===');
+  const browser = await launch();
+  const open = async () => {
+    const ctx = await browser.newContext({ ...PT, viewport: { width: 1000, height: 640 } });
+    await ctx.addInitScript(() => localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } })));
+    return openPage(ctx, 'ruina-arcana/?modo=multi');
+  };
+  const H = await open();
+  ok(await H.page.locator('#multi').isVisible(), '?modo=multi abre a tela do multijogador');
+  await H.page.fill('#mpName', 'Ana');
+  await H.page.click('#mpCreate');
+  await H.page.waitForFunction(() => /^\d{4}$/.test(document.getElementById('mpRoom').textContent) || /Não deu/.test(document.getElementById('mpStatus').textContent), null, { timeout: 60000 }).catch(() => {});
+  const code = (await H.page.textContent('#mpRoom')).trim();
+  if (!/^\d{4}$/.test(code)) console.log('  ⚠ servidor de salas indisponível, multijogador não testado: ' + (await H.page.textContent('#mpStatus')));
+  else {
+    ok(true, `sala criada com o código ${code}`);
+    await H.page.selectOption('#mpFormBots', '1');
+    const C = await open();
+    await C.page.fill('#mpName', 'Beto');
+    await C.page.fill('#mpCode', code);
+    await C.page.click('#mpJoin');
+    await C.page.waitForFunction(() => !document.getElementById('multiLobby').hidden, null, { timeout: 60000 });
+    await H.page.waitForTimeout(600);
+    const cp = (await C.page.textContent('#mpPlayers')).replace(/\s+/g, ' ');
+    ok(/Ana/.test(cp) && /Beto/.test(cp), `o jogador vê a sala (${cp})`);
+    await H.page.click('#mpStart');
+    const both = await Promise.all([H, C].map(x => x.page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false)));
+    ok(both.every(Boolean), 'as duas janelas entram na partida');
+    await C.page.waitForTimeout(2500);
+    const seen = await C.page.evaluate(() => window.__ruina.app.run?.sim.actors.filter(a => a.kind === 'wizard').map(a => a.name + (a.remote ? '*' : '')).join(' '));
+    ok(/Ana\*/.test(seen || '') && (seen || '').split(' ').length >= 3, `o jogador vê a anfitriã e o bot (${seen})`);
+    // a anfitriã explode um pedaço do mapa perto do jogador: o mundo muda igual nas duas janelas
+    const at = await C.page.evaluate(() => { const me = window.__ruina.app.run.me; return [me.x + 6, me.y, me.z]; });
+    await H.page.evaluate(p => window.__ruina.app.run.sim.ws.blast(p[0], p[1], p[2], 2.5, 6, { fire: 0.6 }), at);
+    await C.page.waitForTimeout(2500);
+    const hash = page => page.evaluate(p => { const w = window.__ruina.app.run.world; let h = 0; const cx = Math.floor(p[0] / 0.5), cy = Math.floor(p[1] / 0.5), cz = Math.floor(p[2] / 0.5); for (let y = cy - 8; y < cy + 8; y++) for (let z = cz - 8; z < cz + 8; z++) for (let x = cx - 8; x < cx + 8; x++) h = (Math.imul(h, 31) + w.get(x, y, z)) >>> 0; return h; }, at);
+    const [hh, ch] = [await hash(H.page), await hash(C.page)];
+    ok(hh === ch, `a explosão chega ao jogador: o mesmo mundo nas duas janelas (${hh} / ${ch})`);
+    await H.page.screenshot({ path: `${SHOTS}/ruina-multi-anfitria.png` });
+    await C.page.screenshot({ path: `${SHOTS}/ruina-multi-jogador.png` });
+    await H.page.close({ runBeforeUnload: true });
+    ok(await C.page.waitForFunction(() => /A sala acabou/.test(document.getElementById('resultTitle').textContent), null, { timeout: 30000 }).then(() => true, () => false), 'quando a anfitriã sai, o jogador é avisado');
+    ok(C.errors.length === 0, `jogador sem erros no console ${noErrors(C.errors)}`);
+  }
+  ok(H.errors.length === 0, `anfitriã sem erros no console ${noErrors(H.errors)}`);
+  await browser.close();
+}
+
 /* Continente: dirigindo (câmera em terceira pessoa, fixa) */
 {
   console.log('\n=== Continente: dirigindo ===');
@@ -677,6 +780,13 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       return /webgl/i.test(type) ? null : orig.call(this, type, ...a);
     };
   });
+  {
+    const { page, errors } = await openPage(ctx, 'ruina-arcana/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'ruina-arcana: aviso amigável aparece (sem o menu)');
+    await page.screenshot({ path: `${SHOTS}/sem-webgl-ruina-arcana.png` });
+    ok(errors.length === 0, `ruina-arcana: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
   for (const slug of ['continente-nevado', 'lasca-a-lasca', 'fratura']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#nowebgl').isVisible(), `${slug}: aviso amigável aparece`);
@@ -722,7 +832,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -743,6 +853,22 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('#deployGo');
       await page.click('#briefGo');
       await page.waitForTimeout(1500); // o rádio da primeira fala
+    } else if (path.startsWith('ruina-arcana')) {
+      await page.click('#menu [data-go="book"]');
+      await page.click('#bookClose');
+      await page.click('#menu [data-go="arena"]');
+      await page.click('#arena [data-go="menu"]');
+      await page.click('#menu [data-go="multi"]');
+      await page.click('#multiBack');
+      await page.click('#menu [data-go="story"]');
+      await page.click('[data-mission="1-1"]');
+      await page.click('#brief [id="briefGo"]');
+      await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+      await page.waitForTimeout(1500); // o primeiro aviso e o objetivo
+      await page.click('#pauseBtn');
+      await page.click('#pauseBook');
+      await page.click('#bookClose');
+      await page.click('#quit');
     } else if (path.startsWith('lasca-a-lasca')) {
       await page.click('#play');
       await page.keyboard.press('b');
@@ -761,6 +887,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   }
   for (const [locale, lang] of [['en-US', 'en'], ['es-ES', 'es'], ['fr-FR', 'fr'], ['it-IT', 'it']]) {
     const ctx = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
+    await ctx.addInitScript(() => localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } })));
     for (const path of PAGES) {
       const { page, errors } = await openPage(ctx, path);
       await visitScreens(page, path);

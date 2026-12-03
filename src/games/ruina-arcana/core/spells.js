@@ -1,0 +1,907 @@
+/**
+ * Conjurar: confere mana, recarga e se a pessoa pode (tonta, sem conjurar), e faz o efeito de cada tipo
+ * de magia — projéteis, lâminas que cortam o mundo, raios, jatos segurando o botão, ondas, meteoros,
+ * muralhas, teletransporte, levitação, invocações e efeitos em área ou em si.
+ *
+ * Os projéteis e efeitos andam em stepProjectiles/stepEffects (passo fixo). Tudo que mexe no mundo passa
+ * por sim.ws (a simulação de voxels) e tudo que é visual por sim.fx.
+ */
+import { spellById, SCHOOLS } from '../config/spells.js';
+import { VOXEL, M, SOLID, FLAM } from '../config/materials.js';
+import { powerOf, wandTip, hostile, centerY, distToBody, segmentHits, eyeY } from './actors.js';
+import { findFree, groundBelow, boxHits } from './physics.js';
+
+const UP = [0, 1, 0];
+const norm = v => {
+  const l = Math.hypot(v[0], v[1], v[2]) || 1;
+  return [v[0] / l, v[1] / l, v[2] / l];
+};
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const schoolColor = id => SCHOOLS.find(s => s.id === id)?.color ?? 0xffffff;
+
+/** Ponto no chão na mira (até `range`): se a mira passar do alcance, desce até o chão lá. */
+function groundTarget(sim, a, o, d, range) {
+  const hit = sim.rayHit(o, d, range, a);
+  if (hit.voxel || hit.actor) return hit.point;
+  const p = hit.point;
+  return [p[0], groundBelow(sim.world, p[0], p[2], p[1] + 40), p[2]];
+}
+
+/** Direção da mira (da varinha até o ponto mirado). */
+export function aimDir(a) {
+  const o = a.castOrigin || wandTip(a);
+  return { o, d: norm([a.input.aim[0] - o[0], a.input.aim[1] - o[1], a.input.aim[2] - o[2]]) };
+}
+
+/** Pode conjurar agora? (motivo, se não) */
+export function castBlock(a, spell) {
+  if (!a.alive) return 'morto';
+  if (a.st.stun > 0) return 'tonto';
+  if (a.st.silence > 0) return 'silêncio';
+  if ((a.cds[spell.id] || 0) > 0) return 'recarga';
+  if (a.mana < (spell.kind === 'channel' ? spell.mana * 0.15 : spell.mana)) return 'mana';
+  return null;
+}
+
+/** Ganho de experiência da escola (o jogo guarda; aqui só avisa). */
+function xp(sim, a, spell, amount) {
+  if (amount > 0) sim.onXp?.(a, spell.school, amount);
+}
+
+/**
+ * Começa a conjurar a magia `id` (o ponto mirado está em a.input.aim). Canalizadas e levitação ficam
+ * ativas enquanto o botão estiver segurado (updateChannel).
+ */
+export function cast(sim, a, id) {
+  const spell = spellById(id);
+  if (!spell) return false;
+  const why = castBlock(a, spell);
+  if (why) {
+    if (why === 'mana' && a.local) sim.fx.toast?.('mana');
+    return false;
+  }
+  const pw = powerOf(a, spell);
+  const { o, d } = aimDir(a);
+  a.st.invis = 0; // conjurar revela
+  a.anim.cast = 0.35;
+  a.stats.casts++;
+  if (spell.kind === 'channel' || spell.kind === 'grab') {
+    if (!a.remote) sim.onCast?.(a, id, o, a.input.aim);
+    a.channel = { spell: id, t: 0, tick: 0 };
+    if (spell.kind === 'grab') startGrab(sim, a, spell, pw, o, d);
+    return true;
+  }
+  if (!a.remote) sim.onCast?.(a, id, o, a.input.aim);
+  a.mana -= spell.mana;
+  a.cds[id] = spell.cd;
+  xp(sim, a, spell, 2);
+  sim.fx.cast?.(a, spell);
+  // de outro jogador: invocação, teletransporte e efeito em si chegam pela rede (ele é o dono)
+  if (a.remote && (spell.kind === 'summon' || spell.kind === 'blink' || spell.kind === 'self')) return true;
+  switch (spell.kind) {
+    case 'bolt':
+      spawnBolt(sim, a, spell, pw, o, d);
+      break;
+    case 'blade':
+      spawnBlade(sim, a, spell, pw, o, d);
+      break;
+    case 'beam':
+      beam(sim, a, spell, pw, o, d);
+      break;
+    case 'meteor':
+      meteor(sim, a, spell, pw, o, d);
+      break;
+    case 'wave':
+      wave(sim, a, spell, pw, o, d);
+      break;
+    case 'wall':
+      wall(sim, a, spell, pw, o, d);
+      break;
+    case 'blink':
+      blink(sim, a, spell, o, d);
+      break;
+    case 'summon':
+      summon(sim, a, spell, pw);
+      break;
+    case 'self':
+      selfSpell(sim, a, spell);
+      break;
+    case 'area':
+      areaSpell(sim, a, spell, pw, o, d);
+      break;
+  }
+  return true;
+}
+
+/** Multijogador: outro jogador conjurou (ele já conferiu mana e recarga). */
+export function castRemote(sim, a, id, origin, aim) {
+  const spell = spellById(id);
+  if (!spell || !a.alive) return;
+  a.input.aim = aim;
+  a.castOrigin = origin;
+  const saved = [a.mana, a.cds, a.st.stun, a.st.silence];
+  a.mana = 1e6;
+  a.cds = {};
+  a.st.stun = a.st.silence = 0;
+  if (a.channel) release(sim, a);
+  cast(sim, a, id);
+  [a.mana, a.cds, a.st.stun, a.st.silence] = saved;
+  a.mana = 1e6;
+  a.castOrigin = null; // nos jatos, a varinha acompanha a posição que chega pela rede
+}
+
+/** Soltou o botão (ou acabou a mana) numa canalizada. */
+export function release(sim, a) {
+  const ch = a.channel;
+  if (!ch) return;
+  if (!a.remote) sim.onRelease?.(a);
+  const spell = spellById(ch.spell);
+  a.channel = null;
+  a.cds[spell.id] = spell.cd;
+  if (spell.kind === 'grab') throwGrab(sim, a, spell);
+}
+
+/* ------------------------------------------------------------------ projéteis */
+
+function spawnBolt(sim, a, spell, pw, o, d) {
+  sim.projectiles.push({
+    id: sim.nextFxId(),
+    type: 'bolt',
+    spell,
+    owner: a.id,
+    team: a.team,
+    pos: [...o],
+    vel: [d[0] * spell.speed, d[1] * spell.speed, d[2] * spell.speed],
+    grav: spell.id === 'bola' ? 3 : 0,
+    life: 3,
+    rad: 0.18,
+    pw,
+    color: spell.color
+  });
+}
+
+function spawnBlade(sim, a, spell, pw, o, d) {
+  const side = norm(cross(d, UP));
+  const up = norm(cross(side, d));
+  const w = spell.width / 2;
+  const halves = spell.cross
+    ? [norm([side[0] + up[0], side[1] + up[1], side[2] + up[2]]), norm([side[0] - up[0], side[1] - up[1], side[2] - up[2]])]
+    : spell.vertical
+      ? [up]
+      : [side];
+  for (const h of halves) {
+    const start = [...o];
+    if (spell.vertical) start[1] += w - 1.25; // a guilhotina corta do chão para cima
+    sim.projectiles.push({
+      id: sim.nextFxId(),
+      type: 'blade',
+      spell,
+      owner: a.id,
+      team: a.team,
+      pos: start,
+      vel: [d[0] * spell.speed, d[1] * spell.speed, d[2] * spell.speed],
+      half: [h[0] * w, h[1] * w, h[2] * w],
+      life: spell.range / spell.speed,
+      budget: spell.budget * pw,
+      power: spell.power * pw,
+      pw,
+      hit: new Set(),
+      color: spell.color
+    });
+  }
+}
+
+/** Raio: acerta na hora o que estiver na mira e pula para inimigos perto. */
+function beam(sim, a, spell, pw, o, d) {
+  const hit = sim.rayHit(o, d, spell.range, a);
+  const pts = [o, hit.point];
+  let target = hit.actor;
+  const done = new Set([a.id]);
+  let dmg = spell.dmg * pw;
+  if (hit.voxel && FLAM[hit.voxel.mat] && sim.rng() < spell.fire) sim.ws.fire.ignite(hit.voxel.x, hit.voxel.y, hit.voxel.z, true);
+  for (let jump = 0; target && jump <= spell.chain; jump++) {
+    done.add(target.id);
+    sim.damage(target, dmg, { from: a, type: 'shock', spell: spell.id, dir: [d[0], d[2]] });
+    target.st.stun = Math.max(target.st.stun, spell.stun);
+    // próximo: o inimigo mais perto deste
+    let next = null,
+      best = 9;
+    for (const b of sim.actors) {
+      if (!b.alive || done.has(b.id) || !hostile(a, b)) continue;
+      const dd = Math.hypot(b.x - target.x, b.y - target.y, b.z - target.z);
+      if (dd < best) (best = dd), (next = b);
+    }
+    if (next) pts.push([next.x, centerY(next), next.z]);
+    target = next;
+    dmg *= 0.7;
+  }
+  sim.fx.arc?.(pts, spell.color);
+  sim.fx.sound?.('raio', hit.point);
+}
+
+/** O meteoro: cai do céu no ponto mirado depois de um tempo. */
+function meteor(sim, a, spell, pw, o, d) {
+  const p = groundTarget(sim, a, o, d, spell.range);
+  sim.effects.push({ type: 'meteor', spell, owner: a.id, team: a.team, target: p, t: spell.delay, pw, from: [p[0] - 30, p[1] + 70, p[2] - 18] });
+  sim.fx.mark?.(p, spell.radius * pw, spell.color, spell.delay);
+}
+
+/** Ondas (torrente, maremoto): correm pelo chão na direção da mira. */
+function wave(sim, a, spell, pw, o, d) {
+  const dir = norm([d[0], 0, d[2]]);
+  const start = [a.x + dir[0] * 1.5, a.y, a.z + dir[2] * 1.5];
+  sim.effects.push({ type: 'wave', spell, owner: a.id, team: a.team, pos: start, dir, traveled: 0, pw, hit: new Set(), height: spell.height ?? 2.2, tick: 0 });
+}
+
+/** Muralha de pedra conjurada no ponto mirado, de frente para quem conjurou. */
+function wall(sim, a, spell, pw, o, d) {
+  const p = groundTarget(sim, a, o, d, spell.range);
+  const side = norm(cross([d[0], 0, d[2]], UP));
+  const w = spell.width * Math.min(1.4, pw),
+    h = spell.height * Math.min(1.4, pw);
+  const list = [];
+  const g0 = groundBelow(sim.world, p[0], p[2], p[1] + 1.5);
+  for (let s = -w / 2; s <= w / 2; s += VOXEL * 0.5) {
+    const cx = p[0] + side[0] * s,
+      cz = p[2] + side[2] * s;
+    const g = groundBelow(sim.world, cx, cz, g0 + 2);
+    for (let t = 0; t < 2; t++) {
+      const x = Math.floor((cx + d[0] * t * VOXEL) / VOXEL),
+        z = Math.floor((cz + d[2] * t * VOXEL) / VOXEL);
+      for (let y = Math.floor(g / VOXEL) - 1; y < Math.floor((g + h) / VOXEL); y++) list.push([x, y, z]);
+    }
+  }
+  const n = sim.ws.raise(list, M.conjured);
+  sim.effects.push({ type: 'conjured', voxels: list, t: 45 });
+  sim.fx.burst?.('dust', p, 30, spell.color);
+  sim.fx.sound?.('pedra', p);
+  // quem ficou dentro é empurrado para cima pela física
+  return n;
+}
+
+function blink(sim, a, spell, o, d) {
+  const hit = sim.rayHit(o, d, spell.range, a);
+  let p = hit.point;
+  if (hit.voxel || hit.actor) p = [p[0] - d[0] * 0.8, p[1] - d[1] * 0.8, p[2] - d[2] * 0.8];
+  const y = findFree(sim.world, p[0], Math.max(p[1] - 1, 0), p[2], a.r, a.h);
+  sim.fx.burst?.('magic', [a.x, a.y + 1, a.z], 40, spell.color);
+  a.x = p[0];
+  a.z = p[2];
+  a.y = y;
+  a.vy = 0;
+  sim.fx.burst?.('magic', [a.x, a.y + 1, a.z], 40, spell.color);
+  sim.fx.sound?.('passo', [a.x, a.y, a.z]);
+}
+
+function summon(sim, a, spell, pw) {
+  const fwd = [-Math.sin(a.yaw), 0, -Math.cos(a.yaw)];
+  if (spell.summon === 'espadas') {
+    sim.effects.push({ type: 'swords', owner: a.id, team: a.team, t: spell.life, pw, blades: [0, 1, 2].map(i => ({ a: (i / 3) * Math.PI * 2, x: a.x, y: a.y + 1.5, z: a.z, target: null, cd: 0 })) });
+    return;
+  }
+  const count = spell.summon === 'sosia' ? 2 : 1;
+  for (let i = 0; i < count; i++) {
+    const off = count > 1 ? (i ? 1 : -1) * 2 : 0;
+    const x = a.x + fwd[0] * 2.2 + fwd[2] * off,
+      z = a.z + fwd[2] * 2.2 - fwd[0] * off;
+    const c = sim.spawnCreature(spell.summon, x, a.y + 0.5, z, { team: a.team, owner: a.id, life: spell.life * (spell.summon === 'sosia' ? 1 : Math.min(1.5, pw)), hpScale: pw });
+    if (c && spell.summon === 'sosia') {
+      c.mimic = a.id;
+      c.robe = a.robe;
+      c.name = a.name;
+    }
+    sim.fx.burst?.('magic', [x, a.y + 1, z], 50, spell.color);
+  }
+}
+
+function selfSpell(sim, a, spell) {
+  const st = a.st;
+  if (spell.id === 'barreira') st.barrier = spell.duration;
+  else if (spell.id === 'egide') {
+    st.ward = spell.duration;
+    st.burn = 0;
+  } else if (spell.id === 'invisivel') st.invis = spell.duration;
+  else if (spell.id === 'renascer') st.revive = spell.duration;
+  sim.fx.burst?.('magic', [a.x, a.y + 1, a.z], 40, spell.color);
+  sim.fx.sound?.('aura', [a.x, a.y, a.z]);
+}
+
+function areaSpell(sim, a, spell, pw, o, d) {
+  if (spell.id === 'empurrao') {
+    // cone à frente: arremessa gente e pedaços; derruba o que é fraco no ponto mirado
+    const range = spell.range * Math.min(1.5, pw);
+    for (const b of sim.actors) {
+      if (b === a || !b.alive) continue;
+      const dx = b.x - a.x,
+        dy = centerY(b) - eyeY(a),
+        dz = b.z - a.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > range || dist < 0.01) continue;
+      const dot = (dx * d[0] + dy * d[1] + dz * d[2]) / dist;
+      if (dot < spell.cone) continue;
+      const f = spell.push * pw * (1 - (dist / range) * 0.5);
+      sim.push(b, d[0] * f, Math.max(4, d[1] * f + 5), d[2] * f);
+      if (hostile(a, b)) sim.damage(b, spell.dmg * pw, { from: a, type: 'blunt', spell: spell.id, dir: [d[0], d[2]] });
+    }
+    for (const body of sim.ws.debris.bodies) {
+      const dx = body.pos[0] - a.x,
+        dy = body.pos[1] - eyeY(a),
+        dz = body.pos[2] - a.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > range * 1.5) continue;
+      const k = (spell.push * pw * 1.4) / Math.max(1, Math.sqrt(body.count) * 0.4);
+      body.vel[0] += d[0] * k;
+      body.vel[1] += Math.max(2, d[1] * k + 3);
+      body.vel[2] += d[2] * k;
+      body.still = 0;
+    }
+    const hit = sim.rayHit(o, d, range, a);
+    if (hit.voxel) sim.ws.blast(hit.point[0], hit.point[1], hit.point[2], 1.3 * pw, spell.power * pw, { cause: 'force', kick: [d[0] * 8, 5, d[2] * 8, 1, 0, 1] });
+    sim.fx.cone?.(o, d, range, spell.color);
+    sim.fx.sound?.('empurrao', o);
+    return;
+  }
+  if (spell.id === 'terremoto') {
+    const p = groundTarget(sim, a, o, d, spell.range);
+    sim.effects.push({ type: 'quake', spell, owner: a.id, team: a.team, center: p, t: 1.6, pw, tick: 0, hit: new Set() });
+    sim.fx.shake?.(0.8, p);
+    sim.fx.sound?.('terremoto', p);
+    return;
+  }
+  if (spell.id === 'cura_aliada') {
+    for (const b of sim.actors) if (b.alive && !hostile(a, b) && Math.hypot(b.x - a.x, b.z - a.z) < spell.radius) b.hp = Math.min(b.maxHp, b.hp + spell.heal * pw);
+    sim.fx.ring?.([a.x, a.y + 0.2, a.z], spell.radius, spell.color);
+    sim.fx.sound?.('cura', [a.x, a.y, a.z]);
+    return;
+  }
+  if (spell.id === 'medo' || spell.id === 'furia') {
+    const center = spell.id === 'furia' ? groundTarget(sim, a, o, d, spell.range) : [a.x, a.y, a.z];
+    for (const b of sim.actors) {
+      if (!b.alive || b === a || !hostile(a, b) || b.boss) continue;
+      if (Math.hypot(b.x - center[0], b.y - center[1], b.z - center[2]) > spell.radius * Math.min(1.4, pw)) continue;
+      if (spell.id === 'medo') {
+        b.st.fear = spell.fear * pw;
+        b.fearFrom = [a.x, a.z];
+      } else if (b.kind !== 'wizard' || b.bot) b.st.frenzy = spell.frenzy * pw;
+    }
+    sim.fx.ring?.(center, spell.radius, spell.color);
+    sim.fx.sound?.('ilusao', center);
+  }
+}
+
+/* ------------------------------------------------------------------ canalizadas */
+
+export function updateChannel(sim, a, dt) {
+  const ch = a.channel;
+  if (!ch) return;
+  const spell = spellById(ch.spell);
+  if (!a.alive || a.st.stun > 0 || a.st.silence > 0) return release(sim, a);
+  ch.t += dt;
+  const cost = spell.mana * dt;
+  if (spell.kind === 'grab') {
+    holdGrab(sim, a, spell, dt);
+    a.mana -= cost * (a.grab ? 1 : 0.3);
+    if (a.mana <= 0) release(sim, a);
+    return;
+  }
+  if (a.mana < cost) return release(sim, a);
+  a.mana -= cost;
+  const pw = powerOf(a, spell);
+  ch.tick -= dt;
+  if (spell.id === 'curar') {
+    a.hp = Math.min(a.maxHp, a.hp + spell.heal * pw * dt);
+    a.st.burn = 0;
+    if (ch.tick <= 0) {
+      ch.tick = 0.1;
+      sim.fx.burst?.('heal', [a.x, a.y + 1, a.z], 3, spell.color);
+      xp(sim, a, spell, 0.4);
+    }
+    return;
+  }
+  if (spell.id === 'escudo') {
+    if (ch.tick <= 0) {
+      ch.tick = 0.5;
+      xp(sim, a, spell, 0.2);
+    }
+    return;
+  }
+  // jatos (água, fogo): gotas rápidas
+  if (ch.tick <= 0) {
+    ch.tick = 0.045;
+    const { o, d } = aimDir(a);
+    const spread = 0.06;
+    const dd = norm([d[0] + (sim.rng() - 0.5) * spread, d[1] + (sim.rng() - 0.5) * spread, d[2] + (sim.rng() - 0.5) * spread]);
+    const speed = spell.id === 'jato' ? 24 : 18;
+    sim.projectiles.push({
+      id: sim.nextFxId(),
+      type: spell.id === 'jato' ? 'water' : 'flame',
+      spell,
+      owner: a.id,
+      team: a.team,
+      pos: [...o],
+      vel: [dd[0] * speed, dd[1] * speed, dd[2] * speed],
+      grav: spell.id === 'jato' ? 6 : -1.5,
+      life: spell.range / speed,
+      rad: 0.35,
+      pw,
+      color: spell.color
+    });
+    if (sim.rng() < 0.25) xp(sim, a, spell, 0.3);
+  }
+}
+
+/* ------------------------------------------------------------------ levitação */
+
+function startGrab(sim, a, spell, pw, o, d) {
+  const hit = sim.rayHit(o, d, spell.range, a, true);
+  a.grab = null;
+  if (hit.actor && !hit.actor.boss && !(hit.actor.def?.big && pw < 1.3)) a.grab = { actor: hit.actor.id };
+  else if (hit.body) a.grab = { body: hit.body.id };
+  else if (hit.voxel) {
+    const body = sim.ws.rip(hit.point[0], hit.point[1], hit.point[2], 0.9 + 0.5 * pw, spell.power * pw);
+    if (body) a.grab = { body: body.id };
+  }
+  if (a.grab) {
+    a.mana -= spell.mana * 0.5;
+    sim.fx.sound?.('levitar', hit.point);
+    xp(sim, a, spell, 2);
+  }
+}
+function holdPoint(a, dist) {
+  const { o, d } = aimDir(a);
+  return [o[0] + d[0] * dist, o[1] + d[1] * dist + 0.5, o[2] + d[2] * dist];
+}
+function holdGrab(sim, a, spell, dt) {
+  if (!a.grab) return;
+  if (a.grab.actor != null) {
+    const b = sim.actorById(a.grab.actor);
+    if (!b || !b.alive) return void (a.grab = null);
+    const p = holdPoint(a, 4.5);
+    b.vx = (p[0] - b.x) * 6;
+    b.vy = (p[1] - 1 - b.y) * 6;
+    b.vz = (p[2] - b.z) * 6;
+    b.held = 0.2;
+    b.st.stun = Math.max(b.st.stun, 0.2);
+  } else if (a.grab.body != null) {
+    const body = sim.ws.debris.bodies.find(x => x.id === a.grab.body);
+    if (!body) return void (a.grab = null);
+    const dist = 4 + Math.sqrt(body.count) * 0.12;
+    const p = holdPoint(a, dist);
+    const k = 7;
+    body.vel[0] = (p[0] - body.pos[0]) * k;
+    body.vel[1] = (p[1] - body.pos[1]) * k + 22 * dt;
+    body.vel[2] = (p[2] - body.pos[2]) * k;
+    body.ang[0] *= 0.9;
+    body.ang[1] = body.ang[1] * 0.9 + 0.05;
+    body.ang[2] *= 0.9;
+    body.age = Math.min(body.age, 2);
+    body.still = 0;
+    body.thrownBy = a.id;
+  }
+}
+function throwGrab(sim, a, spell) {
+  if (!a.grab) return;
+  const { d } = aimDir(a);
+  const pw = powerOf(a, spell);
+  const v = spell.throwSpeed * pw;
+  if (a.grab.actor != null) {
+    const b = sim.actorById(a.grab.actor);
+    if (b?.alive) {
+      sim.push(b, d[0] * v, d[1] * v + 3, d[2] * v);
+      b.thrownBy = { id: a.id, t: 2 };
+    }
+  } else {
+    const body = sim.ws.debris.bodies.find(x => x.id === a.grab.body);
+    if (body) {
+      const k = Math.max(0.35, 1 - body.count / 2500);
+      body.vel = [d[0] * v * k, d[1] * v * k + 2, d[2] * v * k];
+      body.ang = [(sim.rng() - 0.5) * 3, (sim.rng() - 0.5) * 2, (sim.rng() - 0.5) * 3];
+      body.thrownBy = a.id;
+      body.age = 0;
+    }
+  }
+  a.grab = null;
+  sim.fx.sound?.('arremesso', [a.x, a.y, a.z]);
+}
+
+/* ------------------------------------------------------------------ passo dos projéteis */
+
+export function stepProjectiles(sim, dt) {
+  const list = sim.projectiles;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const p = list[i];
+    p.life -= dt;
+    p.vel[1] -= (p.grav || 0) * dt;
+    const from = [...p.pos];
+    const to = [p.pos[0] + p.vel[0] * dt, p.pos[1] + p.vel[1] * dt, p.pos[2] + p.vel[2] * dt];
+    let gone = p.life <= 0;
+    if (p.type === 'blade') gone = stepBlade(sim, p, from, to) || gone;
+    else if (!gone) {
+      const res = sweep(sim, p, from, to);
+      if (res) {
+        impact(sim, p, res);
+        gone = true;
+      }
+    }
+    p.pos = to;
+    if (gone) {
+      if (p.type === 'blade' && p.life <= 0) sim.fx.fade?.(p);
+      list.splice(i, 1);
+      sim.fx.projectileGone?.(p);
+    }
+  }
+}
+
+/** O que o projétil encontra entre `from` e `to`: personagem, escudo, pedaço solto ou voxel. */
+function sweep(sim, p, from, to) {
+  const owner = sim.actorById(p.owner);
+  const dx = to[0] - from[0],
+    dy = to[1] - from[1],
+    dz = to[2] - from[2];
+  const len = Math.hypot(dx, dy, dz) || 1e-6;
+  const d = [dx / len, dy / len, dz / len];
+  let best = null;
+  const vox = sim.world.raycast(from[0], from[1], from[2], d[0], d[1], d[2], len + p.rad * 0.5);
+  if (vox) best = { t: vox.dist / len, voxel: vox, point: [vox.px, vox.py, vox.pz] };
+  for (const b of sim.actors) {
+    if (!b.alive || b.id === p.owner) continue;
+    if (p.type !== 'water' && !hostile(owner || { team: p.team, st: {} }, b) && b.team === p.team) continue;
+    const t = segmentHits(b, from, to, p.rad);
+    if (t >= 0 && (!best || t < best.t)) best = { t, actor: b, point: [from[0] + dx * t, from[1] + dy * t, from[2] + dz * t] };
+  }
+  if (!best || best.t > 0.5) {
+    const body = sim.ws.debris.hitBody(to[0], to[1], to[2]);
+    if (body && body.thrownBy !== p.owner) best = { t: 1, body, point: to };
+  }
+  if (best) best.dir = d;
+  return best;
+}
+
+/** Projétil bateu. */
+function impact(sim, p, hit) {
+  const owner = sim.actorById(p.owner) || { id: p.owner, team: p.team, st: {}, stats: { dmg: 0 }, levels: {} };
+  const s = p.spell,
+    pw = p.pw,
+    pt = hit.point,
+    d = hit.dir;
+  const target = hit.actor;
+  if (p.type === 'water') {
+    sim.ws.fire.extinguish(pt[0] / VOXEL, pt[1] / VOXEL, pt[2] / VOXEL, 2.4);
+    if (target) {
+      target.st.burn = 0;
+      target.st.wet = 4;
+      sim.push(target, d[0] * s.push * 0.18 * pw, 0.6, d[2] * s.push * 0.18 * pw);
+      if (hostile(owner, target)) sim.damage(target, s.dmg * pw * 0.12, { from: owner, type: 'water', spell: s.id, dir: [d[0], d[2]] });
+    } else if (hit.voxel && sim.rng() < 0.12) {
+      const v = hit.voxel;
+      sim.ws.water.pour(v.x + v.nx, v.y + v.ny, v.z + v.nz, 1.2);
+    }
+    sim.fx.burst?.('splash', pt, 2, s.color);
+    return;
+  }
+  if (p.type === 'flame') {
+    if (hit.voxel) {
+      const v = hit.voxel;
+      sim.ws.fire.ignite(v.x, v.y, v.z, true);
+      if (v.mat === M.ice || v.mat === M.snow) sim.world.set(v.x, v.y, v.z, 247);
+    }
+    if (target && hostile(owner, target)) {
+      sim.damage(target, s.dmg * pw * 0.1, { from: owner, type: 'fire', spell: s.id, dir: [d[0], d[2]] });
+      if (target.st.wet <= 0 && target.st.ward <= 0) target.st.burn = Math.max(target.st.burn, 3);
+    }
+    sim.fx.burst?.('ember', pt, 1, s.color);
+    return;
+  }
+  if (p.type === 'arrow') {
+    if (target) sim.damage(target, p.dmg, { from: owner, type: 'cut', spell: 'flecha', dir: [d[0], d[2]] });
+    else sim.fx.stick?.(p, hit);
+    sim.fx.sound?.('flecha', pt);
+    return;
+  }
+  // bolts
+  const dir2 = [d[0], d[2]];
+  if (target) {
+    const dmg = s.dmg * pw;
+    const type = s.fire ? 'fire' : s.freeze ? 'frost' : s.id === 'centelha' ? 'shock' : 'magic';
+    const blocked = target.def?.shield && !target.st.stun && facingAway(target, d) && sim.rng() < target.def.shield;
+    if (blocked) {
+      sim.fx.burst?.('spark', pt, 12, 0xffffff);
+      sim.fx.sound?.('bloqueio', pt);
+    } else {
+      sim.damage(target, s.blast ? dmg * 0.6 : dmg, { from: owner, type, spell: s.id, dir: dir2 });
+      if (s.stun) target.st.stun = Math.max(target.st.stun, s.stun * Math.min(1.4, pw));
+      if (s.slow) target.st.slow = Math.max(target.st.slow, s.slow * pw);
+      if (s.fire && target.st.wet <= 0 && target.st.ward <= 0 && sim.rng() < s.fire) target.st.burn = Math.max(target.st.burn, 4);
+      if (s.disarm) {
+        if (target.kind === 'wizard' || target.def?.mage) target.st.silence = s.disarm * pw;
+        else target.st.disarm = s.disarm * 2 * pw;
+        sim.fx.text?.(target, 'desarmado');
+      }
+    }
+  }
+  if (hit.body && !s.blast) {
+    hit.body.vel[0] += d[0] * 2;
+    hit.body.vel[2] += d[2] * 2;
+  }
+  if (s.blast) {
+    const r = s.radius * Math.min(1.5, pw);
+    const removed = sim.ws.blast(pt[0], pt[1], pt[2], r, s.power * pw, { fire: s.fire, kick: [d[0] * 6, 6, d[2] * 6, 2, 1, 2] });
+    owner.stats.destroyed += removed.length;
+    xp(sim, owner, s, Math.min(15, removed.length * 0.05));
+    sim.explosion(pt, r * 1.4, s.dmg * pw * 0.7, owner, 'fire', s.id, target);
+    sim.fx.explode?.(pt, r, s.color);
+  } else if (s.freeze) {
+    sim.ws.freeze(pt[0], pt[1], pt[2], s.radius * pw);
+    for (const b of sim.actors) if (b.alive && hostile(owner, b) && distToBody(b, pt[0], pt[1], pt[2]) < s.radius) b.st.slow = Math.max(b.st.slow, s.slow);
+    sim.fx.burst?.('frost', pt, 30, s.color);
+    sim.fx.sound?.('gelo', pt);
+  } else {
+    if (s.fire && hit.voxel) {
+      const v = hit.voxel;
+      if (FLAM[v.mat]) sim.ws.fire.ignite(v.x, v.y, v.z, sim.rng() < s.fire);
+      else if (FLAM[sim.world.get(v.x + v.nx, v.y + v.ny, v.z + v.nz)]) sim.ws.fire.ignite(v.x + v.nx, v.y + v.ny, v.z + v.nz, true);
+      // fagulha derruba um voxel bem fraco (folha, palha)
+      sim.ws.blast(pt[0], pt[1], pt[2], 0.5, s.power * pw);
+    }
+    sim.fx.burst?.(s.fire ? 'ember' : 'magic', pt, 14, s.color);
+    sim.fx.sound?.('impacto', pt);
+  }
+}
+const facingAway = (target, d) => {
+  const fx = -Math.sin(target.yaw),
+    fz = -Math.cos(target.yaw);
+  return fx * -d[0] + fz * -d[2] > 0.3;
+};
+
+/** A lâmina: corta o mundo no caminho e quem estiver nele. Devolve true quando acaba. */
+function stepBlade(sim, p, from, to) {
+  const owner = sim.actorById(p.owner) || { id: p.owner, team: p.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  const res = sim.ws.slash(from, to, p.half, p.power, p.budget);
+  p.budget = res.budget;
+  if (res.removed.length) {
+    owner.stats.destroyed += res.removed.length;
+    xp(sim, owner, p.spell, Math.min(6, res.removed.length * 0.08));
+    sim.ws.settleNow();
+    sim.fx.cutSparks?.(res.removed, p.color);
+  }
+  // quem a lâmina pega
+  for (const b of sim.actors) {
+    if (!b.alive || b.id === p.owner || p.hit.has(b.id) || !hostile(owner, b)) continue;
+    for (let u = -1; u <= 1; u += 0.25) {
+      const px = to[0] + p.half[0] * u,
+        py = to[1] + p.half[1] * u,
+        pz = to[2] + p.half[2] * u;
+      if (distToBody(b, px, py, pz) < b.r + 0.25) {
+        p.hit.add(b.id);
+        const l = Math.hypot(p.vel[0], p.vel[2]) || 1;
+        sim.damage(b, p.spell.dmg * p.pw, { from: owner, type: 'cut', spell: p.spell.id, dir: [p.vel[0] / l, p.vel[2] / l] });
+        sim.fx.burst?.('blood', [px, py, pz], 10, 0xb02020);
+        break;
+      }
+    }
+  }
+  // pedaço solto no caminho: empurra
+  const body = sim.ws.debris.hitBody(to[0], to[1], to[2]);
+  if (body) {
+    body.vel[0] += p.vel[0] * 0.05;
+    body.vel[2] += p.vel[2] * 0.05;
+  }
+  if (res.blocked || p.budget <= 0) {
+    sim.fx.burst?.('spark', to, 16, 0xffffff);
+    sim.fx.sound?.('tinido', to);
+    return true;
+  }
+  return false;
+}
+
+/* ------------------------------------------------------------------ efeitos que duram */
+
+export function stepEffects(sim, dt) {
+  const list = sim.effects;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const e = list[i];
+    let done = false;
+    if (e.type === 'meteor') done = stepMeteor(sim, e, dt);
+    else if (e.type === 'wave') done = stepWave(sim, e, dt);
+    else if (e.type === 'quake') done = stepQuake(sim, e, dt);
+    else if (e.type === 'swords') done = stepSwords(sim, e, dt);
+    else if (e.type === 'conjured') {
+      e.t -= dt;
+      if (e.t <= 0) {
+        // a pedra conjurada se desfaz
+        for (const [x, y, z] of e.voxels) if (sim.world.get(x, y, z) === M.conjured) sim.ws.destruction.remove(x, y, z, 'fade');
+        sim.ws.settleNow();
+        done = true;
+      }
+    }
+    if (done) list.splice(i, 1);
+  }
+}
+
+function stepMeteor(sim, e, dt) {
+  e.t -= dt;
+  const k = Math.max(0, e.t / e.spell.delay);
+  e.pos = [e.target[0] + (e.from[0] - e.target[0]) * k, e.target[1] + (e.from[1] - e.target[1]) * k, e.target[2] + (e.from[2] - e.target[2]) * k];
+  if (e.t > 0) return false;
+  const owner = sim.actorById(e.owner) || { id: e.owner, team: e.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  const s = e.spell,
+    pw = e.pw,
+    p = e.target;
+  const r = s.radius * Math.min(1.4, pw);
+  const removed = sim.ws.blast(p[0], p[1], p[2], r, s.power * pw, { fire: s.fire, kick: [0, 12, 0, 3, 1, 3] });
+  owner.stats.destroyed += removed.length;
+  // rocha derretida no fundo da cratera
+  const cx = Math.floor(p[0] / VOXEL),
+    cz = Math.floor(p[2] / VOXEL);
+  const list = [];
+  for (let n = 0; n < 14; n++) {
+    const x = cx + Math.round((sim.rng() - 0.5) * r * 2.4),
+      z = cz + Math.round((sim.rng() - 0.5) * r * 2.4);
+    const g = groundBelow(sim.world, (x + 0.5) * VOXEL, (z + 0.5) * VOXEL, p[1] + r);
+    const y = Math.floor(g / VOXEL) - 1;
+    if (SOLID[sim.world.get(x, y, z)]) list.push([x, y, z]);
+  }
+  for (const [x, y, z] of list) sim.world.set(x, y, z, M.magma);
+  sim.effects.push({ type: 'conjured', voxels: [], t: 0.01 });
+  sim.explosion(p, r * 1.5, s.dmg * pw, owner, 'fire', s.id, null);
+  sim.fx.explode?.(p, r * 1.6, s.color, true);
+  sim.fx.shake?.(1.2, p);
+  xp(sim, owner, s, Math.min(25, removed.length * 0.03));
+  return true;
+}
+
+function stepWave(sim, e, dt) {
+  const s = e.spell,
+    pw = e.pw;
+  const owner = sim.actorById(e.owner) || { id: e.owner, team: e.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  const step = s.speed * dt;
+  e.pos[0] += e.dir[0] * step;
+  e.pos[2] += e.dir[2] * step;
+  e.traveled += step;
+  // acompanha o chão
+  const g = groundBelow(sim.world, e.pos[0], e.pos[2], e.pos[1] + 3);
+  e.pos[1] += (g - e.pos[1]) * Math.min(1, dt * 8);
+  const w = s.width * Math.min(1.3, pw),
+    h = e.height;
+  e.tick -= dt;
+  if (e.tick <= 0) {
+    e.tick = 0.08;
+    const side = [-e.dir[2], 0, e.dir[0]];
+    for (let k = -1; k <= 1; k += 2 / Math.max(1, Math.round(w / 2.5))) {
+      const x = e.pos[0] + e.dir[0] * 1.2 + side[0] * k * (w / 2),
+        z = e.pos[2] + e.dir[2] * 1.2 + side[2] * k * (w / 2);
+      const removed = sim.ws.flood(x, e.pos[1] + h * 0.45, z, Math.max(1.2, h * 0.55), s.power * pw, sim.rng() < 0.3 ? 2.5 : 0);
+      owner.stats.destroyed += removed.length;
+    }
+    // pedaços soltos vão junto
+    for (const body of sim.ws.debris.bodies) {
+      if (Math.hypot(body.pos[0] - e.pos[0], body.pos[2] - e.pos[2]) > w * 0.7) continue;
+      body.vel[0] += e.dir[0] * s.push * 0.2;
+      body.vel[2] += e.dir[2] * s.push * 0.2;
+      body.vel[1] += 1;
+      body.still = 0;
+    }
+  }
+  for (const b of sim.actors) {
+    if (!b.alive || b.id === e.owner) continue;
+    const dx = b.x - e.pos[0],
+      dz = b.z - e.pos[2];
+    const along = dx * e.dir[0] + dz * e.dir[2];
+    const across = Math.abs(-dx * e.dir[2] + dz * e.dir[0]);
+    if (along < -1 || along > 2.5 || across > w / 2 + 0.5 || b.y > e.pos[1] + h) continue;
+    b.st.burn = 0;
+    b.st.wet = 5;
+    if (!e.hit.has(b.id) && hostile(owner, b)) {
+      e.hit.add(b.id);
+      sim.damage(b, s.dmg * pw, { from: owner, type: 'water', spell: s.id, dir: [e.dir[0], e.dir[2]] });
+      b.st.stun = Math.max(b.st.stun, 0.8);
+    }
+    sim.push(b, e.dir[0] * s.push * pw * 0.5, 3, e.dir[2] * s.push * pw * 0.5, true);
+  }
+  e.fxT = (e.fxT || 0) - dt;
+  if (e.fxT <= 0) {
+    e.fxT = 0.05;
+    sim.fx.waveSpray?.(e, w, h);
+  }
+  return e.traveled >= s.range * Math.min(1.3, pw);
+}
+
+function stepQuake(sim, e, dt) {
+  e.t -= dt;
+  e.tick -= dt;
+  const s = e.spell,
+    pw = e.pw,
+    c = e.center;
+  const owner = sim.actorById(e.owner) || { id: e.owner, team: e.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  const R = s.radius * Math.min(1.3, pw);
+  if (e.tick <= 0) {
+    e.tick = 0.2;
+    // racha: arranca pedacinhos perto da superfície e nas bases das construções
+    for (let n = 0; n < 10; n++) {
+      const a = sim.rng() * Math.PI * 2,
+        rr = Math.sqrt(sim.rng()) * R;
+      const x = c[0] + Math.cos(a) * rr,
+        z = c[2] + Math.sin(a) * rr;
+      const g = groundBelow(sim.world, x, z, c[1] + 6);
+      const removed = sim.ws.blast(x, g - 0.2 + sim.rng() * 1.5, z, 0.9 + sim.rng() * 0.7, s.power * pw, { cause: 'quake' });
+      owner.stats.destroyed += removed.length;
+    }
+    for (const b of sim.actors) {
+      if (!b.alive || b.id === e.owner || !b.onGround) continue;
+      if (Math.hypot(b.x - c[0], b.z - c[2]) > R) continue;
+      sim.push(b, (sim.rng() - 0.5) * 3, 4 + sim.rng() * 2, (sim.rng() - 0.5) * 3);
+      if (hostile(owner, b)) {
+        b.st.stun = Math.max(b.st.stun, 0.5);
+        if (!e.hit.has(b.id)) {
+          e.hit.add(b.id);
+          sim.damage(b, s.dmg * pw, { from: owner, type: 'blunt', spell: s.id });
+        }
+      }
+    }
+    sim.fx.burst?.('dust', [c[0], c[1] + 0.5, c[2]], 30, 0xb09070, R);
+  }
+  return e.t <= 0;
+}
+
+function stepSwords(sim, e, dt) {
+  e.t -= dt;
+  const owner = sim.actorById(e.owner);
+  if (!owner || !owner.alive || e.t <= 0) return true;
+  e.spin = (e.spin || 0) + dt * 2.5;
+  e.blades.forEach((b, i) => {
+    b.cd -= dt;
+    let tx, ty, tz;
+    const target = b.target != null ? sim.actorById(b.target) : null;
+    if (target && target.alive && b.cd < 0.6) {
+      tx = target.x;
+      ty = centerY(target);
+      tz = target.z;
+      if (Math.hypot(tx - b.x, ty - b.y, tz - b.z) < 0.8 && b.cd <= 0) {
+        sim.damage(target, 14 * e.pw, { from: owner, type: 'cut', spell: 'espadas', dir: [tx - owner.x, tz - owner.z] });
+        sim.fx.burst?.('spark', [tx, ty, tz], 8, 0xc8b0ff);
+        b.cd = 1.1;
+        b.target = null;
+      }
+    } else {
+      const a = e.spin + b.a;
+      tx = owner.x + Math.cos(a) * 1.4;
+      ty = owner.y + 1.6 + Math.sin(e.spin * 2 + i) * 0.2;
+      tz = owner.z + Math.sin(a) * 1.4;
+      if (b.cd <= 0) {
+        let best = null,
+          bd = 11;
+        for (const t of sim.actors) {
+          if (!t.alive || !hostile(owner, t) || t.st.invis > 0) continue;
+          const dd = Math.hypot(t.x - owner.x, t.z - owner.z);
+          if (dd < bd) (bd = dd), (best = t);
+        }
+        if (best) b.target = best.id;
+      }
+    }
+    const k = Math.min(1, dt * (b.target != null ? 9 : 6));
+    b.x += (tx - b.x) * k;
+    b.y += (ty - b.y) * k;
+    b.z += (tz - b.z) * k;
+  });
+  return false;
+}
+
+/** Bate em quem estiver perto de uma explosão (o dano cai com a distância). */
+export function explosionDamage(sim, p, radius, dmg, owner, type, spell, direct) {
+  for (const b of sim.actors) {
+    if (!b.alive) continue;
+    const dist = distToBody(b, p[0], p[1], p[2]);
+    if (dist > radius) continue;
+    const k = 1 - dist / radius;
+    const dx = b.x - p[0],
+      dz = b.z - p[2];
+    const l = Math.hypot(dx, dz) || 1;
+    sim.push(b, (dx / l) * 9 * k, 5 * k + 2, (dz / l) * 9 * k);
+    if (b === direct) continue;
+    if (b.id === owner.id) sim.damage(b, dmg * k * 0.35, { from: owner, type, spell, dir: [dx / l, dz / l] });
+    else if (hostile(owner, b)) sim.damage(b, dmg * k, { from: owner, type, spell, dir: [dx / l, dz / l] });
+    if (type === 'fire' && b.st.wet <= 0 && b.st.ward <= 0 && k > 0.4) b.st.burn = Math.max(b.st.burn, 3);
+  }
+}
+
+export { schoolColor, boxHits };

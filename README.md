@@ -9,6 +9,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
+| `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história, bots e multijogador |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
 | `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
@@ -26,7 +27,9 @@ reflorestamento), o som e o volume em `lascaALasca.som` e as configurações (se
 `lascaALasca.config`. O Fratura guarda o progresso em `fratura` (depósito, receitas, mochila, rochas quebradas),
 o som em `fratura.som` e as configurações em `fratura.config`. A Brigada Sombra guarda tudo em `brigadaSombra`
 (XP e kits de cada classe, missões da história, escolhas das partidas, configurações e estatísticas) e o id do
-navegador no multijogador em `brigadaSombra.me`.
+navegador no multijogador em `brigadaSombra.me`. A Ruína Arcana guarda tudo em `ruinaArcana` (experiência de cada
+escola de magia, as seis magias da varinha, missões, escolhas da arena, configurações e estatísticas) e o id do
+navegador no multijogador em `ruinaArcana.me`; `/ruina-arcana/?modo=livre` (ou `bots`, `multi`) abre direto no modo.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
@@ -111,14 +114,14 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, i18n)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
 src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arcade" abaixo)
 src/shared/three/             base 3D comum (ver "Base 3D comum" abaixo)
 src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e ajudantes de DOM usados por todos
-src/shared/net/rooms.js       salas do multijogador (PeerJS, STUN e o TURN da Metered), comuns ao Continente e à Brigada
+src/shared/net/rooms.js       salas do multijogador (PeerJS, STUN e o TURN da Metered), comuns ao Continente, à Brigada e à Ruína
 src/games/lasca-a-lasca/
   main.js, game.js  confere o WebGL e liga tudo (modos, a pé, veículos, fábrica, placar)
   config.js, economy.js, state.js   catálogo e números, fórmulas, save
@@ -127,6 +130,19 @@ src/games/lasca-a-lasca/
                     árvores douradas e reflorestamento: progress.js)
   render/           cena, chão, floresta, modelos, mãos, partículas, ajudantes (crewView.js), gráficos
   ui/               placar, loja, telas, configurações e estatísticas
+src/games/ruina-arcana/
+  main.js, game.js  confere o WebGL e liga tudo (telas, câmera em terceira pessoa, mira, modos, HUD)
+  config/           materiais dos voxels, magias e escolas, criaturas e dificuldade, mapas, história, níveis
+  world/            o mundo de voxels (pedaços de 32³), gerador de mapas e construções, destruição e apoio,
+                    pedaços que caem (física de corpo rígido), fogo, água e a simulação que junta tudo
+                    (puro e testável, sem tela)
+  core/             personagens, física do bruxo, magias, inteligência (inimigos, invocações e bots, com
+                    caminho por A*), a partida (arena) e a missão (história)
+  render/           cena e céu, malha gulosa dos pedaços (num worker), shaders dos materiais, horizonte,
+                    bonecos e efeitos (estilhaços, partículas, chamas, luzes do fogo, pedaços soltos)
+  net/              sala e sincronização (o anfitrião é o dono do mundo e manda as mudanças)
+  ui/               HUD, grimório e a tela do multijogador
+  HISTORIA.md       a história (rascunho para refinar)
 src/games/fratura/
   main.js, game.js  confere o WebGL e liga tudo (mirar, laser, feixe trator, posto, bancada, placar)
   config.js         minérios, rochas, laser, receitas da bancada, mapa e jogador

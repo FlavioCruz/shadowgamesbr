@@ -19,7 +19,7 @@ export const categories = [
   {
     id: 'acao',
     name: 'Ação',
-    text: 'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.',
+    text: 'Combate em tempo real: escolha o seu estilo, suba de nível e jogue a história, contra bots ou com os amigos.',
   },
   {
     id: 'naves',
@@ -77,6 +77,17 @@ export const games = [
       'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.',
     controls: 'Teclado e mouse, controle ou toque',
     image: 'img/brigada-sombra.jpg',
+  },
+  {
+    slug: 'ruina-arcana',
+    version: '0.1.0',
+    category: 'acao',
+    title: 'Ruína Arcana',
+    badge: '3D',
+    description:
+      'Bruxaria medieval em 3D com destruição quase total: queime, corte, inunde e derrube um mundo feito de blocos. Cinco escolas de magia de Novato a Mestre, uma história contra ladrões, cavaleiros e bruxos, arenas contra bots e multijogador.',
+    controls: 'Teclado e mouse, controle ou toque',
+    image: 'img/ruina-arcana.jpg'
   },
   {
     slug: 'patrulha-do-canion',
