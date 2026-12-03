@@ -35,9 +35,11 @@ import * as net from './net/session.js';
 import { createSync } from './net/sync.js';
 import { localKill, announceEnd, prepare as prepareNet, startNetMatch } from './net/play.js';
 import { openMultiScreen } from './ui/multi.js';
+import { openWardrobe } from './ui/wardrobe.js';
+import { PIECES, PARTS, pieceOpen, DEFAULT_OUTFIT } from './config/outfit.js';
 
 const $ = id => document.getElementById(id);
-const OVERLAYS = ['menu', 'story', 'arena', 'sandbox', 'multi', 'book', 'brief', 'pause', 'results', 'loading'];
+const OVERLAYS = ['menu', 'story', 'arena', 'sandbox', 'multi', 'book', 'wardrobe', 'brief', 'pause', 'results', 'loading'];
 const STEP = 1 / 60;
 const audio = createAudio(settingsStore, SOUNDS);
 const view = createScene($('view'));
@@ -74,6 +76,7 @@ document.addEventListener('click', e => {
   else if (go === 'sandbox') openSandbox();
   else if (go === 'multi') openMulti();
   else if (go === 'book') openBookScreen('menu');
+  else if (go === 'wardrobe') openWardrobe({ profile, save, show, sound, robeNames: ROBE_NAMES });
 });
 
 function sound(name, pos = null, from = null) {
@@ -227,13 +230,16 @@ function select(id, label, options, value, onChange) {
   sel.addEventListener('change', () => onChange(sel.value));
   return wrap;
 }
-function arenaFields(target, cfg, onChange, withBots = true) {
+function arenaFields(target, cfg, onChange, withBots = true, multi = false) {
+  // a batalha de exércitos é só contra bots (o tamanho do exército vem do número de "bots")
+  const modes = Object.entries(MATCH_MODES).filter(([k, m]) => !(multi && m.armies));
+  const armies = MATCH_MODES[cfg.mode]?.armies;
   target.replaceChildren(
     select(target.id + 'Map', t('Mapa'), ARENAS.map(a => [a.id, a.n]), cfg.map, v => onChange({ map: v })),
-    select(target.id + 'Mode', t('Modo'), Object.entries(MATCH_MODES).map(([k, m]) => [k, m.n]), cfg.mode, v => onChange({ mode: v })),
+    select(target.id + 'Mode', t('Modo'), modes.map(([k, m]) => [k, m.n]), cfg.mode, v => onChange({ mode: v })),
     ...(withBots
       ? [
-          select(target.id + 'Bots', t('Bots'), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, String(n)]), cfg.bots, v => onChange({ bots: +v })),
+          select(target.id + 'Bots', armies ? t('Tamanho dos exércitos') : t('Bots'), [1, 2, 3, 4, 5, 6, 7, 8, 9].map(n => [n, armies ? t('{n} soldados por lado', { n: 6 + n * 2 }) : String(n)]), cfg.bots, v => onChange({ bots: +v })),
           select(target.id + 'Diff', t('Dificuldade'), DIFFICULTY_IDS.map(d => [d, DIFFICULTY[d].n]), cfg.difficulty, v => onChange({ difficulty: v }))
         ]
       : []),
@@ -379,8 +385,15 @@ function addPlayer(run, opts = {}) {
   const levels = run.kind === 'sandbox' ? Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])) : myLevels();
   const open = unlocked(levels, run.kind === 'sandbox');
   const spells = run.kind === 'sandbox' ? profile.loadout.slice() : profile.loadout.map((id, i) => (open.includes(id) ? id : DEFAULT_LOADOUT[i]));
+  // roupa: na história, só as peças já liberadas; nos outros modos, tudo
+  const outfit = { ...profile.outfit };
+  if (run.kind === 'story' || (run.coop && run.kind === 'multi'))
+    for (const part of PARTS) {
+      const p = PIECES.find(x => x.id === outfit[part.id]);
+      if (!p || !pieceOpen(p, profile.story.done)) outfit[part.id] = DEFAULT_OUTFIT[part.id];
+    }
   const me = run.sim.add(
-    Object.assign(createWizardFor(run, { name: myName(), team: opts.team ?? 0, robe: profile.robe, spells, levels, local: true }), opts.id != null ? { id: opts.id } : {})
+    Object.assign(createWizardFor(run, { name: myName(), team: opts.team ?? 0, robe: profile.robe, outfit, spells, levels, local: true }), opts.id != null ? { id: opts.id } : {})
   );
   run.me = me;
   run.sim.player = me;
@@ -399,18 +412,7 @@ async function startStory(mission) {
   const run = await buildRun('story', spec, { rules: difficultyRules(profile.story.difficulty, 0) });
   const me = addPlayer(run);
   const ms = (run.mission = createMission(run.sim, mission, { hpScale: profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1, onStep: s => s.text && hud.toast(s.text) }));
-  // ponto de partida
-  const startRef = mission.start;
-  const place = (run.info.places[startRef.place] || [])[startRef.i ?? 0] || run.info.places.villages[0] || run.info.spawns[0];
-  const tx = place.x * VOXEL,
-    tz = place.z * VOXEL;
-  const ang = run.rng() * Math.PI * 2;
-  let sx = tx + Math.cos(ang) * (startRef.back || 10),
-    sz = tz + Math.sin(ang) * (startRef.back || 10);
-  sx = Math.max(10, Math.min(run.info.W * VOXEL - 10, sx));
-  sz = Math.max(10, Math.min(run.info.D * VOXEL - 10, sz));
-  run.sim.place(me, sx, (run.world.top(Math.floor(sx / VOXEL), Math.floor(sz / VOXEL)) + 2) * VOXEL, sz);
-  me.input.yaw = run.cam.yaw = Math.atan2(-(tx - me.x), -(tz - me.z));
+  missionStart(run, mission, me, 0);
   // magias que a missão empresta (a Reconstruir no cerco de Rocaferro)
   run.granted = [];
   for (const id of mission.grant || []) {
@@ -426,6 +428,71 @@ async function startStory(mission) {
   beginPlay(run);
   for (const id of run.granted) hud.toast(t('Magia emprestada nesta missão: {n}', { n: spellById(id).n }));
 }
+
+/**
+ * Onde a missão começa: a uma distância do lugar de partida, num ângulo que sai do id da missão (igual em
+ * todos os navegadores, para o cooperativo); cada jogador (k) um pouco para o lado.
+ */
+function missionStart(run, mission, me, k = 0) {
+  const startRef = mission.start;
+  const place = (run.info.places[startRef.place] || [])[startRef.i ?? 0] || run.info.places.villages[0] || run.info.spawns[0];
+  const tx = place.x * VOXEL,
+    tz = place.z * VOXEL;
+  const seed = [...mission.id].reduce((h, c) => h * 31 + c.charCodeAt(0), 7);
+  const ang = ((seed % 628) / 100) + k * 0.12;
+  let sx = tx + Math.cos(ang) * (startRef.back || 10),
+    sz = tz + Math.sin(ang) * (startRef.back || 10);
+  sx = Math.max(10, Math.min(run.info.W * VOXEL - 10, sx));
+  sz = Math.max(10, Math.min(run.info.D * VOXEL - 10, sz));
+  run.sim.place(me, sx, (run.world.top(Math.floor(sx / VOXEL), Math.floor(sz / VOXEL)) + 2) * VOXEL, sz);
+  me.input.yaw = run.cam.yaw = Math.atan2(-(tx - me.x), -(tz - me.z));
+}
+
+/**
+ * Batalha de exércitos: cada lado nasce na sua base com soldados (o tamanho vem do número de "bots")
+ * e uma catapulta. O seu segue você; o inimigo vai atrás do seu exército, comandado pelo capitão.
+ */
+function spawnArmies(run, size) {
+  const sim = run.sim,
+    me = run.me;
+  const n = 6 + size * 2;
+  const mix = k => (k % 10 < 5 ? 'guerreiro' : k % 10 < 8 ? 'arqueiro' : k % 10 < 9 ? 'cavaleiro' : 'besteiro');
+  for (const team of [0, 1]) {
+    const base = run.info.places.bases[team];
+    const leader = team === 0 ? me : sim.actors.find(a => a.kind === 'wizard' && a.team === 1);
+    const kinds = Array.from({ length: n }, (_, k) => mix(k));
+    if (size >= 3) kinds.push('catapulta');
+    kinds.forEach((kind, k) => {
+      const ang = k * 2.39996,
+        r = 3 + Math.sqrt(k) * 1.5;
+      const x = base.x * VOXEL + Math.cos(ang) * r,
+        z = base.z * VOXEL + Math.sin(ang) * r;
+      const a = sim.spawnCreature(kind, x, (run.world.top(Math.floor(x / VOXEL), Math.floor(z / VOXEL)) + 1) * VOXEL, z, { team });
+      a.army = true;
+      a.formation = k;
+      a.order = team === 0 ? { type: 'follow', leader: me.id } : { type: 'auto' };
+      void leader;
+    });
+  }
+  run.mission = null;
+  run.battleArmy = true;
+  // capitão: vai atrás do centro do exército inimigo (cada lado)
+  let cache = { t: -1, c: [null, null] };
+  sim.armyGoal = a => {
+    if (sim.time - cache.t > 1) {
+      cache = { t: sim.time, c: [0, 1].map(team => centroid(sim.actors.filter(b => b.alive && b.team === team && (b.army || b.kind === 'wizard')))) };
+    }
+    return cache.c[a.team === 0 ? 1 : 0];
+  };
+}
+const centroid = list => {
+  if (!list.length) return null;
+  let x = 0,
+    y = 0,
+    z = 0;
+  for (const a of list) (x += a.x), (y += a.y), (z += a.z);
+  return [x / list.length, y / list.length, z / list.length];
+};
 
 /* ---------------- exército (missões de cerco) ---------------- */
 const ORDER_NAMES = () => ({ follow: t('seguindo você'), hold: t('segurando a posição'), advance: t('avançando'), auto: t('com o capitão') });
@@ -455,7 +522,7 @@ function command(run, type) {
 }
 function armyPanel(run) {
   const el = $('army');
-  const army = run.mission?.army;
+  const army = run.mission?.army || run.battleArmy;
   const tb = document.querySelector('#touch .tarmy');
   if (tb.hidden === !!army) tb.hidden = !army;
   if (!army) {
@@ -480,9 +547,11 @@ async function startArena() {
   const me = addPlayer(run, { team: teams ? 0 : -1 });
   me.autoRespawn = false;
   run.match.join(me, me.name);
-  const bots = MATCH_MODES[mode].duel ? 1 : cfg.bots;
-  makeBots(run, bots, cfg.difficulty, teams, MATCH_MODES[mode].duel);
+  const armies = MATCH_MODES[mode].armies;
+  const bots = MATCH_MODES[mode].duel || armies ? 1 : cfg.bots;
+  makeBots(run, bots, cfg.difficulty, teams, MATCH_MODES[mode].duel || armies);
   for (const a of run.sim.actors) if (a.kind === 'wizard') run.match.spawn(a);
+  if (armies) spawnArmies(run, cfg.bots);
   await waitChunks(run, [me.x, me.y, me.z]);
   if (app.run !== run) return;
   run.cam.yaw = me.input.yaw;
@@ -508,7 +577,16 @@ function makeBots(run, n, difficulty, teams, duel, startIndex = 0) {
       if (!pick.includes(id)) pick.push(id);
     }
     const team = duel ? 1 : teams ? (i + 1 + startIndex) % 2 : -1;
-    const bot = run.sim.add(createWizardFor(run, { name: names[i % names.length] + (i >= names.length ? ' ' + (i + 1) : ''), team, robe: Math.floor(run.rng() * ROBES.length), spells: pick.slice(0, 6), levels, bot: true }));
+    // roupa sorteada (mais traje e armadura leve; às vezes pesada)
+    const outfit = {};
+    for (const part of PARTS) {
+      const options = PIECES.filter(p => p.part === part.id);
+      const r = run.rng();
+      const weight = r < 0.45 ? 'nenhuma' : r < 0.75 ? 'leve' : r < 0.92 ? 'media' : 'pesada';
+      const same = options.filter(p => p.weight === weight);
+      outfit[part.id] = (same.length ? same : options)[Math.floor(run.rng() * (same.length || options.length))].id;
+    }
+    const bot = run.sim.add(createWizardFor(run, { name: names[i % names.length] + (i >= names.length ? ' ' + (i + 1) : ''), team, robe: Math.floor(run.rng() * ROBES.length), outfit, spells: pick.slice(0, 6), levels, bot: true }));
     run.match.join(bot, bot.name);
   }
 }
@@ -593,6 +671,15 @@ function fxHooks(run) {
       const m = buildModel(a);
       view.scene.add(m.group);
       run.models.set(a.id, m);
+    },
+    restyle: a => {
+      const m = run.models.get(a.id);
+      if (!m) return;
+      view.scene.remove(m.group);
+      disposeModel(m);
+      const nm = buildModel(a);
+      view.scene.add(nm.group);
+      run.models.set(a.id, nm);
     },
     actorRemove: a => {
       const m = run.models.get(a.id);
@@ -753,8 +840,10 @@ function playFrame(run, dt) {
       run.acc -= STEP;
       run.time += STEP;
       sim.step(STEP);
-      if (!run.net || run.net.host) run.match?.update(STEP);
-      run.mission?.update(STEP);
+      if (!run.net || run.net.host) {
+        run.match?.update(STEP);
+        run.mission?.update(STEP);
+      }
       run.sync?.step(STEP);
     }
     if (n >= 6) run.acc = 0;
@@ -896,13 +985,10 @@ function gameRules(run, dt) {
       me.st.spawnShield = 2;
       ms.deaths++;
     }
-    if (ms.state === 'won' && !run.ended) {
+    if ((ms.state === 'won' || ms.state === 'lost') && !run.ended) {
       run.ended = true;
-      setTimeout(() => app.run === run && finishStory(run), 1200);
-    }
-    if (ms.state === 'lost' && !run.ended) {
-      run.ended = true;
-      setTimeout(() => app.run === run && failStory(run), 1200);
+      if (run.net?.host) announceEnd(run); // cooperativo: avisa os outros
+      setTimeout(() => app.run === run && (ms.state === 'won' ? finishStory(run) : failStory(run)), 1200);
     }
   }
   if (run.match) {
@@ -1129,10 +1215,10 @@ function demoFrame(dt) {
 }
 
 /* ------------------------------------------------------------------ multijogador */
-const netCtx = () => ({ buildRun, addPlayer, createWizardFor, makeBots, beginPlay, waitChunks, app, hud, sound, show, startDemo, endRun, finishArena, showResults });
+const netCtx = () => ({ buildRun, addPlayer, createWizardFor, makeBots, beginPlay, waitChunks, app, hud, sound, show, startDemo, endRun, finishArena, showResults, missionStart });
 function openMulti() {
   prepareNet(netCtx());
-  openMultiScreen({ show, profile, save, startNet, arenaFields, sound });
+  openMultiScreen({ show, profile, save, startNet, arenaFields, select, sound });
 }
 function startNet(cfg) {
   stopDemo();

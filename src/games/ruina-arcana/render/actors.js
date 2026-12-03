@@ -188,6 +188,151 @@ function golem(look) {
   return { group: g, body, parts };
 }
 
+/* ---------------- o bruxo e o guarda-roupa ---------------- */
+let mailTex = null;
+/** Textura de anéis da cota de malha (desenhada uma vez). */
+function mailTexture() {
+  if (mailTex || typeof document === 'undefined') return mailTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const x = c.getContext('2d');
+  x.fillStyle = '#8c939c';
+  x.fillRect(0, 0, 32, 32);
+  x.strokeStyle = '#4a5058';
+  x.lineWidth = 1.4;
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 5; i++) {
+      x.beginPath();
+      x.arc(i * 8 + (j % 2) * 4, j * 8 + 4, 3.2, 0, Math.PI * 2);
+      x.stroke();
+    }
+  mailTex = new THREE.CanvasTexture(c);
+  mailTex.wrapS = mailTex.wrapT = THREE.RepeatWrapping;
+  mailTex.repeat.set(2, 3);
+  mailTex.magFilter = THREE.NearestFilter;
+  return mailTex;
+}
+const STEEL = { shininess: 80, specular: 0x8a8a8a };
+const mailMat = () => {
+  const key = 'mail';
+  if (!mats.has(key)) mats.set(key, new THREE.MeshPhongMaterial({ color: 0xc8ccd2, map: mailTexture(), shininess: 50, specular: 0x666666 }));
+  return mats.get(key);
+};
+const mailBox = (w, h, d, x = 0, y = 0, z = 0) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mailMat());
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  return m;
+};
+const LEATHER = 0x7a4e2a,
+  DARK_LEATHER = 0x4e3220,
+  PLATE = 0xc2c8d2,
+  CLOTH = 0x3a3a44,
+  GAMBESON = 0xd6c49a;
+
+/** O bruxo vestido com as peças do guarda-roupa (outfit) e a cor do manto (robe). */
+function wizardModel(outfit, robe, skin, trim = 0xd8b850) {
+  const o = outfit || {};
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const parts = {};
+  // pernas
+  const leg = side => {
+    const p = pivot(side * 0.13, 0.86, 0);
+    const legs = o.legs || 'saia';
+    if (legs === 'calca_couro') p.add(box(0.21, 0.84, 0.23, LEATHER, 0, -0.42, 0), box(0.23, 0.08, 0.25, DARK_LEATHER, 0, -0.12, 0));
+    else if (legs === 'calca_malha') p.add(mailBox(0.22, 0.84, 0.24, 0, -0.42, 0));
+    else if (legs === 'grevas') p.add(box(0.2, 0.84, 0.22, CLOTH, 0, -0.42, 0), box(0.24, 0.36, 0.26, PLATE, 0, -0.22, 0, STEEL), box(0.24, 0.34, 0.26, PLATE, 0, -0.6, 0, STEEL), box(0.2, 0.12, 0.08, 0xe0e4ea, 0, -0.42, -0.13, STEEL));
+    else p.add(box(0.2, 0.84, 0.22, legs === 'saia' ? CLOTH : CLOTH, 0, -0.42, 0));
+    const feet = o.feet || 'sapatos';
+    if (feet === 'botas') p.add(box(0.24, 0.3, 0.32, DARK_LEATHER, 0, -0.72, -0.04));
+    else if (feet === 'botas_malha') p.add(box(0.24, 0.3, 0.32, DARK_LEATHER, 0, -0.72, -0.04), mailBox(0.25, 0.12, 0.26, 0, -0.62, 0));
+    else if (feet === 'escarpes') p.add(box(0.25, 0.22, 0.36, PLATE, 0, -0.76, -0.06, STEEL), box(0.25, 0.1, 0.12, 0xe0e4ea, 0, -0.68, -0.18, STEEL));
+    else p.add(box(0.22, 0.14, 0.34, 0x2a1e18, 0, -0.8, -0.06), box(0.12, 0.08, 0.1, 0x2a1e18, 0, -0.76, -0.24));
+    return p;
+  };
+  parts.legL = leg(-1);
+  parts.legR = leg(1);
+  body.add(parts.legL, parts.legR);
+  // tronco
+  const torso = new THREE.Group();
+  torso.position.y = 0.86;
+  body.add(torso);
+  parts.torso = torso;
+  const t = o.torso || 'manto';
+  if (t === 'manto') {
+    torso.add(box(0.52, 0.66, 0.32, robe, 0, 0.33, 0), box(0.6, 0.5, 0.38, robe, 0, -0.18, 0), box(0.54, 0.08, 0.34, trim, 0, 0.02, 0));
+    torso.add(box(0.1, 0.62, 0.02, trim, 0, 0.31, -0.165));
+  } else {
+    // por baixo, a túnica na cor do manto; nas costas, a capa
+    torso.add(box(0.5, 0.66, 0.3, robe, 0, 0.33, 0));
+    torso.add(box(0.5, 0.95, 0.05, robe, 0, 0.12, 0.2));
+    if (t === 'gambeson') {
+      torso.add(box(0.55, 0.7, 0.35, GAMBESON, 0, 0.33, 0), box(0.58, 0.28, 0.37, GAMBESON, 0, -0.08, 0));
+      for (const y of [0.12, 0.3, 0.48]) torso.add(box(0.56, 0.02, 0.36, 0xa8946a, 0, y, 0));
+      for (const x of [-0.14, 0.14]) torso.add(box(0.02, 0.7, 0.36, 0xa8946a, x, 0.33, 0));
+    } else if (t === 'couro') {
+      torso.add(box(0.55, 0.68, 0.35, LEATHER, 0, 0.34, 0), box(0.58, 0.24, 0.37, DARK_LEATHER, 0, -0.06, 0), box(0.56, 0.07, 0.36, 0x2a1a10, 0, 0.06, 0), box(0.06, 0.06, 0.02, 0xd8b850, 0, 0.06, -0.19));
+    } else if (t === 'cota') {
+      torso.add(mailBox(0.56, 0.72, 0.36, 0, 0.33, 0), mailBox(0.6, 0.32, 0.38, 0, -0.1, 0), box(0.57, 0.07, 0.37, DARK_LEATHER, 0, 0.04, 0));
+    } else if (t === 'brigantina') {
+      torso.add(mailBox(0.6, 0.32, 0.38, 0, -0.1, 0), box(0.57, 0.62, 0.37, 0x6a2424, 0, 0.36, 0));
+      for (let y = 0.12; y < 0.64; y += 0.1) for (const x of [-0.2, -0.07, 0.07, 0.2]) torso.add(box(0.03, 0.03, 0.02, 0xd8b850, x, y, -0.19));
+    } else if (t === 'peitoral') {
+      torso.add(mailBox(0.6, 0.3, 0.38, 0, -0.12, 0), box(0.58, 0.56, 0.4, PLATE, 0, 0.4, 0, STEEL), box(0.05, 0.5, 0.02, 0xe8ecf2, 0, 0.4, -0.205, STEEL));
+      for (const y of [0.05, -0.05, -0.15]) torso.add(box(0.6 - (0.05 - y) * 0.3, 0.09, 0.4, PLATE, 0, y, 0, STEEL));
+    }
+  }
+  // cabeça
+  const head = pivot(0, 0.72, 0, box(0.3, 0.3, 0.3, skin, 0, 0.15, 0));
+  torso.add(head);
+  parts.head = head;
+  head.add(box(0.06, 0.05, 0.02, 0x1a1a1a, -0.07, 0.18, -0.155), box(0.06, 0.05, 0.02, 0x1a1a1a, 0.07, 0.18, -0.155));
+  const h = o.head || 'chapeu';
+  if (h === 'chapeu') {
+    head.add(box(0.5, 0.05, 0.5, robe, 0, 0.32, 0), box(0.3, 0.2, 0.3, robe, 0, 0.44, 0), box(0.2, 0.2, 0.2, robe, 0, 0.62, 0.02), box(0.31, 0.05, 0.31, trim, 0, 0.36, 0));
+    const tip = pivot(0, 0.72, 0.04, box(0.12, 0.2, 0.12, robe, 0, 0.08, 0.02));
+    tip.rotation.x = 0.5;
+    head.add(tip);
+    head.add(box(0.24, 0.18, 0.06, 0xd8d8d8, 0, 0.02, -0.16));
+  } else if (h === 'capuz') {
+    head.add(box(0.37, 0.2, 0.37, robe, 0, 0.26, 0.02), box(0.37, 0.32, 0.08, robe, 0, 0.12, 0.17), box(0.06, 0.32, 0.34, robe, -0.18, 0.12, 0), box(0.06, 0.32, 0.34, robe, 0.18, 0.12, 0), box(0.3, 0.3, 0.1, robe, 0, 0.0, 0.22));
+  } else if (h === 'elmo_couro') {
+    head.add(box(0.34, 0.14, 0.34, LEATHER, 0, 0.3, 0), box(0.36, 0.05, 0.36, DARK_LEATHER, 0, 0.24, 0), box(0.06, 0.2, 0.06, DARK_LEATHER, -0.16, 0.12, 0), box(0.06, 0.2, 0.06, DARK_LEATHER, 0.16, 0.12, 0));
+  } else if (h === 'coifa') {
+    head.add(mailBox(0.36, 0.16, 0.36, 0, 0.3, 0), mailBox(0.06, 0.32, 0.36, -0.18, 0.12, 0), mailBox(0.06, 0.32, 0.36, 0.18, 0.12, 0), mailBox(0.36, 0.3, 0.06, 0, 0.12, 0.17), mailBox(0.34, 0.1, 0.06, 0, -0.02, -0.15));
+  } else if (h === 'elmo') {
+    head.add(box(0.36, 0.18, 0.36, PLATE, 0, 0.3, 0, STEEL), box(0.3, 0.08, 0.3, PLATE, 0, 0.42, 0, STEEL), box(0.04, 0.16, 0.04, 0xe0e4ea, 0, 0.18, -0.18, STEEL), mailBox(0.36, 0.22, 0.06, 0, 0.1, 0.17));
+  } else if (h === 'elmo_fechado') {
+    head.add(box(0.38, 0.4, 0.38, PLATE, 0, 0.18, 0, STEEL), box(0.3, 0.03, 0.02, 0x111111, 0, 0.2, -0.195), box(0.02, 0.1, 0.02, 0x111111, 0, 0.1, -0.195), box(0.4, 0.04, 0.4, 0xd8b850, 0, 0.38, 0));
+    for (let k = -2; k <= 2; k++) head.add(box(0.02, 0.02, 0.02, 0x222222, k * 0.04, 0.06, -0.195));
+  }
+  // braços
+  const a = o.arms || 'mangas';
+  const arm = side => {
+    const p = pivot(side * 0.33, 0.62, 0);
+    if (a === 'mangas') p.add(box(0.18, 0.62, 0.2, t === 'manto' ? robe : robe, 0, -0.28, 0), box(0.22, 0.16, 0.24, robe, 0, -0.52, 0));
+    else if (a === 'luvas') p.add(box(0.17, 0.62, 0.19, t === 'manto' ? robe : GAMBESON, 0, -0.28, 0), box(0.19, 0.22, 0.21, LEATHER, 0, -0.46, 0));
+    else if (a === 'bracais') p.add(mailBox(0.19, 0.62, 0.21, 0, -0.28, 0));
+    else if (a === 'manoplas') p.add(box(0.17, 0.62, 0.19, CLOTH, 0, -0.28, 0), box(0.24, 0.18, 0.26, PLATE, 0, -0.02, 0, STEEL), box(0.2, 0.26, 0.22, PLATE, 0, -0.42, 0, STEEL));
+    p.add(box(0.14, 0.12, 0.14, a === 'manoplas' ? PLATE : a === 'luvas' ? DARK_LEATHER : skin, 0, -0.62, 0, a === 'manoplas' ? STEEL : undefined));
+    torso.add(p);
+    return p;
+  };
+  parts.armL = arm(-1);
+  parts.armR = arm(1);
+  const hand = new THREE.Group();
+  hand.position.set(0, -0.64, 0);
+  parts.armR.add(hand);
+  parts.hand = hand;
+  hand.add(box(0.04, 0.04, 0.42, 0x4a2e1a, 0, 0, -0.18));
+  const tip = box(0.06, 0.06, 0.06, 0xffffff, 0, 0, -0.4, { emissive: 0x8a7aff });
+  hand.add(tip);
+  parts.tip = tip;
+  return { group: g, body, parts };
+}
+
 /** Máquinas de cerco: catapulta (braço que arremessa) e aríete (casinha de tábua com um tronco). */
 function siegeEngine(look, team) {
   const g = new THREE.Group();
@@ -247,13 +392,13 @@ function siegeEngine(look, team) {
 export function buildModel(a) {
   const skin = SKIN[a.id % SKIN.length];
   let m;
-  if (a.kind === 'wizard') m = humanoid({ wizard: true, trim: 0xd8b850 }, a.team >= 0 && a.team < 2 && a.teamColors ? TEAM_ROBES[a.team] : ROBES[(a.robe ?? a.id) % ROBES.length], skin);
+  if (a.kind === 'wizard') m = wizardModel(a.outfit, a.team >= 0 && a.team < 2 && a.teamColors ? TEAM_ROBES[a.team] : ROBES[(a.robe ?? a.id) % ROBES.length], skin);
   else {
     const look = LOOKS[a.def.look] || LOOKS.ladrao;
     if (look.siege) m = siegeEngine(look, a.team);
     else if (look.quad) m = quadruped(look);
     else if (look.golem) m = golem(look);
-    else if (look.wizard) m = humanoid({ wizard: true }, ROBES[(a.robe ?? 0) % ROBES.length], skin);
+    else if (look.wizard) m = wizardModel(a.outfit, ROBES[(a.robe ?? 0) % ROBES.length], skin);
     else m = humanoid(a.team === 0 ? { ...look, tabard: 0x2f62c8, shield: look.shield && 0x2f62c8, hood: look.hood && 0x2f4a7a, cape: look.cape && 0x2f62c8 } : look, look.tunic, skin);
     if (look.ghost) {
       m.group.traverse(o => {
@@ -342,6 +487,11 @@ export function poseModel(m, a, dt, time) {
   if ((a.anim.hurt || 0) > 0 && p.torso) p.torso.rotation.x = -a.anim.hurt * 0.8;
   else if (p.torso) p.torso.rotation.x = 0;
   if ((a.anim.block || 0) > 0) p.armL.rotation.x = 1.4;
+}
+
+/** Um bruxo vestido para a vitrine do guarda-roupa (sem o personagem). */
+export function previewModel(outfit, robeIndex) {
+  return wizardModel(outfit, ROBES[robeIndex % ROBES.length], SKIN[0]);
 }
 
 export function disposeModel(m) {

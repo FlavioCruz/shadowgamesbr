@@ -54,8 +54,9 @@ escola até dominá-la.
    dos camponeses agradece; a outra metade faz o sinal contra bruxaria.
 2. **O moinho** — aguentar as ondas da tropa do barão em Moinhos. Uma ordem assinada: "Paga a senhora de
    cinza."
-3. **O forte do Barão** — invadir o forte de cantaria e vencer Ulrico. Ele confessa que contou à Ordem que foi
-   a magia do aprendiz que queimou os campos.
+3. **O cerco do forte** — a milícia de Pedravale e Moinhos vem junto (guerreiros, arqueiros, cavaleiros, duas
+   catapultas e um aríete) e o aprendiz comanda o ataque ao forte de Ulrico: arrombar o portão, tomar o pátio,
+   vencer o barão. Ele confessa que contou à Ordem que foi a magia do aprendiz que queimou os campos.
 
 ### Capítulo 3 — A Ordem do Martelo (mapa: Rocaferro)
 
@@ -65,11 +66,14 @@ escola até dominá-la.
    guarnição.
 3. **O Grão-Mestre** — o duelo com Bertrand na fortaleza. Ele descobre que as "provas" vieram de Vésper.
 
-### Capítulo 4 — O Conclave Cinzento (mapa: Picos do Conclave)
+### Capítulo 4 — O Conclave Cinzento (mapa: Rocaferro e Picos do Conclave)
 
-1. **As torres de vigia** — derrubar as duas torres que dão os olhos de Vésper sobre o reino.
-2. **Duelo na neve** — os discípulos do Conclave tentam cansar o aprendiz antes da torre principal.
-3. **A Arquimaga** — Vésper no topo da Torre do Conclave. Vencida, o grimório vai para o fundo do lago, e
+1. **O cerco de Rocaferro** — o exército do Conclave cerca a fortaleza de Bertrand, agora aliado. Alarico
+   ensina a magia Reconstruir: o castelo tem que terminar de pé (as magias do próprio aprendiz também contam).
+   Bertrand promete que a Ordem não caça mais quem defendeu Rocaferro.
+2. **As torres de vigia** — derrubar as duas torres que dão os olhos de Vésper sobre o reino.
+3. **Duelo na neve** — os discípulos do Conclave tentam cansar o aprendiz antes da torre principal.
+4. **A Arquimaga** — Vésper no topo da Torre do Conclave. Vencida, o grimório vai para o fundo do lago, e
    Alarico diz que o aprendiz já não é aprendiz.
 
 ## Ideias para refinar

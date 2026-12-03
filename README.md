@@ -9,7 +9,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
-| `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história, bots e multijogador |
+| `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história com cercos, bots, batalha de exércitos e multijogador (batalha ou cooperativo) |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
 | `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
@@ -28,7 +28,8 @@ reflorestamento), o som e o volume em `lascaALasca.som` e as configurações (se
 o som em `fratura.som` e as configurações em `fratura.config`. A Brigada Sombra guarda tudo em `brigadaSombra`
 (XP e kits de cada classe, missões da história, escolhas das partidas, configurações e estatísticas) e o id do
 navegador no multijogador em `brigadaSombra.me`. A Ruína Arcana guarda tudo em `ruinaArcana` (experiência de cada
-escola de magia, as seis magias da varinha, missões, escolhas da arena, configurações e estatísticas) e o id do
+escola de magia, as seis magias da varinha, roupas e armaduras, missões, escolhas da arena, configurações e
+estatísticas) e o id do
 navegador no multijogador em `ruinaArcana.me`; `/ruina-arcana/?modo=livre` (ou `bots`, `multi`) abre direto no modo.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a

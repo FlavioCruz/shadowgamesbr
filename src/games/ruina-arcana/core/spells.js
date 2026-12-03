@@ -879,7 +879,7 @@ function stepSwords(sim, e, dt) {
       ty = centerY(target);
       tz = target.z;
       if (Math.hypot(tx - b.x, ty - b.y, tz - b.z) < 0.8 && b.cd <= 0) {
-        sim.damage(target, 14 * e.pw, { from: owner, type: 'cut', spell: 'espadas', dir: [tx - owner.x, tz - owner.z] });
+        sim.damage(target, 14 * e.pw, { from: owner, type: 'cut', spell: 'espadas', dir: [tx - owner.x, tz - owner.z], melee: true });
         sim.fx.burst?.('spark', [tx, ty, tz], 8, 0xc8b0ff);
         b.cd = 1.1;
         b.target = null;

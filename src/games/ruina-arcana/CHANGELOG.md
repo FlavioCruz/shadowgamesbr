@@ -2,6 +2,37 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.2.0] — 2026-12-03
+
+Cercos, exércitos, cooperativo e o guarda-roupa.
+
+### Novo
+- **Exército sob o seu comando**: guerreiros, arqueiros, cavaleiros, besteiros, catapultas e aríete aliados.
+  Ordens: **Z** avançar até a mira, **X** segurar a posição, **C** seguir você, **G** delegar ao capitão (que
+  decide sozinho para onde ir). No toque, botões próprios.
+- **Máquinas de cerco**: a catapulta arremessa pedras em arco (quebram muralha aos poucos) e o aríete anda até o
+  alvo e arrebenta o que é construção na frente (o terreno ele contorna). Madeira: queimam.
+- **Missão 2-3, "O cerco do forte"**: o ataque ao Forte do Barão com o exército — besteiros nas ameias, portão
+  para arrombar, pátio para tomar e o barão no fim.
+- **Missão 4-1, "O cerco de Rocaferro"** (as do capítulo 4 viraram 4-2 a 4-4): defender a fortaleza do
+  exército do Conclave. O castelo tem integridade (muralhas, torres e portão, incluindo o estrago das suas
+  magias) e a missão fracassa se ela cair demais. Missões agora podem fracassar ("Tentar de novo").
+- **Magia Reconstruir** (Restauração, Aprendiz): segure e mire — o que foi destruído volta ao estado original,
+  bloco por bloco, de baixo para cima (o mundo guarda o original de cada pedaço que muda). Na 4-1 ela vem
+  emprestada, mesmo sem o nível.
+- **Batalha de exércitos** (contra bots): dois exércitos, cada um com o seu bruxo comandante; ganha quem
+  acabar com o exército do outro (ou tiver mais soldados quando o tempo acaba).
+- **Multijogador cooperativo**: na sala, escolha Batalha (arena) ou Cooperativo — uma missão da história,
+  todos do mesmo lado; o anfitrião roda a missão e qualquer um dá ordens ao exército.
+- **Guarda-roupa**: 24 peças em cinco partes (cabeça, tronco, braços, pernas, pés), do traje de bruxo à
+  armadura leve (couro, gambeson), média (cota de malha, brigantina) e pesada (placas). Armadura segura corte e
+  golpe (e um pouco de magia), mas deixa mais lento e a mana volta mais devagar. Na história as peças aparecem
+  com as missões; nos outros modos vale tudo. Vitrine 3D, e os bots também se vestem.
+
+### Mudou
+- Castelos têm portão de madeira; chefes nascem no pátio (não mais em cima da torre).
+- Golpes corpo a corpo e flechas/pedras das criaturas agora chegam certo aos outros jogadores no multijogador.
+
 ## [0.1.0] — 2026-12-03
 
 Primeira versão.

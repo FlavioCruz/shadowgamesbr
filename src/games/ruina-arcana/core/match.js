@@ -11,7 +11,8 @@ export const RESPAWN = 4;
 export const MODES = {
   ffa: { n: 'Todos contra todos', limit: 15, teams: false },
   times: { n: 'Times', limit: 25, teams: true },
-  duelo: { n: 'Duelo', limit: 5, teams: true, duel: true }
+  duelo: { n: 'Duelo', limit: 5, teams: true, duel: true },
+  exercitos: { n: 'Batalha de exércitos', limit: 999, teams: true, armies: true }
 };
 localize(Object.values(MODES), ['n']);
 
@@ -111,9 +112,19 @@ export function createMatch(sim, opts) {
   m.won = a => !!m.winner && (m.winner.id === a.id || (m.winner.team != null && m.winner.team === a.team));
 
   /** Passo do relógio, dos renascimentos e do dano dos pedaços nas pontuações. */
+  /** Batalha de exércitos: soldados (e máquinas) de pé de cada lado. */
+  m.armyCount = team => sim.actors.filter(a => a.army && a.alive && a.team === team).length;
   m.update = dt => {
     if (m.over) return;
     m.clock += dt;
+    if (mode.armies && m.clock > 3) {
+      const blue = m.armyCount(0),
+        red = m.armyCount(1);
+      m.teamScore = [blue, red];
+      if (!blue || !red) end({ team: blue ? 0 : 1 });
+      else if (m.clock >= m.time) end(blue === red ? { draw: true } : { team: blue > red ? 0 : 1 });
+      if (m.over) return;
+    }
     for (const a of sim.actors) {
       if (a.kind !== 'wizard' || a.remote) continue;
       const row = m.row(a.id);
@@ -127,6 +138,7 @@ export function createMatch(sim, opts) {
   m.info = me => {
     const left = Math.max(0, Math.ceil(m.time - m.clock));
     const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    if (mode.armies) return `${t('Azul')} ${t('{n} soldados', { n: m.teamScore[0] })} × ${t('{n} soldados', { n: m.teamScore[1] })} ${t('Vermelho')} · ${clock}`;
     if (mode.teams) return `${t('Azul')} ${m.teamScore[0]} × ${m.teamScore[1]} ${t('Vermelho')} · ${clock}`;
     const row = me ? m.row(me.id) : null;
     const top = m.board()[0];

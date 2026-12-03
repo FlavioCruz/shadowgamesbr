@@ -1,5 +1,5 @@
 /**
- * O que fica salvo no navegador: o nome e a cor do manto, as seis magias escolhidas, a experiência de
+ * O que fica salvo no navegador: o nome, a cor do manto e as roupas/armaduras, as seis magias, a experiência de
  * cada escola, as missões concluídas, as escolhas da arena, as configurações e as estatísticas. Magia
  * ainda bloqueada (num save mexido) volta para a escolha padrão.
  */
@@ -9,16 +9,18 @@ import { MISSIONS } from './config/story.js';
 import { ARENAS } from './config/maps.js';
 import { DIFFICULTY_IDS } from './config/creatures.js';
 import { levelInfo, unlocked } from './config/progression.js';
+import { DEFAULT_OUTFIT, sanitizeOutfit } from './config/outfit.js';
 
 export const SAVE_KEY = 'ruinaArcana';
 export const SAVE_VERSION = 1;
-export const MODES = ['ffa', 'times', 'duelo'];
+export const MODES = ['ffa', 'times', 'duelo', 'exercitos'];
 
 const perSchool = make => Object.fromEntries(SCHOOL_IDS.map(s => [s, make(s)]));
 
 export const freshProfile = () => ({
   name: '',
   robe: 0,
+  outfit: { ...DEFAULT_OUTFIT },
   loadout: DEFAULT_LOADOUT.slice(),
   xp: perSchool(() => 0),
   story: { done: [], difficulty: 'normal' },
@@ -36,6 +38,7 @@ export function sanitize(saved) {
     out = { ...base, ...saved };
   out.name = String(saved.name || '').slice(0, 16);
   out.robe = Math.max(0, Math.min(7, Math.floor(+saved.robe || 0)));
+  out.outfit = sanitizeOutfit(saved.outfit);
   out.xp = perSchool(s => Math.max(0, Math.floor(+saved.xp?.[s] || 0)));
   const open = unlocked(levelsOf(out.xp));
   const lo = Array.isArray(saved.loadout) ? saved.loadout : [];

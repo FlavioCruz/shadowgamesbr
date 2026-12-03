@@ -376,7 +376,7 @@ function thinkSiege(sim, a, dt, diff) {
       sim.ws.blast(ahead[0] + ux * 0.4, ahead[1] + 0.3, ahead[2] + uz * 0.4, def.radius, def.power, { cause: 'smash', kick: [ux * 6, 3, uz * 6, 1, 0, 1] });
       for (const b of sim.actors)
         if (b.alive && hostile(a, b) && Math.hypot(b.x - ahead[0], b.z - ahead[2]) < 1.8) {
-          sim.damage(b, 30, { from: a, type: 'blunt', spell: 'ariete', dir: [ux, uz] });
+          sim.damage(b, 30, { from: a, type: 'blunt', spell: 'ariete', dir: [ux, uz], melee: true });
           sim.push(b, ux * 8, 4, uz * 8);
         }
       sim.fx.burst?.('dust', ahead, 14, 0x9a8a70);
@@ -413,6 +413,7 @@ function launchBoulder(sim, a, target, diff) {
     power: def.power,
     radius: def.radius
   });
+  sim.onShot?.(sim.projectiles[sim.projectiles.length - 1]);
   sim.fx.sound?.('arremesso', o);
 }
 
@@ -427,7 +428,7 @@ function swing(sim, a, w) {
     const d = Math.hypot(dx, dz);
     if (d > w.reach + b.r + 0.3 || Math.abs(b.y - a.y) > 2.2) continue;
     if ((dx * fx + dz * fz) / (d || 1) < 0.35) continue;
-    sim.damage(b, w.dmg, { from: a, type: w.burn ? 'fire' : 'blunt', spell: a.kind, dir: [fx, fz] });
+    sim.damage(b, w.dmg, { from: a, type: w.burn ? 'fire' : 'blunt', spell: a.kind, dir: [fx, fz], melee: true });
     if (w.burn && b.st.wet <= 0) b.st.burn = Math.max(b.st.burn, 3);
     sim.push(b, fx * (a.def.big ? 8 : 3), a.def.big ? 5 : 2, fz * (a.def.big ? 8 : 3));
     hitAny = true;
@@ -466,6 +467,7 @@ function shoot(sim, a, target, w, diff) {
     dmg: w.dmg,
     bolt: !!w.bolt
   });
+  sim.onShot?.(sim.projectiles[sim.projectiles.length - 1]);
   sim.fx.sound?.('arco', o);
 }
 

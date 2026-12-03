@@ -88,6 +88,8 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     // multijogador: quem decide o dano que leva é o dono do personagem
     if (a.remote) {
       if (info.from && !info.from.remote && amount >= 1) fx.hit?.(a, amount, info, true);
+      // golpe corpo a corpo de um personagem daqui: o dono do alvo não simula o golpe, então avisa
+      if (info.melee && info.from && !info.from.remote) sim.netHurt?.(a, amount, info);
       return 0;
     }
     const dealt = applyDamage(a, amount, info, rules);
@@ -172,7 +174,7 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     const stun = a.st.stun > 0 || a.held > 0;
     a.yaw = inp.yaw;
     a.pitch = inp.pitch;
-    let speed = (inp.sprint && !a.channel ? WIZARD.sprint : WIZARD.speed) * (a.st.slow > 0 ? 0.55 : 1);
+    let speed = (inp.sprint && !a.channel ? WIZARD.sprint : WIZARD.speed) * (a.st.slow > 0 ? 0.55 : 1) * (a.speedMul ?? 1);
     if (a.channel) speed *= 0.6;
     let mx = stun ? 0 : inp.mx,
       mz = stun ? 0 : inp.mz;

@@ -225,7 +225,10 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(status === 200, `Ruína Arcana carrega (HTTP ${status})`);
     ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('ruina-arcana'), `menu com a versão do jogo (v${gameVersion('ruina-arcana')})`);
     await page.click('#menu [data-go="book"]');
-    ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 33 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 33 magias em 5 escolas, as fortes bloqueadas');
+    ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 34 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 34 magias em 5 escolas, as fortes bloqueadas');
+    await page.click('#menu [data-go="wardrobe"]');
+    ok((await page.locator('#wardrobeParts .piece').count()) === 24 && (await page.locator('#wardrobeRobe .swatch').count()) === 8, 'guarda-roupa: 24 peças em 5 partes e as cores do manto');
+    await page.click('#wardrobe [data-go="menu"]');
     await page.click('#bookClose');
     await page.click('#menu [data-go="arena"]');
     ok((await page.locator('#arenaForm select').count()) === 5, 'Contra bots: mapa, modo, bots, dificuldade e tempo');
@@ -256,7 +259,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.click('#quit');
     ok(await page.locator('#menu').isVisible(), 'Sair da partida volta ao menu');
     await page.click('#menu [data-go="story"]');
-    ok((await page.locator('#chapters .mission').count()) === 12 && (await page.locator('#chapters .mission:disabled').count()) === 11, 'história: 12 missões, só a primeira liberada');
+    ok((await page.locator('#chapters .mission').count()) === 13 && (await page.locator('#chapters .mission:disabled').count()) === 12, 'história: 13 missões, só a primeira liberada');
     await page.click('[data-mission="1-1"]');
     ok((await page.locator('#brief').isVisible()) && /Pedravale/.test(await page.textContent('#briefLines')), 'briefing da missão 1-1');
     await page.click('#briefGo');
@@ -856,6 +859,8 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     } else if (path.startsWith('ruina-arcana')) {
       await page.click('#menu [data-go="book"]');
       await page.click('#bookClose');
+      await page.click('#menu [data-go="wardrobe"]');
+      await page.click('#wardrobe [data-go="menu"]');
       await page.click('#menu [data-go="arena"]');
       await page.click('#arena [data-go="menu"]');
       await page.click('#menu [data-go="multi"]');

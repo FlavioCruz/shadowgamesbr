@@ -13,6 +13,13 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.16.0] — 2026-12-03
+
+### Novo
+- **Ruína Arcana 0.2.0**: cercos com exército sob o seu comando (catapultas e aríete), defesa de castelo com
+  integridade e a magia Reconstruir, batalha de exércitos contra bots, multijogador cooperativo nas missões e o
+  guarda-roupa com armaduras leves, médias e pesadas peça por peça (veja o CHANGELOG do jogo).
+
 ## [2.15.0] — 2026-12-03
 
 Um jogo novo.

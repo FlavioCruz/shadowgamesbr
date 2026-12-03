@@ -18,6 +18,8 @@ import { M, VOXEL, SOLID, isWater, LOGS } from '../src/games/ruina-arcana/config
 import { levelInfo, xpForLevel, unlocked } from '../src/games/ruina-arcana/config/progression.js';
 import { sanitize } from '../src/games/ruina-arcana/state.js';
 import { rle, unrle } from '../src/games/ruina-arcana/net/sync.js';
+import { outfitStats, sanitizeOutfit, DEFAULT_OUTFIT, PIECES } from '../src/games/ruina-arcana/config/outfit.js';
+import { missionById } from '../src/games/ruina-arcana/config/story.js';
 
 let failed = 0;
 const ok = (condition, message) => {
@@ -138,6 +140,12 @@ console.log('Destruição');
     for (let z = hole[1] - 5; z <= hole[1] + 5; z++) for (let x = hole[0] - 5; x <= hole[0] + 5; x++) for (let y = info.waterY - 6; y <= info.waterY; y++) if (isWater(world.get(x, y, z))) wet++;
     ok(wet > 10, `cratera na beira do rio enche de água (${wet} voxels)`);
   } else ok(true, '(sem beira de rio adequada neste mapa)');
+  // Reconstruir: o que a explosão tirou volta
+  {
+    const before2 = countSolid(world, h);
+    ws.restore((h.x + h.w / 2) * V, (h.y + 3) * V, (h.z + h.d / 2) * V, 6, 100000);
+    ok(countSolid(world, h) > before2 && world.originals.size > 0, `Reconstruir devolve os voxels originais (${before2} → ${countSolid(world, h)})`);
+  }
   // gelo
   const n = ws.freeze(river.pts[8][0] * V, (info.waterY + 0.5) * V, river.pts[8][1] * V, 3);
   ok(n > 5, `estaca de gelo congela ${n} voxels de água`);
@@ -274,6 +282,44 @@ for (const mission of MISSIONS) {
     }
   }
   ok(ms.state === 'won', `${mission.id} ${mission.n}: ${mission.steps.length} passos${ms.state !== 'won' ? ` (parou em ${ms.stepI}: ${ms.step?.type})` : ''}`);
+}
+
+/* ---------------- cercos ---------------- */
+console.log('Cercos');
+for (const id of ['2-3', '4-1']) {
+  const mission = missionById(id);
+  const map = STORY_MAPS[mission.map || CHAPTERS[mission.chapter].map];
+  const { world, info } = generateWorld(map);
+  const sim = createSim({ world, info, rng: makeRng(5), rules: { difficulty: 'normal' } });
+  const at = placeOf(info, mission.start);
+  const sx = at.x + Math.cos(1.2) * mission.start.back,
+    sz = at.z + Math.sin(1.2) * mission.start.back;
+  const me = sim.spawnWizard({ name: 'eu', team: 0, local: true }, sx, (world.top(Math.floor(sx / V), Math.floor(sz / V)) + 2) * V, sz);
+  sim.player = me;
+  me.st.barrier = 1e9;
+  me.yaw = Math.atan2(-(at.x - me.x), -(at.z - me.z));
+  const ms = createMission(sim, mission);
+  ms.spawnArmy(me);
+  ms.begin(0);
+  if (id === '2-3') for (const a of ms.army) a.order = { type: 'auto' };
+  let shots = 0;
+  sim.onShot = () => shots++;
+  for (let i = 0; i < 60 * 90 && ms.state === 'running'; i++) {
+    sim.step(1 / 60);
+    ms.update(1 / 60);
+    if (id === '2-3' && ms.stepI === 0) sim.place(me, at.x + 30, at.y + 1, at.z + 40);
+  }
+  if (id === '2-3') ok(ms.stepI >= 2 || (ms.targetLeft ?? ms.targetTotal) < ms.targetTotal, `2-3: com o capitão no comando, o exército chega e o aríete arromba o portão (passo ${ms.stepI}, ${shots} pedras de catapulta)`);
+  else ok(ms.integrity < 1 && ms.integrity > 0.5 && shots > 0, `4-1: o cerco do Conclave estraga o castelo aos poucos (${Math.round(ms.integrity * 1000) / 10}% de pé, ${shots} pedras)`);
+}
+
+/* ---------------- guarda-roupa ---------------- */
+console.log('Guarda-roupa');
+{
+  const robe = outfitStats(DEFAULT_OUTFIT),
+    heavy = outfitStats({ head: 'elmo_fechado', torso: 'peitoral', arms: 'manoplas', legs: 'grevas', feet: 'escarpes' });
+  ok(robe.armor === 0 && heavy.armor > 0.5 && heavy.speed < 0.8 && heavy.mana < 0.7, `armadura pesada segura ${Math.round(heavy.armor * 100)}% e pesa (velocidade ${Math.round(heavy.speed * 100)}%, mana ${Math.round(heavy.mana * 100)}%)`);
+  ok(JSON.stringify(sanitizeOutfit({ head: 'peitoral', torso: 'cota', legs: '???' })) === JSON.stringify({ ...DEFAULT_OUTFIT, torso: 'cota' }) && PIECES.length === 24, 'peça trocada de lugar ou inexistente volta para o traje');
 }
 
 /* ---------------- progressão e save ---------------- */

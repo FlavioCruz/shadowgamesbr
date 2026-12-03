@@ -7,6 +7,7 @@
 import { CREATURES, WIZARD } from '../config/creatures.js';
 import { DEFAULT_LOADOUT, SLOTS, spellById, schoolPower } from '../config/spells.js';
 import { VOXEL } from '../config/materials.js';
+import { outfitStats, DEFAULT_OUTFIT } from '../config/outfit.js';
 
 let nextId = 1;
 export const newId = () => nextId++;
@@ -19,7 +20,13 @@ export const blankStatus = () => ({ burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, 
 
 /** Bruxo (jogador, bot ou outro jogador). levels = nível de cada escola. */
 export function createWizard(opts = {}) {
+  const outfit = { ...DEFAULT_OUTFIT, ...(opts.outfit || {}) };
+  const gear = outfitStats(outfit);
   return {
+    outfit,
+    armor: gear.armor,
+    speedMul: gear.speed,
+    manaMul: gear.mana,
     id: opts.id ?? newId(),
     kind: 'wizard',
     name: opts.name || 'Bruxo',
@@ -109,6 +116,15 @@ export function createCreature(type, opts = {}) {
   };
 }
 
+/** Veste o bruxo (e aplica o que a roupa muda). */
+export function dress(a, outfit) {
+  a.outfit = { ...DEFAULT_OUTFIT, ...(outfit || {}) };
+  const g = outfitStats(a.outfit);
+  a.armor = g.armor;
+  a.speedMul = g.speed;
+  a.manaMul = g.mana;
+}
+
 /** Força de uma magia para este personagem (pelo nível da escola). */
 export const powerOf = (a, spell) => schoolPower(a.levels?.[spell.school] ?? 0);
 
@@ -146,6 +162,9 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   const def = a.def;
   if (def?.armor && (type === 'cut' || type === 'blunt')) dmg *= 1 - def.armor;
   else if (def?.armor && type !== 'fall') dmg *= 1 - def.armor * 0.35;
+  // armadura do bruxo (guarda-roupa): segura bem corte e golpe; magia, menos
+  if (a.armor && (type === 'cut' || type === 'blunt')) dmg *= 1 - a.armor;
+  else if (a.armor && type !== 'fall' && type !== 'fire-tick') dmg *= 1 - a.armor * 0.4;
   const res = def?.resist?.[type];
   if (res) dmg *= 1 - res;
   if (st.ward > 0 && (type === 'fire' || type === 'frost' || type === 'shock')) dmg *= 0.4;
@@ -187,7 +206,7 @@ export function tickStatus(a, dt) {
     st.wet = Math.max(st.wet, 2);
   }
   if (a.kind === 'wizard') {
-    a.mana = Math.min(a.maxMana, a.mana + WIZARD.manaRegen * dt * (a.channel ? 0.15 : 1));
+    a.mana = Math.min(a.maxMana, a.mana + WIZARD.manaRegen * (a.manaMul ?? 1) * dt * (a.channel ? 0.15 : 1));
     a.regenWait -= dt;
     if (a.regenWait <= 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + 3 * dt);
   } else if (a.maxMana) a.mana = Math.min(a.maxMana, a.mana + 14 * dt);

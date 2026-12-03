@@ -101,6 +101,7 @@
           <button class="mode" type="button" data-go="multi"><b>Multijogador</b><small>Crie uma sala ou entre com o código</small></button>
           <button class="mode" type="button" data-go="sandbox"><b>Campo livre</b><small>Todas as magias, nenhum inimigo: destrua à vontade</small></button>
           <button class="mode" type="button" data-go="book"><b>Grimório</b><small>Escolas, níveis e as suas seis magias</small></button>
+          <button class="mode" type="button" data-go="wardrobe"><b>Guarda-roupa</b><small>Traje de bruxo ou armadura leve, média e pesada, peça por peça</small></button>
         </div>
         <ul class="help">
           <li><b>WASD</b> anda · <b>Espaço</b> pula · <b>Shift</b> corre · o <b>mouse</b> vira a câmera</li>
@@ -186,6 +187,17 @@
         <p class="small" id="bookNote"></p>
         <ol id="bookSlots" aria-label="As seis magias"></ol>
         <div id="bookSchools"></div>
+      </div>
+    </section>
+
+    <section id="wardrobe" class="overlay" hidden>
+      <div class="box wide">
+        <header class="head"><h2>Guarda-roupa</h2><button class="btn sm alt" type="button" data-go="menu">Voltar</button></header>
+        <p class="small">Misture as peças à vontade. Armadura segura corte e golpe (e um pouco de magia), mas pesa: anda mais devagar e a mana volta mais devagar. Na história, cada peça aparece depois de uma missão; nos outros modos vale tudo.</p>
+        <div class="wardrobe">
+          <div class="wview"><canvas id="wardrobeView" aria-label="O seu bruxo"></canvas><div id="wardrobeStats"></div><div id="wardrobeRobe" aria-label="Cor do manto"></div></div>
+          <div id="wardrobeParts"></div>
+        </div>
       </div>
     </section>
 

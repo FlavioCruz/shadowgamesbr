@@ -11,7 +11,7 @@
  * simulam o projétil, e cada um aplica só o dano nos personagens que são dele. Quem cai avisa o
  * anfitrião (died), que conta o placar e devolve (feed, score, end).
  */
-import { createWizard, createCreature } from '../core/actors.js';
+import { createWizard, createCreature, dress } from '../core/actors.js';
 import { castRemote, release } from '../core/spells.js';
 import { VOXEL, SOLID } from '../config/materials.js';
 
@@ -108,11 +108,16 @@ export function createSync(opts) {
       a.slot | 0
     ];
   }
-  const flags = a => (a.st.burn > 0 ? 1 : 0) | (a.st.invis > 0 ? 2 : 0) | (a.st.barrier > 0 ? 4 : 0) | (a.st.ward > 0 ? 8 : 0) | (a.st.wet > 0 ? 16 : 0) | (a.st.stun > 0 ? 32 : 0) | (a.onGround ? 64 : 0) | (a.st.spawnShield > 0 ? 128 : 0);
-  const meta = a => ({ id: a.id, kind: a.kind, name: a.name, team: a.team, robe: a.robe, spells: a.spells, owner: a.owner, mimic: a.mimic, life: a.life, bot: !!a.bot });
+  const flags = a => (a.st.burn > 0 ? 1 : 0) | (a.st.invis > 0 ? 2 : 0) | (a.st.barrier > 0 ? 4 : 0) | (a.st.ward > 0 ? 8 : 0) | (a.st.wet > 0 ? 16 : 0) | (a.st.stun > 0 ? 32 : 0) | (a.onGround ? 64 : 0) | (a.st.spawnShield > 0 ? 128 : 0) | ((a.anim.swing || 0) > 0 ? 256 : 0);
+  const meta = a => ({ id: a.id, kind: a.kind, name: a.name, team: a.team, robe: a.robe, spells: a.spells, owner: a.owner, mimic: a.mimic, life: a.life, bot: !!a.bot, army: !!a.army, boss: !!a.boss, outfit: a.outfit || null });
 
   sim.onCast = (a, id, origin, aim) => opts.send({ t: 'cast', id: a.id, s: id, o: origin.map(v => +v.toFixed(2)), a: aim.map(v => +v.toFixed(2)) });
   sim.onRelease = a => opts.send({ t: 'rel', id: a.id });
+  // flechas e pedras de catapulta (criaturas deste navegador): todos simulam; cada um aplica o dano nos seus
+  sim.onShot = p =>
+    opts.send({ t: 'shot', p: { type: p.type, owner: p.owner, team: p.team, pos: p.pos.map(v => +v.toFixed(2)), vel: p.vel.map(v => +v.toFixed(2)), grav: p.grav, life: p.life, rad: p.rad, dmg: p.dmg, power: p.power, radius: p.radius, bolt: p.bolt } });
+  // golpe corpo a corpo num personagem de outro: avisa o dono
+  sim.netHurt = (a, amount, info) => opts.send({ t: 'hurt', id: a.id, amt: +amount.toFixed(1), type: info.type, from: info.from?.id ?? null, s: info.spell || null, dir: info.dir || null });
 
   function step(dt) {
     clock += dt;
@@ -159,6 +164,23 @@ export function createSync(opts) {
         for (const b of sim.ws.debris.bodies) l.push(b.id, ...b.pos.map(v => +v.toFixed(3)), ...b.q.map(v => +v.toFixed(4)));
         opts.send({ t: 'bt', l });
       }
+      if ((missionT -= dt) <= 0 && run.mission) {
+        missionT = 0.4;
+        const ms = run.mission;
+        opts.send({
+          t: 'mstate',
+          i: ms.stepI,
+          st: ms.state,
+          timer: +ms.timer.toFixed(1),
+          integ: ms.integrity ?? null,
+          left: ms.targetLeft ?? null,
+          total: ms.targetTotal ?? null,
+          burning: ms.burning ?? null,
+          boss: ms.boss?.id ?? null,
+          cp: ms.checkpoint ? ms.checkpoint.map(v => +v.toFixed(1)) : null,
+          army: !!ms.army
+        });
+      }
       scoreT -= dt;
       if (scoreT <= 0 && run.match) {
         scoreT = SCORE_EVERY;
@@ -168,6 +190,7 @@ export function createSync(opts) {
     interpolate();
   }
   let metaT = 0;
+  let missionT = 0;
 
   /* pedaços soltos (anfitrião avisa) */
   const bodyNet = {
@@ -218,6 +241,12 @@ export function createSync(opts) {
           a.name = x.name;
           a.team = x.team;
           a.human = !x.bot && a.kind === 'wizard';
+          a.army = !!x.army;
+          a.boss = !!x.boss;
+          if (x.outfit && JSON.stringify(x.outfit) !== JSON.stringify(a.outfit)) {
+            dress(a, x.outfit);
+            sim.fx.restyle?.(a);
+          }
           if (x.spells) a.spells = x.spells;
           if (x.robe != null && a.robe !== x.robe) a.robe = x.robe;
         }
@@ -291,6 +320,25 @@ export function createSync(opts) {
         }
         break;
       }
+      case 'shot': {
+        const p = m.p;
+        if (sim.actorById(p.owner) && !sim.actorById(p.owner).remote) break;
+        sim.projectiles.push({ id: sim.nextFxId(), spell: { id: p.type === 'boulder' ? 'catapulta' : 'flecha', color: 0x8a6a40 }, ...p, pos: [...p.pos], vel: [...p.vel] });
+        break;
+      }
+      case 'hurt': {
+        const a = sim.actorById(m.id);
+        if (!a) break;
+        if (a.remote) {
+          // anfitrião: repassa para o dono
+          if (host) opts.sendTo?.(remote.get(a.id)?.from, m);
+          break;
+        }
+        const src = m.from != null ? sim.actorById(m.from) : null;
+        sim.damage(a, m.amt, { from: src, type: m.type, spell: m.s, dir: m.dir });
+        if (m.type === 'blunt' && m.dir) sim.push(a, m.dir[0] * 3, 2, m.dir[1] * 3);
+        break;
+      }
       default:
         opts.onOther?.(m, from);
     }
@@ -357,6 +405,7 @@ export function createSync(opts) {
     a.st.stun = f & 32 ? 0.1 : 0;
     a.onGround = !!(f & 64);
     a.st.spawnShield = f & 128 ? 1 : 0;
+    if (f & 256 && !(a.anim.swing > 0)) a.anim.swing = a.def?.siege === 'catapult' ? 1.2 : 0.4;
     a.input.aim = p[13];
     a.vx = p[14];
     a.vz = p[15];

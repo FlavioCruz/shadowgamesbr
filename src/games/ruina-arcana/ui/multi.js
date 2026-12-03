@@ -1,11 +1,13 @@
 /**
  * Tela do multijogador: criar sala ou entrar com o código de 4 números, a lista de quem está na sala e,
- * para o anfitrião, as escolhas da partida (mapa, modo, bots, dificuldade, tempo).
+ * para o anfitrião, as escolhas da partida: Batalha (mapa, modo, bots, dificuldade, tempo) ou
+ * Cooperativo (uma missão da história, já liberada para o anfitrião, e a dificuldade).
  */
 import { net, onNet, createRoom, joinRoomCode, leave, setSettings, MAX_PLAYERS } from '../net/session.js';
 import { arenaById } from '../config/maps.js';
 import { MODES } from '../core/match.js';
 import { DIFFICULTY } from '../config/creatures.js';
+import { MISSIONS, missionById, missionOpen } from '../config/story.js';
 import { t } from '../i18n.js';
 import { escapeHtml } from './hud.js';
 
@@ -39,13 +41,31 @@ export function render() {
   $('mpRoom').textContent = net.code;
   const teams = MODES[net.settings?.mode]?.teams;
   $('mpPlayers').innerHTML = [...net.players.values()]
-    .map(p => `<li><b>${escapeHtml(p.name)}</b>${p.host ? ` <small class="badge">${t('anfitrião')}</small>` : ''}${teams ? ` · <small>${p.team === 0 ? t('Azul') : t('Vermelho')}</small>` : ''}</li>`)
+    .map(p => `<li><b>${escapeHtml(p.name)}</b>${p.host ? ` <small class="badge">${t('anfitrião')}</small>` : ''}${teams && net.settings?.type !== 'coop' ? ` · <small>${p.team === 0 ? t('Azul') : t('Vermelho')}</small>` : ''}</li>`)
     .join('');
   const host = net.role === 'host';
-  if (host) ctx.arenaFields($('mpForm'), net.settings, ch => setSettings({ ...net.settings, ...ch }) || render());
-  else if (net.settings) {
-    const s = net.settings;
-    $('mpForm').innerHTML = `<p class="small">${escapeHtml(arenaById(s.map).n)} · ${escapeHtml(MODES[s.mode].n)} · ${t('{n} bots', { n: s.bots })} · ${escapeHtml(DIFFICULTY[s.difficulty].n)} · ${t('{n} minutos', { n: s.minutes })}</p>`;
+  const s = net.settings;
+  const coop = s?.type === 'coop';
+  if (host) {
+    const change = ch => setSettings({ ...net.settings, ...ch }) || render();
+    const type = ctx.select('mpType', t('Tipo de partida'), [['battle', t('Batalha (uns contra os outros)')], ['coop', t('Cooperativo (missões, contra a IA)')]], coop ? 'coop' : 'battle', v => change({ type: v, mission: s.mission || 'missao' }));
+    if (coop) {
+      const open = MISSIONS.filter(m => missionOpen(m.id, ctx.profile.story.done));
+      const id = open.some(m => m.id === s.mission) ? s.mission : open[open.length - 1].id;
+      if (id !== s.mission) setSettings({ ...s, mission: id });
+      $('mpForm').replaceChildren(
+        type,
+        ctx.select('mpMission', t('Missão'), open.map(m => [m.id, `${m.id} · ${m.n}`]), id, v => change({ mission: v })),
+        ctx.select('mpDiff', t('Dificuldade'), ['facil', 'normal', 'dificil'].map(d => [d, DIFFICULTY[d].n]), ['facil', 'normal', 'dificil'].includes(s.difficulty) ? s.difficulty : 'normal', v => change({ difficulty: v }))
+      );
+    } else {
+      ctx.arenaFields($('mpForm'), MODES[s.mode]?.armies ? { ...s, mode: 'ffa' } : s, change, true, true);
+      $('mpForm').prepend(type);
+    }
+  } else if (s) {
+    $('mpForm').innerHTML = coop
+      ? `<p class="small">${t('Cooperativo')} · ${escapeHtml(missionById(s.mission)?.n || '')} · ${escapeHtml(DIFFICULTY[s.difficulty]?.n || '')}</p>`
+      : `<p class="small">${escapeHtml(arenaById(s.map).n)} · ${escapeHtml(MODES[s.mode].n)} · ${t('{n} bots', { n: s.bots })} · ${escapeHtml(DIFFICULTY[s.difficulty].n)} · ${t('{n} minutos', { n: s.minutes })}</p>`;
   }
   $('mpStart').hidden = !host;
   $('mpWait').textContent = host ? t('Até {n} pessoas por sala.', { n: MAX_PLAYERS }) : net.inMatch ? t('Partida em andamento: entrando…') : t('Esperando o anfitrião começar a partida.');
@@ -58,7 +78,7 @@ function bind() {
     setName($('mpName').value);
     $('mpStatus').textContent = t('Criando a sala…');
     try {
-      await createRoom(me(), { ...ctx.profile.arena });
+      await createRoom(me(), { ...ctx.profile.arena, type: 'battle' });
       $('mpStatus').textContent = '';
       render();
     } catch (e) {
