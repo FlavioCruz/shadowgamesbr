@@ -3,7 +3,7 @@
  * gerador, para o mundo não acabar num precipício. Começa logo depois da borda e vai até a neblina.
  */
 import * as THREE from 'three';
-import { VOXEL } from '../config/materials.js';
+import { VOXEL } from '../materials.js';
 
 export function createBackdrop(scene, info) {
   const { W, D, rawHeight, waterY, spec } = info;

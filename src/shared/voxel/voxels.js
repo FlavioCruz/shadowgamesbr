@@ -8,7 +8,7 @@
  * Cada mudança marca o pedaço (e o vizinho, se for na borda) para refazer a malha e entra na lista
  * `changes` (pares índice, material de antes), que o fogo, a água e a física leem a cada passo.
  */
-import { AIR, BEDROCK, SOLID, VOXEL } from '../config/materials.js';
+import { AIR, BEDROCK, SOLID, VOXEL } from './materials.js';
 
 export const CS = 32;
 export const CS3 = CS * CS * CS;

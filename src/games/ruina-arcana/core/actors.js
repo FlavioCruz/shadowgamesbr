@@ -6,7 +6,7 @@
  */
 import { CREATURES, WIZARD } from '../config/creatures.js';
 import { DEFAULT_LOADOUT, SLOTS, spellById, schoolPower } from '../config/spells.js';
-import { VOXEL } from '../config/materials.js';
+import { VOXEL } from '../../../shared/voxel/materials.js';
 import { outfitStats, DEFAULT_OUTFIT } from '../config/outfit.js';
 
 let nextId = 1;

@@ -35,7 +35,8 @@ const DICTIONARIES = [
   'src/games/continente-nevado/i18n.js',
   'src/games/fratura/i18n.js',
   'src/games/brigada-sombra/i18n.js',
-  'src/games/ruina-arcana/i18n.js'
+  'src/games/ruina-arcana/i18n.js',
+  'src/games/fortim/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -82,6 +83,7 @@ const PAGE_DICTIONARIES = {
   'src/games/fratura/': [SITE, 'src/games/fratura/i18n.js'],
   'src/games/brigada-sombra/': [SITE, 'src/games/brigada-sombra/i18n.js'],
   'src/games/ruina-arcana/': [SITE, 'src/games/ruina-arcana/i18n.js'],
+  'src/games/fortim/': [SITE, 'src/games/fortim/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -166,6 +168,14 @@ const tables = [];
       ],
       reachable('src/games/ruina-arcana/')
     ]);
+  }
+  {
+    const F = '../src/games/fortim/config/';
+    const blocks = await import(F + 'blocks.js'),
+      enemies = await import(F + 'enemies.js'),
+      ups = await import(F + 'upgrades.js'),
+      maps = await import(F + 'maps.js');
+    tables.push(['Fortim', [blocks.RESOURCES, blocks.BUILD_MATS, blocks.PIECES, enemies.ENEMIES, enemies.DIFFICULTY, ups.UPGRADES, maps.MAPS].flatMap(list => fieldTexts(list)), reachable('src/games/fortim/')]);
   }
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
   const areas = await import('../src/games/continente-nevado/config/areas.js');

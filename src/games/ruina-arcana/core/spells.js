@@ -7,9 +7,9 @@
  * por sim.ws (a simulação de voxels) e tudo que é visual por sim.fx.
  */
 import { spellById, SCHOOLS } from '../config/spells.js';
-import { VOXEL, M, SOLID, FLAM } from '../config/materials.js';
+import { VOXEL, M, SOLID, FLAM } from '../../../shared/voxel/materials.js';
 import { powerOf, wandTip, hostile, centerY, distToBody, segmentHits, eyeY } from './actors.js';
-import { findFree, groundBelow, boxHits } from './physics.js';
+import { findFree, groundBelow, boxHits } from '../../../shared/voxel/physics.js';
 
 const UP = [0, 1, 0];
 const norm = v => {

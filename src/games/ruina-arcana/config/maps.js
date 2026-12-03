@@ -6,7 +6,7 @@
  * Arenas: com as bases (onde se nasce e se troca de magias). História: um mapa por capítulo.
  */
 import { localize } from '../i18n.js';
-import { M } from './materials.js';
+import { M } from '../../../shared/voxel/materials.js';
 
 export const ARENAS = [
   {

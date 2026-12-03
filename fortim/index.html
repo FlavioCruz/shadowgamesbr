@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Fortim</title>
+    <meta name="description" content="Sobrevivência em 3D num mundo de blocos que desaba: de dia, junte madeira, pedra e ferro e construa o forte; à noite, os Ocos saem das fendas para apagar o Coração. Paredes mal apoiadas caem. Sozinho ou em até 4." />
+    <meta name="theme-color" content="#141519" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}fortim/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Fortim" />
+    <meta property="og:description" content="Construa de dia, defenda à noite. Um forte de blocos que racha, pega fogo e desaba — sozinho ou com até 4 amigos." />
+    <meta property="og:url" content="{{SITE_URL}}fortim/" />
+    <meta property="og:image" content="{{SITE_URL}}og/fortim.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Alegreya+SC:wght@700;800&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/fortim/main.js"></script>
+  </head>
+  <body>
+    <canvas id="view" aria-label="O mundo"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+
+    <div class="ui" id="hud" hidden>
+      <div id="top">
+        <div id="dayBox"><b id="phase"></b><span id="clock"></span></div>
+        <div id="heartBox">
+          <span class="heartIcon" aria-hidden="true">💠</span>
+          <div class="bar heart"><i id="heartBar"></i><span id="heartText"></span></div>
+        </div>
+      </div>
+      <ul id="res" aria-label="Recursos"></ul>
+      <div id="cross" aria-hidden="true"><i></i></div>
+      <div id="vitals">
+        <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
+      </div>
+      <div id="buildInfo" hidden>
+        <b id="pieceName"></b>
+        <span id="pieceCost"></span>
+        <small id="pieceWhy"></small>
+        <small class="keys"><kbd>Q</kbd>/<kbd>F</kbd> peça · <kbd>T</kbd> material · <kbd>R</kbd> girar</small>
+      </div>
+      <ol id="slots" aria-label="Itens"></ol>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="banner" aria-live="polite"><b></b><small></small></div>
+      <div id="respawn" hidden><b id="respawnText"></b></div>
+      <div id="corner">
+        <button class="btn sm alt" id="pauseBtn" type="button" aria-label="Pausa" translate="no">II</button>
+        <button class="btn sm alt" id="muteBtn" type="button" aria-label="Desligar o som">🔊</button>
+      </div>
+    </div>
+
+    <div class="ui" id="touch" hidden>
+      <div class="stick" hidden><i></i></div>
+      <div class="tbtns">
+        <button type="button" data-touch="use" class="big">USAR</button>
+        <button type="button" data-touch="jump">PULAR</button>
+        <button type="button" data-touch="sprint">CORRER</button>
+      </div>
+      <div class="tside">
+        <button type="button" data-touch-act="piece">PEÇA</button>
+        <button type="button" data-touch-act="material">MATERIAL</button>
+        <button type="button" data-touch-act="rotate">GIRAR</button>
+        <button type="button" data-touch-act="shop">OFICINA</button>
+        <button type="button" data-touch-act="night">NOITE</button>
+      </div>
+    </div>
+
+    <div id="nowebgl" class="overlay" hidden>
+      <div class="box">
+        <h1>Sem 3D por aqui</h1>
+        <p class="lead">Este navegador não conseguiu abrir o modo 3D (WebGL). Tente outro navegador ou atualize o seu.</p>
+        <p><a class="back" href="../">← Outros jogos</a></p>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay">
+      <div class="box wide">
+        <p class="kicker"><a class="back" href="../">← Todos os jogos</a></p>
+        <h1 class="logo" translate="no">Fortim</h1>
+        <p class="lead">De dia, junte madeira, pedra e ferro e levante o forte em volta do Coração. À noite, os Ocos saem das fendas para apagá-lo. Tudo é feito de blocos: paredes racham, madeira pega fogo e o que fica sem apoio desaba.</p>
+        <div class="modes">
+          <button type="button" class="mode" id="goCampaign"><b>Campanha</b><small>Dez noites, salva a cada amanhecer</small><em id="continueInfo"></em></button>
+          <button type="button" class="mode" id="goEndless"><b>Sem fim</b><small>Noites cada vez mais fortes: bata o recorde</small></button>
+          <button type="button" class="mode" id="goFree"><b>Modo livre</b><small>Material sem fim, os Ocos só quando você chamar</small></button>
+          <button type="button" class="mode" id="goCoop"><b>Cooperativo</b><small>Até 4 pessoas no mesmo forte</small></button>
+        </div>
+        <p class="row">
+          <button type="button" class="btn alt sm" id="goHelp">Como jogar</button>
+          <button type="button" class="btn alt sm" id="goSettings">Configurações</button>
+        </p>
+        <p class="muted small" id="statsLine"></p>
+        <footer class="foot">
+          <span class="muted small ver">v{{VERSION:fortim}}</span>
+          <!--LANG-->
+        </footer>
+        <nav class="similar"><!--SIMILAR:fortim--></nav>
+      </div>
+    </div>
+
+    <div id="setup" class="overlay" hidden>
+      <div class="box wide">
+        <h2 id="setupTitle"></h2>
+        <p class="lead" id="setupText"></p>
+        <h3>Mapa</h3>
+        <div class="cards" id="maps"></div>
+        <p class="row" id="diffRow">
+          <label>Dificuldade <select id="difficulty"></select></label>
+        </p>
+        <p class="row">
+          <button type="button" class="btn" id="setupContinue" hidden></button>
+          <button type="button" class="btn" id="setupGo">Começar</button>
+          <button type="button" class="btn alt" data-back>Voltar</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="multi" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Cooperativo</h2>
+        <p class="lead">Até 4 pessoas defendendo o mesmo Coração. Os recursos e as melhorias são de todos.</p>
+        <p class="row"><label>Seu nome <input id="multiName" maxlength="16" autocomplete="off" /></label></p>
+        <div id="multiJoin">
+          <p class="row">
+            <button type="button" class="btn" id="multiCreate">Criar sala</button>
+          </p>
+          <p class="row">
+            <label>Código da sala <input id="multiCode" maxlength="8" autocomplete="off" class="code" /></label>
+            <button type="button" class="btn alt" id="multiJoinGo">Entrar</button>
+          </p>
+        </div>
+        <div id="lobby" hidden>
+          <p>Sala <b id="roomCode" class="code" translate="no"></b> · <span id="playersCount"></span></p>
+          <ul id="players"></ul>
+          <p class="row">
+            <label>Modo <select id="coopMode"><option value="campanha">Campanha (10 noites)</option><option value="semfim">Sem fim</option></select></label>
+            <label>Mapa <select id="coopMap"></select></label>
+            <label>Dificuldade <select id="coopDiff"></select></label>
+          </p>
+          <p class="row">
+            <button type="button" class="btn" id="multiStart">Começar</button>
+            <span id="waitHost" class="muted">Esperando o anfitrião começar a partida.</span>
+            <button type="button" class="btn alt" id="multiLeave">Sair da sala</button>
+          </p>
+        </div>
+        <p class="muted" id="multiStatus" aria-live="polite"></p>
+        <p class="row"><button type="button" class="btn alt" data-back>Voltar</button></p>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay" hidden>
+      <div class="box">
+        <h2>Pausa</h2>
+        <p class="muted" id="pauseInfo"></p>
+        <p class="col">
+          <button type="button" class="btn" id="resume">Continuar</button>
+          <button type="button" class="btn alt" id="pauseShop">Oficina</button>
+          <button type="button" class="btn alt" id="pauseHelp">Como jogar</button>
+          <button type="button" class="btn alt" id="pauseSettings">Configurações</button>
+          <button type="button" class="btn alt" id="quit">Sair para o menu</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="shop" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Oficina</h2>
+        <p class="lead">Os cristais que os Ocos deixam compram melhorias para o resto da campanha.</p>
+        <p class="crystal big" translate="no">💎 <span id="shopCrystal"></span></p>
+        <ul id="upgrades"></ul>
+        <p class="row"><button type="button" class="btn" id="shopClose">Voltar ao jogo</button></p>
+      </div>
+    </div>
+
+    <div id="help" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Como jogar</h2>
+        <div class="help">
+          <section>
+            <h3>O dia e a noite</h3>
+            <p>De dia, junte material e construa. Quando escurece, os Ocos saem das fendas (as setas vermelhas mostram onde) e vão atrás do Coração. Se ele se apagar, acabou. Ao amanhecer, ganha cristais.</p>
+            <p>Os Ocos contornam as paredes quando acham uma volta; se o forte estiver fechado, arrombam onde for mais fraco.</p>
+          </section>
+          <section>
+            <h3>Construir</h3>
+            <p>Cada material aguenta uma distância para o lado sem nada por baixo: madeira vai longe, pedra pouco, terra batida quase nada, ferro muito. Passou disso, desaba. Use pilares.</p>
+            <p>O martelo refaz o que você construiu e foi derrubado (pagando o material). Madeira pega fogo: o balde apaga.</p>
+          </section>
+          <section>
+            <h3>Controles</h3>
+            <p><b>WASD</b> anda · <b>Espaço</b> pula · <b>Shift</b> corre · o <b>mouse</b> vira a câmera</p>
+            <p><b>1</b> a <b>6</b> ou a <b>roda do mouse</b> escolhem o item · <b>clique</b> usa</p>
+            <p>Construindo: <b>Q</b>/<b>F</b> ou a roda trocam a peça · <b>T</b> o material · <b>R</b> ou o <b>botão direito</b> giram</p>
+            <p><b>E</b> abre a Oficina (no Coração, de dia) · <b>N</b> chama a noite mais cedo (ganha cristais) · <b>V</b> troca a câmera · <b>Esc</b> pausa</p>
+            <p class="muted">Também dá para jogar com controle ou no toque.</p>
+          </section>
+        </div>
+        <p class="row"><button type="button" class="btn" id="helpClose">Entendi</button></p>
+      </div>
+    </div>
+
+    <div id="settings" class="overlay" hidden>
+      <div class="box">
+        <h2>Configurações</h2>
+        <div class="form">
+          <label>Seu nome <input id="optName" maxlength="16" autocomplete="off" /></label>
+          <div class="label">Cor <span id="colors"></span></div>
+          <label>Volume <input type="range" id="optVolume" min="0" max="100" /></label>
+          <label>Qualidade <select id="optQuality"><option value="leve">Leve</option><option value="media">Média</option><option value="alta">Alta</option></select></label>
+          <label>Sensibilidade do mouse <input type="range" id="optSens" min="30" max="250" /></label>
+          <label>Campo de visão <input type="range" id="optFov" min="60" max="100" /></label>
+          <label class="check"><input type="checkbox" id="optInvert" /> Inverter o eixo vertical</label>
+          <label class="check"><input type="checkbox" id="optFirst" /> Começar em primeira pessoa</label>
+          <label class="check"><input type="checkbox" id="optShake" /> Tremor da tela</label>
+        </div>
+        <p class="row"><button type="button" class="btn" id="settingsClose">Pronto</button></p>
+      </div>
+    </div>
+
+    <div id="results" class="overlay" hidden>
+      <div class="box">
+        <h2 id="resultsTitle"></h2>
+        <p class="lead" id="resultsSub"></p>
+        <ul id="resultsLines"></ul>
+        <p class="row" id="resultsActions"></p>
+      </div>
+    </div>
+
+    <div id="loading" class="overlay" hidden>
+      <div class="box">
+        <p id="loadText"></p>
+        <div class="bar load"><i id="loadBar"></i></div>
+      </div>
+    </div>
+  </body>
+</html>

@@ -3,7 +3,7 @@
  * relógio, renascer na base depois de alguns segundos (com proteção) e o fim pelo limite de abates ou
  * pelo tempo. As bases são os círculos mágicos do mapa: é nelas que se troca de magias.
  */
-import { VOXEL } from '../config/materials.js';
+import { VOXEL } from '../../../shared/voxel/materials.js';
 import { t, localize } from '../i18n.js';
 
 const V = VOXEL;

@@ -7,7 +7,7 @@
  * Passo fixo de 0,1 s com sorteio próprio (rng). O multijogador roda o fogo só no anfitrião e manda as
  * mudanças.
  */
-import { AIR, FLAM, MATERIALS, M, SOLID, PLANT, isWater, FLOW0 } from '../config/materials.js';
+import { AIR, FLAM, MATERIALS, M, SOLID, PLANT, isWater, FLOW0 } from './materials.js';
 
 const MAX_BURNING = 3200;
 const SPREAD = 0.55; // chance base por segundo

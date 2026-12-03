@@ -7,7 +7,7 @@
  * As medidas são em voxels (1 = 0,5 m): uma porta tem 2 × 4 (1 × 2 m) e um andar tem 6 (3 m).
  * O Builder desenha em coordenadas locais (lx, ly, lz) com a frente em lz = 0, girado de 90° em 90°.
  */
-import { M, AIR } from '../config/materials.js';
+import { M, AIR } from './materials.js';
 
 export class Builder {
   /** (ox, oy, oz) = canto do terreno; w × d = tamanho local; rot = 0..3 (quartos de volta). */

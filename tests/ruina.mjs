@@ -2,19 +2,19 @@
 // pedaços que caem), fogo, água, física do bruxo, todas as magias, bots numa arena, as 12 missões da
 // história e o save.
 // Rodar: node tests/ruina.mjs
-import { generateWorld } from '../src/games/ruina-arcana/world/gen.js';
-import { makeRng } from '../src/games/ruina-arcana/world/noise.js';
-import { createWorldSim } from '../src/games/ruina-arcana/world/sim.js';
-import { meshChunk } from '../src/games/ruina-arcana/render/mesher.js';
+import { generateWorld } from '../src/shared/voxel/gen.js';
+import { makeRng } from '../src/shared/voxel/noise.js';
+import { createWorldSim } from '../src/shared/voxel/worldsim.js';
+import { meshChunk } from '../src/shared/voxel/render/mesher.js';
 import { createSim } from '../src/games/ruina-arcana/core/sim.js';
 import { createMission, placeOf } from '../src/games/ruina-arcana/core/mission.js';
 import { createMatch } from '../src/games/ruina-arcana/core/match.js';
-import { moveActor } from '../src/games/ruina-arcana/core/physics.js';
+import { moveActor } from '../src/shared/voxel/physics.js';
 import { createWizard } from '../src/games/ruina-arcana/core/actors.js';
 import { ARENAS, STORY_MAPS } from '../src/games/ruina-arcana/config/maps.js';
 import { MISSIONS, CHAPTERS } from '../src/games/ruina-arcana/config/story.js';
 import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
-import { M, VOXEL, SOLID, isWater, LOGS } from '../src/games/ruina-arcana/config/materials.js';
+import { M, VOXEL, SOLID, isWater, LOGS } from '../src/shared/voxel/materials.js';
 import { levelInfo, xpForLevel, unlocked } from '../src/games/ruina-arcana/config/progression.js';
 import { sanitize } from '../src/games/ruina-arcana/state.js';
 import { rle, unrle } from '../src/games/ruina-arcana/net/sync.js';

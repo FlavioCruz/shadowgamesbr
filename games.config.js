@@ -22,6 +22,11 @@ export const categories = [
     text: 'Combate em tempo real: escolha o seu estilo, suba de nível e jogue a história, contra bots ou com os amigos.',
   },
   {
+    id: 'estrategia',
+    name: 'Construção e defesa',
+    text: 'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.',
+  },
+  {
     id: 'naves',
     name: 'Naves de fliperama',
     text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
@@ -88,6 +93,17 @@ export const games = [
       'Bruxaria medieval em 3D com destruição quase total: queime, corte, inunde e derrube um mundo feito de blocos. Cinco escolas de magia de Novato a Mestre, uma história contra ladrões, cavaleiros e bruxos, arenas contra bots e multijogador.',
     controls: 'Teclado e mouse, controle ou toque',
     image: 'img/ruina-arcana.jpg'
+  },
+  {
+    slug: 'fortim',
+    version: '0.1.0',
+    category: 'estrategia',
+    title: 'Fortim',
+    badge: '3D',
+    description:
+      'Construa de dia, defenda à noite. Junte madeira, pedra e ferro, levante muralhas, portões e balistas em volta do Coração e aguente os Ocos que saem das fendas. Tudo é feito de blocos: paredes racham, madeira pega fogo e o que fica sem apoio desaba. Sozinho ou com até 4 amigos.',
+    controls: 'Teclado e mouse, controle ou toque',
+    image: 'img/fortim.jpg'
   },
   {
     slug: 'patrulha-do-canion',

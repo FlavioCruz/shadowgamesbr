@@ -9,6 +9,9 @@ export const SKIES = {
   dia: { top: 0x3f7fd0, horizon: 0xbfd8ee, fog: 0xb9d0e2, sun: 0xfff1d6, sunI: 0.82, hemiSky: 0xcfe4ff, hemiGround: 0x6b5a3e, hemiI: 0.5, dir: [-0.45, 0.75, -0.35], clouds: 0.5 },
   tarde: { top: 0x4a6fb8, horizon: 0xf2c08a, fog: 0xe0bc96, sun: 0xffc98a, sunI: 0.85, hemiSky: 0xffd9b0, hemiGround: 0x5a4632, hemiI: 0.5, dir: [-0.7, 0.38, -0.3], clouds: 0.55 },
   nublado: { top: 0x7d8a99, horizon: 0xb4bcc4, fog: 0xa9b1b9, sun: 0xe8ecf0, sunI: 0.55, hemiSky: 0xd8dde4, hemiGround: 0x5d5a50, hemiI: 0.85, dir: [-0.3, 0.85, 0.2], clouds: 0.95 },
+  aurora: { top: 0x5a6fa8, horizon: 0xf0b48a, fog: 0xc9a790, sun: 0xffb886, sunI: 0.6, hemiSky: 0xe8c8b8, hemiGround: 0x4a4038, hemiI: 0.5, dir: [0.75, 0.22, -0.2], clouds: 0.45 },
+  breu: { top: 0x05070f, horizon: 0x141c30, fog: 0x0e1424, sun: 0x8fa2e8, sunI: 0.26, hemiSky: 0x40508a, hemiGround: 0x101018, hemiI: 0.42, dir: [0.3, 0.75, 0.35], clouds: 0.35, stars: true },
+  tempestade: { top: 0x3a4450, horizon: 0x6a747e, fog: 0x5d6770, sun: 0xc8d0d8, sunI: 0.42, hemiSky: 0xa8b2bc, hemiGround: 0x3a3a36, hemiI: 0.8, dir: [-0.2, 0.8, 0.3], clouds: 1 },
   noite: { top: 0x0a1028, horizon: 0x2a3658, fog: 0x1e2944, sun: 0x9fb4ff, sunI: 0.38, hemiSky: 0x5a6ea8, hemiGround: 0x1a1a22, hemiI: 0.5, dir: [0.4, 0.7, 0.3], clouds: 0.3, stars: true }
 };
 
@@ -105,6 +108,30 @@ export function createScene(canvas) {
     scene.fog.color.set(s.fog);
     renderer.setClearColor(s.fog);
   }
+  /** Mistura dois céus (t = 0 é o primeiro): o ciclo de dia e noite. */
+  const ca = new THREE.Color(),
+    cb = new THREE.Color();
+  const mix = (a, b, t, target) => target.copy(ca.set(a)).lerp(cb.set(b), t);
+  function blendSky(nameA, nameB, t) {
+    const a = SKIES[nameA] || SKIES.dia,
+      b = SKIES[nameB] || SKIES.dia;
+    t = Math.max(0, Math.min(1, t));
+    state.sky = t < 0.5 ? a : b;
+    mix(a.top, b.top, t, skyUniforms.top.value);
+    mix(a.horizon, b.horizon, t, skyUniforms.horizon.value);
+    mix(a.sun, b.sun, t, skyUniforms.sunCol.value);
+    skyUniforms.clouds.value = a.clouds + (b.clouds - a.clouds) * t;
+    skyUniforms.stars.value = (a.stars ? 1 - t : 0) + (b.stars ? t : 0) > 0.5 ? 1 : 0;
+    skyUniforms.sunDir.value.set(a.dir[0] + (b.dir[0] - a.dir[0]) * t, a.dir[1] + (b.dir[1] - a.dir[1]) * t, a.dir[2] + (b.dir[2] - a.dir[2]) * t).normalize();
+    sunOffset.copy(skyUniforms.sunDir.value).multiplyScalar(120);
+    mix(a.hemiSky, b.hemiSky, t, hemi.color);
+    mix(a.hemiGround, b.hemiGround, t, hemi.groundColor);
+    hemi.intensity = a.hemiI + (b.hemiI - a.hemiI) * t;
+    mix(a.sun, b.sun, t, sun.color);
+    sun.intensity = a.sunI + (b.sunI - a.sunI) * t;
+    mix(a.fog, b.fog, t, scene.fog.color);
+    renderer.setClearColor(scene.fog.color);
+  }
   function setQuality(name) {
     const q = (state.quality = QUALITIES[name] || QUALITIES.alta);
     renderer.setPixelRatio(Math.min(q.pixelRatio, devicePixelRatio || 1));
@@ -142,5 +169,5 @@ export function createScene(canvas) {
     skyUniforms.uTime.value = time;
   }
 
-  return { renderer, scene, camera, sun, hemi, sky, state, setSky, setQuality, resize, follow };
+  return { renderer, scene, camera, sun, hemi, sky, state, setSky, blendSky, setQuality, resize, follow };
 }

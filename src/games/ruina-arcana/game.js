@@ -5,19 +5,19 @@
  * multijogador (net/).
  */
 import * as THREE from 'three';
-import { generateWorld } from './world/gen.js';
-import { makeRng } from './world/noise.js';
-import { createScene, defaultQuality, QUALITIES } from './render/scene.js';
-import { createChunkView } from './render/chunks.js';
-import { createBackdrop } from './render/backdrop.js';
-import { uniforms } from './render/materials.js';
-import { createFx } from './render/fx.js';
+import { generateWorld } from '../../shared/voxel/gen.js';
+import { makeRng } from '../../shared/voxel/noise.js';
+import { createScene, defaultQuality, QUALITIES } from '../../shared/voxel/render/scene.js';
+import { createChunkView } from '../../shared/voxel/render/chunks.js';
+import { createBackdrop } from '../../shared/voxel/render/backdrop.js';
+import { uniforms } from '../../shared/voxel/render/materials.js';
+import { createFx } from '../../shared/voxel/render/fx.js';
 import { buildModel, poseModel, disposeModel, ROBES, TEAM_ROBES } from './render/actors.js';
 import { createSim } from './core/sim.js';
 import { createMission } from './core/mission.js';
 import { createMatch, MODES as MATCH_MODES, RESPAWN } from './core/match.js';
 import { eyeY } from './core/actors.js';
-import { groundBelow } from './core/physics.js';
+import { groundBelow } from '../../shared/voxel/physics.js';
 import { createInput } from './input.js';
 import { createHud, escapeHtml } from './ui/hud.js';
 import { openBook } from './ui/book.js';
@@ -29,7 +29,7 @@ import { MISSIONS, CHAPTERS, SPEAKERS, missionById, nextMission, missionOpen } f
 import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT } from './config/spells.js';
 import { DIFFICULTY, DIFFICULTY_IDS, BOT_NAMES } from './config/creatures.js';
 import { unlocked, XP, levelInfo, titleFor, totalLevel } from './config/progression.js';
-import { VOXEL, MATERIALS } from './config/materials.js';
+import { VOXEL, MATERIALS } from '../../shared/voxel/materials.js';
 import { t, localize } from './i18n.js';
 import * as net from './net/session.js';
 import { createSync } from './net/sync.js';

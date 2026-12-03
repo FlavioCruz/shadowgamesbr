@@ -7,7 +7,7 @@
  * Física simples por impulsos: alguns pontos da casca do corpo são testados contra a grade do mundo a
  * cada passo. Corpos não colidem entre si. Unidades: metros (o corpo guarda a grade local em voxels).
  */
-import { SOLID, AIR, PLANT, isWater, VOXEL } from '../config/materials.js';
+import { SOLID, AIR, PLANT, isWater, VOXEL } from './materials.js';
 import { DENSITY } from './destruction.js';
 
 const G = 22;

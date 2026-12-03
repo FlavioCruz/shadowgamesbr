@@ -3,7 +3,7 @@
  * mudanças da grade a cada passo e avisa cada parte. As magias falam com ela em metros (blast, slash…);
  * os efeitos visuais chegam pelos ganchos (`hooks`).
  */
-import { VOXEL, SOLID, M, isWater, HARD, AIR, PLANT, FLOW0, WATER } from '../config/materials.js';
+import { VOXEL, SOLID, M, isWater, HARD, AIR, PLANT, FLOW0, WATER } from './materials.js';
 import { createDestruction } from './destruction.js';
 import { createFire } from './fire.js';
 import { createWater } from './water.js';

@@ -6,7 +6,7 @@
  *
  * Coordenadas em voxels (podem ser fracionárias). Quem chama converte de metros.
  */
-import { AIR, BEDROCK, SOLID, HARD, CUT, WEAK, PLANT, LEAF, LOGS, MATERIALS, M, isWater } from '../config/materials.js';
+import { AIR, BEDROCK, SOLID, HARD, CUT, WEAK, PLANT, LEAF, LOGS, MATERIALS, M, isWater } from './materials.js';
 
 const N6 = [
   [0, -1, 0],

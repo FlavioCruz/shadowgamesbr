@@ -3,10 +3,10 @@
  * fixo (sim.step) move todo mundo, aplica o que acontece com quem está no fogo, na água ou embaixo de um
  * pedaço que cai, roda a IA, as magias e o mundo. Visual e som chegam pelos ganchos `fx`.
  */
-import { createWorldSim } from '../world/sim.js';
-import { VOXEL, SOLID } from '../config/materials.js';
+import { createWorldSim } from '../../../shared/voxel/worldsim.js';
+import { VOXEL, SOLID } from '../../../shared/voxel/materials.js';
 import { createWizard, createCreature, applyDamage, tickStatus, hostile, centerY, distToBody, wandTip } from './actors.js';
-import { moveActor, findFree, boxHits } from './physics.js';
+import { moveActor, findFree, boxHits } from '../../../shared/voxel/physics.js';
 import { cast, release, updateChannel, stepProjectiles, stepEffects, explosionDamage } from './spells.js';
 import { thinkCreature, thinkBot } from './ai.js';
 import { WIZARD } from '../config/creatures.js';

@@ -6,7 +6,7 @@
  * brilha. A água tem material próprio, com ondinhas e reflexo do sol.
  */
 import * as THREE from 'three';
-import { VOXEL } from '../config/materials.js';
+import { VOXEL } from '../materials.js';
 
 export const uniforms = { uTime: { value: 0 } };
 
@@ -54,9 +54,11 @@ float plantCut(vec3 vv, float pat){
 }
 `;
 
-function patch(shader, fragmentBody, depthOnly = false) {
+function patch(shader, fragmentBody, depthOnly = false, local = false) {
   shader.uniforms.uTime = uniforms.uTime;
-  shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + VERTEX_BODY);
+  // local: o voxel vem da posição dentro da própria malha (navio), não do mundo
+  const body = local ? VERTEX_BODY.replace(`vVox = wp0.xyz / ${VOXEL.toFixed(2)};`, 'vVox = transformed;') : VERTEX_BODY;
+  shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body);
   shader.fragmentShader = COMMON + PLANT_CUT + shader.fragmentShader.replace(depthOnly ? '#include <clipping_planes_fragment>' : '#include <color_fragment>', (depthOnly ? '#include <clipping_planes_fragment>\n' : '#include <color_fragment>\n') + fragmentBody);
 }
 
@@ -144,10 +146,32 @@ const SURFACE = /* glsl */ `
     } else if (pat < 13.5) {
       float c = h13(floor(vVox * 3.0));
       col *= 0.8 + 0.5 * c;
-    } else {
+    } else if (pat < 17.5) {
       // rocha derretida: fissuras brilhando
       float c = h13(floor(vVox * 3.0));
       col = mix(vec3(0.25, 0.08, 0.04), vec3(1.0, 0.5, 0.12), smoothstep(0.35, 0.8, c));
+    } else if (pat < 18.5) {
+      // minério: pedra cinza com pintas da cor do material
+      vec3 stoneCol = vec3(0.5, 0.5, 0.52) * (0.86 + 0.2 * h13(floor(vVox * 1.5)));
+      float s = h13(floor(vVox * 5.0));
+      col = mix(stoneCol, diffuseColor.rgb * 1.15, step(0.72, s));
+    } else if (pat < 19.5) {
+      // chapa com rebites e junta
+      float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+      vec2 rv = abs(fract(uv * 2.0) - 0.5);
+      float rivet = 1.0 - smoothstep(0.06, 0.1, length(rv - vec2(0.32)));
+      col *= 0.9 + 0.12 * h13(cell) + 0.25 * rivet;
+      col *= mix(0.65, 1.0, smoothstep(0.02, 0.06, e));
+    } else if (pat < 20.5) {
+      // portão: tábuas em pé, cintas de ferro
+      float plank = floor(uv.x * 3.0);
+      col *= 0.88 + 0.18 * h13(cell + vec3(plank, 4.0, 1.0));
+      col *= mix(0.7, 1.0, smoothstep(0.0, 0.1, min(fract(uv.x * 3.0), 1.0 - fract(uv.x * 3.0))));
+      if (abs(uv.y - 0.25) < 0.07 && mod(cell.y, 2.0) < 0.5) col = vec3(0.22, 0.23, 0.25);
+    } else {
+      // lanterna: moldura escura e vidro aceso
+      float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+      col = e < 0.14 ? vec3(0.16, 0.13, 0.1) : diffuseColor.rgb * (1.1 + 0.15 * sin(uTime * 7.0 + hv * 20.0));
     }
     // friso das arestas (só perto: longe vira serrilhado)
     float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
@@ -168,9 +192,17 @@ export const terrainMaterial = new THREE.MeshPhongMaterial({ vertexColors: true,
 terrainMaterial.onBeforeCompile = shader => {
   patch(shader, SURFACE);
   // brilho da rocha derretida (padrão 17)
-  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif (vPat > 16.5) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || vPat > 20.5) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
 };
 terrainMaterial.customProgramCacheKey = () => 'ra-terrain';
+
+/** O mesmo material para malhas que andam (navios): o desenho segue o barco. */
+export const terrainLocal = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: 0x101010 });
+terrainLocal.onBeforeCompile = shader => {
+  patch(shader, SURFACE, false, true);
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || vPat > 20.5) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
+};
+terrainLocal.customProgramCacheKey = () => 'ra-terrain-local';
 
 /** Sombra com o mesmo recorte das plantas (senão o capim faz sombra quadrada). */
 export const terrainDepth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking });

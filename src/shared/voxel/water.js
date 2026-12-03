@@ -7,7 +7,7 @@
  * As magias de água criam fontes que duram alguns segundos (`pour`). Só é atualizado o que está
  * "acordado" (perto de uma mudança), com limite por passo.
  */
-import { AIR, PLANT, SOLID, FLOW0, WATER, isWater, waterLevel } from '../config/materials.js';
+import { AIR, PLANT, SOLID, FLOW0, WATER, isWater, waterLevel } from './materials.js';
 
 const TICK = 0.12;
 const BUDGET = 2500;

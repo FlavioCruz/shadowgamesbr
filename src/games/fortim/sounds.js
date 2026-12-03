@@ -1,0 +1,28 @@
+/** Os sons do Fortim (receitas para o sintetizador comum: src/shared/arcade/audio.js). */
+export const SOUNDS = {
+  cavar: { noise: true, duration: 0.12, volume: 0.08, filterFrom: 900, filterTo: 300 },
+  pedra: { noise: true, duration: 0.14, volume: 0.1, filterFrom: 2400, filterTo: 700 },
+  madeira: { wave: 'triangle', from: 260, to: 140, duration: 0.09, volume: 0.09 },
+  duro: { wave: 'square', from: 900, to: 700, duration: 0.06, volume: 0.04 },
+  construir: { wave: 'triangle', from: 180, to: 90, duration: 0.16, volume: 0.14 },
+  besta: { wave: 'sawtooth', from: 520, to: 140, duration: 0.12, volume: 0.07 },
+  balista: { wave: 'sawtooth', from: 340, to: 90, duration: 0.18, volume: 0.06 },
+  acerto: { wave: 'square', from: 300, to: 120, duration: 0.07, volume: 0.06 },
+  pancada: { noise: true, duration: 0.18, volume: 0.12, filterFrom: 500, filterTo: 120 },
+  explosao: { noise: true, duration: 0.7, volume: 0.42, filterFrom: 1800, filterTo: 60 },
+  pequena: { noise: true, duration: 0.3, volume: 0.15, filterFrom: 1400, filterTo: 200 },
+  desabar: { noise: true, duration: 1.1, volume: 0.32, filterFrom: 420, filterTo: 40 },
+  agua: { noise: true, duration: 0.12, volume: 0.05, filterFrom: 3000, filterTo: 1500 },
+  cristal: { wave: 'sine', from: 1320, to: 1760, duration: 0.18, volume: 0.06 },
+  coracao: { wave: 'sine', from: 140, to: 60, duration: 0.35, volume: 0.22 },
+  noite: { wave: 'sawtooth', from: 220, to: 110, duration: 1.6, volume: 0.12 },
+  onda: { wave: 'sawtooth', from: 180, to: 150, duration: 0.9, volume: 0.1 },
+  dia: { wave: 'sine', from: 520, to: 1040, duration: 0.9, volume: 0.1 },
+  conserto: { wave: 'triangle', from: 600, to: 900, duration: 0.1, volume: 0.06 },
+  compra: { wave: 'sine', from: 660, to: 1320, duration: 0.25, volume: 0.1 },
+  dor: { wave: 'square', from: 220, to: 90, duration: 0.15, volume: 0.1 },
+  terra: { noise: true, duration: 0.6, volume: 0.2, filterFrom: 300, filterTo: 50 },
+  clique: { wave: 'square', from: 700, to: 500, duration: 0.04, volume: 0.04 },
+  derrota: { wave: 'sawtooth', from: 300, to: 50, duration: 2, volume: 0.15 },
+  vitoria: { wave: 'triangle', from: 400, to: 1600, duration: 1.4, volume: 0.14 }
+};

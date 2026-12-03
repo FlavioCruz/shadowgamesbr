@@ -87,6 +87,20 @@ export const ENTRIES = {
     'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
     'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
   ],
+  Fortim: ['Fortim', 'Fortim', 'Fortim', 'Fortim'],
+  'Construa de dia, defenda à noite. Junte madeira, pedra e ferro, levante muralhas, portões e balistas em volta do Coração e aguente os Ocos que saem das fendas. Tudo é feito de blocos: paredes racham, madeira pega fogo e o que fica sem apoio desaba. Sozinho ou com até 4 amigos.': [
+    'Build by day, defend by night. Gather wood, stone and iron, raise walls, gates and ballistas around the Heart and hold off the Hollows crawling out of the rifts. Everything is made of blocks: walls crack, wood catches fire and whatever loses its support comes down. Alone or with up to 4 friends.',
+    'Construye de día, defiende de noche. Junta madera, piedra y hierro, levanta murallas, portones y balistas alrededor del Corazón y aguanta a los Huecos que salen de las grietas. Todo está hecho de bloques: las paredes se agrietan, la madera arde y lo que queda sin apoyo se derrumba. Solo o con hasta 4 amigos.',
+    'Construisez le jour, défendez la nuit. Récoltez bois, pierre et fer, élevez remparts, portes et balistes autour du Cœur et tenez face aux Creux qui sortent des failles. Tout est fait de blocs : les murs se fissurent, le bois prend feu et ce qui perd son appui s’effondre. Seul ou avec jusqu’à 4 amis.',
+    'Costruisci di giorno, difendi di notte. Raccogli legno, pietra e ferro, alza mura, portoni e baliste attorno al Cuore e resisti ai Vuoti che escono dalle fenditure. Tutto è fatto di blocchi: i muri si crepano, il legno prende fuoco e ciò che resta senza appoggio crolla. Da solo o con fino a 4 amici.'
+  ],
+  'Construção e defesa': ['Build and defend', 'Construcción y defensa', 'Construction et défense', 'Costruzione e difesa'],
+  'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.': [
+    'Plan, build and hold out: what you raise by day is what holds the night.',
+    'Planea, construye y aguanta: lo que levantas de día es lo que sostiene la noche.',
+    'Planifiez, construisez et tenez bon : ce que vous élevez le jour est ce qui tient la nuit.',
+    'Pianifica, costruisci e resisti: ciò che alzi di giorno è ciò che regge la notte.'
+  ],
   'Ruína Arcana': ['Arcane Ruin', 'Ruina Arcana', 'Ruine arcanique', 'Rovina Arcana'],
   'Bruxaria medieval em 3D com destruição quase total: queime, corte, inunde e derrube um mundo feito de blocos. Cinco escolas de magia de Novato a Mestre, uma história contra ladrões, cavaleiros e bruxos, arenas contra bots e multijogador.': [
     'Medieval witchcraft in 3D with near-total destruction: burn, cut, flood and topple a world made of blocks. Five schools of magic from Novice to Master, a story against thieves, knights and wizards, arenas against bots and multiplayer.',
@@ -156,6 +170,7 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
+  'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.': 'Planeie, construa e aguente: o que levanta de dia é o que segura a noite.',
   'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.':
     'Jogos para jogar diretamente no navegador, de graça e sem instalar nada. Escolha um e comece já: o progresso fica guardado no seu aparelho.',
   'Os jogos salvam o progresso automaticamente neste navegador. Para corrigir problemas, enviamos relatórios anônimos de erros e desempenho, sem cookies.':

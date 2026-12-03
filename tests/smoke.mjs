@@ -271,6 +271,65 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Fortim (3D, voxels): menu, ajuda, mapas, modo livre (constrói uma parede e chama uma onda), pausa
+     e o começo da campanha. Gráficos no "Leve". */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('fortim')) localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8 }, seenHelp: true } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'fortim/');
+    ok(status === 200, `Fortim carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('fortim'), `menu com a versão do jogo (v${gameVersion('fortim')})`);
+    await page.click('#goHelp');
+    ok(await page.locator('#help').isVisible(), 'Como jogar abre');
+    await page.click('#helpClose');
+    await page.click('#goFree');
+    ok((await page.locator('#maps .card').count()) === 4 && (await page.locator('#diffRow').isHidden()), 'modo livre: 4 mapas, sem dificuldade');
+    await page.click('#setupGo');
+    const started = await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started && (await page.locator('#slots .slot').count()) === 6, 'o mundo é gerado e a partida começa com os 6 itens');
+    // constrói uma parede olhando para o chão
+    await page.evaluate(() => {
+      const r = window.__fortim.app.run;
+      r.cam.pitch = -0.5;
+      r.me.slot = 1;
+    });
+    await page.waitForTimeout(500);
+    const ghost = await page.evaluate(() => window.__fortim.app.run.me.input.ghost?.ok);
+    if (name === 'celular') {
+      ok(await page.locator('#touch [data-touch="use"]').isVisible(), 'no celular: botão de usar');
+      await page.evaluate(() => {
+        const b = document.querySelector('#touch [data-touch="use"]');
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: r.x + 5, clientY: r.y + 5, bubbles: true }));
+        setTimeout(() => b.dispatchEvent(new PointerEvent('pointerup', { pointerId: 9, pointerType: 'touch', clientX: r.x + 5, clientY: r.y + 5, bubbles: true })), 300);
+      });
+    } else await page.mouse.click(700, 380);
+    await page.waitForFunction(() => window.__fortim.app.run?.sim.plan.size > 0, null, { timeout: 20000 }).catch(() => {});
+    const built = await page.evaluate(() => window.__fortim.app.run?.sim.plan.size ?? 0);
+    ok(ghost && built > 0, `a prévia aparece e a parede é construída (${built} voxels)`);
+    await page.evaluate(() => window.__fortim.app.run.sim.request({ t: 'night', id: window.__fortim.app.run.me.id }));
+    await page.waitForFunction(() => window.__fortim.app.run?.sim.actors.some(a => a.type === 'enemy'), null, { timeout: 30000 }).catch(() => {});
+    ok(await page.evaluate(() => window.__fortim.app.run?.sim.actors.some(a => a.type === 'enemy')), 'N chama uma onda de Ocos');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/${name}-fortim.png` });
+    if (name === 'celular') await page.click('#pauseBtn');
+    else await page.keyboard.press('Escape');
+    await page.locator('#pause').waitFor({ state: 'visible', timeout: 15000 }).catch(() => {});
+    ok(await page.locator('#pause').isVisible(), 'pausa');
+    await page.click('#quit');
+    ok(await page.locator('#menu').isVisible(), 'Sair da partida volta ao menu');
+    await page.click('#goCampaign');
+    ok(!(await page.locator('#diffRow').isHidden()) && (await page.locator('#difficulty option').count()) === 3, 'campanha: mapas e 3 dificuldades');
+    await page.click('#setupGo');
+    await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+    ok(/1/.test(await page.textContent('#phase')) && (await page.textContent('#res')).includes('30'), `campanha começa no dia 1 com o material inicial (${await page.textContent('#phase')})`);
+    await page.click('#pauseBtn');
+    await page.click('#quit');
+    ok(errors.length === 0, `Fortim sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
      software (~2 quadros/s sem GPU), então o teste começa com um save que põe o jogador
      150 m ao sul da base, já na neve. O save só existe neste navegador de teste. */
@@ -790,6 +849,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(errors.length === 0, `ruina-arcana: sem erros no console ${noErrors(errors)}`);
     await page.close();
   }
+  {
+    const { page, errors } = await openPage(ctx, 'fortim/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'fortim: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `fortim: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
   for (const slug of ['continente-nevado', 'lasca-a-lasca', 'fratura']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#nowebgl').isVisible(), `${slug}: aviso amigável aparece`);
@@ -835,7 +900,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -874,6 +939,23 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('#pauseBook');
       await page.click('#bookClose');
       await page.click('#quit');
+    } else if (path.startsWith('fortim')) {
+      await page.click('#goHelp');
+      await page.click('#helpClose');
+      await page.click('#goCoop');
+      await page.click('#multi [data-back]');
+      await page.click('#goCampaign');
+      await page.click('#setupGo');
+      await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+      await page.evaluate(() => {
+        const r = window.__fortim.app.run;
+        r.me.slot = 1;
+        r.cam.pitch = -0.5;
+        r.sim.clock = 2;
+      });
+      await page.waitForTimeout(5000); // a prévia da peça, a noite e a primeira onda
+      await page.click('#pauseBtn');
+      await page.click('#quit');
     } else if (path.startsWith('lasca-a-lasca')) {
       await page.click('#play');
       await page.keyboard.press('b');
@@ -892,7 +974,10 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   }
   for (const [locale, lang] of [['en-US', 'en'], ['es-ES', 'es'], ['fr-FR', 'fr'], ['it-IT', 'it']]) {
     const ctx = await browser.newContext({ locale, viewport: { width: 1280, height: 800 } });
-    await ctx.addInitScript(() => localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } })));
+    await ctx.addInitScript(() => {
+      localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } }));
+      localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
+    });
     for (const path of PAGES) {
       const { page, errors } = await openPage(ctx, path);
       await visitScreens(page, path);

@@ -5,7 +5,7 @@
  * atacar qualquer um. Os bots das arenas mantêm distância, andam de lado, pulam, se curam e se
  * protegem, usando as seis magias que levam.
  */
-import { VOXEL, SOLID, isWater, M } from '../config/materials.js';
+import { VOXEL, SOLID, isWater, M } from '../../../shared/voxel/materials.js';
 
 /* o que o aríete arrebenta: construção e madeira (o terreno ele contorna) */
 const BUILT = new Uint8Array(256);

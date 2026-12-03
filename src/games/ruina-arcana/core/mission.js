@@ -3,7 +3,7 @@
  * com os inimigos de cada passo, as ondas, a seta do objetivo e o ponto de recomeço (onde o passo
  * começou). Não mexe na tela: o jogo lê `objective()`, `marker()` e `boss`.
  */
-import { VOXEL, SOLID, FLAM, M, MATERIALS } from '../config/materials.js';
+import { VOXEL, SOLID, FLAM, M, MATERIALS } from '../../../shared/voxel/materials.js';
 import { CREATURES } from '../config/creatures.js';
 import { t } from '../i18n.js';
 

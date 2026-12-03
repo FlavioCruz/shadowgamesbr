@@ -7,7 +7,8 @@
  *   kind   'solid' (cubo), 'plant' (duas folhas cruzadas, dá para atravessar), 'water'
  *   pattern  desenho no shader: 0 liso, 1 grama, 2 tábua, 3 tijolo, 4 folha, 5 palha, 6 pedra, 7 pedra
  *            de muro, 8 tronco, 10 telha, 11 vidro, 12 neve, 13 carvão, 14 trigo, 15 capim, 16 flores,
- *            17 rocha derretida (brilha)
+ *            17 rocha derretida (brilha), 18 minério (pintas da cor do material na pedra), 19 chapa com
+ *            rebites, 20 portão (tábuas em pé com cintas de ferro), 21 lanterna (brilha)
  *   weak   explosões e ondas arrancam com metade da força (solo solto, folhas, palha)
  */
 export const VOXEL = 0.5; // metros por voxel
@@ -33,7 +34,7 @@ const RAW = [
   [16, 'snow', 'Neve', 0xf1f4f8, 0.9, 1, 0, 0, 0, 'solid', 12],
   [17, 'char', 'Carvão', 0x2f2723, 0.7, 0.6, 0, 0, 0, 'solid', 13],
   [18, 'burnt', 'Terra queimada', 0x4a3a2c, 1.6, 2.5, 0, 0, 0, 'solid', 0],
-  [19, 'iron', 'Ferro', 0x4c5158, 9, 9, 0, 0, 0, 'solid', 0],
+  [19, 'iron', 'Ferro', 0x4c5158, 9, 9, 0, 0, 0, 'solid', 19],
   [20, 'glass', 'Vidro', 0x9fd3e6, 0.3, 0.4, 0, 0, 0, 'solid', 11],
   [21, 'clothRed', 'Pano vermelho', 0xb33a30, 0.3, 0.2, 0.9, 3, 0, 'solid', 0],
   [22, 'clothBlue', 'Pano azul', 0x34588f, 0.3, 0.2, 0.9, 3, 0, 'solid', 0],
@@ -55,7 +56,20 @@ const RAW = [
   [38, 'magma', 'Rocha derretida', 0xff6a1a, 2, 2, 0, 0, 0, 'solid', 17],
   [39, 'darkwood', 'Madeira escura', 0x5a3a24, 2.6, 1.6, 0.4, 12, 17, 'solid', 2],
   [40, 'gold', 'Ouro', 0xe2b33c, 6, 6, 0, 0, 0, 'solid', 0],
-  [41, 'bush', 'Arbusto', 0x4a8432, 0.5, 0.4, 0.7, 3, 0, 'solid', 4]
+  [41, 'bush', 'Arbusto', 0x4a8432, 0.5, 0.4, 0.7, 3, 0, 'solid', 4],
+  // Fortim e Bordada
+  [42, 'rammed', 'Terra batida', 0x8c6c4a, 2.2, 3, 0, 0, 0, 'solid', 0],
+  [43, 'ironOre', 'Minério de ferro', 0xc0784a, 6.5, 7, 0, 0, 0, 'solid', 18],
+  [44, 'crystalOre', 'Veio de cristal', 0x6fdcff, 5, 6, 0, 0, 0, 'solid', 18],
+  [45, 'gate', 'Portão', 0x6b4a2c, 3.2, 2.2, 0.25, 12, 17, 'solid', 20],
+  [46, 'stakes', 'Estacas', 0x8a6a42, 0.9, 0.6, 0.5, 6, 0, 'plant', 15],
+  [47, 'lamp', 'Lanterna', 0xffc35a, 1.2, 1.2, 0, 0, 0, 'solid', 21],
+  [48, 'powder', 'Pólvora', 0x3b2c20, 1, 1, 1, 0.6, 0, 'solid', 19],
+  [49, 'hull', 'Casco', 0x4a3322, 3, 2, 0.35, 12, 17, 'solid', 2],
+  [50, 'deck', 'Convés', 0xb08a5c, 2.4, 1.5, 0.4, 11, 17, 'solid', 2],
+  [51, 'sail', 'Vela', 0xe8dfc6, 0.3, 0.2, 0.9, 3, 0, 'solid', 0],
+  [52, 'brass', 'Bronze', 0xb8893a, 8, 8, 0, 0, 0, 'solid', 19],
+  [53, 'redPaint', 'Madeira pintada', 0x8e2f26, 2.6, 1.6, 0.4, 11, 17, 'solid', 2]
 ];
 
 export const MATERIALS = RAW.map(([id, key, n, color, hard, cut, flam, burn, into, kind, pattern]) => ({

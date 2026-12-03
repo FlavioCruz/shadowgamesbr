@@ -8,7 +8,7 @@
  * Saída em unidades de voxel, relativas ao canto do pedaço. O atributo `mat` leva o padrão de desenho
  * do material (PATTERN), que é o que o shader precisa.
  */
-import { OPAQUE, SOLID, PLANT, PALETTE, PATTERN, FLOW0 } from '../config/materials.js';
+import { OPAQUE, SOLID, PLANT, PALETTE, PATTERN, FLOW0 } from '../materials.js';
 
 const N = 32,
   P = 34;

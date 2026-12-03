@@ -13,6 +13,23 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.18.0] — 2026-12-03
+
+Um jogo novo.
+
+### Novo
+- **Fortim** (0.1.0), em `/fortim/`: construção e defesa em 3D num mundo de blocos. De dia, junte madeira,
+  pedra e ferro e levante o forte em volta do Coração; à noite, os Ocos saem das fendas para apagá-lo. O que
+  fica sem apoio desaba. Campanha de 10 noites, sem fim, livre e cooperativo para até 4. Está na categoria nova
+  **Construção e defesa**.
+
+### Mudou
+- O motor de voxels da Ruína Arcana virou base comum em `src/shared/voxel/` (mundo, gerador, destruição, fogo,
+  água, física, malhas, céu, efeitos), usada pela Ruína e pelo Fortim. Ganhou materiais novos (minério, placa de
+  ferro, portão, lanterna, pólvora, madeira de navio), o céu que passa do dia para a noite, workers de malha
+  compartilhados e a fotografia do que mudou no mundo (para salvar e para entrar numa partida em andamento).
+  Na Ruína, o ferro ganhou o desenho de chapa com rebites.
+
 ## [2.17.0] — 2026-12-03
 
 ### Mudou

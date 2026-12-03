@@ -51,6 +51,12 @@ const THEMES = {
     accent: '#e8c26a',
     decor: '<div class="hill green"></div><div class="hill green b"></div>',
   },
+  fort: {
+    font: "'Alegreya SC'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#f0a24a 0,transparent 65%),linear-gradient(#2a2440,#141519)',
+    accent: '#f0b24a',
+    decor: '<div class="hill green"></div><div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -62,7 +68,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -178,6 +184,23 @@ const wizardBlast = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/sv
   </g>
 </svg>`;
 
+/** Torre de pedra com ameias, o Coração brilhando no portão e dois Ocos de olhos acesos (Fortim). */
+const fortTower = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <g ${OUTLINE}>
+    <rect x="70" y="70" width="140" height="190" fill="#8d8e92"/>
+    <rect x="58" y="44" width="30" height="34" fill="#8d8e92"/><rect x="110" y="44" width="30" height="34" fill="#8d8e92"/><rect x="162" y="44" width="30" height="34" fill="#8d8e92"/><rect x="200" y="44" width="22" height="34" fill="#8d8e92"/>
+    <rect x="58" y="70" width="164" height="14" fill="#6e7076"/>
+    <rect x="112" y="186" width="56" height="74" fill="#6b4a2c"/>
+    <rect x="112" y="204" width="56" height="7" fill="#3a3b40"/><rect x="112" y="234" width="56" height="7" fill="#3a3b40"/>
+    <rect x="96" y="104" width="18" height="30" fill="#2a2520"/><rect x="166" y="104" width="18" height="30" fill="#2a2520"/>
+  </g>
+  <g stroke="#6e7076" stroke-width="3" opacity=".7"><path d="M70 120 H210 M70 160 H210 M110 84 V120 M160 120 V160 M90 160 V186 M190 160 V186"/></g>
+  <circle cx="140" cy="150" r="28" fill="#7fe6ff" opacity=".35"/>
+  <path d="M140 122 L156 150 L140 178 L124 150 Z" fill="#9ff0ff" ${OUTLINE}/>
+  <g transform="translate(36 262)"><rect x="-14" y="-40" width="28" height="40" fill="#4a4048" ${OUTLINE}/><rect x="-12" y="-62" width="24" height="22" fill="#3a3236" ${OUTLINE}/><rect x="-8" y="-55" width="5" height="4" fill="#ffd04a"/><rect x="3" y="-55" width="5" height="4" fill="#ffd04a"/><path d="M-6 -30 L2 -14" stroke="#ff6a24" stroke-width="3"/></g>
+  <g transform="translate(246 262)"><rect x="-18" y="-22" width="36" height="22" rx="6" fill="#5a4a52" ${OUTLINE}/><rect x="-14" y="-36" width="22" height="16" fill="#3a3236" ${OUTLINE}/><rect x="-10" y="-31" width="4" height="4" fill="#ffd04a"/><rect x="-2" y="-31" width="4" height="4" fill="#ffd04a"/></g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -188,6 +211,7 @@ const OG = [
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
+  { file: 'fortim', theme: 'fort', title: 'For', accent: 'tim', joined: true, tag: '3D', size: 110, art: fortTower, subtitle: 'Construa de dia, defenda à noite: um forte de blocos que racha, pega fogo e desaba. Sozinho ou com até 4.' },
   { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
@@ -283,6 +307,49 @@ const THUMBS = [
         d.fx.explode(pt, 2.6, 0xff6a20);
       });
       await p.waitForTimeout(2500);
+    },
+  },
+  {
+    file: 'fortim',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'media' }, seenHelp: true } }))),
+    play: async (p) => {
+      // modo livre: um anel de muralha com ameias e balistas, fim de tarde e uma onda chegando
+      await p.click('#goFree');
+      await p.click('#setupGo');
+      await p.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 120000 });
+      await p.evaluate(() => {
+        const r = window.__fortim.app.run,
+          s = r.sim,
+          w = s.world,
+          h = s.info.heart;
+        const put = (piece, mat, rot, x, y, z) => {
+          const res = s.placement(null, piece, mat, rot, x, y, z);
+          if (res.ok) s.apply({ t: 'build', id: r.me.id, piece, mat, rot, ax: x, ay: y, az: z });
+        };
+        const R = 20;
+        for (let k = -R; k <= R; k += 6)
+          for (const [dx, dz, rot] of [[k, -R, 0], [k, R, 0], [-R, k, 1], [R, k, 1]]) {
+            const x = (h.vx + dx) & ~1,
+              z = (h.vz + dz) & ~1;
+            const y = w.top(x, z) + 1;
+            put('parede', 'pedra', rot, x, y, z);
+            put('ameia', 'pedra', rot, x, y + 6, z);
+          }
+        for (const [dx, dz] of [[-R, -R], [R, -R], [-R, R], [R, R]]) {
+          const x = (h.vx + dx) & ~1,
+            z = (h.vz + dz) & ~1;
+          put('balista', 'madeira', 0, x, w.top(x, z) + 1, z);
+        }
+        r.cam.yaw = 0.6;
+        r.cam.pitch = -0.32;
+        r.cam.dist = 9;
+        s.phase = 'day';
+        s.clock = 14;
+        s.request({ t: 'night', id: r.me.id });
+      });
+      await p.waitForTimeout(9000);
+      await p.evaluate(() => ['hud', 'touch'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+      await p.waitForTimeout(400);
     },
   },
   ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'].map((file) => ({

@@ -13,7 +13,7 @@
  */
 import { createWizard, createCreature, dress } from '../core/actors.js';
 import { castRemote, release } from '../core/spells.js';
-import { VOXEL, SOLID } from '../config/materials.js';
+import { VOXEL, SOLID } from '../../../shared/voxel/materials.js';
 
 const POSE_EVERY = 0.05;
 const WORLD_EVERY = 0.1;
