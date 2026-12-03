@@ -33,7 +33,8 @@ const DICTIONARIES = [
   'src/games/invasao-xarn/i18n.js',
   'src/games/lasca-a-lasca/i18n.js',
   'src/games/continente-nevado/i18n.js',
-  'src/games/fratura/i18n.js'
+  'src/games/fratura/i18n.js',
+  'src/games/brigada-sombra/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -78,6 +79,7 @@ const PAGE_DICTIONARIES = {
   'src/games/lasca-a-lasca/': [SITE, 'src/games/lasca-a-lasca/i18n.js'],
   'src/games/continente-nevado/': [SITE, 'src/games/continente-nevado/i18n.js'],
   'src/games/fratura/': [SITE, 'src/games/fratura/i18n.js'],
+  'src/games/brigada-sombra/': [SITE, 'src/games/brigada-sombra/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -125,6 +127,24 @@ const tables = [];
   ]);
   const fratura = await import('../src/games/fratura/config.js');
   tables.push(['Fratura', [...[fratura.ORES, fratura.ROCKS, fratura.RECIPES, fratura.PARTS].flatMap(list => fieldTexts(list)), ...fieldTexts(fratura.ORDERS, ['client', 'text'])], reachable('src/games/fratura/')]);
+  {
+    const B = '../src/games/brigada-sombra/';
+    const classes = await import(B + 'config/classes.js'),
+      weapons = await import(B + 'config/weapons.js'),
+      story = await import(B + 'config/story.js'),
+      enemies = await import(B + 'config/enemies.js'),
+      maps = await import(B + 'config/maps.js'),
+      match = await import(B + 'core/match.js');
+    const lines = story.MISSIONS.flatMap(m => [...m.briefing, ...Object.values(m.radio), ...m.ending].map(l => l[1]));
+    tables.push([
+      'Brigada Sombra',
+      [
+        ...[classes.CLASSES, classes.ABILITIES, classes.RANKS, classes.PAINTS, classes.TEAMS, weapons.WEAPONS, weapons.PERKS, story.SPEAKERS, story.CHAPTERS, story.MISSIONS, story.STORY_DIFFICULTY, enemies.ENEMIES, enemies.DIFFICULTY, maps.ARENAS, match.MODES].flatMap(list => fieldTexts(list)),
+        ...lines
+      ],
+      reachable('src/games/brigada-sombra/')
+    ]);
+  }
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
   const areas = await import('../src/games/continente-nevado/config/areas.js');
   const levels = await import('../src/games/continente-nevado/config/levels.js');

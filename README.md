@@ -8,12 +8,13 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
+| `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
 | `/cinturao-perdido/` | **Cinturão Perdido** (canvas 2D): arcade no estilo Asteroids |
 | `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
-A inicial agrupa os jogos por **categoria** (Incrementais, Exploração, Naves de fliperama), com botões de filtro que guardam a
+A inicial agrupa os jogos por **categoria** (Incrementais, Exploração, Ação, Naves de fliperama), com botões de filtro que guardam a
 escolha no endereço (`/#naves`); cada jogo diz a sua em `games.config.js` (`category`) e a tela de cada jogo
 sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo marcador `<!--SIMILAR:<slug>-->`).
 
@@ -23,7 +24,9 @@ melhores resultados em `arcade.<slug>`, e o som ligado/desligado em `arcade.sett
 progresso em `lascaALasca` (com a versão do formato; `meta` é o que passa de uma rodada para a outra no
 reflorestamento), o som e o volume em `lascaALasca.som` e as configurações (sensibilidade, gráficos) em
 `lascaALasca.config`. O Fratura guarda o progresso em `fratura` (depósito, receitas, mochila, rochas quebradas),
-o som em `fratura.som` e as configurações em `fratura.config`.
+o som em `fratura.som` e as configurações em `fratura.config`. A Brigada Sombra guarda tudo em `brigadaSombra`
+(XP e kits de cada classe, missões da história, escolhas das partidas, configurações e estatísticas) e o id do
+navegador no multijogador em `brigadaSombra.me`.
 
 O progresso fica no `localStorage` do navegador. No Continente Nevado, o modo Infinito usa a chave `continenteNevado.v1` (a
 mesma da versão original do jogo), então quem já jogava não perde nada; o modo Níveis usa
@@ -108,13 +111,14 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, i18n)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
 src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arcade" abaixo)
 src/shared/three/             base 3D comum (ver "Base 3D comum" abaixo)
 src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e ajudantes de DOM usados por todos
+src/shared/net/rooms.js       salas do multijogador (PeerJS, STUN e o TURN da Metered), comuns ao Continente e à Brigada
 src/games/lasca-a-lasca/
   main.js, game.js  confere o WebGL e liga tudo (modos, a pé, veículos, fábrica, placar)
   config.js, economy.js, state.js   catálogo e números, fórmulas, save
@@ -135,6 +139,15 @@ src/games/fratura/
   render/           cena (céu, planeta), chão (com blocos detalhados nas crateras), rochas, posto,
                     ferramenta e feixes, efeitos, gráficos
   ui/               placar, bancada, telas
+src/games/brigada-sombra/
+  main.js, game.js  telas, laço e as três formas de jogar (história, contra bots, multijogador)
+  HISTORIA.md       a história da campanha, os personagens e as missões (para ir refinando)
+  config/           classes, armas, especialização (50 níveis), mapas em ASCII, história e inimigos
+  core/             a simulação sem tela (pura e testável): blocos, física, movimento, combate, soldados,
+                    navegação e cérebro dos bots, inimigos e chefes, regras das arenas e das missões
+  net/              sala (session.js) e sincronia da partida (sync.js)
+  render/           canvas 2D: câmera, fundos, blocos, soldados e inimigos, efeitos
+  ui/               arsenal (kits e especialização), escolha de classe e painel da partida
 src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn/
   main.js          o jogo para a base de arcade (controles, ajuda, inimigos, botões de toque)
   config.js        todos os números do jogo

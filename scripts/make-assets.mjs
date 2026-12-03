@@ -39,6 +39,12 @@ const THEMES = {
     accent: '#f0a35e',
     decor: '<div class="hill moon"></div><div class="hill moon b"></div>',
   },
+  brigade: {
+    font: "'Chakra Petch'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#2a3b6e 0,transparent 70%),linear-gradient(#0b1020,#151c38)',
+    accent: '#ffb03a',
+    decor: '<div class="city"></div><div class="ground"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -50,7 +56,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -62,6 +68,8 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.moon.b{background:#594e57}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
   .flake{position:absolute;border-radius:50%;background:#fff}
+  .city{position:absolute;left:0;right:0;bottom:70px;height:170px;background:repeating-linear-gradient(90deg,#1a2348 0 70px,transparent 70px 84px,#1e2a55 84px 150px,transparent 150px 170px);opacity:.9}
+  .ground{position:absolute;left:0;right:0;bottom:0;height:70px;background:#3a3f55;border-top:5px solid #ffb03a}
   .txt{position:absolute;left:84px;top:120px;width:680px}
   .tag{display:inline-block;font:600 ${theme === 'space' ? 18 : 28}px ${t.font};color:${t.accent};border:3px solid ${t.accent};border-radius:14px;padding:${theme === 'space' ? '10px 16px' : '2px 16px'};margin-bottom:22px}
   h1{margin:0;font:700 ${size}px/1.2 ${t.font};letter-spacing:1px;white-space:nowrap;color:${theme === 'space' ? '#5ff2ff' : '#eef4ff'}}
@@ -114,6 +122,30 @@ const crackingRock = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/s
   <polygon points="22,236 34,224 46,238 32,248" fill="#e07a38" ${OUTLINE}/>
 </svg>`;
 
+/** Soldado da Brigada mirando, com um Xarn e os tiros (Brigada Sombra). */
+const shadowSoldier = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <g transform="translate(96 250)">
+    <path d="M-10 -70 L-26 0 M10 -70 L22 0" stroke="#a35a1c" stroke-width="16" stroke-linecap="round"/>
+    <rect x="-26" y="-130" width="52" height="64" rx="12" fill="#d9822b" ${OUTLINE}/>
+    <rect x="-26" y="-82" width="52" height="9" fill="#262a36"/>
+    <rect x="-46" y="-128" width="22" height="46" rx="6" fill="#262a36" ${OUTLINE}/>
+    <circle cx="0" cy="-150" r="24" fill="#262a36" ${OUTLINE}/>
+    <rect x="2" y="-160" width="22" height="13" rx="6" fill="#9fe6ff"/>
+    <g transform="translate(0 -110) rotate(-12)">
+      <rect x="-12" y="-9" width="120" height="18" rx="5" fill="#2b2f3a" ${OUTLINE}/>
+      <rect x="40" y="-5" width="40" height="5" fill="#ffd27a"/>
+      <path d="M-8 4 L60 8" stroke="#d9822b" stroke-width="14" stroke-linecap="round"/>
+    </g>
+  </g>
+  <line x1="215" y1="112" x2="275" y2="99" stroke="#ffe08a" stroke-width="6" stroke-linecap="round"/>
+  <line x1="236" y1="70" x2="276" y2="62" stroke="#ffe08a" stroke-width="5" stroke-linecap="round" opacity=".7"/>
+  <g transform="translate(250 196)">
+    <circle cx="0" cy="0" r="22" fill="#3d2758" ${OUTLINE}/>
+    <ellipse cx="0" cy="0" rx="34" ry="9" fill="none" stroke="#ff5adc" stroke-width="4"/>
+    <circle cx="-8" cy="0" r="7" fill="#ff5adc"/>
+  </g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -122,6 +154,7 @@ const DOWN = Math.PI;
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
+  { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
   {
@@ -188,6 +221,15 @@ const THUMBS = [
       await p.keyboard.down('KeyF');
       await p.waitForTimeout(2600);
       await p.evaluate(() => ['hud', 'corner', 'prompt', 'cross', 'scan'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+    },
+  },
+  {
+    file: 'brigada-sombra',
+    play: async (p) => {
+      // a partida de bots do menu, sem o menu na frente
+      await p.waitForTimeout(3500);
+      await p.evaluate(() => (document.getElementById('menu').hidden = true));
+      await p.waitForTimeout(400);
     },
   },
   ...['patrulha-do-canion', 'cinturao-perdido', 'invasao-xarn'].map((file) => ({

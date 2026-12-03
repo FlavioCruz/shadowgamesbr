@@ -13,6 +13,21 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.14.0] — 2026-12-03
+
+Um jogo novo.
+
+### Novo
+- **Brigada Sombra** (0.1.0), em `/brigada-sombra/`: tiroteio de plataforma em 2D com a mira no mouse. Cinco
+  classes com três kits cada, 50 níveis de especialização por classe que liberam armas melhores, a campanha
+  contra os Xarn (4 capítulos, 12 missões e três chefes), partidas contra bots em quatro arenas e multijogador
+  em sala com código. Categoria nova na página inicial: **Ação**.
+
+### Mudou
+- As salas do multijogador (PeerJS, STUN e o TURN da Metered) saíram do Continente Nevado para
+  `src/shared/net/rooms.js`, comuns ao Continente e à Brigada Sombra (cada jogo com o seu prefixo de sala). Para
+  quem joga o Continente, nada muda; a chave da Metered, quando chegar, vale para os dois.
+
 ## [2.13.0] — 2026-12-02
 
 Um jogo novo e novidades no Lasca a Lasca e no Continente Nevado.

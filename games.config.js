@@ -17,6 +17,11 @@ export const categories = [
     text: 'Saia pelo mapa em 3D atrás de recursos, junte o que encontrar e fabrique um equipamento melhor a cada viagem.',
   },
   {
+    id: 'acao',
+    name: 'Ação',
+    text: 'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.',
+  },
+  {
     id: 'naves',
     name: 'Naves de fliperama',
     text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
@@ -61,6 +66,17 @@ export const games = [
       'Mineração manual numa lua de poeira, em primeira pessoa: segure a carga do laser na faixa certa até a rocha rachar, colete os fragmentos, refine pela pureza e fabrique o seu equipamento.',
     controls: 'Teclado e mouse ou toque',
     image: 'img/fratura.jpg',
+  },
+  {
+    slug: 'brigada-sombra',
+    version: '0.1.0',
+    category: 'acao',
+    title: 'Brigada Sombra',
+    badge: '2D',
+    description:
+      'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.',
+    controls: 'Teclado e mouse, controle ou toque',
+    image: 'img/brigada-sombra.jpg',
   },
   {
     slug: 'patrulha-do-canion',

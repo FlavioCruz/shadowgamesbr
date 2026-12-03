@@ -158,6 +158,63 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Brigada Sombra (2D): menu, partida contra bots (anda e atira), pausa, e a primeira missão da história */
+  {
+    const { page, errors, status } = await openPage(ctx, 'brigada-sombra/');
+    ok(status === 200, `Brigada Sombra carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('brigada-sombra'), `menu com a versão do jogo (v${gameVersion('brigada-sombra')})`);
+    await page.click('#menu [data-go="skirmish"]');
+    ok(await page.locator('#skirmish').isVisible() && (await page.locator('#skirmishForm select').count()) === 6, 'Contra bots: mapa, modo, bots, dificuldade, meta e tempo');
+    await page.click('#skirmishGo');
+    ok((await page.locator('#deploy .deploy-class').count()) === 5 && (await page.locator('#deploy .deploy-kit').count()) === 3, 'escolha de classe: 5 classes e 3 kits');
+    await page.click('#deploy .deploy-class[data-id="batedor"]');
+    await page.click('#deployGo');
+    ok(await page.locator('#hud').isVisible(), 'a partida começa com o painel');
+    await page.waitForTimeout(500);
+    if (name === 'celular') {
+      ok(await page.locator('#touch').isVisible() && await page.locator('#touch [data-touch="jump"]').isVisible(), 'no celular: botões de toque');
+      // analógico direito (toque): arrasta para mirar e atirar
+      const touch = (type, x, y) => page.evaluate(([type, x, y]) => document.getElementById('touch').dispatchEvent(new PointerEvent(type, { pointerId: 7, pointerType: 'touch', clientX: x, clientY: y, bubbles: true })), [type, x, y]);
+      const box = await page.locator('#view').boundingBox(),
+        x = box.x + box.width * 0.62,
+        y = box.y + box.height * 0.5;
+      await touch('pointerdown', x, y);
+      await touch('pointermove', x + 50, y - 10);
+      await page.waitForTimeout(1500);
+      await touch('pointerup', x + 50, y - 10);
+    } else {
+      await page.mouse.move(900, 380);
+      await page.keyboard.down('KeyD');
+      await page.mouse.down();
+      await page.waitForTimeout(1200);
+      await page.mouse.up();
+      await page.keyboard.up('KeyD');
+    }
+    const run = await page.evaluate(() => { const r = window.__brigada.app.run; return { cls: r.me.cls, fired: r.me.weapons[0].mag < r.me.weapons[0].def.mag || r.me.weapons[0].reload > 0 || !r.me.alive, actors: r.world.actors.length }; });
+    ok(run.cls === 'batedor' && run.actors >= 2, `joga com a classe escolhida, com bots na arena (${run.actors} soldados)`);
+    ok(run.fired, 'atirar gasta munição');
+    await page.screenshot({ path: `${SHOTS}/${name}-brigada-sombra.png` });
+    await page.click('#pauseBtn');
+    ok(await page.locator('#pause').isVisible(), 'pausa abre o menu da partida');
+    await page.click('#quit');
+    ok(await page.locator('#menu').isVisible(), 'Sair da partida volta ao menu');
+    await page.click('#menu [data-go="story"]');
+    ok((await page.locator('#chapters .mission').count()) === 12 && (await page.locator('#chapters .mission:disabled').count()) === 11, 'história: 12 missões, só a primeira liberada');
+    await page.click('[data-mission="1-1"]');
+    await page.click('#deployGo');
+    ok(await page.locator('#brief').isVisible() && /Porto Âmbar/.test(await page.textContent('#briefLines')), 'briefing da missão 1-1');
+    await page.click('#briefGo');
+    await page.waitForTimeout(600);
+    ok(/Chegue à saída/.test(await page.textContent('#modeInfo')), `o objetivo aparece no painel (${await page.textContent('#modeInfo')})`);
+    await page.click('#pauseBtn');
+    await page.click('#quit');
+    await page.click('#story [data-go="menu"]');
+    await page.click('#menu [data-go="arsenal"]');
+    ok((await page.locator('#arsenalBody .classes .tab').count()) === 5 && (await page.locator('#arsenalBody .opt-item.locked').count()) > 10, 'arsenal: 5 classes e itens bloqueados até subir de nível');
+    ok(errors.length === 0, `Brigada Sombra sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
      software (~2 quadros/s sem GPU), então o teste começa com um save que põe o jogador
      150 m ao sul da base, já na neve. O save só existe neste navegador de teste. */
@@ -511,6 +568,48 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   await browser.close();
 }
 
+/* Brigada Sombra: multijogador (duas janelas na mesma sala, com bots do anfitrião) */
+{
+  console.log('\n=== Brigada Sombra: multijogador ===');
+  const browser = await launch();
+  const open = async () => {
+    const ctx = await browser.newContext({ ...PT, viewport: { width: 1100, height: 680 } });
+    return openPage(ctx, 'brigada-sombra/?modo=multi');
+  };
+  const H = await open();
+  ok(await H.page.locator('#multi').isVisible(), '?modo=multi abre a tela do multijogador');
+  await H.page.fill('#mpName', 'Ana');
+  await H.page.click('#mpCreate');
+  await H.page.waitForFunction(() => /^\d{4}$/.test(document.getElementById('mpRoom').textContent) || /Não deu/.test(document.getElementById('mpStatus').textContent), null, { timeout: 60000 }).catch(() => {});
+  const code = (await H.page.textContent('#mpRoom')).trim();
+  if (!/^\d{4}$/.test(code)) console.log('  ⚠ servidor de salas indisponível, multijogador não testado: ' + (await H.page.textContent('#mpStatus')));
+  else {
+    ok(true, `sala criada com o código ${code}`);
+    await H.page.selectOption('#mpMode', 'tdm');
+    await H.page.selectOption('#mpBots', '2');
+    const C = await open();
+    await C.page.fill('#mpName', 'Beto');
+    await C.page.fill('#mpCode', code);
+    await C.page.click('#mpJoin');
+    await C.page.waitForFunction(() => !document.getElementById('multiLobby').hidden, null, { timeout: 60000 });
+    await H.page.waitForTimeout(600);
+    const cp = (await C.page.textContent('#mpPlayers')).replace(/\s+/g, ' ');
+    ok(/Ana/.test(cp) && /Beto/.test(cp) && /Equipes/.test(await C.page.textContent('#mpForm')), `o jogador vê a sala e as regras do anfitrião (${cp})`);
+    await H.page.click('#mpStart');
+    await C.page.waitForSelector('#hud:not([hidden])', { timeout: 30000 }).catch(() => {});
+    await C.page.waitForTimeout(2500);
+    const seen = await C.page.evaluate(() => window.__brigada.app.run?.world.actors.filter(a => a.kind === 'soldier').map(a => a.name + (a.remote ? '*' : '')).join(' '));
+    ok(/Ana\*/.test(seen || '') && (seen || '').split(' ').length >= 4, `o jogador vê o anfitrião e os bots (${seen})`);
+    await H.page.screenshot({ path: `${SHOTS}/brigada-multi-anfitriao.png` });
+    await C.page.screenshot({ path: `${SHOTS}/brigada-multi-jogador.png` });
+    await H.page.close({ runBeforeUnload: true });
+    ok(await C.page.waitForFunction(() => /A sala acabou/.test(document.getElementById('resultTitle').textContent), null, { timeout: 30000 }).then(() => true, () => false), 'quando o anfitrião sai, o jogador é avisado');
+    ok(C.errors.length === 0, `jogador sem erros no console ${noErrors(C.errors)}`);
+  }
+  ok(H.errors.length === 0, `anfitrião sem erros no console ${noErrors(H.errors)}`);
+  await browser.close();
+}
+
 /* Continente: dirigindo (câmera em terceira pessoa, fixa) */
 {
   console.log('\n=== Continente: dirigindo ===');
@@ -587,7 +686,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   // os jogos de arcade são 2D: funcionam sem WebGL
-  for (const slug of ARCADE) {
+  for (const slug of [...ARCADE, 'brigada-sombra']) {
     const { page, errors } = await openPage(ctx, slug + '/');
     ok(await page.locator('#menu').isVisible(), `${slug}: funciona sem WebGL`);
     ok(errors.length === 0, `${slug}: sem erros no console ${noErrors(errors)}`);
@@ -623,13 +722,27 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
       await page.click('#menu [data-act="play"]');
       await page.waitForTimeout(1200);
       await page.keyboard.press('Escape');
+    } else if (path.startsWith('brigada-sombra')) {
+      await page.click('#menu [data-go="arsenal"]');
+      await page.click('#arsenal [data-go="menu"]');
+      await page.click('#menu [data-go="skirmish"]');
+      await page.click('#skirmishGo');
+      await page.click('#deployGo');
+      await page.waitForTimeout(800);
+      await page.click('#pauseBtn');
+      await page.click('#quit');
+      await page.click('#menu [data-go="story"]');
+      await page.click('[data-mission="1-1"]');
+      await page.click('#deployGo');
+      await page.click('#briefGo');
+      await page.waitForTimeout(1500); // o rádio da primeira fala
     } else if (path.startsWith('lasca-a-lasca')) {
       await page.click('#play');
       await page.keyboard.press('b');

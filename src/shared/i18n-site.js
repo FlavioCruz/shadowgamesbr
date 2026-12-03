@@ -43,6 +43,13 @@ export const ENTRIES = {
     'Parcourez une carte en 3D à la recherche de ressources, ramassez ce que vous trouvez et fabriquez un meilleur équipement à chaque voyage.',
     'Esplora una mappa in 3D in cerca di risorse, raccogli ciò che trovi e costruisci un equipaggiamento migliore a ogni viaggio.'
   ],
+  Ação: ['Action', 'Acción', 'Action', 'Azione'],
+  'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.': [
+    '2D shootouts aiming with the mouse: pick a class, build your kit and play the story, against bots or with friends.',
+    'Tiroteos en 2D apuntando con el ratón: elige la clase, arma tu equipo y juega la historia, contra bots o con amigos.',
+    'Des fusillades en 2D en visant à la souris : choisissez la classe, composez l’équipement et jouez l’histoire, contre des bots ou entre amis.',
+    'Sparatorie in 2D mirando con il mouse: scegli la classe, prepara l’equipaggiamento e gioca la storia, contro i bot o con gli amici.'
+  ],
   'Naves de fliperama': ['Arcade spaceships', 'Naves arcade', 'Vaisseaux d’arcade', 'Astronavi arcade'],
   'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.': [
     'Quick matches in the style of classic arcade games, with the same fighters, power-ups and high scores.',
@@ -73,6 +80,14 @@ export const ENTRIES = {
     'Minage à la main sur une lune de poussière, à la première personne : tenez la charge du laser dans la bonne zone jusqu’à ce que la roche se fende, ramassez les fragments, raffinez selon la pureté et fabriquez votre équipement.',
     'Estrazione manuale su una luna polverosa, in prima persona: tieni la carica del laser nella fascia giusta finché la roccia non si spacca, raccogli i frammenti, raffina in base alla purezza e costruisci il tuo equipaggiamento.'
   ],
+  'Brigada Sombra': ['Shadow Brigade', 'Brigada Sombra', 'Brigade de l’Ombre', 'Brigata Ombra'],
+  'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.': [
+    'A 2D platform shooter, aiming with the mouse. Five classes, three kits per class and 50 specialization levels that unlock better weapons. Play the campaign against the Xarn, against bots or with friends in a room.',
+    'Disparos de plataformas en 2D apuntando con el ratón. Cinco clases, tres equipos por clase y 50 niveles de especialización que desbloquean mejores armas. Juega la campaña contra los Xarn, contra bots o con amigos en una sala.',
+    'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
+    'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
+  ],
+  'Teclado e mouse, controle ou toque': ['Keyboard and mouse, gamepad or touch', 'Teclado y ratón, mando o táctil', 'Clavier et souris, manette ou tactile', 'Tastiera e mouse, controller o touch'],
   'Patrulha do Cânion': ['Canyon Patrol', 'Patrulla del Cañón', 'Patrouille du Canyon', 'Pattuglia del Canyon'],
   'No estilo River Raid: voe pela fenda de um asteroide, desvie das paredes, abata piratas e Xarn, reabasteça nos tanques e fure as barreiras piratas.': [
     'River Raid style: fly through an asteroid’s rift, dodge the walls, shoot down pirates and Xarn, refuel at the tanks and break through the pirate barriers.',
@@ -105,6 +120,17 @@ export const ENTRIES = {
   Pausa: ['Pause', 'Pausa', 'Pause', 'Pausa'],
   Continuar: ['Resume', 'Continuar', 'Reprendre', 'Riprendi'],
 
+  /* ---------- salas do multijogador (src/shared/net/rooms.js) ---------- */
+  'sem conexão com o servidor de salas': ['no connection to the room server', 'sin conexión con el servidor de salas', 'pas de connexion au serveur de salons', 'nessuna connessione al server delle stanze'],
+  'a sala não respondeu': ['the room didn’t answer', 'la sala no respondió', 'le salon n’a pas répondu', 'la stanza non ha risposto'],
+  'sala não encontrada': ['room not found', 'sala no encontrada', 'salon introuvable', 'stanza non trovata'],
+  'a rede não deixou os aparelhos se conectarem': [
+    'the network didn’t let the devices connect',
+    'la red no dejó que los dispositivos se conectaran',
+    'le réseau n’a pas laissé les appareils se connecter',
+    'la rete non ha permesso ai dispositivi di collegarsi'
+  ],
+
   /* ---------- página 404 ---------- */
   'Página não encontrada': ['Page not found', 'Página no encontrada', 'Page introuvable', 'Pagina non trovata'],
   'Essa trilha está <span>coberta de neve</span>': [
@@ -132,6 +158,11 @@ export const PORTUGAL = {
   'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.':
     'Comece com quase nada e vá crescendo: cada compra torna-o mais rápido, até se tornar uma indústria. O progresso fica guardado.',
   'Naves de fliperama': 'Naves de arcada',
+  'Tiroteio em 2D com a mira no mouse: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.':
+    'Tiroteio em 2D com a mira no rato: escolha a classe, monte o kit e jogue a história, contra bots ou com os amigos.',
+  'Tiroteio de plataforma em 2D com a mira no mouse. Cinco classes, três kits por classe e 50 níveis de especialização que liberam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.':
+    'Tiroteio de plataformas em 2D com a mira no rato. Cinco classes, três kits por classe e 50 níveis de especialização que desbloqueiam armas melhores. Jogue a campanha contra os Xarn, contra bots ou com os amigos numa sala.',
+  'Teclado e mouse, controle ou toque': 'Teclado e rato, comando ou toque',
   'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.':
     'Partidas rápidas ao estilo das máquinas de arcada clássicas, com os mesmos caças, power-ups e recordes.',
   'Um continente de 1.000 × 1.000 km enterrado na neve, em primeira pessoa. Comece com as mãos, dirija veículos cada vez maiores, monte uma frota e transforme tudo em bonecos de neve. Jogue sem fim ou nível por nível.':
