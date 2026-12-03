@@ -226,10 +226,10 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('ruina-arcana'), `menu com a versão do jogo (v${gameVersion('ruina-arcana')})`);
     await page.click('#menu [data-go="book"]');
     ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 34 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 34 magias em 5 escolas, as fortes bloqueadas');
+    await page.click('#bookClose');
     await page.click('#menu [data-go="wardrobe"]');
     ok((await page.locator('#wardrobeParts .piece').count()) === 24 && (await page.locator('#wardrobeRobe .swatch').count()) === 8, 'guarda-roupa: 24 peças em 5 partes e as cores do manto');
     await page.click('#wardrobe [data-go="menu"]');
-    await page.click('#bookClose');
     await page.click('#menu [data-go="arena"]');
     ok((await page.locator('#arenaForm select').count()) === 5, 'Contra bots: mapa, modo, bots, dificuldade e tempo');
     await page.click('#arena [data-go="menu"]');
