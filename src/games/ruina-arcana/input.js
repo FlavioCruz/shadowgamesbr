@@ -5,6 +5,7 @@
  *
  * Teclas: WASD anda · Espaço pula · Shift corre · 1 a 6 ou a roda escolhem a magia · clique (segurado
  * nas canalizadas) conjura · E abre o grimório na base · V troca a câmera · Tab placar · Esc pausa.
+ * Nas missões com exército: Z avançar até a mira · X segurar a posição · C seguir · G delegar ao capitão.
  */
 const KEYS = {
   KeyW: 'fwd',
@@ -37,7 +38,11 @@ const KEYS = {
   Escape: 'pause',
   KeyP: 'pause',
   KeyQ: 'prev',
-  KeyR: 'next'
+  KeyR: 'next',
+  KeyZ: 'cmdAdvance',
+  KeyX: 'cmdHold',
+  KeyC: 'cmdFollow',
+  KeyG: 'cmdAuto'
 };
 const DEAD = 0.18;
 
@@ -198,6 +203,10 @@ export function createInput({ canvas, touchRoot }) {
     if (btn(1)) now.add('view');
     if (btn(9)) now.add('pause');
     if (btn(8)) now.add('board');
+    if (btn(12)) now.add('cmdAdvance');
+    if (btn(13)) now.add('cmdHold');
+    if (btn(14)) now.add('cmdFollow');
+    if (btn(15)) now.add('cmdAuto');
     if (now.size || pad.mx || pad.mz || pad.lx || pad.ly) {
       pad.active = true;
       mode = 'pad';

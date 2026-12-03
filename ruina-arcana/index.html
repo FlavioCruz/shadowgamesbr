@@ -44,6 +44,7 @@
       <div id="radio" hidden><b id="radioWho"></b><p id="radioText"></p></div>
       <div id="toasts" aria-live="polite"></div>
       <div id="baseHint" hidden>Na base: <kbd>E</kbd> abre o grimório</div>
+      <div id="army" hidden><b></b><small><kbd>Z</kbd> avançar até a mira · <kbd>X</kbd> segurar · <kbd>C</kbd> seguir · <kbd>G</kbd> delegar ao capitão</small></div>
       <div id="respawn" hidden><b id="respawnText"></b></div>
       <div id="board" hidden>
         <h2 id="boardTitle"></h2>
@@ -62,6 +63,12 @@
         <button type="button" data-touch="jump">PULAR</button>
         <button type="button" data-touch="sprint">CORRER</button>
         <button type="button" data-touch="book">GRIMÓRIO</button>
+      </div>
+      <div class="tarmy" hidden>
+        <button type="button" data-touch="cmdAdvance">AVANÇAR</button>
+        <button type="button" data-touch="cmdHold">SEGURAR</button>
+        <button type="button" data-touch="cmdFollow">SEGUIR</button>
+        <button type="button" data-touch="cmdAuto">CAPITÃO</button>
       </div>
     </div>
 
@@ -99,6 +106,7 @@
           <li><b>WASD</b> anda · <b>Espaço</b> pula · <b>Shift</b> corre · o <b>mouse</b> vira a câmera</li>
           <li><b>Clique</b> conjura (segure nas magias contínuas) · <b>1</b> a <b>6</b> ou a <b>roda do mouse</b> escolhem a magia</li>
           <li><b>E</b> abre o grimório (na base, nas arenas) · <b>V</b> troca a câmera · <b>Tab</b> placar · <b>Esc</b> pausa</li>
+          <li>Nos cercos: <b>Z</b> manda o exército avançar até a mira · <b>X</b> segurar · <b>C</b> seguir · <b>G</b> delegar ao capitão</li>
           <li>Também dá para jogar com controle ou no toque</li>
         </ul>
         <details class="opts">

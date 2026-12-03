@@ -32,6 +32,7 @@ export class VoxelWorld {
     this.track = true;
     this.netLog = null; // multijogador (anfitrião): pares (índice, material novo) para mandar
     this.touched = null; // multijogador (anfitrião): pedaços que já mudaram (para quem entra depois)
+    this.originals = null; // cópia de cada pedaço antes da primeira mudança (magia Reconstruir)
   }
   chunkIndex(cx, cy, cz) {
     return cx + this.ncx * (cz + this.ncz * cy);
@@ -76,6 +77,7 @@ export class VoxelWorld {
     const li = (x & MASK) | ((z & MASK) << SHIFT) | ((y & MASK) << (SHIFT * 2));
     const old = c ? c[li] : this.fill[ci];
     if (old === m || old === BEDROCK) return -1;
+    if (this.originals && !this.originals.has(ci)) this.originals.set(ci, c ? c.slice() : this.fill[ci]);
     if (!c) c = this.alloc(ci);
     c[li] = m;
     this.touch(cx, cy, cz, x & MASK, y & MASK, z & MASK);
@@ -108,6 +110,18 @@ export class VoxelWorld {
     out[2] = r % this.sz;
     out[1] = (r - out[2]) / this.sz;
     return out;
+  }
+  /** O material que o voxel tinha quando o mapa foi gerado. */
+  original(x, y, z) {
+    if (!this.originals || !this.inside(x, y, z)) return this.get(x, y, z);
+    const ci = (x >> SHIFT) + this.ncx * ((z >> SHIFT) + this.ncz * (y >> SHIFT));
+    const o = this.originals.get(ci);
+    if (o === undefined) return this.get(x, y, z);
+    return typeof o === 'number' ? o : o[(x & MASK) | ((z & MASK) << SHIFT) | ((y & MASK) << (SHIFT * 2))];
+  }
+  /** O pedaço já mudou desde a geração? */
+  changed(ci) {
+    return !!this.originals?.has(ci);
   }
   /** O y do voxel sólido mais alto da coluna (ou -1). */
   top(x, z, from = this.sy - 1) {

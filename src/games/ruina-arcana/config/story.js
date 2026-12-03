@@ -132,12 +132,21 @@ export const MISSIONS = [
   {
     id: '2-3',
     chapter: 1,
-    n: 'O forte do Barão',
-    start: { place: 'castles', i: 0, back: 70 },
-    brief: [L('alarico', 'O forte de Ulrico tem muralha de cantaria. Fagulha não resolve: Bola de Fogo, Corte Cruzado, Meteoro, o que você tiver.'), L('eu', 'E se eu cortar a base da torre?'), L('alarico', 'Aí ela cai. É assim que funciona.')],
+    n: 'O cerco do forte',
+    start: { place: 'castles', i: 0, back: 95 },
+    army: { kinds: { guerreiro: 8, arqueiro: 5, cavaleiro: 2 }, engines: { catapulta: 2, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
+    brief: [
+      L('lia', 'A milícia de Pedravale e Moinhos veio inteira: guerreiros, arqueiros, dois cavaleiros, duas catapultas e um aríete. Eles seguem você.'),
+      L('alarico', 'Mire num lugar e mande avançar (Z). Segurar a posição é X; seguir você, C. Se quiser cuidar só das magias, G deixa o capitão decidir.'),
+      L('alarico', 'O forte de Ulrico tem muralha de cantaria: catapulta arranha, aríete arromba o portão, Meteoro abre buraco. Escolha.'),
+      L('eu', 'E se eu cortar a base da torre?'),
+      L('alarico', 'Aí ela cai. É assim que funciona.')
+    ],
     steps: [
-      { type: 'kill', text: 'Abra caminho até o forte', spawn: [{ place: 'castles', i: 0, kinds: { guerreiro: 3, besteiro: 3, cavaleiro: 1 }, spread: 26 }] },
-      { type: 'boss', boss: 'barao', place: 'castles', i: 0, dist: 0, escort: { cavaleiro: 1, guerreiro: 2 }, text: 'Derrote o Barão Ulrico', radio: [L('ulrico', 'Você queimou o meu trigo, bruxo? Não… fui eu. Mas quem vai acreditar em você?')] }
+      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve o exército até o forte', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 4, arqueiro: 4 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { guerreiro: 4, cavaleiro: 1 } }], radio: [L('lia', 'Besteiros nas ameias! Fique longe das muralhas até o portão cair.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.78, text: 'Arrombe o portão do forte', radio: [L('alarico', 'Mande o aríete até o portão (mire nele e Z). As catapultas cobrem.')] },
+      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { guerreiro: 3, cavaleiro: 2 } }], radio: [L('lia', 'Entramos! Todos para o pátio!')] },
+      { type: 'boss', boss: 'barao', place: 'castles', i: 0, ring: [6, 9], escort: { cavaleiro: 1, guerreiro: 2 }, text: 'Derrote o Barão Ulrico', radio: [L('ulrico', 'Você queimou o meu trigo, bruxo? Não… fui eu. Mas quem vai acreditar em você?')] }
     ],
     ending: [L('ulrico', 'A Ordem do Martelo já sabe de você. Eu… contei que foi a sua magia que queimou os campos.'), L('alarico', 'Então agora vêm os cavaleiros. E eles não negociam com bruxos.')],
     reward: { destruicao: 520, conjuracao: 260, restauracao: 200 }
@@ -177,7 +186,7 @@ export const MISSIONS = [
     brief: [L('alarico', 'Bertrand não é vilão, aprendiz. É teimoso e foi enganado. Mas o martelo dele dói do mesmo jeito.')],
     steps: [
       { type: 'kill', text: 'Atravesse o pátio da fortaleza', spawn: [{ place: 'castles', i: 0, kinds: { cavaleiro: 3, besteiro: 3 }, spread: 22 }] },
-      { type: 'boss', boss: 'graomestre', place: 'castles', i: 0, dist: 0, escort: { cavaleiro: 2 }, text: 'Derrote o Grão-Mestre Bertrand', radio: [L('bertrand', 'A Ruína começou com um bruxo como você. Não vai começar de novo.')] }
+      { type: 'boss', boss: 'graomestre', place: 'castles', i: 0, ring: [7, 11], escort: { cavaleiro: 2 }, text: 'Derrote o Grão-Mestre Bertrand', radio: [L('bertrand', 'A Ruína começou com um bruxo como você. Não vai começar de novo.')] }
     ],
     ending: [
       L('bertrand', 'Chega… Quem me mostrou as "provas" contra você foi uma conselheira de manto cinza. Vésper.'),
@@ -188,6 +197,44 @@ export const MISSIONS = [
   /* ---------------- capítulo 4 ---------------- */
   {
     id: '4-1',
+    chapter: 3,
+    map: 'rocaferro',
+    n: 'O cerco de Rocaferro',
+    start: { place: 'castles', i: 0, back: 7 },
+    grant: ['reconstruir'],
+    army: { kinds: { cavaleiro: 3, besteiro: 5, guerreiro: 4 } },
+    brief: [
+      L('bertrand', 'Bruxo. O exército do Conclave cerca a minha fortaleza: mercenários, magos, catapultas e um aríete. Não tenho direito de pedir, mas peço.'),
+      L('alarico', 'A regra de um cerco é simples, aprendiz: o castelo tem que terminar de pé. Cada pedra das muralhas, das torres e do portão conta. Se cair mais de um oitavo, perdemos.'),
+      L('alarico', 'Por isso vou te ensinar uma magia que eu guardava: Reconstruir. Segure e mire no estrago: a pedra volta para o lugar, de baixo para cima.'),
+      L('eu', 'E as minhas bolas de fogo?'),
+      L('alarico', 'Também contam. Lá fora, à vontade. Aqui dentro, com cuidado.')
+    ],
+    steps: [
+      {
+        type: 'defend',
+        place: 'castles',
+        i: 0,
+        seconds: 160,
+        minIntegrity: 0.88,
+        text: 'Defenda a fortaleza',
+        waves: [
+          { t: 4, spawn: [{ place: 'castles', i: 0, dist: 62, order: 'advance', kinds: { guerreiro: 5, besteiro: 2, ariete: 1 } }] },
+          { t: 35, spawn: [{ place: 'castles', i: 0, dist: 66, order: 'advance', kinds: { catapulta: 2, guerreiro: 3, mago: 1 } }] },
+          { t: 75, spawn: [{ place: 'castles', i: 0, dist: 62, order: 'advance', kinds: { ariete: 1, guerreiro: 4, mago: 2 } }] },
+          { t: 115, spawn: [{ place: 'castles', i: 0, dist: 66, order: 'advance', kinds: { catapulta: 1, guerreiro: 4, besteiro: 3, mago: 1 } }] }
+        ],
+        radio: [L('bertrand', 'Besteiros nas ameias! O aríete vem pelo portão sul!')]
+      }
+    ],
+    ending: [
+      L('bertrand', 'A fortaleza está de pé. E eu estou te devendo, bruxo. A Ordem não vai mais caçar quem defendeu Rocaferro.'),
+      L('alarico', 'Agora os picos. Vésper deixou o caminho aberto quando trouxe o exército para cá.')
+    ],
+    reward: { restauracao: 700, alteracao: 300, destruicao: 300 }
+  },
+  {
+    id: '4-2',
     chapter: 3,
     n: 'As torres de vigia',
     start: { place: 'ruins', i: 0, back: 10 },
@@ -200,7 +247,7 @@ export const MISSIONS = [
     reward: { destruicao: 640, conjuracao: 420, alteracao: 300 }
   },
   {
-    id: '4-2',
+    id: '4-3',
     chapter: 3,
     n: 'Duelo na neve',
     start: { place: 'ruins', i: 0, back: 18 },
@@ -222,7 +269,7 @@ export const MISSIONS = [
     reward: { restauracao: 520, ilusao: 420, destruicao: 300 }
   },
   {
-    id: '4-3',
+    id: '4-4',
     chapter: 3,
     n: 'A Arquimaga',
     start: { place: 'towers', i: 2, back: 45 },

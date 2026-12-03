@@ -43,7 +43,9 @@ const LOOKS = {
   lobo: { quad: true, color: 0x9fd0ff, glow: true },
   golem: { golem: true, color: 0x8a8a92 },
   elemental: { golem: true, color: 0xff6a20, glow: true },
-  sosia: { wizard: true, ghost: true }
+  sosia: { wizard: true, ghost: true },
+  catapulta: { siege: 'catapult' },
+  ariete: { siege: 'ram' }
 };
 
 function humanoid(look, robeColor, skin) {
@@ -186,6 +188,61 @@ function golem(look) {
   return { group: g, body, parts };
 }
 
+/** Máquinas de cerco: catapulta (braço que arremessa) e aríete (casinha de tábua com um tronco). */
+function siegeEngine(look, team) {
+  const g = new THREE.Group();
+  const body = new THREE.Group();
+  g.add(body);
+  const wood = 0x8a5a32,
+    dark = 0x4a2e1a,
+    trim = team === 0 ? 0x2f62c8 : 0x8a2a2a;
+  const parts = {};
+  const wheel = (x, z) => body.add(box(0.22, 0.9, 0.9, dark, x, 0.45, z));
+  if (look.siege === 'catapult') {
+    body.add(box(1.8, 0.35, 3.2, wood, 0, 0.75, 0));
+    for (const [x, z] of [
+      [-1, -1.1],
+      [1, -1.1],
+      [-1, 1.1],
+      [1, 1.1]
+    ])
+      wheel(x, z);
+    body.add(box(0.25, 1.6, 0.25, wood, -0.7, 1.6, 0.4), box(0.25, 1.6, 0.25, wood, 0.7, 1.6, 0.4), box(1.6, 0.2, 0.25, dark, 0, 2.3, 0.4));
+    body.add(box(1.85, 0.12, 0.4, trim, 0, 0.98, 1.4));
+    const arm = pivot(0, 1.05, 0.9, box(0.22, 0.22, 3.2, dark, 0, 0, -1.4), box(0.7, 0.35, 0.7, wood, 0, 0.12, -3));
+    arm.rotation.x = -0.35;
+    body.add(arm);
+    parts.arm = arm;
+  } else {
+    body.add(box(1.9, 0.3, 3.6, wood, 0, 0.65, 0));
+    for (const [x, z] of [
+      [-1, -1.2],
+      [1, -1.2],
+      [-1, 1.2],
+      [1, 1.2]
+    ])
+      wheel(x, z);
+    for (const [x, z] of [
+      [-0.85, -1.5],
+      [0.85, -1.5],
+      [-0.85, 1.5],
+      [0.85, 1.5]
+    ])
+      body.add(box(0.18, 1.9, 0.18, wood, x, 1.6, z));
+    const roofL = box(1.3, 0.12, 3.8, 0xa97b4a, -0.5, 2.75, 0);
+    roofL.rotation.z = 0.55;
+    const roofR = box(1.3, 0.12, 3.8, 0xa97b4a, 0.5, 2.75, 0);
+    roofR.rotation.z = -0.55;
+    body.add(roofL, roofR, box(1.95, 0.1, 0.3, trim, 0, 2.5, -1.85));
+    const log = new THREE.Group();
+    log.position.set(0, 1.35, 0);
+    log.add(box(0.42, 0.42, 4.2, 0x5a3a22, 0, 0, -0.3), box(0.5, 0.5, 0.4, 0x5a5a62, 0, 0, -2.45));
+    body.add(log);
+    parts.log = log;
+  }
+  return { group: g, body, parts, siege: look.siege };
+}
+
 /** Monta o boneco de um personagem. */
 export function buildModel(a) {
   const skin = SKIN[a.id % SKIN.length];
@@ -193,10 +250,11 @@ export function buildModel(a) {
   if (a.kind === 'wizard') m = humanoid({ wizard: true, trim: 0xd8b850 }, a.team >= 0 && a.team < 2 && a.teamColors ? TEAM_ROBES[a.team] : ROBES[(a.robe ?? a.id) % ROBES.length], skin);
   else {
     const look = LOOKS[a.def.look] || LOOKS.ladrao;
-    if (look.quad) m = quadruped(look);
+    if (look.siege) m = siegeEngine(look, a.team);
+    else if (look.quad) m = quadruped(look);
     else if (look.golem) m = golem(look);
     else if (look.wizard) m = humanoid({ wizard: true }, ROBES[(a.robe ?? 0) % ROBES.length], skin);
-    else m = humanoid(look, look.tunic, skin);
+    else m = humanoid(a.team === 0 ? { ...look, tabard: 0x2f62c8, shield: look.shield && 0x2f62c8, hood: look.hood && 0x2f4a7a, cape: look.cape && 0x2f62c8 } : look, look.tunic, skin);
     if (look.ghost) {
       m.group.traverse(o => {
         if (o.isMesh) {
@@ -236,6 +294,20 @@ export function poseModel(m, a, dt, time) {
   m.dead = 0;
   m.body.rotation.x = 0;
   m.body.position.y = 0;
+  if (m.siege) {
+    const k = a.anim.swing || 0;
+    if (p.arm) {
+      // o braço sobe rápido (dispara) e volta devagar
+      const t = 1.2 - k;
+      p.arm.rotation.x = k <= 0 ? -0.35 : t < 0.3 ? -0.35 + (t / 0.3) * 1.9 : -0.35 + (k / 0.9) * 1.9;
+    }
+    if (p.log) {
+      // o tronco vai para a frente (-z) e volta
+      const t = 0.5 - k;
+      p.log.position.z = k <= 0 ? 0 : t < 0.15 ? -(t / 0.15) * 0.8 : -0.8 * (k / 0.35);
+    }
+    return;
+  }
   if (m.quad) {
     p.legFL.rotation.x = walk * 0.8;
     p.legBR.rotation.x = walk * 0.8;

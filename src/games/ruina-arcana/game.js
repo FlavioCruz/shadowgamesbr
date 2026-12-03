@@ -17,6 +17,7 @@ import { createSim } from './core/sim.js';
 import { createMission } from './core/mission.js';
 import { createMatch, MODES as MATCH_MODES, RESPAWN } from './core/match.js';
 import { eyeY } from './core/actors.js';
+import { groundBelow } from './core/physics.js';
 import { createInput } from './input.js';
 import { createHud, escapeHtml } from './ui/hud.js';
 import { openBook } from './ui/book.js';
@@ -284,10 +285,12 @@ function openBookScreen(from) {
     loadout,
     xp: profile.xp,
     all,
+    extra: run?.granted || [],
     note,
     onChange: lo => {
       if (!all) {
-        profile.loadout = lo.slice();
+        // magia emprestada pela missão não fica salva na varinha
+        profile.loadout = lo.map((id, i) => (run?.granted?.includes(id) && !unlocked(myLevels()).includes(id) ? profile.loadout[i] : id));
         save();
       }
       if (run?.me) {
@@ -392,7 +395,7 @@ const createWizardFor = (run, o) => {
 const myName = () => profile.name || t('Aprendiz');
 
 async function startStory(mission) {
-  const spec = STORY_MAPS[CHAPTERS[mission.chapter].map];
+  const spec = STORY_MAPS[mission.map || CHAPTERS[mission.chapter].map];
   const run = await buildRun('story', spec, { rules: difficultyRules(profile.story.difficulty, 0) });
   const me = addPlayer(run);
   const ms = (run.mission = createMission(run.sim, mission, { hpScale: profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1, onStep: s => s.text && hud.toast(s.text) }));
@@ -408,12 +411,63 @@ async function startStory(mission) {
   sz = Math.max(10, Math.min(run.info.D * VOXEL - 10, sz));
   run.sim.place(me, sx, (run.world.top(Math.floor(sx / VOXEL), Math.floor(sz / VOXEL)) + 2) * VOXEL, sz);
   me.input.yaw = run.cam.yaw = Math.atan2(-(tx - me.x), -(tz - me.z));
+  // magias que a missão empresta (a Reconstruir no cerco de Rocaferro)
+  run.granted = [];
+  for (const id of mission.grant || []) {
+    if (!me.spells.includes(id)) me.spells[me.spells.length - 1] = id;
+    if (!unlocked(myLevels()).includes(id)) run.granted.push(id);
+  }
+  if (mission.army) ms.spawnArmy(me);
   await waitChunks(run, [me.x, me.y, me.z]);
   if (app.run !== run) return;
   ms.begin(0);
   hud.clearRadio();
   run.missionId = mission.id;
   beginPlay(run);
+  for (const id of run.granted) hud.toast(t('Magia emprestada nesta missão: {n}', { n: spellById(id).n }));
+}
+
+/* ---------------- exército (missões de cerco) ---------------- */
+const ORDER_NAMES = () => ({ follow: t('seguindo você'), hold: t('segurando a posição'), advance: t('avançando'), auto: t('com o capitão') });
+function armyOf(run) {
+  return run.sim.actors.filter(a => a.army && a.alive && a.team === run.me.team);
+}
+function command(run, type) {
+  const army = armyOf(run);
+  if (!army.length) return;
+  if (type === 'auto') run.armyAuto = !run.armyAuto;
+  else run.armyAuto = false;
+  let aim = run.me.input.aim;
+  if (type === 'advance' && !run.aimHit?.voxel && !run.aimHit?.actor) aim = [aim[0], groundBelow(run.world, aim[0], aim[2], aim[1] + 30), aim[2]];
+  const order = type === 'auto' && !run.armyAuto ? 'follow' : type;
+  for (const a of army) {
+    if (order === 'advance') a.order = { type: 'advance', point: [...aim] };
+    else if (order === 'hold') a.order = { type: 'hold', point: [a.x, a.y, a.z] };
+    else if (order === 'auto') a.order = { type: 'auto' };
+    else a.order = { type: 'follow', leader: run.me.id };
+    if (a.brain) a.brain.path = null;
+  }
+  run.armyOrder = order;
+  hud.toast(t('Exército: {o}', { o: ORDER_NAMES()[order] }));
+  if (order === 'advance') run.fx.ring([aim[0], aim[1] + 0.1, aim[2]], 3, 0x9fd8ff);
+  sound('clique');
+  run.sync?.command?.(order, aim);
+}
+function armyPanel(run) {
+  const el = $('army');
+  const army = run.mission?.army;
+  const tb = document.querySelector('#touch .tarmy');
+  if (tb.hidden === !!army) tb.hidden = !army;
+  if (!army) {
+    if (!el.hidden) el.hidden = true;
+    return;
+  }
+  el.hidden = false;
+  const alive = armyOf(run).length;
+  const text = `${t('Exército: {n}', { n: alive })} · ${ORDER_NAMES()[run.armyOrder || 'follow']}`;
+  if (el.firstChild?.textContent !== text) {
+    el.querySelector('b').textContent = text;
+  }
 }
 
 async function startArena() {
@@ -520,6 +574,10 @@ function fxHooks(run) {
     mark: (p, r, c, life) => fx.mark(p, r, c, life),
     waveSpray: (e, w, h) => fx.waveSpray(e, w, h),
     cutSparks: (list, c) => fx.cutSparks(list, c),
+    rebuild: (a, list, c) => {
+      fx.rebuild(list, c);
+      if (Math.random() < 0.3) sound('cura', [a.x, a.y, a.z], a);
+    },
     bodySpawn: b => fx.bodySpawn(b),
     bodyRemove: b => fx.bodyRemove(b),
     bodySettle: () => {},
@@ -667,6 +725,13 @@ function playFrame(run, dt) {
     // o Esc que solta o mouse travado já abriu a pausa (pointerlockchange): não conta duas vezes
     if (inp.pressed.has('pause') && performance.now() - (app.lockLostAt || 0) > 500) togglePause();
     if (inp.pressed.has('book')) tryBook(run);
+    for (const [key, type] of [
+      ['cmdAdvance', 'advance'],
+      ['cmdHold', 'hold'],
+      ['cmdFollow', 'follow'],
+      ['cmdAuto', 'auto']
+    ])
+      if (inp.pressed.has(key)) command(run, type);
     c.zoom += ((inp.zoom ? 1 : 0) - c.zoom) * Math.min(1, dt * 10);
     $('board').hidden = !inp.pressed.has('board') && !(input.locked() && document.querySelector('#board:not([hidden])') && false);
     if (inp.pressed.has('board') || app.boardHold) {
@@ -714,6 +779,7 @@ function playFrame(run, dt) {
   $('cross').classList.toggle('hit', (app.hitT -= dt) > 0);
   document.body.classList.toggle('hurt', (app.hurtT -= dt) > 0);
   topInfo(run);
+  armyPanel(run);
 }
 
 function tryBook(run) {
@@ -834,6 +900,10 @@ function gameRules(run, dt) {
       run.ended = true;
       setTimeout(() => app.run === run && finishStory(run), 1200);
     }
+    if (ms.state === 'lost' && !run.ended) {
+      run.ended = true;
+      setTimeout(() => app.run === run && failStory(run), 1200);
+    }
   }
   if (run.match) {
     if (!me.alive && me.deadFor > RESPAWN && !run.match.over) run.match.spawn(me);
@@ -915,9 +985,18 @@ function finishStory(run) {
   startDemo();
   showResults(
     t('Missão cumprida: {n}', { n: m.n }),
-    [...m.ending, t('Quedas: {n}', { n: run.mission.deaths }), t('Voxels destruídos: {n}', { n: run.destroyedBase.toLocaleString() }), ...lines],
+    [...m.ending, ...(run.mission.integrity != null ? [t('O castelo ficou com {p}% de pé.', { p: Math.round(run.mission.integrity * 100) })] : []), t('Quedas: {n}', { n: run.mission.deaths }), t('Voxels destruídos: {n}', { n: run.destroyedBase.toLocaleString() }), ...lines],
     [...(next ? [[t('Próxima missão'), () => briefing(next)]] : []), [t('Capítulos'), openStory, true], [t('Menu'), () => show('menu'), true]]
   );
+}
+function failStory(run) {
+  const m = run.mission.mission;
+  const lines = applyXp(run);
+  sound('derrota');
+  const why = run.mission.lostWhy === 'castle' ? t('O castelo foi destruído demais (ficou com {p}%).', { p: Math.round(run.mission.integrity * 100) }) : '';
+  endRun();
+  startDemo();
+  showResults(t('Missão fracassada: {n}', { n: m.n }), [why, ...lines].filter(Boolean), [[t('Tentar de novo'), () => briefing(m)], [t('Capítulos'), openStory, true], [t('Menu'), () => show('menu'), true]]);
 }
 function finishArena(run) {
   const me = run.me;

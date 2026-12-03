@@ -246,13 +246,14 @@ console.log('Arena');
 /* ---------------- história ---------------- */
 console.log('História');
 for (const mission of MISSIONS) {
-  const map = STORY_MAPS[CHAPTERS[mission.chapter].map];
+  const map = STORY_MAPS[mission.map || CHAPTERS[mission.chapter].map];
   const { world, info } = built.get(map.id);
   const sim = createSim({ world, info, rng: makeRng(5), rules: { difficulty: 'normal' } });
   const me = sim.spawnWizard({ name: 'teste', team: 0, local: true }, info.spawns[0].x * V, info.spawns[0].y * V + 1, info.spawns[0].z * V);
   sim.player = me;
   me.st.barrier = 1e9; // imortal no teste
   const ms = createMission(sim, mission);
+  if (mission.army) ms.spawnArmy(me);
   ms.begin(0);
   let guard = 0;
   // passa pelos passos: vai até o lugar, derruba o alvo, mata os inimigos, apaga o fogo, espera
@@ -264,6 +265,7 @@ for (const mission of MISSIONS) {
     }
     if (s.type === 'destroy') for (const k of ms.targets) world.set(...world.unkey(k), 0);
     if (s.type === 'extinguish') sim.ws.fire.burning.clear();
+    if (s.type === 'defend') ms.timer = s.seconds;
     for (const a of sim.actors) if (a.team === 1 && a.alive) sim.kill(a, { from: me });
     for (let i = 0; i < 90; i++) {
       sim.step(1 / 60);

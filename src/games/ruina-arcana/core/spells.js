@@ -398,6 +398,20 @@ export function updateChannel(sim, a, dt) {
     }
     return;
   }
+  if (spell.id === 'reconstruir') {
+    if (ch.tick <= 0) {
+      ch.tick = 0.1;
+      const { o, d } = aimDir(a);
+      const hit = sim.rayHit(o, d, spell.range, a);
+      const p = hit.voxel ? hit.point : groundTarget(sim, a, o, d, spell.range);
+      const done = sim.ws.restore(p[0], p[1], p[2], spell.radius * Math.min(1.5, pw), Math.round(spell.rate * pw * 0.1));
+      if (done.length) {
+        sim.fx.rebuild?.(a, done, spell.color);
+        xp(sim, a, spell, Math.min(4, done.length * 0.08));
+      } else sim.fx.burst?.('heal', p, 2, spell.color);
+    }
+    return;
+  }
   if (spell.id === 'escudo') {
     if (ch.tick <= 0) {
       ch.tick = 0.5;
@@ -590,6 +604,14 @@ function impact(sim, p, hit) {
       if (target.st.wet <= 0 && target.st.ward <= 0) target.st.burn = Math.max(target.st.burn, 3);
     }
     sim.fx.burst?.('ember', pt, 1, s.color);
+    return;
+  }
+  if (p.type === 'boulder') {
+    const removed = sim.ws.blast(pt[0], pt[1], pt[2], p.radius, p.power, { kick: [d[0] * 4, 5, d[2] * 4, 1, 0, 1] });
+    if (owner.stats) owner.stats.destroyed += removed.length;
+    if (target) sim.damage(target, p.dmg * 0.5, { from: owner, type: 'blunt', spell: 'catapulta', dir: [d[0], d[2]] });
+    sim.explosion(pt, p.radius * 1.7, p.dmg, owner, 'blunt', 'catapulta', target);
+    sim.fx.explode?.(pt, p.radius, 0xb0a090);
     return;
   }
   if (p.type === 'arrow') {

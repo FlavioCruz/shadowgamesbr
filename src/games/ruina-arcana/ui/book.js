@@ -10,7 +10,8 @@ const $ = id => document.getElementById(id);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 /**
- * opts: { loadout (array, alterado no lugar), xp (por escola), all (tudo liberado: campo livre),
+ * opts: { loadout (array, alterado no lugar), xp (por escola), all (tudo liberado: campo livre), extra (magias
+ * emprestadas pela missão),
  * note (texto do topo), onChange(loadout) }
  */
 export function openBook(opts) {
@@ -51,7 +52,7 @@ export function openBook(opts) {
         sec.querySelector('.bar i').style.width = `${opts.all || info.max ? 100 : (info.into / info.need) * 100}%`;
         const list = sec.querySelector('.spells');
         for (const s of SPELLS.filter(x => x.school === school.id)) {
-          const open = level >= spellLevel(s);
+          const open = level >= spellLevel(s) || (opts.extra || []).includes(s.id);
           const b = document.createElement('button');
           b.type = 'button';
           b.className = 'spell' + (loadout.includes(s.id) ? ' equipped' : '');

@@ -488,6 +488,7 @@ export function generateWorld(spec) {
     if (k) c.buildings.push({ kind: 'keep', ...k });
     const R = c.r - 2,
       y = c.y + 1;
+    c.walls = { x0: c.x - R, z0: c.z - R, x1: c.x + R, z1: c.z + R, gate: [c.x, c.z + R] };
     S.wallSegment(world, c.x - R, c.z - R, c.x + R, c.z - R, y, 14, M.castle);
     S.wallSegment(world, c.x - R, c.z + R, c.x - 4, c.z + R, y, 14, M.castle);
     S.wallSegment(world, c.x + 4, c.z + R, c.x + R, c.z + R, y, 14, M.castle);
@@ -499,7 +500,16 @@ export function generateWorld(spec) {
       [c.x - R, c.z + R],
       [c.x + R, c.z + R]
     ])
-      place((b, r) => S.wallTower(b, 22, M.castle), cx - 4, cz - 4, 10, 10, 0, { force: true });
+    {
+      const tw = place((b, r) => S.wallTower(b, 22, M.castle), cx - 4, cz - 4, 10, 10, 0, { force: true });
+      if (tw) c.buildings.push({ kind: 'tower', ...tw });
+    }
+    // portão de madeira no vão da muralha (é nele que o aríete bate)
+    for (let x = c.x - 4; x <= c.x + 4; x++)
+      for (let zz = c.z + R; zz <= c.z + R + 1; zz++) {
+        const g = groundY(x, zz);
+        for (let k = g + 1; k <= y + 9; k++) world.setRaw(x, k, zz, k === y + 9 ? M.iron : M.darkwood);
+      }
   }
 
   for (const c of places.camps) {
@@ -729,6 +739,7 @@ export function generateWorld(spec) {
 
   world.changes.length = 0;
   world.dirty.clear();
+  world.originals = new Map(); // daqui em diante, guarda o estado original de cada pedaço que mudar
   return {
     world,
     info: { spec, waterY, top, height, rawHeight, rivers, roads, places, spawns, W, H, D, edge, groundY }

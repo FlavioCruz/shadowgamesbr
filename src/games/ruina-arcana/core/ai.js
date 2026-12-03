@@ -5,7 +5,11 @@
  * atacar qualquer um. Os bots das arenas mantêm distância, andam de lado, pulam, se curam e se
  * protegem, usando as seis magias que levam.
  */
-import { VOXEL, SOLID, isWater } from '../config/materials.js';
+import { VOXEL, SOLID, isWater, M } from '../config/materials.js';
+
+/* o que o aríete arrebenta: construção e madeira (o terreno ele contorna) */
+const BUILT = new Uint8Array(256);
+for (const k of ['cobble', 'brick', 'castle', 'mossy', 'planks', 'darkwood', 'log', 'birch', 'iron', 'plaster', 'thatch', 'tile', 'slate', 'glass', 'conjured', 'hay', 'clothRed', 'clothBlue', 'clothCream', 'leaves', 'pine', 'autumn', 'bush', 'ice']) BUILT[M[k]] = 1;
 import { spellById } from '../config/spells.js';
 import { DIFFICULTY } from '../config/creatures.js';
 import { hostile, centerY, wandTip, eyeY } from './actors.js';
@@ -200,8 +204,16 @@ export function thinkCreature(sim, a, dt) {
     steer(sim, a, brain.goal[0], a.y, brain.goal[1], speed, dt);
     return;
   }
-  const target = pickTarget(sim, a, def.boss ? 70 : 45);
+  if (def.siege) return thinkSiege(sim, a, dt, diff);
+  const order = a.order;
+  let target = pickTarget(sim, a, def.boss ? 70 : order ? (order.type === 'hold' ? 26 : 40) : 45);
+  // com ordem: não corre atrás de quem está longe do lugar da ordem
+  if (target && order) {
+    const p = orderPoint(sim, a);
+    if (p && Math.hypot(target.x - p[0], target.z - p[2]) > (order.type === 'hold' ? 22 : order.type === 'follow' ? 26 : 34)) target = null;
+  }
   if (!target) {
+    if (order) return moveByOrder(sim, a, speed, dt);
     // invocação segue o dono; inimigo volta para casa
     const owner = a.owner != null ? sim.actorById(a.owner) : null;
     const home = owner ? [owner.x, owner.y, owner.z] : a.home;
@@ -266,6 +278,142 @@ export function thinkCreature(sim, a, dt) {
     a.anim.swing = 0.4;
     shoot(sim, a, target, w, diff);
   }
+}
+
+/* ------------------------------------------------------------------ exército e cerco */
+
+/** O ponto da ordem (seguir: o líder; automático: o que o capitão da missão mandar). */
+export function orderPoint(sim, a) {
+  const o = a.order;
+  if (!o) return null;
+  if (o.type === 'follow') {
+    const l = sim.actorById(o.leader) || sim.player;
+    return l && l.alive ? [l.x, l.y, l.z] : null;
+  }
+  if (o.type === 'auto') return sim.armyGoal?.(a) || o.point || null;
+  return o.point || null;
+}
+/** Anda até o ponto da ordem, em formação (cada um no seu lugar em volta do ponto). */
+function moveByOrder(sim, a, speed, dt) {
+  const p = orderPoint(sim, a);
+  if (!p) {
+    a.vx *= 1 - 6 * dt;
+    a.vz *= 1 - 6 * dt;
+    return;
+  }
+  const k = a.formation ?? 0;
+  const ang = k * 2.39996,
+    rad = a.order.type === 'follow' ? 3 + (k % 6) * 0.9 : 1.5 + Math.sqrt(k) * 1.6;
+  const gx = p[0] + Math.cos(ang) * rad,
+    gz = p[2] + Math.sin(ang) * rad;
+  if (Math.hypot(gx - a.x, gz - a.z) > 1.2) steer(sim, a, gx, p[1], gz, speed * (Math.hypot(gx - a.x, gz - a.z) > 10 ? 1 : 0.7), dt);
+  else {
+    a.vx *= 1 - 6 * dt;
+    a.vz *= 1 - 6 * dt;
+  }
+}
+
+/** Catapulta (dispara pedras em arco) e aríete (anda até o alvo e arrebenta o que estiver na frente). */
+function thinkSiege(sim, a, dt, diff) {
+  const def = a.def;
+  a.attackT = (a.attackT ?? def.every * 0.5) - dt;
+  const damp = () => {
+    a.vx *= 1 - 5 * dt;
+    a.vz *= 1 - 5 * dt;
+  };
+  if (a.st.stun > 0) return damp();
+  const point = orderPoint(sim, a);
+  if (def.siege === 'catapult') {
+    let aim = null;
+    if (point && a.order?.type !== 'follow' && Math.hypot(point[0] - a.x, point[2] - a.z) <= def.range) aim = point;
+    if (!aim) {
+      const t = pickTarget(sim, a, def.range);
+      if (t) aim = [t.x, t.y + 0.5, t.z];
+    }
+    if (!aim && a.siegeTargets?.length) {
+      a.siegeAim ||= a.siegeTargets[Math.floor(sim.rng() * a.siegeTargets.length)];
+      aim = a.siegeAim;
+    }
+    // longe demais: anda (devagar) até ficar ao alcance do ponto da ordem
+    if (point && Math.hypot(point[0] - a.x, point[2] - a.z) > (a.order?.type === 'follow' ? 8 : def.range * 0.8)) steer(sim, a, point[0], point[1], point[2], def.speed, dt);
+    else damp();
+    if (aim) a.yaw = Math.atan2(-(aim[0] - a.x), -(aim[2] - a.z));
+    if (aim && a.attackT <= 0 && Math.hypot(aim[0] - a.x, aim[2] - a.z) <= def.range) {
+      a.attackT = def.every * (0.85 + sim.rng() * 0.3);
+      a.anim.swing = 1.2;
+      a.siegeAim = null;
+      launchBoulder(sim, a, aim, diff);
+    }
+    return;
+  }
+  // aríete
+  const goal = point || a.siegeTarget;
+  if (!goal) return damp();
+  const d = Math.hypot(goal[0] - a.x, goal[2] - a.z);
+  const ux = (goal[0] - a.x) / (d || 1),
+    uz = (goal[2] - a.z) / (d || 1);
+  // só arrebenta construção (e árvore); morro e pedra do chão ele contorna. Procura logo à frente (a
+  // muralha pode estar encostada nele) e até 1,3 m adiante
+  const builtAt = (x, y, z) => BUILT[sim.ws.at(x, y, z)] === 1;
+  let ahead = null;
+  for (const reach of [a.r + 0.2, a.r + 0.7, a.r + 1.3]) {
+    const p = [a.x + ux * reach, a.y + 1.1, a.z + uz * reach];
+    if (builtAt(p[0], p[1], p[2]) || builtAt(p[0], p[1] + 1, p[2])) {
+      ahead = p;
+      break;
+    }
+  }
+  const blocked = !!ahead;
+  if (!ahead) ahead = [a.x + ux * (a.r + 1.1), a.y + 1.1, a.z + uz * (a.r + 1.1)];
+  if (!blocked && d < 1.5) return damp();
+  if (!blocked) return steer(sim, a, goal[0], goal[1], goal[2], def.speed, dt);
+  a.yaw = Math.atan2(-ux, -uz);
+  if (blocked) {
+    damp();
+    if (a.attackT <= 0) {
+      a.attackT = def.every;
+      a.anim.swing = 0.5;
+      sim.ws.blast(ahead[0] + ux * 0.4, ahead[1] + 0.3, ahead[2] + uz * 0.4, def.radius, def.power, { cause: 'smash', kick: [ux * 6, 3, uz * 6, 1, 0, 1] });
+      for (const b of sim.actors)
+        if (b.alive && hostile(a, b) && Math.hypot(b.x - ahead[0], b.z - ahead[2]) < 1.8) {
+          sim.damage(b, 30, { from: a, type: 'blunt', spell: 'ariete', dir: [ux, uz] });
+          sim.push(b, ux * 8, 4, uz * 8);
+        }
+      sim.fx.burst?.('dust', ahead, 14, 0x9a8a70);
+      sim.fx.sound?.('golpe', ahead);
+    }
+    return;
+  }
+}
+
+function launchBoulder(sim, a, target, diff) {
+  const def = a.def;
+  const o = [a.x - Math.sin(a.yaw) * 0.8, a.y + 2.8, a.z - Math.cos(a.yaw) * 0.8];
+  const dx = target[0] - o[0],
+    dy = target[1] - o[1],
+    dz = target[2] - o[2];
+  const flat = Math.hypot(dx, dz);
+  const T = Math.max(1.5, Math.min(4, flat / 18));
+  const g = 14;
+  const err = diff.aim * flat * 0.5;
+  const tx = dx + (sim.rng() - 0.5) * err,
+    tz = dz + (sim.rng() - 0.5) * err;
+  sim.projectiles.push({
+    id: sim.nextFxId(),
+    type: 'boulder',
+    spell: { id: 'catapulta', color: 0x8a8070 },
+    owner: a.id,
+    team: a.team,
+    pos: o,
+    vel: [tx / T, (dy + 0.5 * g * T * T) / T, tz / T],
+    grav: g,
+    life: T + 3,
+    rad: 0.5,
+    dmg: def.dmg,
+    power: def.power,
+    radius: def.radius
+  });
+  sim.fx.sound?.('arremesso', o);
 }
 
 function swing(sim, a, w) {

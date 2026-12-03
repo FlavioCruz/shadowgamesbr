@@ -21,6 +21,9 @@ export const CREATURES = {
   barao: { n: 'Barão Ulrico', hp: 750, speed: 4.2, armor: 0.4, shield: 0.4, look: 'barao', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1.1 }, boss: true, xp: 400 },
   graomestre: { n: 'Grão-Mestre Bertrand', hp: 1100, speed: 4.4, armor: 0.55, shield: 0.7, look: 'graomestre', weapon: { kind: 'melee', reach: 2.6, dmg: 32, every: 1.2 }, resist: { shock: -0.2, fire: 0.2 }, boss: true, xp: 600 },
   vesper: { n: 'Arquimaga Vésper', hp: 1300, speed: 5, armor: 0, look: 'arquimaga', mage: ['bola', 'centelha', 'cruzado', 'gelo', 'meteoro', 'barreira', 'passo', 'torrente'], mana: 999, keep: 22, boss: true, resist: { fire: 0.3 }, xp: 900 },
+  // máquinas de cerco (sem tripulação: se movem e disparam sozinhas; madeira queima)
+  catapulta: { n: 'Catapulta', hp: 320, speed: 1.3, armor: 0.3, look: 'catapulta', siege: 'catapult', every: 6.5, range: 80, dmg: 40, power: 6.2, radius: 2, resist: { fire: -0.5, cut: 0.3 }, big: true, xp: 60 },
+  ariete: { n: 'Aríete', hp: 460, speed: 2.1, armor: 0.5, look: 'ariete', siege: 'ram', every: 2.3, power: 6.5, radius: 1.7, resist: { fire: -0.4, cut: 0.4 }, big: true, xp: 60 },
   // invocações
   lobo: { n: 'Lobo Espiritual', hp: 70, speed: 7.5, armor: 0, look: 'lobo', weapon: { kind: 'melee', reach: 1.5, dmg: 12, every: 0.6 }, summon: true, small: true },
   golem: { n: 'Golem de Pedra', hp: 320, speed: 3.8, armor: 0.5, look: 'golem', weapon: { kind: 'melee', reach: 2.6, dmg: 34, every: 1.5, smash: true }, summon: true, big: true, resist: { fire: 0.6 } },

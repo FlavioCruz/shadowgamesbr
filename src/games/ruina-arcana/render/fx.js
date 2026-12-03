@@ -248,6 +248,10 @@ export function createFx(scene, world, getCamera) {
     } else if (p.type === 'arrow') {
       m = new THREE.Mesh(arrowGeo, new THREE.MeshLambertMaterial({ color: p.bolt ? 0x5a5a60 : 0x8a6a40 }));
     } else if (p.type === 'water' || p.type === 'flame') return null;
+    else if (p.type === 'boulder') {
+      m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5), new THREE.MeshLambertMaterial({ color: 0x8a8070 }));
+      m.castShadow = true;
+    }
     else {
       m = new THREE.Mesh(orbGeo, glowMat(p.color));
       const s = p.spell.id === 'bola' ? 0.35 : 0.16;
@@ -456,6 +460,10 @@ export function createFx(scene, world, getCamera) {
           if (Math.random() < 0.5) burst('trail', p.pos, 1, p.color);
         } else if (p.type === 'arrow') {
           m.lookAt(p.pos[0] + p.vel[0], p.pos[1] + p.vel[1], p.pos[2] + p.vel[2]);
+        } else if (p.type === 'boulder') {
+          m.rotation.x += dt * 4;
+          m.rotation.z += dt * 3;
+          if (Math.random() < 0.3) burst('dust', p.pos, 1, 0x9a8a70);
         } else {
           burst('trail', p.pos, 1, p.color);
           if (p.spell.fire) burst('ember', p.pos, 1, 0xffaa40);
@@ -585,6 +593,13 @@ export function createFx(scene, world, getCamera) {
       if (Math.random() < 0.5) burst('smoke', p, 1, 0xd8ecff);
     }
   }
+  /** Reconstruir: cada bloco que volta solta um brilho. */
+  function rebuild(list, color) {
+    for (let i = 0; i < list.length; i += 2) {
+      const [x, y, z] = list[i];
+      burst('heal', [(x + 0.5) * VOXEL, (y + 0.5) * VOXEL, (z + 0.5) * VOXEL], 1, color);
+    }
+  }
   function cutSparks(removed, color) {
     for (let i = 0; i < removed.length; i += 3) {
       const [x, y, z] = removed[i];
@@ -609,5 +624,5 @@ export function createFx(scene, world, getCamera) {
     for (const o of [shardMesh, points, glowPoints, flames, flash, ...fireLights]) scene.remove(o);
   }
 
-  return { shard, burst, arc, ring, cone, explode, mark, waveSpray, cutSparks, bodySpawn, bodyRemove, projectileGone, update, clear, dispose, lightFlash };
+  return { shard, burst, arc, ring, cone, explode, mark, waveSpray, cutSparks, rebuild, bodySpawn, bodyRemove, projectileGone, update, clear, dispose, lightFlash };
 }

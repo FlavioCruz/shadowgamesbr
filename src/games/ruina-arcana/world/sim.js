@@ -177,6 +177,38 @@ export function createWorldSim(world, rng, hooks = {}) {
     supportCheck(true);
     return body;
   }
+  /**
+   * Reconstruir: devolve ao estado original os voxels que mudaram numa esfera (metros), de baixo para
+   * cima e do centro para fora, no máximo `budget` por vez. Apaga o fogo ali. Devolve os voxels refeitos.
+   */
+  function restore(x, y, z, radius, budget) {
+    if (api.passive || !world.originals) return [];
+    const cx = x * V,
+      cy = y * V,
+      cz = z * V,
+      r = radius * V;
+    fire.extinguish(cx, cy, cz, r + 1);
+    const cand = [];
+    for (let yy = Math.floor(cy - r); yy <= cy + r; yy++)
+      for (let zz = Math.floor(cz - r); zz <= cz + r; zz++)
+        for (let xx = Math.floor(cx - r); xx <= cx + r; xx++) {
+          const d2 = (xx + 0.5 - cx) ** 2 + (yy + 0.5 - cy) ** 2 + (zz + 0.5 - cz) ** 2;
+          if (d2 > r * r || !world.inside(xx, yy, zz)) continue;
+          if (!world.changed((xx >> 5) + world.ncx * ((zz >> 5) + world.ncz * (yy >> 5)))) continue;
+          const o = world.original(xx, yy, zz),
+            cur = world.get(xx, yy, zz);
+          if (o === cur || (isWater(o) && isWater(cur))) continue;
+          cand.push([yy * 4 + d2 * 0.02, xx, yy, zz, o]);
+        }
+    cand.sort((a, b) => a[0] - b[0]);
+    const done = [];
+    for (const [, xx, yy, zz, o] of cand) {
+      if (done.length >= budget) break;
+      if (world.set(xx, yy, zz, o) >= 0) done.push([xx, yy, zz, o]);
+    }
+    processChanges();
+    return done;
+  }
   /** Voxel em metros. */
   const at = (x, y, z) => world.get(Math.floor(x * V), Math.floor(y * V), Math.floor(z * V));
   const solidAt = (x, y, z) => SOLID[at(x, y, z)] === 1;
@@ -193,5 +225,5 @@ export function createWorldSim(world, rng, hooks = {}) {
       const fn = obj[n];
       obj[n] = (...args) => (api.passive ? 0 : fn(...args));
     }
-  return Object.assign(api, { world, destruction, fire, water, debris, step, blast, slash, flood, freeze, raise, rip, settleNow, at, solidAt, processChanges });
+  return Object.assign(api, { world, destruction, fire, water, debris, step, blast, slash, flood, freeze, raise, rip, restore, settleNow, at, solidAt, processChanges });
 }

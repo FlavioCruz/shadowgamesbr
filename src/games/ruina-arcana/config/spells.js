@@ -63,6 +63,7 @@ export const SPELLS = [
   /* ---------------- Restauração ---------------- */
   { id: 'curar', school: 'restauracao', tier: 0, kind: 'channel', n: 'Curar', d: 'Segure: recupera a sua vida. Também apaga você se estiver pegando fogo.', mana: 16, cd: 0.2, heal: 22, color: 0xfff0a0 },
   { id: 'escudo', school: 'restauracao', tier: 0, kind: 'channel', n: 'Escudo', d: 'Segure: um escudo à frente segura projéteis e golpes. Cada golpe custa mana.', mana: 6, cd: 0.2, block: 0.85, color: 0xffe07a },
+  { id: 'reconstruir', school: 'restauracao', tier: 1, kind: 'channel', n: 'Reconstruir', d: 'Segure e mire: o que foi destruído volta ao lugar, bloco por bloco e de baixo para cima — paredes, telhados, árvores e o chão. Também apaga o fogo ali.', mana: 15, cd: 0.2, radius: 4, rate: 70, range: 32, color: 0x8affc8 },
   { id: 'cura_aliada', school: 'restauracao', tier: 1, kind: 'area', n: 'Círculo de Cura', d: 'Cura você e os aliados em volta de uma vez.', mana: 30, cd: 6, heal: 45, radius: 7, color: 0xfff6b8 },
   { id: 'barreira', school: 'restauracao', tier: 2, kind: 'self', n: 'Barreira', d: 'Uma bolha que segura tudo, de qualquer lado, por 5 segundos.', mana: 38, cd: 12, duration: 5, color: 0xffd860 },
   { id: 'egide', school: 'restauracao', tier: 3, kind: 'self', n: 'Égide Elemental', d: 'Por 20 segundos: fogo, gelo e raio tiram 60% menos, e você não pega fogo.', mana: 40, cd: 25, duration: 20, color: 0xffc040 },
