@@ -19,10 +19,21 @@ export const blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, cas
 export const blankStatus = () => ({ burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0 });
 
 /** Bruxo (jogador, bot ou outro jogador). levels = nível de cada escola. */
+/**
+ * Vida e mana crescem com o bruxo (a soma dos níveis das cinco escolas, de 0 a 500): no começo 100 de
+ * mana; no máximo 500, voltando três vezes mais rápido — as magias de Mestre custam caro.
+ */
+export function wizardPool(levels = {}) {
+  const total = Object.values(levels).reduce((s, v) => s + (+v || 0), 0);
+  return { hp: Math.round(WIZARD.hp + total * 0.2), mana: Math.round(WIZARD.mana + total * 0.8), regen: WIZARD.manaRegen * (1 + total / 250) };
+}
+
 export function createWizard(opts = {}) {
   const outfit = { ...DEFAULT_OUTFIT, ...(opts.outfit || {}) };
   const gear = outfitStats(outfit);
+  const pool = wizardPool(opts.levels);
   return {
+    manaRegen: pool.regen,
     outfit,
     armor: gear.armor,
     speedMul: gear.speed,
@@ -43,10 +54,10 @@ export function createWizard(opts = {}) {
     yaw: 0,
     pitch: 0,
     onGround: false,
-    hp: WIZARD.hp,
-    maxHp: WIZARD.hp,
-    mana: WIZARD.mana,
-    maxMana: WIZARD.mana,
+    hp: pool.hp,
+    maxHp: pool.hp,
+    mana: pool.mana,
+    maxMana: pool.mana,
     alive: true,
     deadFor: 0,
     spells: (opts.spells || DEFAULT_LOADOUT).slice(0, SLOTS),
@@ -206,7 +217,7 @@ export function tickStatus(a, dt) {
     st.wet = Math.max(st.wet, 2);
   }
   if (a.kind === 'wizard') {
-    a.mana = Math.min(a.maxMana, a.mana + WIZARD.manaRegen * (a.manaMul ?? 1) * dt * (a.channel ? 0.15 : 1));
+    a.mana = Math.min(a.maxMana, a.mana + (a.manaRegen ?? WIZARD.manaRegen) * (a.manaMul ?? 1) * dt * (a.channel ? 0.15 : 1));
     a.regenWait -= dt;
     if (a.regenWait <= 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + 3 * dt);
   } else if (a.maxMana) a.mana = Math.min(a.maxMana, a.mana + 14 * dt);

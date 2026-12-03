@@ -30,6 +30,9 @@ Cercos, exércitos, cooperativo e o guarda-roupa.
   com as missões; nos outros modos vale tudo. Vitrine 3D, e os bots também se vestem.
 
 ### Mudou
+- **A mana cresce com o bruxo**: a soma dos níveis das cinco escolas (0 a 500) aumenta a mana máxima (de 100
+  até 500), a velocidade com que ela volta (até 3×) e a vida (de 100 até 200). As magias de Mestre deixam de
+  esvaziar a varinha de uma vez.
 - Castelos têm portão de madeira; chefes nascem no pátio (não mais em cima da torre).
 - Golpes corpo a corpo e flechas/pedras das criaturas agora chegam certo aos outros jogadores no multijogador.
 
