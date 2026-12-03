@@ -2,6 +2,29 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.2.0] — 2026-12-03
+
+Os gráficos foram refeitos do zero, com muito mais detalhe.
+
+### Mudou
+- **Cenário com material de verdade**: cada lugar tem o seu acabamento (painéis de metal com rebites, ferro
+  enferrujado com escorridos, arenito em camadas, rocha, concreto, a carne dos ninhos Xarn), com textura,
+  quinas iluminadas, sombra nos cantos, plataformas com treliça e espinhos de metal. Os detalhes vêm do mapa:
+  canos, lâmpadas, barris, placas, caixotes, cactos, ossos, casulos, cristais, estalactites e cabos.
+- **Fundo em várias camadas** que se movem em velocidades diferentes (céu, montanhas, prédios, fábricas,
+  cavernas, o casco da nave), com nuvens, estrelas e luzes piscando ao longe.
+- **Luz e sombra**: os lugares escuros ficam escuros de verdade e se acendem com as lâmpadas, cristais,
+  frestas, ácido, tiros, clarões de disparo, explosões e o jato da mochila; cada lugar tem a sua cor de luz e
+  um leve tom de cor e vinheta na tela.
+- **Clima**: chuva, goteiras, brasas, esporos, poeira e hologramas conforme o lugar, e névoa nas camadas do
+  fundo.
+- **Ácido** com a superfície ondulando, bolhas e brilho.
+- **Soldados com volume**: contorno, sombra no chão, armadura com degradê e placas, capacete com brilho e
+  visor, botas e joelheiras, arma com acabamento. Poeira ao correr e ao cair.
+- **Xarn com volume**: drones com casco iluminado e antenas, rastejadores com placas na carapaça.
+- **Tiros e explosões**: traçantes com rastro que some para trás, plasma e sinalizador com rastro de energia,
+  explosões com bola de fogo, fumaça e destroços.
+
 ## [0.1.0] — 2026-12-03
 
 Primeira versão.

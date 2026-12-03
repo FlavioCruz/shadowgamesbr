@@ -6,6 +6,7 @@
 import { paintOf } from '../config/classes.js';
 
 const TAU = Math.PI * 2;
+const OUTLINE = 'rgba(0,0,0,0.55)';
 
 /** Pinturas dos inimigos que andam como soldados. */
 const LOOKS = {
@@ -41,6 +42,13 @@ const shade = (hex, k) => {
   return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
 };
 
+/** Bota no pé (ponto [x, y] do fim da perna). */
+function boot(ctx, [x, y], color, heavy) {
+  ctx.fillStyle = color;
+  rr(ctx, x - 3.5, y - (heavy ? 5 : 4), heavy ? 9 : 8, heavy ? 5 : 4, 1.5);
+  ctx.fill();
+}
+
 /** Um soldado (da Brigada, bot ou inimigo que anda). opts: { teamColor, time } */
 export function drawSoldier(ctx, a, opts = {}) {
   const look = LOOKS[a.look] || null,
@@ -55,6 +63,11 @@ export function drawSoldier(ctx, a, opts = {}) {
   ctx.save();
   ctx.translate(a.x, a.y);
   ctx.scale(a.face, 1);
+  // contorno: cada peça ganha uma sombra escura deslocada (dá volume e separa do fundo)
+  ctx.shadowColor = OUTLINE;
+  ctx.shadowOffsetX = 1.2;
+  ctx.shadowOffsetY = 1.2;
+  ctx.shadowBlur = 0;
   const aim = a.face > 0 ? a.aim : Math.PI - a.aim;
   const dark = shade(pal.body, 0.62),
     run = a.anim?.run || 0,
@@ -67,7 +80,10 @@ export function drawSoldier(ctx, a, opts = {}) {
       lift = moving ? Math.max(0, Math.cos(run + phase)) * 5 : 0;
     return [[side * 1.5, -hip], [s * 5 + 2, -hip / 2 - lift * 0.4], [s * 10, -lift]];
   };
-  limb(ctx, leg(-1, Math.PI), heavy ? 7 : 6, dark);
+  const back = leg(-1, Math.PI),
+    front = leg(1, 0);
+  limb(ctx, back, heavy ? 7 : 6, dark);
+  boot(ctx, back[2], shade(pal.trim, 0.8), heavy);
   /* mochila / detalhes atrás */
   ctx.fillStyle = pal.trim;
   if (pack === 'jet') {
@@ -97,18 +113,40 @@ export function drawSoldier(ctx, a, opts = {}) {
     ctx.lineTo(-width / 2 + 3, -hip);
     ctx.fill();
   }
-  /* tronco */
-  ctx.fillStyle = pal.body;
+  /* tronco: degradê (luz de cima e da frente), placa do peito, cinto com bolsas */
+  const tg = ctx.createLinearGradient(-width / 2, -hip - torso, width / 2, -hip + 2);
+  tg.addColorStop(0, shade(pal.body, 0.7));
+  tg.addColorStop(0.45, pal.body);
+  tg.addColorStop(1, shade(pal.body, 1.22));
+  ctx.fillStyle = tg;
   rr(ctx, -width / 2, -hip - torso, width, torso + 2, 4);
   ctx.fill();
+  ctx.save();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = 'rgba(255,255,255,0.16)';
+  rr(ctx, -width / 2 + 3, -hip - torso + 2, width - 6, torso * 0.45, 3);
+  ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillRect(-width / 2 + 2, -hip - torso * 0.42, width - 4, 1);
+  ctx.restore();
   ctx.fillStyle = pal.trim;
   ctx.fillRect(-width / 2, -hip - 1, width, 3);
+  ctx.fillStyle = shade(pal.trim, 1.5);
+  ctx.fillRect(1, -hip - 1, 3, 3);
+  ctx.fillStyle = shade(pal.trim, 0.7);
+  ctx.fillRect(-width / 2 + 1, -hip + 1, 4, 4);
   if (pack === 'pouch') ctx.fillRect(-2, -hip - torso + 5, 6, 5);
   if (opts.teamColor) {
     ctx.fillStyle = opts.teamColor;
     ctx.fillRect(-width / 2, -hip - torso + 3, width, 3);
   }
-  limb(ctx, leg(1, 0), heavy ? 7 : 6, pal.body);
+  limb(ctx, front, heavy ? 7 : 6, pal.body);
+  // joelheira e bota
+  ctx.fillStyle = shade(pal.body, 1.25);
+  ctx.beginPath();
+  ctx.arc(front[1][0], front[1][1], heavy ? 3.6 : 3, 0, TAU);
+  ctx.fill();
+  boot(ctx, front[2], pal.trim, heavy);
   if (heavy) {
     ctx.fillStyle = shade(pal.body, 1.15);
     ctx.beginPath();
@@ -120,10 +158,23 @@ export function drawSoldier(ctx, a, opts = {}) {
   ctx.save();
   ctx.translate(0, hy);
   ctx.rotate(Math.max(-0.5, Math.min(0.5, aim * 0.3)));
-  ctx.fillStyle = pal.trim;
+  const hr = heavy ? 7.5 : 6.8;
+  const hg = ctx.createRadialGradient(-2, -3, 1, 0, 0, hr + 1);
+  hg.addColorStop(0, shade(pal.trim, 1.9));
+  hg.addColorStop(0.5, pal.trim);
+  hg.addColorStop(1, shade(pal.trim, 0.6));
+  ctx.fillStyle = hg;
   ctx.beginPath();
-  ctx.arc(0, 0, heavy ? 7.5 : 6.8, 0, TAU);
+  ctx.arc(0, 0, hr, 0, TAU);
   ctx.fill();
+  ctx.save();
+  ctx.shadowColor = 'transparent';
+  ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+  ctx.lineWidth = 1.2;
+  ctx.beginPath();
+  ctx.arc(0, 0, hr - 1.5, Math.PI * 1.1, Math.PI * 1.55);
+  ctx.stroke();
+  ctx.restore();
   const head = look?.head;
   if (head === 'blade') {
     ctx.fillStyle = pal.body;
@@ -153,6 +204,10 @@ export function drawSoldier(ctx, a, opts = {}) {
     ctx.fill();
   } else rr(ctx, 0.5, -3, 6.5, 4.5, 2), ctx.fill();
   ctx.shadowBlur = 0;
+  // reflexo no visor
+  ctx.fillStyle = 'rgba(255,255,255,0.8)';
+  ctx.fillRect(4.5, -2.4, 1.5, 1.2);
+  ctx.shadowColor = OUTLINE;
   ctx.restore();
   /* arma e braços */
   const ws = a.weapons?.[a.slot],
@@ -165,9 +220,20 @@ export function drawSoldier(ctx, a, opts = {}) {
   const kick = a.anim?.fire > 0 ? -3 : 0;
   ctx.translate(kick, 0);
   limb(ctx, [[-4, 2], [len * 0.62, 2]], 4, dark);
-  ctx.fillStyle = '#2b2f3a';
+  const wg = ctx.createLinearGradient(0, -thick / 2, 0, thick / 2);
+  wg.addColorStop(0, '#5a6070');
+  wg.addColorStop(0.4, '#30343f');
+  wg.addColorStop(1, '#1a1c22');
+  ctx.fillStyle = wg;
   rr(ctx, -6, -thick / 2, len + 6, thick, 2);
   ctx.fill();
+  ctx.save();
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = 'rgba(255,255,255,0.22)';
+  ctx.fillRect(-4, -thick / 2 + 0.6, len + 2, 0.8);
+  ctx.fillStyle = '#14161b';
+  ctx.fillRect(len - 2, -thick / 2 + 1, 3, thick - 2);
+  ctx.restore();
   ctx.fillStyle = def?.slot === 'secondary' ? '#4a4f5c' : '#3d4352';
   ctx.fillRect(2, thick / 2 - 1, 4, 5);
   if (def && (def.kind !== 'bullet' || def.color !== '#ffe08a')) {
@@ -193,10 +259,27 @@ export function drawDrone(ctx, a, time) {
   ctx.beginPath();
   ctx.ellipse(0, 0, 17, 5, Math.sin(time * 3) * 0.3, 0, TAU);
   ctx.stroke();
-  ctx.fillStyle = '#3d2758';
+  const dg = ctx.createRadialGradient(-4, -5, 1, 0, 0, 12);
+  dg.addColorStop(0, '#8a5ab8');
+  dg.addColorStop(0.6, '#3d2758');
+  dg.addColorStop(1, '#1a0f28');
+  ctx.fillStyle = dg;
   ctx.beginPath();
   ctx.arc(0, 0, 11, 0, TAU);
   ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.25)';
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.arc(0, 0, 9, Math.PI * 1.1, Math.PI * 1.6);
+  ctx.stroke();
+  // antenas
+  ctx.strokeStyle = '#2a1838';
+  ctx.beginPath();
+  ctx.moveTo(-5, -9);
+  ctx.lineTo(-8, -16);
+  ctx.moveTo(5, -9);
+  ctx.lineTo(8, -16);
+  ctx.stroke();
   ctx.fillStyle = '#ff5adc';
   ctx.shadowColor = '#ff5adc';
   ctx.shadowBlur = 10;
@@ -222,10 +305,25 @@ export function drawCrawler(ctx, a, time) {
     ctx.lineTo(x + 2 + s, 0);
     ctx.stroke();
   }
-  ctx.fillStyle = '#4a2d66';
+  const cg = ctx.createLinearGradient(0, -20, 0, -4);
+  cg.addColorStop(0, '#7a4aa6');
+  cg.addColorStop(1, '#2a1838');
+  ctx.fillStyle = cg;
   ctx.beginPath();
   ctx.ellipse(0, -12, 17, 8, 0, 0, TAU);
   ctx.fill();
+  // placas do casco
+  ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+  ctx.lineWidth = 1;
+  for (const px of [-8, 0, 8]) {
+    ctx.beginPath();
+    ctx.arc(px, -12, 7, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.stroke();
+  }
+  ctx.strokeStyle = 'rgba(255,255,255,0.22)';
+  ctx.beginPath();
+  ctx.ellipse(-2, -15, 11, 3, 0, Math.PI, TAU);
+  ctx.stroke();
   ctx.fillStyle = '#ff5adc';
   ctx.beginPath();
   ctx.arc(13, -13, 2.5, 0, TAU);
@@ -465,11 +563,24 @@ export function drawProjectile(ctx, p, time) {
   switch (def.kind) {
     case 'bullet':
     case 'nail': {
-      const tail = def.kind === 'nail' ? 10 : Math.min(36, 10 + sp * 0.012);
-      ctx.strokeStyle = def.color;
-      ctx.lineWidth = def.size + (def.dmg > 40 ? 1 : 0);
+      // traçante: rastro que some para trás, com o núcleo branco
+      const tail = def.kind === 'nail' ? 10 : Math.min(48, 14 + sp * 0.016);
+      const gr = ctx.createLinearGradient(p.x - dx * tail, p.y - dy * tail, p.x, p.y);
+      gr.addColorStop(0, 'rgba(255,255,255,0)');
+      gr.addColorStop(1, def.color);
+      ctx.strokeStyle = gr;
+      ctx.lineCap = 'round';
+      ctx.lineWidth = def.size + 1.5 + (def.dmg > 40 ? 1 : 0);
+      ctx.globalAlpha = 0.55;
       ctx.beginPath();
       ctx.moveTo(p.x - dx * tail, p.y - dy * tail);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = Math.max(1, def.size * 0.5);
+      ctx.beginPath();
+      ctx.moveTo(p.x - dx * tail * 0.35, p.y - dy * tail * 0.35);
       ctx.lineTo(p.x, p.y);
       ctx.stroke();
       break;
@@ -490,6 +601,18 @@ export function drawProjectile(ctx, p, time) {
     }
     case 'plasma':
     case 'flare': {
+      // rastro de energia
+      const tl = 22;
+      const tg = ctx.createLinearGradient(p.x - dx * tl, p.y - dy * tl, p.x, p.y);
+      tg.addColorStop(0, 'rgba(255,255,255,0)');
+      tg.addColorStop(1, def.color);
+      ctx.strokeStyle = tg;
+      ctx.lineWidth = def.size * 1.4;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(p.x - dx * tl, p.y - dy * tl);
+      ctx.lineTo(p.x, p.y);
+      ctx.stroke();
       ctx.fillStyle = def.color;
       ctx.shadowColor = def.color;
       ctx.shadowBlur = 12;

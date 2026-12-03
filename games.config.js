@@ -69,7 +69,7 @@ export const games = [
   },
   {
     slug: 'brigada-sombra',
-    version: '0.1.0',
+    version: '0.2.0',
     category: 'acao',
     title: 'Brigada Sombra',
     badge: '2D',

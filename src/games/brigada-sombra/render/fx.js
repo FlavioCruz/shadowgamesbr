@@ -35,6 +35,9 @@ export function createFx() {
     },
     explosion(x, y, radius, color, emp) {
       rings.push({ x, y, r: 6, max: radius, life: 0.35, maxLife: 0.35, color: emp ? '#9fe6ff' : '#ffd27a' });
+      // bola de fogo (camadas que crescem e escurecem) e destroços que giram
+      for (let i = 0; i < 5; i++) add({ x: x + rand(-radius, radius) * 0.25, y: y + rand(-radius, radius) * 0.25, vx: rand(-40, 40), vy: rand(-90, -20), life: rand(0.35, 0.6), max: 0.6, size: radius * rand(0.35, 0.6), color: emp ? '#9fe6ff' : '#ff9a3a', grav: -60, fire: true });
+      if (!emp) for (let i = 0; i < Math.min(14, 4 + radius / 10); i++) add({ x, y, vx: rand(-1, 1) * radius * 3, vy: rand(-radius * 4, -radius), life: rand(0.6, 1.2), max: 1.2, size: rand(2, 5), color: '#2a2420', grav: 1100, chunk: true, rot: rand(0, 6), spin: rand(-12, 12) });
       flashes.push({ x, y, angle: 0, life: 0.12, max: 0.12, size: radius * 0.9, color: emp ? '#9fe6ff' : '#fff0c0', round: true });
       const n = Math.min(40, 10 + radius / 4);
       for (let i = 0; i < n; i++) {
@@ -85,6 +88,8 @@ export function createFx() {
         p.x += p.vx * dt;
         p.y += p.vy * dt;
         if (p.smoke) (p.vx *= 1 - dt * 1.5), (p.size += dt * 10);
+        if (p.fire) p.size *= 1 + dt * 0.8;
+        if (p.chunk) p.rot += p.spin * dt;
       }
       for (let i = rings.length - 1; i >= 0; i--) if ((rings[i].life -= dt) <= 0) rings.splice(i, 1);
       for (let i = arcs.length - 1; i >= 0; i--) if ((arcs[i].life -= dt) <= 0) arcs.splice(i, 1);
@@ -92,22 +97,64 @@ export function createFx() {
     },
     /** Desenha (ctx já com a câmera aplicada). */
     draw(ctx) {
+      // fumaça: bolas macias (degradê) que crescem e somem
       for (const p of parts) {
         if (!p.smoke) continue;
-        ctx.globalAlpha = Math.max(0, p.life / p.max);
+        const k = Math.max(0, p.life / p.max);
+        const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+        gr.addColorStop(0, p.color);
+        gr.addColorStop(1, 'rgba(60,56,60,0)');
+        ctx.globalAlpha = k;
+        ctx.fillStyle = gr;
+        ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+      }
+      // destroços (sólidos, girando) e cápsulas
+      ctx.globalAlpha = 1;
+      for (const p of parts) {
+        if (!p.chunk && !p.bounce) continue;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot || Math.atan2(p.vy, p.vx));
+        ctx.globalAlpha = Math.min(1, (p.life / p.max) * 3);
         ctx.fillStyle = p.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fill();
+        if (p.bounce) {
+          ctx.fillRect(-2, -1, 4, 2);
+          ctx.fillStyle = 'rgba(255,255,255,0.5)';
+          ctx.fillRect(-2, -1, 4, 0.7);
+        } else ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.7);
+        ctx.restore();
       }
       ctx.globalCompositeOperation = 'lighter';
+      // bola de fogo
       for (const p of parts) {
-        if (p.smoke) continue;
+        if (!p.fire) continue;
+        const k = Math.max(0, p.life / p.max);
+        const gr = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.size);
+        gr.addColorStop(0, `rgba(255,240,200,${0.9 * k})`);
+        gr.addColorStop(0.35, `rgba(255,150,50,${0.7 * k})`);
+        gr.addColorStop(1, 'rgba(120,30,10,0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = gr;
+        ctx.fillRect(p.x - p.size, p.y - p.size, p.size * 2, p.size * 2);
+      }
+      // faíscas: risco na direção do movimento
+      for (const p of parts) {
+        if (p.smoke || p.fire || p.chunk || p.bounce) continue;
         const k = Math.max(0, p.life / p.max);
         ctx.globalAlpha = p.glow ? k : Math.min(1, k * 2);
-        ctx.fillStyle = p.color;
         const s = p.shrink ? p.size * k : p.size;
-        ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+        const sp = Math.hypot(p.vx, p.vy);
+        if (p.glow && sp > 120) {
+          ctx.strokeStyle = p.color;
+          ctx.lineWidth = s * 0.8;
+          ctx.beginPath();
+          ctx.moveTo(p.x, p.y);
+          ctx.lineTo(p.x - p.vx * 0.025, p.y - p.vy * 0.025);
+          ctx.stroke();
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x - s / 2, p.y - s / 2, s, s);
+        }
       }
       for (const r of rings) {
         const k = 1 - r.life / r.maxLife;
@@ -162,6 +209,20 @@ export function createFx() {
       }
       ctx.globalCompositeOperation = 'source-over';
       ctx.globalAlpha = 1;
+    },
+    /** As luzes dos efeitos (clarões, explosões, fogo e algumas faíscas) para a iluminação. */
+    lights(add) {
+      for (const f of flashes) add(f.x, f.y, f.size * 4 + 40, f.color, 1.2 * (f.life / f.max));
+      for (const r of rings) add(r.x, r.y, r.max * 2.6, r.color, 1.1 * (r.life / r.maxLife));
+      let n = 0;
+      for (const p of parts) {
+        if (p.fire) add(p.x, p.y, p.size * 3, '#ff9a3a', 0.6 * (p.life / p.max));
+        else if (p.glow && n++ % 5 === 0) add(p.x, p.y, 26, p.color, 0.35 * (p.life / p.max));
+      }
+    },
+    /** Poeira de passo (personagem correndo) e de pouso. */
+    step(x, y, color = 'rgba(190,180,160,0.4)') {
+      add({ x: x + rand(-4, 4), y: y - 2, vx: rand(-40, 40), vy: rand(-30, -8), life: 0.4, max: 0.4, size: rand(2, 4), color, grav: 0, smoke: true });
     },
     get count() {
       return parts.length;

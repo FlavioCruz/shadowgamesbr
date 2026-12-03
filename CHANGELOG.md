@@ -13,6 +13,14 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.17.0] — 2026-12-03
+
+### Mudou
+- **Brigada Sombra 0.2.0**: os gráficos foram refeitos — cenários com textura e acabamento por material,
+  fundo em várias camadas com movimento, luz e sombra (lâmpadas, cristais, ácido, tiros e explosões acendem o
+  lugar), chuva, brasas, esporos e poeira, soldados e Xarn com volume e rastro luminoso nos tiros (veja o
+  CHANGELOG do jogo).
+
 ## [2.16.0] — 2026-12-03
 
 ### Novo
