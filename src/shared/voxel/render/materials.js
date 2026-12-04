@@ -168,6 +168,17 @@ const SURFACE = /* glsl */ `
       col *= 0.88 + 0.18 * h13(cell + vec3(plank, 4.0, 1.0));
       col *= mix(0.7, 1.0, smoothstep(0.0, 0.1, min(fract(uv.x * 3.0), 1.0 - fract(uv.x * 3.0))));
       if (abs(uv.y - 0.25) < 0.07 && mod(cell.y, 2.0) < 0.5) col = vec3(0.22, 0.23, 0.25);
+    } else if (pat > 21.5 && pat < 22.5) {
+      // vidro espelhado: reflexo do céu mais claro em cima, caixilho de alumínio fino
+      float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
+      col = e < 0.05 ? vec3(0.6, 0.63, 0.66) : col * (0.82 + 0.45 * uv.y) + vec3(0.04, 0.06, 0.08) * h13(cell);
+    } else if (pat > 22.5 && pat < 23.5) {
+      // asfalto: grão miúdo
+      col *= 0.9 + 0.16 * h13(floor(vVox * 6.0));
+    } else if (pat > 23.5) {
+      // reboco pintado: liso, com uma faixa mais escura no rodapé de cada andar
+      col *= 0.97 + 0.05 * h13(floor(vVox * 2.0));
+      if (mod(cell.y, 6.0) < 0.5 && uv.y < 0.3) col *= 0.82;
     } else {
       // lanterna: moldura escura e vidro aceso
       float e = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
@@ -192,7 +203,7 @@ export const terrainMaterial = new THREE.MeshPhongMaterial({ vertexColors: true,
 terrainMaterial.onBeforeCompile = shader => {
   patch(shader, SURFACE);
   // brilho da rocha derretida (padrão 17)
-  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || vPat > 20.5) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || (vPat > 20.5 && vPat < 21.5)) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
 };
 terrainMaterial.customProgramCacheKey = () => 'ra-terrain';
 
@@ -200,7 +211,7 @@ terrainMaterial.customProgramCacheKey = () => 'ra-terrain';
 export const terrainLocal = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 8, specular: 0x101010 });
 terrainLocal.onBeforeCompile = shader => {
   patch(shader, SURFACE, false, true);
-  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || vPat > 20.5) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
+  shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\nif ((vPat > 16.5 && vPat < 17.5) || (vPat > 20.5 && vPat < 21.5)) totalEmissiveRadiance += diffuseColor.rgb * 1.4;');
 };
 terrainLocal.customProgramCacheKey = () => 'ra-terrain-local';
 

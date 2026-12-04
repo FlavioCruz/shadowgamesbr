@@ -72,6 +72,17 @@ export const games = [
     image: 'img/lasca-a-lasca.jpg',
   },
   {
+    slug: 'bota-abaixo',
+    version: '0.1.0',
+    category: 'incrementais',
+    title: 'Bota-Abaixo',
+    badge: '3D',
+    description:
+      'Ponha abaixo todas as construções do planeta Terra. Comece com uma marreta na sua rua, compre britadeira, bola de demolição, dinamite e implosão, contrate equipes que demolem sozinhas e veja o mapa-múndi ficar cinza: o bairro, a cidade, o Brasil, os continentes e, por fim, a Antártida.',
+    controls: 'Mouse ou toque',
+    image: 'img/bota-abaixo.jpg',
+  },
+  {
     slug: 'fratura',
     version: '0.2.0',
     category: 'exploracao',
