@@ -75,7 +75,18 @@ const RAW = [
   // Implosão: o prédio que vai abaixo
   [56, 'concrete', 'Concreto', 0xa8a49c, 6.5, 7, 0, 0, 0, 'solid', 0],
   [57, 'oldBrick', 'Tijolo velho', 0x8a4a36, 3.6, 4.5, 0, 0, 0, 'solid', 3],
-  [58, 'rubble', 'Entulho', 0x8f877c, 1.4, 2, 0, 0, 0, 'solid', 6]
+  [58, 'rubble', 'Entulho', 0x8f877c, 1.4, 2, 0, 0, 0, 'solid', 6],
+  // Bota-Abaixo: a cidade de hoje
+  [59, 'paintBlue', 'Parede azul', 0x7fa8d4, 1.8, 2.4, 0, 0, 0, 'solid', 24],
+  [60, 'paintYellow', 'Parede amarela', 0xe6c66a, 1.8, 2.4, 0, 0, 0, 'solid', 24],
+  [61, 'paintGreen', 'Parede verde', 0x96c8a2, 1.8, 2.4, 0, 0, 0, 'solid', 24],
+  [62, 'paintPink', 'Parede rosa', 0xe2a2a8, 1.8, 2.4, 0, 0, 0, 'solid', 24],
+  [63, 'asphalt', 'Asfalto', 0x3e3f43, 3, 4, 0, 0, 0, 'solid', 23],
+  [64, 'sidewalk', 'Calçada', 0xbdb7ab, 3, 4, 0, 0, 0, 'solid', 7],
+  [65, 'mirror', 'Vidro espelhado', 0x4a7596, 0.5, 0.6, 0, 0, 0, 'solid', 22],
+  [66, 'steel', 'Aço', 0x7d858e, 7, 8, 0, 0, 0, 'solid', 19],
+  [67, 'brickRubble', 'Entulho de tijolo', 0x98705c, 1.4, 2, 0, 0, 0, 'solid', 6],
+  [68, 'paintWhite', 'Parede branca', 0xeeeae2, 1.8, 2.4, 0, 0, 0, 'solid', 24]
 ];
 
 export const MATERIALS = RAW.map(([id, key, n, color, hard, cut, flam, burn, into, kind, pattern]) => ({

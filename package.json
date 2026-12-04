@@ -1,7 +1,7 @@
 {
   "name": "shadowgames",
   "private": true,
-  "version": "2.21.0",
+  "version": "2.22.0",
   "type": "module",
   "description": "Site da shadowgames: jogos para jogar no navegador.",
   "scripts": {
@@ -11,7 +11,7 @@
     "test": "node tests/smoke.mjs",
     "assets": "node scripts/make-assets.mjs",
     "test:i18n": "node tests/i18n.mjs",
-    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs && node tests/fratura.mjs && node tests/brigada.mjs && node tests/ruina.mjs && node tests/fortim.mjs && node tests/bordada.mjs && node tests/implosao.mjs && node tests/rali.mjs && node tests/i18n.mjs",
+    "test:unit": "node tests/unit.mjs && node tests/arcade.mjs && node tests/lasca.mjs && node tests/fratura.mjs && node tests/brigada.mjs && node tests/ruina.mjs && node tests/fortim.mjs && node tests/bordada.mjs && node tests/implosao.mjs && node tests/rali.mjs && node tests/bota-abaixo.mjs && node tests/i18n.mjs",
     "balance": "sh scripts/balance-all.sh",
     "balance:long": "node scripts/balance-long.mjs ativo 12 8",
     "balance:niveis": "node scripts/balance-levels.mjs ativo",
@@ -24,7 +24,8 @@
     "test:fortim": "node tests/fortim.mjs",
     "test:bordada": "node tests/bordada.mjs",
     "test:implosao": "node tests/implosao.mjs",
-    "test:rali": "node tests/rali.mjs"
+    "test:rali": "node tests/rali.mjs",
+    "test:bota-abaixo": "node tests/bota-abaixo.mjs"
   },
   "engines": {
     "node": ">=20.19"

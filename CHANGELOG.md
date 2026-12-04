@@ -13,6 +13,25 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.22.0] — 2026-12-04
+
+Um jogo novo.
+
+### Novo
+- **Bota-Abaixo** (0.1.0), em `/bota-abaixo/`: incremental de demolição em 3D. Comece com uma marreta na sua rua
+  e ponha abaixo todas as construções do planeta: a britadeira, a bola de demolição, a garra, a dinamite, a
+  implosão e o raio orbital na obra; equipes que demolem sozinhas, mesmo com o jogo fechado; dez etapas do
+  bairro até a Antártida e um mapa-múndi que vai ficando cinza. Está na categoria **Incrementais**.
+
+### Mudado
+- Base de voxels: o peso (o que fica sem apoio cai) e o desabamento (a dobradiça, o esmagamento em entulho e o
+  entulho que escorre) saíram do Implosão e viraram peças comuns, umas dez vezes mais rápidas. O Implosão usa as
+  mesmas peças e continua igual para quem joga (Implosão 0.1.1).
+- Base de voxels: materiais novos (tintas, asfalto, calçada, vidro espelhado, aço e entulho de tijolo).
+
+### Corrigido
+- Implosão: as opções de qualidade nas configurações ficavam em português nos outros idiomas.
+
 ## [2.21.0] — 2026-12-04
 
 Um jogo novo.

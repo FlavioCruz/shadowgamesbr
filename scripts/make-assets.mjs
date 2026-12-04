@@ -75,6 +75,12 @@ const THEMES = {
     accent: '#ff8a2a',
     decor: '<div class="hill rally"></div><div class="hill green b"></div>',
   },
+  wreck: {
+    font: "'Bebas Neue'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#ff9a3a 0,transparent 55%),linear-gradient(#26324a,#14161c)',
+    accent: '#ffcf2e',
+    decor: '<div class="hill rubble"></div><div class="hill rubble b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -96,6 +102,8 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.green.b{background:#3f7f3c}
   .hill.sea{background:#1f5a86;bottom:-360px}
   .hill.rally{background:#8a6a42}
+  .hill.rubble{background:#6d655c}
+  .hill.rubble.b{background:#80776b}
   .hill.moon{background:#6b5f66}
   .hill.moon.b{background:#594e57}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
@@ -253,6 +261,26 @@ const collapsingTower = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/200
   <g fill="#7a7468"><rect x="40" y="196" width="10" height="10" transform="rotate(20 45 201)"/><rect x="226" y="188" width="12" height="12" transform="rotate(-30 232 194)"/><rect x="58" y="170" width="8" height="8"/></g>
 </svg>`;
 
+/** A Terra pela metade cinza (o que já foi abaixo), com a bola de demolição batendo nela (Bota-Abaixo). */
+const earthWreck = `<svg viewBox="14 36 236 236" xmlns="http://www.w3.org/2000/svg">
+  <defs><clipPath id="earth"><circle cx="130" cy="160" r="100"/></clipPath></defs>
+  <g ${OUTLINE}>
+    <circle cx="130" cy="160" r="100" fill="#2a6a9a"/>
+    <g clip-path="url(#earth)">
+      <path d="M40 90 Q70 70 100 84 Q118 104 102 126 Q120 150 104 178 Q92 214 70 236 Q52 206 58 176 Q36 150 40 120 Z" fill="#4b8c45"/>
+      <path d="M140 70 Q176 58 206 80 Q226 104 210 122 Q190 118 176 136 Q186 164 172 196 Q156 222 146 196 Q140 164 150 140 Q132 126 140 96 Z" fill="#4b8c45"/>
+      <path d="M196 196 Q220 188 232 206 Q222 226 200 222 Z" fill="#4b8c45"/>
+      <path d="M0 0 L128 0 Q112 70 128 120 Q104 170 124 280 L0 280 Z" fill="#8a8178"/>
+      <path d="M128 0 Q112 70 128 120 Q104 170 124 280" fill="none" stroke="#ff9a3a" stroke-width="7"/>
+      <g fill="#6d655c"><rect x="52" y="110" width="12" height="9"/><rect x="74" y="150" width="9" height="12"/><rect x="60" y="196" width="12" height="8"/><rect x="90" y="96" width="8" height="8"/></g>
+    </g>
+    <line x1="236" y1="0" x2="216" y2="92" stroke="#1c1c1e" stroke-width="4"/>
+    <circle cx="212" cy="110" r="24" fill="#2a2c30"/>
+  </g>
+  <g fill="#c8beae" opacity=".9"><circle cx="190" cy="112" r="10"/><circle cx="182" cy="128" r="8"/><circle cx="196" cy="96" r="7"/></g>
+  <g fill="#7a7468"><rect x="172" y="84" width="9" height="9" transform="rotate(25 176 88)"/><rect x="160" y="112" width="7" height="7"/><rect x="176" y="146" width="8" height="8" transform="rotate(-20 180 150)"/></g>
+</svg>`;
+
 /** Carro de rali voando numa lombada, com a poeira levantando (Rali de Terra). */
 const rallyCar = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
   <path d="M0 250 Q90 200 150 232 T280 214 L280 280 L0 280 Z" fill="#a07a4e"/>
@@ -280,6 +308,7 @@ const OG = [
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
   { file: 'rali-de-terra', theme: 'rally', title: 'Rali', accent: 'de Terra', tag: '3D', size: 92, art: rallyCar, subtitle: 'Lama, cascalho, riachos e saltos. Suspensão de verdade, freio de mão e o fantasma do seu recorde.' },
+  { file: 'bota-abaixo', theme: 'wreck', title: 'Bota-', accent: 'Abaixo', joined: true, tag: '3D', size: 112, art: earthWreck, subtitle: 'Da sua rua até a Antártida: ponha abaixo todas as construções do planeta, de marreta em marreta.' },
   { file: 'implosao', theme: 'demo', title: 'Imp', accent: 'losão', joined: true, tag: '3D', size: 110, art: collapsingTower, subtitle: 'Poucas cargas, o atraso certo e um prédio de blocos que desaba de verdade — dentro da área, sem arranhar os vizinhos.' },
   { file: 'bordada', theme: 'sea', title: 'Bor', accent: 'dada', joined: true, tag: '3D', size: 112, art: shipBroadside, subtitle: 'Navios de blocos que alagam, perdem os mastros e vão a pique. Vento, canhão e abordagem — sozinho ou em dois times.' },
   { file: 'fortim', theme: 'fort', title: 'For', accent: 'tim', joined: true, tag: '3D', size: 110, art: fortTower, subtitle: 'Construa de dia, defenda à noite: um forte de blocos que racha, pega fogo e desaba. Sozinho ou com até 4.' },
@@ -434,6 +463,47 @@ const THUMBS = [
       await p.waitForTimeout(1500);
       await p.evaluate(() => ['hud', 'overlay'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
       await p.waitForTimeout(200);
+    },
+  },
+  {
+    file: 'bota-abaixo',
+    prepare: async (ctx) =>
+      ctx.addInitScript(() =>
+        localStorage.setItem(
+          'botaAbaixo',
+          JSON.stringify({ v: 1, data: { settings: { quality: 'media', muted: true, shake: false }, started: true, seen: Date.now(), game: { done: 12 + 260, money: 5e4, tools: ['marreta', 'britadeira', 'bola', 'garra', 'dinamite', 'implosao'], tool: 'bola' } } })
+        )
+      ),
+    play: async (p) => {
+      // o bairro: um sobrado vindo abaixo com a implosão e a bola de demolição chegando no vizinho
+      await p.click('#goPlay');
+      await p.waitForFunction(() => window.__bota?.app.run && document.getElementById('blockMsg').hidden, null, { timeout: 120000 });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const r = window.__bota.app.run,
+          s = r.site,
+          w = s.world;
+        const facade = (b) => {
+          const x = (b.x0 + b.x1 + 1) / 2;
+          for (const [oz, dz] of [[-2, 1], [130, -1]]) {
+            const hit = w.raycast(x * 0.5, 4.2, oz * 0.5, 0, 0, dz, 70, (m) => m !== 0);
+            if (hit && s.buildingAt(hit.x, hit.z) === b) return hit;
+          }
+          return null;
+        };
+        const [a, b] = [...s.buildings].sort((p, q) => q.h - p.h);
+        // a câmera perto, de frente para o prédio mais alto
+        r.cam.focus.set(((a.x0 + a.x1 + 1) / 2) * 0.5, 7, ((a.z0 + a.z1 + 1) / 2) * 0.5);
+        r.cam.dist = 40;
+        r.cam.pitch = 0.36;
+        r.cam.yaw = a.z0 < 64 ? Math.PI - 0.5 : 0.5;
+        s.use('implosao', facade(a));
+        const h = facade(b);
+        if (h) s.use('bola', { ...h, y: h.y + 4 });
+      });
+      await p.waitForTimeout(800);
+      await p.evaluate(() => ['hud', 'overlay'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+      await p.waitForTimeout(150);
     },
   },
   {

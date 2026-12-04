@@ -80,6 +80,8 @@ function openFree() {
 }
 function setupOptions() {
   const s = profile.settings;
+  // o seletor fica fora da tradução automática da página: as opções vão uma a uma
+  for (const o of $('optQuality').options) o.textContent = t(o.textContent);
   $('optVolume').value = Math.round(s.volume * 100);
   $('optQuality').value = s.quality || defaultQuality();
   $('optShake').checked = !!s.shake;

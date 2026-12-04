@@ -7,6 +7,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/`           | Página inicial com um cartão para cada jogo                    |
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
+| `/bota-abaixo/` | **Bota-Abaixo** (Three.js 0.128, voxels): incremental de demolição — da marreta na sua rua ao raio orbital, equipes que demolem sozinhas (inclusive com o jogo fechado), dez etapas até a Antártida, um mapa-múndi que fica cinza e a Nova Terra |
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
 | `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história com cercos, bots, batalha de exércitos e multijogador (batalha ou cooperativo) |
@@ -38,6 +39,8 @@ navegador no multijogador em `ruinaArcana.me`; `/ruina-arcana/?modo=livre` (ou `
 O Rali de Terra guarda tudo em `raliDeTerra` (campeonato em andamento, recorde e fantasma de cada etapa, escolhas e
 configurações) e o id do multijogador em `raliDeTerra.me`.
 O Implosão guarda as estrelas de cada fase e as configurações em `implosao`.
+O Bota-Abaixo guarda tudo em `botaAbaixo` (dinheiro, prédios postos abaixo, equipes, ferramentas, melhorias, Terras
+inteiras, configurações e a hora em que você saiu, para as equipes trabalharem enquanto isso).
 A Bordada guarda tudo em `bordada` (campanha: missões, ouro, navios e melhorias do estaleiro; escolhas da batalha
 rápida e do multijogador, configurações e estatísticas) e o id do multijogador em `bordada.me`.
 O Fortim guarda o perfil em `fortim` (nome, cor, configurações, estatísticas e recordes do modo sem fim), a campanha em
@@ -126,7 +129,7 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, implosao, rali, i18n)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, implosao, rali, bota-abaixo, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
@@ -134,8 +137,8 @@ src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arca
 src/shared/three/             base 3D comum (ver "Base 3D comum" abaixo)
 src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e ajudantes de DOM usados por todos
 src/shared/net/rooms.js       salas do multijogador (PeerJS, STUN e o TURN da Metered), comuns ao Continente, à Brigada, à Ruína, ao Fortim, à Bordada e ao Rali
-src/shared/voxel/             motor de voxels comum (Ruína Arcana, Fortim, Bordada, Implosão): mundo em pedaços de 32³, gerador de terreno,
-                              destruição e apoio, pedaços que caem, fogo, água, física de quem anda, malha gulosa num
+src/shared/voxel/             motor de voxels comum (Ruína Arcana, Fortim, Bordada, Implosão, Bota-Abaixo): mundo em pedaços de 32³, gerador de terreno,
+                              destruição e apoio, o peso e o desabamento (load.js, collapse.js), pedaços que caem, fogo, água, física de quem anda, malha gulosa num
                               worker (workers de todos), shaders dos materiais, céu com dia e noite, efeitos, controles
                               e a fotografia do que mudou no mundo (salvar e entrar no meio de uma partida)
 src/games/lasca-a-lasca/
@@ -174,6 +177,15 @@ src/games/implosao/
                     material a partir de um apoio e o tombar quando o centro de massa sai da base)
   core/             a demolição: cargas em sequência, a dobradiça (tombar para o lado do corte), o esmagamento
                     dos andares, o entulho que escorre e a conta das estrelas
+src/games/bota-abaixo/
+  main.js, game.js  telas, a obra (câmera em órbita, ferramentas com clique ou segurando), loja, mapa, volta
+                    depois de um tempo fora, vitória e Nova Terra
+  config/economy.js as etapas (da sua rua à Antártida), equipes, ferramentas, melhorias e quanto paga cada coisa
+  core/             as contas (economy.js: etapas, equipes, compras, o tempo passando, Nova Terra) e a obra
+                    (site.js: as ferramentas, o desabamento e a conta de cada prédio)
+  world/            o quarteirão de cada tema (casas, prédios, torres, cidade antiga, estação polar) e o mapa-múndi
+                    (contornos dos continentes e a ordem em que cada lugar vai abaixo)
+  render/           a cidade em volta (some conforme as equipes avançam), as ferramentas na obra e o globo
 src/games/bordada/
   main.js, game.js  telas, campanha e estaleiro, batalha rápida, câmera em volta do navio, mira na água,
                     comandos (pano, leme, bordadas, munição, conserto, abordagem, ordens), objetivos
