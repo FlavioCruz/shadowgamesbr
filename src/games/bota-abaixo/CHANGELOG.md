@@ -2,6 +2,12 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.1.1] — 2026-12-04
+
+### Corrigido
+- No celular, com a loja aberta, o botão "Voltar para a obra" do mapa ficava embaixo dela e não dava para tocar.
+  No mapa a loja agora some.
+
 ## [0.1.0] — 2026-12-04
 
 Primeira versão.

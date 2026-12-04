@@ -879,6 +879,10 @@ body.map #sideInfo {
   #stageBox {
     min-width: 0;
   }
+  /* no celular a loja cobre a tela de baixo: no mapa ela some (o painel do mapa fica no lugar) */
+  body.map #shop {
+    display: none;
+  }
   #shop {
     left: 6px;
     right: 6px;

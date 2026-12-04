@@ -13,6 +13,11 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.22.1] — 2026-12-04
+
+### Corrigido
+- Bota-Abaixo (0.1.1): no celular, com a loja aberta, o botão de voltar do mapa ficava embaixo dela.
+
 ## [2.22.0] — 2026-12-04
 
 Um jogo novo.

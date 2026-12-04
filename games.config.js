@@ -73,7 +73,7 @@ export const games = [
   },
   {
     slug: 'bota-abaixo',
-    version: '0.1.0',
+    version: '0.1.1',
     category: 'incrementais',
     title: 'Bota-Abaixo',
     badge: '3D',
