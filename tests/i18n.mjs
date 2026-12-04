@@ -39,7 +39,8 @@ const DICTIONARIES = [
   'src/games/fortim/i18n.js',
   'src/games/bordada/i18n.js',
   'src/games/implosao/i18n.js',
-  'src/games/rali-de-terra/i18n.js'
+  'src/games/rali-de-terra/i18n.js',
+  'src/games/bota-abaixo/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -90,6 +91,7 @@ const PAGE_DICTIONARIES = {
   'src/games/bordada/': [SITE, 'src/games/bordada/i18n.js'],
   'src/games/implosao/': [SITE, 'src/games/implosao/i18n.js'],
   'src/games/rali-de-terra/': [SITE, 'src/games/rali-de-terra/i18n.js'],
+  'src/games/bota-abaixo/': [SITE, 'src/games/bota-abaixo/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -183,6 +185,8 @@ const tables = [];
       maps = await import(F + 'maps.js');
     const rs = await import('../src/games/rali-de-terra/config/stages.js');
     tables.push(['Rali de Terra', [rs.STAGES, rs.CAR_INFO, rs.DIFFICULTY].flatMap(list => fieldTexts(list)), reachable('src/games/rali-de-terra/')]);
+    const ba = await import('../src/games/bota-abaixo/config/economy.js');
+    tables.push(['Bota-Abaixo', [ba.STAGES, ba.CREWS, ba.TOOLS, ba.UPGRADES].flatMap(list => fieldTexts(list)), reachable('src/games/bota-abaixo/')]);
     const lv = await import('../src/games/implosao/config/levels.js');
     tables.push(['Implosão', [lv.LEVELS, lv.CHARGES, lv.FREE].flatMap(list => fieldTexts(list)), reachable('src/games/implosao/')]);
     const B2 = '../src/games/bordada/config/';

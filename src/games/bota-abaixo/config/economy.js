@@ -70,7 +70,7 @@ export const TOOLS = [
   { id: 'bola', n: 'Bola de demolição', cost: 4e3, radius: 1.7, power: 9, rate: 0, mult: 2.5, icon: '⚫', d: 'O guindaste balança a bola até onde você clicar.' },
   { id: 'garra', n: 'Garra de escavadeira', cost: 90e3, radius: 1.3, power: 10, rate: 5, mult: 4, icon: '🦾', d: 'Segure: a garra morde o prédio.' },
   { id: 'dinamite', n: 'Dinamite', cost: 2.5e6, radius: 2.6, power: 14, rate: 0, mult: 7, icon: '🧨', d: 'Clique para pôr; explode em 1,5 s.' },
-  { id: 'implosao', n: 'Implosão', cost: 80e6, radius: 0, power: 20, rate: 0, mult: 12, icon: '💥', d: 'Clique num prédio: cargas no térreo e ele desce inteiro.' },
+  { id: 'implosao', n: 'Cargas de implosão', cost: 80e6, radius: 0, power: 20, rate: 0, mult: 12, icon: '💥', d: 'Clique num prédio: cargas no térreo e ele desce inteiro.' },
   { id: 'raio', n: 'Raio orbital', cost: 40e9, radius: 2.4, power: 30, rate: 6, mult: 20, icon: '☄️', d: 'Segure: um feixe do céu corta tudo de cima a baixo.' }
 ];
 

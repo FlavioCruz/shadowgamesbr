@@ -402,6 +402,43 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Bota-Abaixo (3D, voxels, incremental): menu, ajuda, a obra (marretadas pagam), a loja (contratar), o mapa-múndi. */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('botaAbaixo')) localStorage.setItem('botaAbaixo', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8, muted: true } } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'bota-abaixo/');
+    ok(status === 200, `Bota-Abaixo carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('bota-abaixo'), `menu com a versão do jogo (v${gameVersion('bota-abaixo')})`);
+    await page.click('#goHelp');
+    ok(await page.locator('#help').isVisible(), 'como jogar');
+    await page.click('#helpClose');
+    await page.click('#goPlay');
+    const started = await page.waitForFunction(() => window.__bota?.app.run && document.getElementById('blockMsg').hidden, null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started && (await page.textContent('#stageName')).trim() === 'Sua rua' && (await page.locator('#tools button').count()) === 1, 'a obra começa na sua rua, só com a marreta');
+    // marretadas no meio da tela até alguma pegar numa casa
+    const box = await page.locator('#view').boundingBox();
+    for (let i = 0; i < 30 && !(await page.evaluate(() => window.__bota.profile.game.money > 0)); i++) {
+      await page.mouse.click(box.x + box.width * (0.3 + 0.4 * ((i * 7) % 10) / 10), box.y + box.height * (0.4 + 0.25 * ((i * 3) % 10) / 10));
+      await page.waitForTimeout(350);
+    }
+    ok(await page.evaluate(() => window.__bota.profile.game.money > 0), 'marretada numa casa: o dinheiro pinga');
+    await page.evaluate(() => (window.__bota.profile.game.money = 500));
+    if (await page.evaluate(() => document.body.classList.contains('shopClosed'))) await page.click('#shopBtn');
+    await page.waitForTimeout(400);
+    await page.click('#shopList .crew');
+    ok(await page.evaluate(() => window.__bota.profile.game.crews.pedreiro === 1), 'loja: contrata um pedreiro');
+    await page.click('#mapBtn');
+    const globe = await page.waitForFunction(() => window.__bota.app.globe?.ready(), null, { timeout: 60000 }).then(() => true, () => false);
+    ok(globe && (await page.locator('#mapPanel').isVisible()) && (await page.locator('#stageList li').count()) === 10, 'o mapa: a Terra e as 10 etapas');
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: `${SHOTS}/${name}-bota-abaixo.png` });
+    await page.click('#mapClose');
+    ok(await page.evaluate(() => window.__bota.app.mode === 'obra'), 'volta para a obra');
+    ok(errors.length === 0, `Bota-Abaixo sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Bordada (3D, voxels): menu, campanha (missões e estaleiro), briefing, batalha rápida (bordada), pausa. */
   {
     await ctx.addInitScript(() => {
@@ -973,6 +1010,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   {
+    const { page, errors } = await openPage(ctx, 'bota-abaixo/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'bota-abaixo: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `bota-abaixo: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  {
     const { page, errors } = await openPage(ctx, 'bordada/');
     ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'bordada: aviso amigável aparece (sem o menu)');
     ok(errors.length === 0, `bordada: sem erros no console ${noErrors(errors)}`);
@@ -1029,7 +1072,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'bota-abaixo/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -1107,6 +1150,19 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('[data-level="l1"]');
       await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
       await page.waitForTimeout(800);
+    } else if (path.startsWith('bota-abaixo')) {
+      await page.click('#goHelp');
+      await page.click('#helpClose');
+      await page.click('#goSettings');
+      await page.click('#settingsClose');
+      await page.click('#goPlay');
+      await page.waitForFunction(() => window.__bota?.app.run && document.getElementById('blockMsg').hidden, null, { timeout: 240000 }).catch(() => {});
+      await page.evaluate(() => (window.__bota.profile.game.earned = 1e15));
+      await page.waitForTimeout(500);
+      for (const tab of ['crews', 'tools', 'upgrades']) await page.evaluate((tab) => document.querySelector(`#shop [data-tab="${tab}"]`).click(), tab);
+      await page.click('#mapBtn');
+      await page.waitForTimeout(800);
+      await page.click('#mapClose');
     } else if (path.startsWith('bordada')) {
       await page.click('#goCampaign');
       await page.click('[data-mission="m1"]');
@@ -1142,6 +1198,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
       localStorage.setItem('bordada', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
       localStorage.setItem('raliDeTerra', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', muted: true } } }));
+      localStorage.setItem('botaAbaixo', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', muted: true } } }));
     });
     for (const path of PAGES) {
       const { page, errors } = await openPage(ctx, path);

@@ -2,6 +2,13 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.1.1] — 2026-12-04
+
+### Corrigido
+- Nas configurações, as opções de qualidade (Leve, Média, Alta) ficavam em português nos outros idiomas.
+- Por dentro: o peso e o desabamento agora vêm da base de voxels comum (a mesma do Bota-Abaixo), mais rápidos;
+  para quem joga, tudo continua igual.
+
 ## [0.1.0] — 2026-12-04
 
 Primeira versão.

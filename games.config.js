@@ -139,7 +139,7 @@ export const games = [
   },
   {
     slug: 'implosao',
-    version: '0.1.0',
+    version: '0.1.1',
     category: 'quebra-cabeca',
     title: 'Implosão',
     badge: '3D',
