@@ -27,6 +27,11 @@ export const categories = [
     text: 'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.',
   },
   {
+    id: 'quebra-cabeca',
+    name: 'Quebra-cabeça',
+    text: 'Pense antes de agir: poucas jogadas, um jeito certo e a física decide se deu.',
+  },
+  {
     id: 'naves',
     name: 'Naves de fliperama',
     text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
@@ -115,6 +120,17 @@ export const games = [
       'Construa de dia, defenda à noite. Junte madeira, pedra e ferro, levante muralhas, portões e balistas em volta do Coração e aguente os Ocos que saem das fendas. Tudo é feito de blocos: paredes racham, madeira pega fogo e o que fica sem apoio desaba. Sozinho ou com até 4 amigos.',
     controls: 'Teclado e mouse, controle ou toque',
     image: 'img/fortim.jpg'
+  },
+  {
+    slug: 'implosao',
+    version: '0.1.0',
+    category: 'quebra-cabeca',
+    title: 'Implosão',
+    badge: '3D',
+    description:
+      'Quebra-cabeça de demolição: com poucas cargas e o atraso certo de cada uma, derrube o prédio de blocos dentro da área marcada sem arranhar os vizinhos. O que perde o apoio cai, tomba e vira entulho. Chaminés, caixas-d’água, prédios e um arranha-céu.',
+    controls: 'Mouse ou toque',
+    image: 'img/implosao.jpg'
   },
   {
     slug: 'patrulha-do-canion',

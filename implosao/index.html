@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Implosão</title>
+    <meta name="description" content="Quebra-cabeça de demolição em 3D: com poucas cargas e o atraso certo, derrube o prédio de blocos dentro da área marcada sem atingir os vizinhos. Chaminés, caixas-d’água, prédios e um arranha-céu." />
+    <meta name="theme-color" content="#1b1d22" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}implosao/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Implosão" />
+    <meta property="og:description" content="Poucas cargas, o atraso certo e um prédio de blocos que desaba de verdade. Dentro da área, sem arranhar os vizinhos." />
+    <meta property="og:url" content="{{SITE_URL}}implosao/" />
+    <meta property="og:image" content="{{SITE_URL}}og/implosao.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/implosao/main.js"></script>
+  </head>
+  <body>
+    <canvas id="view" aria-label="O canteiro"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+
+    <div class="ui" id="hud" hidden>
+      <div id="levelBox">
+        <b id="levelName"></b>
+        <p id="levelGoal"></p>
+        <span id="chargesLeft"></span> <small id="par"></small>
+      </div>
+      <div id="tools">
+        <button type="button" class="tool" data-kind="dinamite"><span>🧨</span>Dinamite <kbd>1</kbd></button>
+        <button type="button" class="tool" data-kind="corte"><span>📏</span>Corte <kbd>2</kbd></button>
+      </div>
+      <div id="selected" hidden>
+        <b id="selDelay"></b>
+        <button type="button" class="btn sm alt" id="delayDown" aria-label="Menos atraso">−</button>
+        <button type="button" class="btn sm alt" id="delayUp" aria-label="Mais atraso">+</button>
+        <button type="button" class="btn sm alt" id="removeCharge">Tirar</button>
+      </div>
+      <div id="actions">
+        <button type="button" class="btn alt sm" id="restart">Recomeçar</button>
+        <button type="button" class="btn alt sm" id="leave">Fases</button>
+        <button type="button" class="btn big" id="detonate">Detonar</button>
+      </div>
+      <div id="countdown" hidden></div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="corner"><button class="btn sm alt" id="muteBtn" type="button" aria-label="Desligar o som">🔊</button></div>
+    </div>
+
+    <div id="nowebgl" class="overlay" hidden>
+      <div class="box">
+        <h1>Sem 3D por aqui</h1>
+        <p class="lead">Este navegador não conseguiu abrir o modo 3D (WebGL). Tente outro navegador ou atualize o seu.</p>
+        <p><a class="back" href="../">← Outros jogos</a></p>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay">
+      <div class="box wide">
+        <p class="kicker"><a class="back" href="../">← Todos os jogos</a></p>
+        <h1 class="logo" translate="no">Implosão</h1>
+        <p class="lead">Cada fase é um prédio de blocos que tem que ir abaixo. Ponha poucas cargas nos lugares certos, acerte o atraso de cada uma e aperte o botão: o que perde o apoio cai, tomba e vira entulho. Tudo dentro da área verde, sem arranhar os vizinhos.</p>
+        <div class="modes">
+          <button type="button" class="mode" id="goLevels"><b>Fases</b><small>Dez prédios, três estrelas em cada</small><em id="starsTotal"></em></button>
+          <button type="button" class="mode" id="goFree"><b>Modo livre</b><small>Cargas à vontade: só pelo estrondo</small></button>
+        </div>
+        <p class="row">
+          <button type="button" class="btn alt sm" id="goHelp">Como jogar</button>
+          <button type="button" class="btn alt sm" id="goSettings">Configurações</button>
+        </p>
+        <footer class="foot">
+          <span class="muted small ver">v{{VERSION:implosao}}</span>
+          <!--LANG-->
+        </footer>
+        <nav class="similar"><!--SIMILAR:implosao--></nav>
+      </div>
+    </div>
+
+    <div id="levels" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Fases</h2>
+        <div class="grid" id="levelList"></div>
+        <p class="row"><button type="button" class="btn alt" data-back>Voltar</button></p>
+      </div>
+    </div>
+
+    <div id="free" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Modo livre</h2>
+        <p class="lead">Escolha o prédio. Cargas à vontade e nenhum vizinho para se preocupar.</p>
+        <div class="grid" id="freeList"></div>
+        <p class="row"><button type="button" class="btn alt" data-back>Voltar</button></p>
+      </div>
+    </div>
+
+    <div id="help" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Como jogar</h2>
+        <div class="help">
+          <section>
+            <h3>Cargas</h3>
+            <p><b>Clique</b> (ou toque) no prédio para pôr a carga escolhida: a dinamite estoura um pilar; a carga de corte abre uma cunha reta (num lado só da chaminé, ela tomba para esse lado). O térreo é aberto e o vidro deixa passar a mira: dá para alcançar os pilares de dentro.</p>
+          </section>
+          <section>
+            <h3>Atraso</h3>
+            <p>Clique de novo numa carga (ou use <b>+</b> e <b>−</b>) para mudar o atraso. Cargas de um lado antes das do outro fazem o prédio tombar para o lado que cai primeiro.</p>
+          </section>
+          <section>
+            <h3>Peso</h3>
+            <p>Concreto aguenta uns 3,5 m para o lado a partir de um pilar; tijolo, menos. Tire pilares suficientes e o resto cai junto. <b>Arrastar</b> gira a câmera, a <b>roda</b> (ou pinça) aproxima. <b>Espaço</b> detona, <b>R</b> recomeça.</p>
+          </section>
+        </div>
+        <p class="row"><button type="button" class="btn" id="helpClose">Entendi</button></p>
+      </div>
+    </div>
+
+    <div id="settings" class="overlay" hidden>
+      <div class="box">
+        <h2>Configurações</h2>
+        <div class="form">
+          <label>Volume <input type="range" id="optVolume" min="0" max="100" /></label>
+          <label>Qualidade <select id="optQuality"><option value="leve">Leve</option><option value="media">Média</option><option value="alta">Alta</option></select></label>
+          <label class="check"><input type="checkbox" id="optShake" /> Tremor da tela</label>
+        </div>
+        <p class="row"><button type="button" class="btn" id="settingsClose">Pronto</button></p>
+      </div>
+    </div>
+
+    <div id="results" class="overlay dim" hidden>
+      <div class="box">
+        <h2 id="resultsTitle"></h2>
+        <p class="stars" id="resultStars" translate="no"></p>
+        <p class="lead" id="resultsSub"></p>
+        <ul id="resultsLines"></ul>
+        <p class="row" id="resultsActions"></p>
+      </div>
+    </div>
+
+    <div id="loading" class="overlay" hidden>
+      <div class="box"><p>Montando o canteiro…</p></div>
+    </div>
+  </body>
+</html>

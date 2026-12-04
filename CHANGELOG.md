@@ -13,6 +13,20 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.20.0] — 2026-12-04
+
+Um jogo novo.
+
+### Novo
+- **Implosão** (0.1.0), em `/implosao/`: quebra-cabeça de demolição em 3D. Com poucas cargas e o atraso certo
+  de cada uma, derrube o prédio de blocos dentro da área marcada sem arranhar os vizinhos — o que perde o
+  apoio cai, tomba e vira entulho. Dez fases com estrelas e um modo livre. Está na categoria nova
+  **Quebra-cabeça**.
+
+### Corrigido
+- Base de voxels: o empurrão inicial de um pedaço que cai era ignorado quando o giro era só em volta de um eixo
+  (afetava a direção em que uma coisa tombava).
+
 ## [2.19.0] — 2026-12-04
 
 Um jogo novo.

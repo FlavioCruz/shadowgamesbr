@@ -71,7 +71,11 @@ const RAW = [
   [52, 'brass', 'Bronze', 0xb8893a, 8, 8, 0, 0, 0, 'solid', 19],
   [53, 'redPaint', 'Madeira pintada', 0x8e2f26, 2.6, 1.6, 0.4, 11, 17, 'solid', 2],
   [54, 'bluePaint', 'Madeira pintada de azul', 0x2c4f86, 2.6, 1.6, 0.4, 11, 17, 'solid', 2],
-  [55, 'blackSail', 'Vela negra', 0x2a2a2e, 0.3, 0.2, 0.9, 3, 0, 'solid', 0]
+  [55, 'blackSail', 'Vela negra', 0x2a2a2e, 0.3, 0.2, 0.9, 3, 0, 'solid', 0],
+  // Implosão: o prédio que vai abaixo
+  [56, 'concrete', 'Concreto', 0xa8a49c, 6.5, 7, 0, 0, 0, 'solid', 0],
+  [57, 'oldBrick', 'Tijolo velho', 0x8a4a36, 3.6, 4.5, 0, 0, 0, 'solid', 3],
+  [58, 'rubble', 'Entulho', 0x8f877c, 1.4, 2, 0, 0, 0, 'solid', 6]
 ];
 
 export const MATERIALS = RAW.map(([id, key, n, color, hard, cut, flam, burn, into, kind, pattern]) => ({

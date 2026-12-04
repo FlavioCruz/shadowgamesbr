@@ -37,7 +37,8 @@ const DICTIONARIES = [
   'src/games/brigada-sombra/i18n.js',
   'src/games/ruina-arcana/i18n.js',
   'src/games/fortim/i18n.js',
-  'src/games/bordada/i18n.js'
+  'src/games/bordada/i18n.js',
+  'src/games/implosao/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -86,6 +87,7 @@ const PAGE_DICTIONARIES = {
   'src/games/ruina-arcana/': [SITE, 'src/games/ruina-arcana/i18n.js'],
   'src/games/fortim/': [SITE, 'src/games/fortim/i18n.js'],
   'src/games/bordada/': [SITE, 'src/games/bordada/i18n.js'],
+  'src/games/implosao/': [SITE, 'src/games/implosao/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -177,6 +179,8 @@ const tables = [];
       enemies = await import(F + 'enemies.js'),
       ups = await import(F + 'upgrades.js'),
       maps = await import(F + 'maps.js');
+    const lv = await import('../src/games/implosao/config/levels.js');
+    tables.push(['Implosão', [lv.LEVELS, lv.CHARGES, lv.FREE].flatMap(list => fieldTexts(list)), reachable('src/games/implosao/')]);
     const B2 = '../src/games/bordada/config/';
     const ships = await import(B2 + 'ships.js'),
       missions = await import(B2 + 'missions.js');

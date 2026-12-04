@@ -63,6 +63,12 @@ const THEMES = {
     accent: '#e8c26a',
     decor: '<div class="hill sea"></div>',
   },
+  demo: {
+    font: "'Bebas Neue'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#ffcf2e 0,transparent 55%),linear-gradient(#3a4250,#1b1d22)',
+    accent: '#ffcf2e',
+    decor: '<div class="hill green"></div><div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -74,7 +80,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Pirata+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Pirata+One&family=Bebas+Neue&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -224,6 +230,22 @@ const shipBroadside = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/
   <path d="M0 246 Q35 236 70 246 T140 246 T210 246 T280 246 L280 280 L0 280 Z" fill="#2a6a9a" opacity=".9"/>
 </svg>`;
 
+/** Prédio de concreto desabando numa nuvem de poeira, com a dinamite nos pilares (Implosão). */
+const collapsingTower = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <g ${OUTLINE}>
+    <g transform="rotate(-9 140 250)">
+      <rect x="84" y="40" width="112" height="170" fill="#a8a49c"/>
+      <g fill="#8a4a36"><rect x="92" y="52" width="96" height="30"/><rect x="92" y="96" width="96" height="30"/><rect x="92" y="140" width="96" height="30"/></g>
+      <g fill="#9fd3e6"><rect x="100" y="60" width="16" height="14"/><rect x="132" y="60" width="16" height="14"/><rect x="164" y="60" width="16" height="14"/><rect x="100" y="104" width="16" height="14"/><rect x="132" y="104" width="16" height="14"/><rect x="164" y="104" width="16" height="14"/><rect x="100" y="148" width="16" height="14"/><rect x="164" y="148" width="16" height="14"/></g>
+    </g>
+    <rect x="90" y="214" width="14" height="30" fill="#a8a49c"/><rect x="176" y="214" width="14" height="30" fill="#a8a49c"/>
+    <g fill="#d8382a"><rect x="86" y="224" width="5" height="14"/><rect x="92" y="224" width="5" height="14"/><rect x="172" y="224" width="5" height="14"/><rect x="178" y="224" width="5" height="14"/></g>
+  </g>
+  <g fill="#c8beae" opacity=".9"><circle cx="70" cy="244" r="26"/><circle cx="120" cy="252" r="30"/><circle cx="170" cy="250" r="28"/><circle cx="215" cy="246" r="24"/><circle cx="95" cy="226" r="18"/><circle cx="190" cy="224" r="16"/></g>
+  <g fill="#ffb03a"><circle cx="97" cy="232" r="7"/><circle cx="184" cy="230" r="7"/></g>
+  <g fill="#7a7468"><rect x="40" y="196" width="10" height="10" transform="rotate(20 45 201)"/><rect x="226" y="188" width="12" height="12" transform="rotate(-30 232 194)"/><rect x="58" y="170" width="8" height="8"/></g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -234,6 +256,7 @@ const OG = [
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
+  { file: 'implosao', theme: 'demo', title: 'Imp', accent: 'losão', joined: true, tag: '3D', size: 110, art: collapsingTower, subtitle: 'Poucas cargas, o atraso certo e um prédio de blocos que desaba de verdade — dentro da área, sem arranhar os vizinhos.' },
   { file: 'bordada', theme: 'sea', title: 'Bor', accent: 'dada', joined: true, tag: '3D', size: 112, art: shipBroadside, subtitle: 'Navios de blocos que alagam, perdem os mastros e vão a pique. Vento, canhão e abordagem — sozinho ou em dois times.' },
   { file: 'fortim', theme: 'fort', title: 'For', accent: 'tim', joined: true, tag: '3D', size: 110, art: fortTower, subtitle: 'Construa de dia, defenda à noite: um forte de blocos que racha, pega fogo e desaba. Sozinho ou com até 4.' },
   { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
@@ -331,6 +354,44 @@ const THUMBS = [
         d.fx.explode(pt, 2.6, 0xff6a20);
       });
       await p.waitForTimeout(2500);
+    },
+  },
+  {
+    file: 'implosao',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('implosao', JSON.stringify({ v: 1, data: { settings: { quality: 'media' }, stars: { l1: 1, l2: 1, l3: 1, l4: 1 } } }))),
+    play: async (p) => {
+      // o prédio de seis andares vindo abaixo, com poeira
+      await p.click('#goFree');
+      await p.click('#freeList .lvl:nth-child(2)');
+      await p.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 120000 });
+      await p.evaluate(() => {
+        const r = window.__implosao.app.run,
+          w = r.world,
+          info = r.info;
+        const y = 11;
+        const seen = new Set();
+        for (const k of info.target) {
+          const [x, yy, z] = w.unkey(k);
+          if (yy !== y || w.get(x, yy + 3, z) !== w.get(x, yy, z)) continue;
+          const key = (x >> 1) + ',' + (z >> 1);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          r.demo.place({ x, y, z, mat: w.get(x, y, z), nx: 1, ny: 0, nz: 0 }, 'dinamite');
+        }
+        r.cam.yaw = 0.8;
+        r.cam.pitch = 0.16;
+        r.cam.dist *= 0.62;
+        // congela no instante em que o prédio despenca (a foto pega a queda e a poeira das cargas)
+        const step = r.demo.step;
+        r.demo.step = (dt) => {
+          if (r.demo.ws.debris.bodies.length && r.demo.time > 0.18) return;
+          step(dt);
+        };
+        r.demo.detonate();
+      });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => ['hud', 'overlay'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+      await p.waitForTimeout(200);
     },
   },
   {

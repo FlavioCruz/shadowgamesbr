@@ -140,7 +140,7 @@ export function createDebris(world, hooks = {}) {
     };
     if (kick) {
       body.vel = [kick[0], kick[1], kick[2]];
-      if (kick[3]) body.ang = [kick[3], kick[4] || 0, kick[5] || 0];
+      if (kick[3] || kick[4] || kick[5]) body.ang = [kick[3] || 0, kick[4] || 0, kick[5] || 0];
     } else {
       // um empurrãozinho para tombar (troncos altos e finos caem para o lado)
       const tall = dy > Math.max(dx, dz) * 2;

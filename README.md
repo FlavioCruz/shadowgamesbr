@@ -10,6 +10,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
 | `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história com cercos, bots, batalha de exércitos e multijogador (batalha ou cooperativo) |
+| `/implosao/` | **Implosão** (Three.js 0.128, voxels): quebra-cabeça de demolição — poucas cargas, o atraso de cada uma e o prédio desaba de verdade (peso por material, tombar, esmagar); 10 fases com estrelas e um modo livre |
 | `/bordada/` | **Bordada** (Three.js 0.128, voxels): batalhas navais com navios de blocos — rombos que alagam, mastros que caem, paiol que explode, vento e abordagem. Campanha de corsário com estaleiro, batalha rápida e multijogador em dois times |
 | `/fortim/` | **Fortim** (Three.js 0.128, voxels): construção e defesa — de dia junta material e constrói o forte, à noite os Ocos atacam o Coração; o que fica sem apoio desaba. Campanha de 10 noites, sem fim, livre e cooperativo (até 4) |
 | `/patrulha-do-canion/` | **Patrulha do Cânion** (canvas 2D): arcade no estilo River Raid |
@@ -33,6 +34,7 @@ navegador no multijogador em `brigadaSombra.me`. A Ruína Arcana guarda tudo em 
 escola de magia, as seis magias da varinha, roupas e armaduras, missões, escolhas da arena, configurações e
 estatísticas) e o id do
 navegador no multijogador em `ruinaArcana.me`; `/ruina-arcana/?modo=livre` (ou `bots`, `multi`) abre direto no modo.
+O Implosão guarda as estrelas de cada fase e as configurações em `implosao`.
 A Bordada guarda tudo em `bordada` (campanha: missões, ouro, navios e melhorias do estaleiro; escolhas da batalha
 rápida e do multijogador, configurações e estatísticas) e o id do multijogador em `bordada.me`.
 O Fortim guarda o perfil em `fortim` (nome, cor, configurações, estatísticas e recordes do modo sem fim), a campanha em
@@ -121,7 +123,7 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, i18n)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, implosao, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
@@ -129,7 +131,7 @@ src/shared/arcade/            base comum dos jogos de arcade (ver "Jogos de arca
 src/shared/three/             base 3D comum (ver "Base 3D comum" abaixo)
 src/shared/format.js, noise.js, dom.js   números (1.25K, 4.80M…), ruído e ajudantes de DOM usados por todos
 src/shared/net/rooms.js       salas do multijogador (PeerJS, STUN e o TURN da Metered), comuns ao Continente, à Brigada, à Ruína, ao Fortim e à Bordada
-src/shared/voxel/             motor de voxels comum (Ruína Arcana, Fortim, Bordada): mundo em pedaços de 32³, gerador de terreno,
+src/shared/voxel/             motor de voxels comum (Ruína Arcana, Fortim, Bordada, Implosão): mundo em pedaços de 32³, gerador de terreno,
                               destruição e apoio, pedaços que caem, fogo, água, física de quem anda, malha gulosa num
                               worker (workers de todos), shaders dos materiais, céu com dia e noite, efeitos, controles
                               e a fotografia do que mudou no mundo (salvar e entrar no meio de uma partida)
@@ -152,6 +154,13 @@ src/games/ruina-arcana/
   net/              sala e sincronização (o anfitrião é o dono do mundo e manda as mudanças)
   ui/               HUD, grimório e a tela do multijogador
   HISTORIA.md       a história (rascunho para refinar)
+src/games/implosao/
+  main.js, game.js  telas, câmera em órbita, pôr/tirar cargas com clique ou toque, atraso, contagem, resultado
+  config/levels.js  as 10 fases (prédio, área, vizinhos, cargas e meta), as cargas e o modo livre
+  world/            o canteiro (prédio de concreto e tijolo velho, vizinhos, área) e o peso (alcance de cada
+                    material a partir de um apoio e o tombar quando o centro de massa sai da base)
+  core/             a demolição: cargas em sequência, a dobradiça (tombar para o lado do corte), o esmagamento
+                    dos andares, o entulho que escorre e a conta das estrelas
 src/games/bordada/
   main.js, game.js  telas, campanha e estaleiro, batalha rápida, câmera em volta do navio, mira na água,
                     comandos (pano, leme, bordadas, munição, conserto, abordagem, ordens), objetivos

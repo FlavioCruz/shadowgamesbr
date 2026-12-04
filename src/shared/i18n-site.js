@@ -87,6 +87,21 @@ export const ENTRIES = {
     'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
     'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
   ],
+  Implosão: ['Implosão', 'Implosão', 'Implosão', 'Implosão'],
+  'Quebra-cabeça de demolição: com poucas cargas e o atraso certo de cada uma, derrube o prédio de blocos dentro da área marcada sem arranhar os vizinhos. O que perde o apoio cai, tomba e vira entulho. Chaminés, caixas-d’água, prédios e um arranha-céu.': [
+    'Demolition puzzle: with a few charges and the right delay on each, bring the block building down inside the marked area without scratching the neighbors. Whatever loses its support falls, topples and turns to rubble. Chimneys, water towers, apartment blocks and a skyscraper.',
+    'Rompecabezas de demolición: con pocas cargas y el retardo justo en cada una, derriba el edificio de bloques dentro del área marcada sin rozar a los vecinos. Lo que pierde el apoyo cae, se vuelca y se vuelve escombro. Chimeneas, depósitos de agua, edificios y un rascacielos.',
+    'Casse-tête de démolition : avec peu de charges et le bon délai pour chacune, abattez le bâtiment en blocs dans la zone marquée sans égratigner les voisins. Ce qui perd son appui tombe, bascule et part en gravats. Cheminées, châteaux d’eau, immeubles et un gratte-ciel.',
+    'Rompicapo di demolizione: con poche cariche e il ritardo giusto per ciascuna, abbatti l’edificio a blocchi dentro l’area segnata senza graffiare i vicini. Ciò che perde l’appoggio cade, si ribalta e diventa macerie. Ciminiere, torri dell’acqua, palazzi e un grattacielo.'
+  ],
+  'Mouse ou toque': ['Mouse or touch', 'Ratón o táctil', 'Souris ou tactile', 'Mouse o tocco'],
+  'Quebra-cabeça': ['Puzzle', 'Rompecabezas', 'Casse-tête', 'Rompicapo'],
+  'Pense antes de agir: poucas jogadas, um jeito certo e a física decide se deu.': [
+    'Think before you act: few moves, one right way, and physics decides if it worked.',
+    'Piensa antes de actuar: pocas jugadas, una forma correcta y la física decide si salió.',
+    'Réfléchissez avant d’agir : peu de coups, une bonne façon de faire, et la physique décide.',
+    'Pensa prima di agire: poche mosse, un modo giusto e la fisica decide se è andata.'
+  ],
   Bordada: ['Bordada', 'Bordada', 'Bordada', 'Bordada'],
   'Batalhas navais com navios de blocos: as balas abrem rombos de verdade, o porão alaga, mastros caem e o paiol explode. Vento, quatro munições, abordagem, uma campanha de corsário com estaleiro, batalha rápida e multijogador em dois times.': [
     'Naval battles with block-built ships: shots punch real holes, the hold floods, masts fall and the powder magazine blows. Wind, four kinds of ammo, boarding, a privateer campaign with a shipyard, quick battles and two-team multiplayer.',
@@ -177,6 +192,7 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
+  'Mouse ou toque': 'Rato ou toque',
   'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.': 'Planeie, construa e aguente: o que levanta de dia é o que segura a noite.',
   'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.':
     'Jogos para jogar diretamente no navegador, de graça e sem instalar nada. Escolha um e comece já: o progresso fica guardado no seu aparelho.',

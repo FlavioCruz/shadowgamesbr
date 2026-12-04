@@ -330,6 +330,42 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Implosão (3D, voxels): menu, fases (só a primeira aberta), pôr cargas na chaminé com clique e detonar. */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('implosao')) localStorage.setItem('implosao', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8 } } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'implosao/');
+    ok(status === 200, `Implosão carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('implosao'), `menu com a versão do jogo (v${gameVersion('implosao')})`);
+    await page.click('#goLevels');
+    ok((await page.locator('#levelList .lvl').count()) === 10 && (await page.locator('#levelList .lvl:disabled').count()) === 9, 'fases: 10, só a primeira aberta');
+    await page.click('[data-level="l1"]');
+    const started = await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started && (await page.textContent('#chargesLeft')).includes('0'), 'a fase começa sem cargas');
+    // clica na base da chaminé (do lado da câmera) até pôr uma carga
+    const box = await page.locator('#view').boundingBox();
+    for (const [fx, fy] of [[0.5, 0.62], [0.5, 0.6], [0.49, 0.58], [0.51, 0.64], [0.5, 0.55]]) {
+      if (await page.evaluate(() => window.__implosao.app.run.demo.charges.length)) break;
+      await page.mouse.click(box.x + box.width * fx, box.y + box.height * fy);
+      await page.waitForTimeout(200);
+    }
+    if (!(await page.evaluate(() => window.__implosao.app.run.demo.charges.length)))
+      await page.evaluate(() => {
+        const r = window.__implosao.app.run,
+          w = r.world,
+          c = r.info.center;
+        for (let x = c + 10; x > c; x--) if (w.get(x, 13, c)) return r.demo.place({ x, y: 13, z: c, mat: w.get(x, 13, c), nx: 1, ny: 0, nz: 0 }, 'corte');
+      });
+    ok(await page.evaluate(() => window.__implosao.app.run.demo.charges.length > 0), 'põe uma carga no prédio');
+    await page.keyboard.press('Space');
+    await page.waitForFunction(() => !document.getElementById('results').hidden, null, { timeout: 90000 }).catch(() => {});
+    ok(await page.locator('#results').isVisible(), 'detona e mostra o resultado');
+    await page.screenshot({ path: `${SHOTS}/${name}-implosao.png` });
+    ok(errors.length === 0, `Implosão sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Bordada (3D, voxels): menu, campanha (missões e estaleiro), briefing, batalha rápida (bordada), pausa. */
   {
     await ctx.addInitScript(() => {
@@ -889,6 +925,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   {
+    const { page, errors } = await openPage(ctx, 'implosao/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'implosao: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `implosao: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  {
     const { page, errors } = await openPage(ctx, 'bordada/');
     ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'bordada: aviso amigável aparece (sem o menu)');
     ok(errors.length === 0, `bordada: sem erros no console ${noErrors(errors)}`);
@@ -945,7 +987,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -1001,6 +1043,15 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.waitForTimeout(5000); // a prévia da peça, a noite e a primeira onda
       await page.click('#pauseBtn');
       await page.click('#quit');
+    } else if (path.startsWith('implosao')) {
+      await page.click('#goHelp');
+      await page.click('#helpClose');
+      await page.click('#goFree');
+      await page.click('#free [data-back]');
+      await page.click('#goLevels');
+      await page.click('[data-level="l1"]');
+      await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+      await page.waitForTimeout(800);
     } else if (path.startsWith('bordada')) {
       await page.click('#goCampaign');
       await page.click('[data-mission="m1"]');
