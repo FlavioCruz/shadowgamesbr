@@ -59,13 +59,18 @@ function banner(title, sub = '') {
   b.classList.add('show');
 }
 const stageName = i => t(STAGES[i].n);
+/** Quanto do planeta já foi abaixo, em %; só chega a 100% quando a última construção cai. */
+function planetPct(gm) {
+  const f = gm.won ? 1 : Math.min(0.99999, E.planetFraction(gm));
+  return (f * 100).toFixed(f < 0.01 ? 4 : f > 0.9999 && !gm.won ? 3 : 2) + '%';
+}
 
 /* ------------------------------------------------------------------ a obra */
 async function newBlock() {
   const old = app.run;
   const i = E.stageIndex(g());
   const theme = STAGES[i].theme;
-  const seed = (g().block * 7919 + g().planets * 104729 + 17) >>> 0;
+  const seed = (g().block * 7919 + g().planets * 104729 + i * 3301 + 17) >>> 0;
   if (old) endRun();
   $('blockMsg').hidden = false;
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 20)));
@@ -550,7 +555,7 @@ function updateHud() {
   $('stageBar').style.width = (sp.f * 100).toFixed(2) + '%';
   const rate = E.crewRate(gm);
   $('stageEta').textContent = rate > 0 && !st.manual ? t('equipes: {r} prédios/s · etapa em {d}', { r: formatNumber(rate), d: durationLabel((sp.count - sp.done) / rate) }) : st.manual ? t('Só no braço') : t('Contrate uma equipe na loja');
-  $('planet').textContent = t('Planeta: {p}', { p: (E.planetFraction(gm) * 100).toFixed(E.planetFraction(gm) < 0.01 ? 4 : 2) + '%' });
+  $('planet').textContent = t('Planeta: {p}', { p: planetPct(gm) });
   if (app.run) $('blockLeft').textContent = t('Quarteirão: {n} prédios de pé', { n: app.run.site.remaining() });
   if (app.mode === 'mapa') renderStages();
 }
@@ -587,7 +592,7 @@ function toggleMap(force) {
 function renderMenu() {
   const gm = g();
   $('goPlay').querySelector('b').textContent = profile.started ? t('Continuar') : t('Começar a demolir');
-  $('menuInfo').textContent = profile.started ? t('{s} · {p} do planeta abaixo', { s: stageName(E.stageIndex(gm)), p: (E.planetFraction(gm) * 100).toFixed(2) + '%' }) : t('Comece pela sua rua, com uma marreta.');
+  $('menuInfo').textContent = profile.started ? t('{s} · {p} do planeta abaixo', { s: stageName(E.stageIndex(gm)), p: planetPct(gm) }) : t('Comece pela sua rua, com uma marreta.');
   $('planetsInfo').textContent = gm.planets ? t('Terras inteiras postas abaixo: {n} (tudo rende {x}×)', { n: gm.planets, x: E.prestigeMult(gm) }) : '';
   show('menu');
 }
@@ -686,8 +691,11 @@ function frame(now) {
     return;
   }
   if (!run) {
-    cam.position.set(CENTER[0] + Math.cos(app.time * 0.05) * 90, 40, CENTER[2] + Math.sin(app.time * 0.05) * 90);
+    const far = 90 * Math.max(1, Math.pow(0.8 / Math.max(0.3, cam.aspect), 0.75));
+    cam.position.set(CENTER[0] + Math.cos(app.time * 0.05) * far, 40 * (far / 90), CENTER[2] + Math.sin(app.time * 0.05) * far);
+    fogFor(far);
     cam.lookAt(CENTER[0], 10, CENTER[2]);
+    app.skyline?.occlude(cam.position, dt);
     view.renderer.render(view.scene, cam);
     return;
   }
@@ -723,7 +731,10 @@ function frame(now) {
   // câmera em órbita
   const c = run.cam,
     f = c.focus;
-  cam.position.set(f.x + Math.sin(c.yaw) * Math.cos(c.pitch) * c.dist, f.y + Math.sin(c.pitch) * c.dist, f.z + Math.cos(c.yaw) * Math.cos(c.pitch) * c.dist);
+  // tela em pé: a câmera se afasta para a obra caber na largura
+  const dist = c.dist * Math.max(1, Math.pow(0.8 / Math.max(0.3, cam.aspect), 0.75));
+  cam.position.set(f.x + Math.sin(c.yaw) * Math.cos(c.pitch) * dist, f.y + Math.sin(c.pitch) * dist, f.z + Math.cos(c.yaw) * Math.cos(c.pitch) * dist);
+  fogFor(dist);
   if (cam.position.y < (GROUND + 3) * VOXEL) cam.position.y = (GROUND + 3) * VOXEL;
   cam.lookAt(f);
   if (app.shake > 0) {
@@ -734,8 +745,15 @@ function frame(now) {
   run.fx.update(dt, { ws: run.site.ws, projectiles: [], effects: [] });
   run.chunks.update(cam.position, 260, dt);
   view.follow(f.x, f.y, f.z, app.time);
+  app.skyline.occlude(cam.position, dt);
   view.renderer.render(view.scene, cam);
   drawFloaters();
+}
+/** A neblina acompanha a distância da câmera: a obra nunca fica no meio dela, só a cidade lá longe. */
+function fogFor(dist) {
+  const fog = view.scene.fog;
+  fog.near = Math.max(40, dist * 0.8);
+  fog.far = dist + 170;
 }
 function stepSite(run, dt) {
   run.acc += dt;

@@ -90,7 +90,7 @@ export function createSkyline(scene, center) {
         d = st.w[0] + rng() * (st.w[1] - st.w[0]);
       const far = Math.hypot(x - center[0], z - center[2]) / 160;
       const h = (st.h[0] + Math.pow(rng(), 1.6) * (st.h[1] - st.h[0])) * (1 + far * 0.4);
-      items.push({ x, z, w, d, h, color: st.colors[Math.floor(rng() * st.colors.length)], y: center[1], k: 1 });
+      items.push({ x, z, w, d, h, color: st.colors[Math.floor(rng() * st.colors.length)], y: center[1], k: 1, cap: h });
     }
     // ordem de queda: aleatória (a lista já é)
     shown = N;
@@ -103,7 +103,7 @@ export function createSkyline(scene, center) {
   function put(i) {
     const it = items[i];
     p.set(it.x, it.y - 0.3, it.z);
-    s.set(it.w, Math.max(0.01, it.h * it.k), it.d);
+    s.set(it.w, Math.max(0.01, Math.min(it.h, it.cap) * it.k), it.d);
     m4.compose(p, q, s);
     mesh.setMatrixAt(i, m4);
     c.set(it.color).multiplyScalar(0.85 + 0.15 * it.k);
@@ -146,10 +146,71 @@ export function createSkyline(scene, center) {
     mesh.instanceMatrix.needsUpdate = true;
     mesh.instanceColor.needsUpdate = true;
   }
+  /**
+   * Os prédios entre a câmera e a obra baixam (até a linha de visão passar por cima deles), para a cidade
+   * em volta nunca tampar a obra. Alvos: os cantos, os meios das bordas e o centro do chão da obra.
+   */
+  const targets = [];
+  for (const a of [0, 0.5, 1]) for (const b of [0, 0.5, 1]) targets.push([center[0] * 2 * a, center[2] * 2 * b]);
+  function occlude(cam, dt) {
+    let changed = false;
+    const base = center[1] - 0.3;
+    for (let i = 0; i < shown; i++) {
+      const it = items[i];
+      const x0 = it.x - it.w / 2 - 1.2,
+        x1 = it.x + it.w / 2 + 1.2,
+        z0 = it.z - it.d / 2 - 1.2,
+        z1 = it.z + it.d / 2 + 1.2;
+      let cap = it.h;
+      for (const [tx, tz] of targets) {
+        // o segmento câmera → alvo (no chão) cruza a planta do prédio? Onde sai dela, a que altura está?
+        const dx = tx - cam.x,
+          dz = tz - cam.z;
+        let a = 0,
+          b = 1;
+        if (Math.abs(dx) < 1e-6) {
+          if (cam.x < x0 || cam.x > x1) continue;
+        } else {
+          let u = (x0 - cam.x) / dx,
+            v = (x1 - cam.x) / dx;
+          if (u > v) [u, v] = [v, u];
+          a = Math.max(a, u);
+          b = Math.min(b, v);
+        }
+        if (Math.abs(dz) < 1e-6) {
+          if (cam.z < z0 || cam.z > z1) continue;
+        } else {
+          let u = (z0 - cam.z) / dz,
+            v = (z1 - cam.z) / dz;
+          if (u > v) [u, v] = [v, u];
+          a = Math.max(a, u);
+          b = Math.min(b, v);
+        }
+        if (a > b) continue;
+        const y = cam.y + (center[1] - cam.y) * b - base - 1.5;
+        if (y < cap) cap = y;
+      }
+      // os que ficam colados na câmera (dos lados) também não passam da altura dos olhos
+      const ex = Math.max(0, Math.abs(cam.x - it.x) - it.w / 2),
+        ez = Math.max(0, Math.abs(cam.z - it.z) - it.d / 2);
+      if (Math.hypot(ex, ez) < 30) cap = Math.min(cap, cam.y - base - 8);
+      cap = Math.max(0.4, cap);
+      if (Math.abs(cap - it.cap) > 0.02) {
+        it.cap += (cap - it.cap) * Math.min(1, dt * 5);
+        if (Math.abs(cap - it.cap) < 0.05) it.cap = cap;
+        put(i);
+        changed = true;
+      }
+    }
+    if (changed) {
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.instanceColor.needsUpdate = true;
+    }
+  }
   function dispose() {
     scene.remove(mesh, ground);
     mesh.geometry.dispose();
     mesh.material.dispose();
   }
-  return { build, setRemaining, update, dispose, theme: () => theme, mesh };
+  return { build, setRemaining, update, occlude, dispose, theme: () => theme, mesh };
 }
