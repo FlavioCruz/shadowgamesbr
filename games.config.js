@@ -150,12 +150,12 @@ export const games = [
   },
   {
     slug: 'rali-de-terra',
-    version: '0.1.0',
+    version: '0.2.0',
     category: 'corrida',
     title: 'Rali de Terra',
     badge: '3D',
     description:
-      'Rali em estradas de terra: lama que segura, cascalho que escorrega, riachos e lombadas que viram salto. Quatro carros com suspensão de verdade e freio de mão, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
+      'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, trilha sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
     controls: 'Teclado, controle ou toque',
     image: 'img/rali-de-terra.jpg'
   },

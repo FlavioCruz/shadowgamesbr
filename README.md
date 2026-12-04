@@ -11,7 +11,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/fratura/` | **Fratura** (Three.js 0.128): mineração manual em primeira pessoa numa lua, com refino e bancada |
 | `/brigada-sombra/` | **Brigada Sombra** (canvas 2D): tiroteio de plataforma com mira no mouse, classes, história, bots e multijogador |
 | `/ruina-arcana/` | **Ruína Arcana** (Three.js 0.128, voxels): bruxaria em 3D num mundo quase todo destrutível, história com cercos, bots, batalha de exércitos e multijogador (batalha ou cooperativo) |
-| `/rali-de-terra/` | **Rali de Terra** (Three.js 0.128): rali em estradas de terra geradas por semente — lama, cascalho, riachos e saltos, carros com suspensão por raio e freio de mão; campeonato, contra o relógio com fantasma, corrida rápida e multijogador |
+| `/rali-de-terra/` | **Rali de Terra** (Three.js 0.128): rali em estradas de terra geradas por semente — lama que afunda e guarda os sulcos, cascalho, riachos e saltos, carros com suspensão por raio, freio de mão e batidas, trilha sonora sintetizada; campeonato, contra o relógio com fantasma, corrida rápida e multijogador |
 | `/implosao/` | **Implosão** (Three.js 0.128, voxels): quebra-cabeça de demolição — poucas cargas, o atraso de cada uma e o prédio desaba de verdade (peso por material, tombar, esmagar); 10 fases com estrelas e um modo livre |
 | `/bordada/` | **Bordada** (Three.js 0.128, voxels): batalhas navais com navios de blocos — rombos que alagam, mastros que caem, paiol que explode, vento e abordagem. Campanha de corsário com estaleiro, batalha rápida e multijogador em dois times |
 | `/fortim/` | **Fortim** (Three.js 0.128, voxels): construção e defesa — de dia junta material e constrói o forte, à noite os Ocos atacam o Coração; o que fica sem apoio desaba. Campanha de 10 noites, sem fim, livre e cooperativo (até 4) |
@@ -162,13 +162,15 @@ src/games/ruina-arcana/
   HISTORIA.md       a história (rascunho para refinar)
 src/games/rali-de-terra/
   main.js, game.js  telas, campeonato, contra o relógio, corrida rápida, controles (teclado, controle, toque),
-                    câmera de perseguição, som do motor, painel e minimapa
+                    câmera de perseguição, som do motor e dos pneus, painel e minimapa
+  music.js          a trilha (sequenciador WebAudio: as duas músicas compostas e os instrumentos sintetizados)
   config/stages.js  as seis etapas (semente e o que tem em cada uma), carros, rivais, pontos, dificuldade
   world/track.js    a etapa: relevo, estrada (curva suave, aplainada e inclinada), pisos, riachos, saltos,
                     portões, árvores e pedras (puro e testável)
-  core/             o carro (corpo rígido com suspensão por raio, pneus com círculo de atrito por piso) e a
-                    corrida (grid, portões em ordem, voltas, posições, pilotos da IA, fantasma)
-  render/           terreno, água, árvores, portões, largada, pneus e os carros
+  core/             o carro (corpo rígido com suspensão por raio, pneus de piso solto, lama que afunda e cava
+                    sulcos, batidas entre carros) e a corrida (grid, portões em ordem, voltas, posições, IA, fantasma)
+  render/           texturas pintadas na hora, chão (terreno, estrada, lama que deforma), cenário (água, serras,
+                    árvores, capim, público, portões, largada), carros, partículas e marcas de pneu
   net/              sala (session.js) e a corrida (race.js: cada um dirige o seu, o anfitrião repassa)
 src/games/implosao/
   main.js, game.js  telas, câmera em órbita, pôr/tirar cargas com clique ou toque, atraso, contagem, resultado

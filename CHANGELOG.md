@@ -13,6 +13,14 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.23.0] — 2026-12-04
+
+### Mudado
+- **Rali de Terra** (0.2.0): física de verdade nos pisos soltos (derrapagem controlada no acelerador, roda que
+  patina, lama que afunda e guarda os sulcos), batidas entre os carros, visual novo (texturas do chão, estrada,
+  serras, árvores, público, carros com pintura de rali e sujeira, poeira, lama, água e marcas de pneu) e
+  trilha sonora própria para o menu e a corrida.
+
 ## [2.22.1] — 2026-12-04
 
 ### Corrigido

@@ -5,6 +5,12 @@
  * água. Tração dianteira, traseira ou nas quatro; freio de mão trava a traseira (derrapagem). No ar, o
  * carro gira livre (dá para corrigir um pouco com o acelerador e a direção).
  *
+ * Piso solto (terra, cascalho, lama) é diferente do asfalto: o pneu segura menos, deforma antes de segurar
+ * e, escorregando, ainda segura quase tudo — por isso o carro derrapa de lado e dá para controlar a
+ * derrapagem no acelerador. Acelerador demais patina a roda (a terra voa e a tração cai). Na lama o pneu
+ * afunda (mais resistência) e cava um sulco que fica: os próximos carros caem nele. No cascalho e na terra
+ * as pedrinhas e costelas fazem a suspensão trabalhar. Carros batem uns nos outros (collideCars).
+ *
  * Unidades SI. Local do carro: x para a direita, y para cima, z para trás (a frente é -z).
  */
 import { GRIP } from '../world/track.js';
@@ -55,7 +61,7 @@ export function createCar(spec, o = {}) {
       { mount: [tr, -0.15, -half], front: true, side: 1 },
       { mount: [-tr, -0.15, half], front: false, side: -1 },
       { mount: [tr, -0.15, half], front: false, side: 1 }
-    ].map(w => ({ ...w, comp: 0, contact: false, spin: 0, surf: 0, slip: 0 })),
+    ].map(w => ({ ...w, comp: 0, contact: false, spin: 0, surf: 0, slip: 0, wheelspin: 0, sink: 0, load: 0 })),
     rest,
     radius,
     input: { throttle: 0, brake: 0, steer: 0, handbrake: false },
@@ -96,7 +102,19 @@ export function stepCar(car, track, dt) {
   for (const wh of car.wheels) {
     const r = rot(car.q, wh.mount);
     const p = [car.pos[0] + r[0], car.pos[1] + r[1], car.pos[2] + r[2]];
-    const h = track.height(p[0], p[2], car.hint);
+    const surf = track.surface(p[0], p[2], car.hint);
+    const g = GRIP[surf];
+    // o pneu afunda no piso mole (mais com mais peso); pedrinhas e costelas fazem a roda trepidar
+    // (afunda devagar: o barro cede aos poucos, e não acompanha cada quique da mola)
+    wh.sink += (g.sink * Math.min(1.3, wh.load / ((s.mass * G) / 4) || 0) - wh.sink) * Math.min(1, dt * 3);
+    // dentro de um sulco o barro já está socado: o pneu só afunda o que passa do fundo do sulco
+    const wNear = g.sink ? track.nearest(p[0], p[2], car.hint) : null;
+    const rut = wNear && track.rutAt ? track.rutAt(wNear) : 0;
+    const sink = Math.max(0, wh.sink - Math.max(0, rut));
+    // (o pneu de borracha filtra o que é curto demais: a suspensão só sente as ondas de 1 a 3 m)
+    const bumpRaw = g.bump ? g.bump * (Math.sin(p[0] * 2.3 + p[2] * 1.1) + Math.sin(p[2] * 3.1 - p[0] * 0.7) + 0.6 * Math.sin((p[0] + p[2]) * 4.7)) : 0;
+    wh.bump = (wh.bump || 0) + (bumpRaw - (wh.bump || 0)) * Math.min(1, dt * 25);
+    const h = track.height(p[0], p[2], car.hint) - sink + wh.bump;
     // compressão medida na vertical (o carro quase sempre está "de pé")
     const gap = (p[1] - h) / Math.max(0.3, up[1]);
     const comp = car.rest + car.radius - gap;
@@ -104,7 +122,9 @@ export function stepCar(car, track, dt) {
     wh.contact = comp > 0;
     wh.comp = Math.max(0, comp);
     if (!wh.contact) {
-      wh.spin *= 0.99;
+      wh.spin += wh.wheelspin * dt;
+      wh.wheelspin *= 0.98;
+      wh.load = 0;
       continue;
     }
     grounded++;
@@ -135,11 +155,10 @@ export function stepCar(car, track, dt) {
     const lat = norm(cross(n, fw));
     const vLong = dot(vc, fw),
       vLat = dot(vc, lat);
-    const surf = track.surface(p[0], p[2], car.hint);
     wh.surf = surf;
-    const g = GRIP[surf];
     const mu = s.grip * g.grip * (surf === 1 && s.mud ? Math.min(1, g.grip * s.mud) / g.grip : 1);
     const load = fs + m * G * 0.05;
+    wh.load = load;
     // tração e freio
     const drives = s.drive === 'awd' || (s.drive === 'fwd' && wh.front) || (s.drive === 'rwd' && !wh.front);
     const nDrive = s.drive === 'awd' ? 4 : 2;
@@ -151,19 +170,28 @@ export function stepCar(car, track, dt) {
       else if (drives) fLong -= (s.maxForce * 0.45 * inp.brake) / nDrive;
     }
     if (inp.handbrake && !wh.front) fLong -= Math.sign(vLong) * Math.min(Math.abs(vLong) * m * 0.6, load * mu * 0.8);
-    // arrasto do piso (lama, água, grama seguram)
+    // arrasto do piso (lama, água, grama seguram); afundado, o pneu empurra a lama da frente
+    const drive = fLong;
     fLong -= vLong * g.drag * m * 0.12 + Math.sign(vLong) * Math.min(Math.abs(vLong), 1) * m * 0.15;
-    // lateral: rigidez de curva, com o freio de mão soltando a traseira
-    const latK = (inp.handbrake && !wh.front ? 0.3 : 1) * 9 * load / Math.max(1, Math.abs(vLong) * 0.12 + 1);
+    fLong -= Math.sign(vLong) * Math.min(Math.abs(vLong) * 2, 1) * load * (sink / car.radius) * 0.35;
+    // lateral: rigidez de curva (piso solto deforma antes de segurar), com o freio de mão soltando a traseira
+    const latK = (inp.handbrake && !wh.front ? 0.3 : 1) * 9 * (0.55 + 0.45 * g.lat) * load / Math.max(1, Math.abs(vLong) * 0.12 + 1);
     let fLat = -vLat * latK;
-    // círculo de atrito
-    const max = load * mu * (inp.handbrake && !wh.front ? 0.55 : 1);
+    // círculo de atrito: passou do pico, o pneu escorrega e segura só a parte "slide" dele
+    const peak = load * mu * (inp.handbrake && !wh.front ? 0.55 : 1);
     const tot = Math.hypot(fLong, fLat);
+    const over = tot > peak ? Math.min(1, (tot / peak - 1) * 1.5) : 0;
+    const max = peak * (1 - (1 - g.slide) * over);
     wh.slip = tot > max ? 1 - max / tot : 0;
     if (tot > max) {
       fLong *= max / tot;
       fLat *= max / tot;
     }
+    // patinando: o motor pediu mais do que o piso dá; a roda gira em falso (a terra voa)
+    const spinWant = drives && inp.throttle > 0 && Math.abs(drive) > peak * 0.8 ? ((Math.abs(drive) - peak * 0.8) / Math.max(1, peak)) * 25 : 0;
+    wh.wheelspin += (spinWant - wh.wheelspin) * Math.min(1, dt * 6);
+    // na lama, o pneu cava o sulco (mais fundo devagar e patinando)
+    if (wNear && wh.sink > 0.03 && track.dig) track.dig(wNear, Math.min(0.3, wh.sink * 1.35 * (1 + Math.min(1, wh.wheelspin / 10))), dt);
     const ft = [fw[0] * fLong + lat[0] * fLat, fw[1] * fLong + lat[1] * fLat, fw[2] * fLong + lat[2] * fLat];
     const fTot = [fsv[0] + ft[0], fsv[1] + ft[1], fsv[2] + ft[2]];
     F[0] += fTot[0];
@@ -173,7 +201,7 @@ export function stepCar(car, track, dt) {
     T[0] += tq[0];
     T[1] += tq[1];
     T[2] += tq[2];
-    wh.spin += (vLong / car.radius) * dt * (inp.handbrake && !wh.front ? 0 : 1);
+    wh.spin += ((vLong / car.radius) * (inp.handbrake && !wh.front ? 0 : 1) + wh.wheelspin) * dt;
   }
   car.grounded = grounded;
   // arrasto do ar
@@ -256,6 +284,136 @@ export function stepCar(car, track, dt) {
 function norm4(q) {
   const l = Math.hypot(q[0], q[1], q[2], q[3]) || 1;
   return [q[0] / l, q[1] / l, q[2] / l, q[3] / l];
+}
+
+/** A planta do carro vista de cima: centro, meio-comprimento, meia-largura e os eixos (frente, direita). */
+function footprint(c) {
+  const f = rot(c.q, [0, 0, -1]);
+  const l = Math.hypot(f[0], f[2]) || 1;
+  const fx = f[0] / l,
+    fz = f[2] / l;
+  return { x: c.pos[0], z: c.pos[2], hl: (c.spec.wheelbase + 1.3) / 2, hw: (c.spec.track + 0.25) / 2, f: [fx, fz], r: [-fz, fx] };
+}
+const inside = (b, x, z) => {
+  const dx = x - b.x,
+    dz = z - b.z;
+  return Math.abs(dx * b.f[0] + dz * b.f[1]) <= b.hl && Math.abs(dx * b.r[0] + dz * b.r[1]) <= b.hw;
+};
+const corners = b => [
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1]
+].map(([u, v]) => [b.x + b.f[0] * b.hl * u + b.r[0] * b.hw * v, b.z + b.f[1] * b.hl * u + b.r[1] * b.hw * v]);
+
+/**
+ * Batida entre dois carros: as plantas (retângulos girados) se sobrepõem? Separa os dois e troca o
+ * impulso no ponto de contato — quem bate de lado gira, quem bate de frente perde velocidade, o mais
+ * pesado empurra o mais leve. Carros de outro navegador (remote) não se mexem aqui (massa infinita): quem
+ * mexe neles é o navegador deles. Devolve a força da batida (0 a 1; 0 = não encostaram).
+ */
+export function collideCars(a, b) {
+  if (Math.abs(a.pos[1] - b.pos[1]) > 1.6) return 0;
+  const ima = a.remote ? 0 : 1 / a.spec.mass,
+    imb = b.remote ? 0 : 1 / b.spec.mass;
+  if (!ima && !imb) return 0;
+  const A = footprint(a),
+    B = footprint(b);
+  const dx = B.x - A.x,
+    dz = B.z - A.z;
+  const reach = Math.hypot(A.hl, A.hw) + Math.hypot(B.hl, B.hw);
+  if (dx * dx + dz * dz > reach * reach) return 0;
+  // eixos separadores: o de menor sobreposição é a normal da batida (de a para b)
+  let depth = Infinity,
+    nx = 0,
+    nz = 0;
+  for (const ax of [A.f, A.r, B.f, B.r]) {
+    const pa = A.hl * Math.abs(A.f[0] * ax[0] + A.f[1] * ax[1]) + A.hw * Math.abs(A.r[0] * ax[0] + A.r[1] * ax[1]);
+    const pb = B.hl * Math.abs(B.f[0] * ax[0] + B.f[1] * ax[1]) + B.hw * Math.abs(B.r[0] * ax[0] + B.r[1] * ax[1]);
+    const dist = dx * ax[0] + dz * ax[1];
+    const o = pa + pb - Math.abs(dist);
+    if (o <= 0) return 0;
+    if (o < depth) {
+      depth = o;
+      const sg = dist < 0 ? -1 : 1;
+      nx = ax[0] * sg;
+      nz = ax[1] * sg;
+    }
+  }
+  // ponto de contato: os cantos de um que entraram no outro (ou o meio do caminho)
+  let px = 0,
+    pz = 0,
+    k = 0;
+  for (const [x, z] of corners(B))
+    if (inside(A, x, z)) {
+      px += x;
+      pz += z;
+      k++;
+    }
+  for (const [x, z] of corners(A))
+    if (inside(B, x, z)) {
+      px += x;
+      pz += z;
+      k++;
+    }
+  if (k) {
+    px /= k;
+    pz /= k;
+  } else {
+    px = (A.x + B.x) / 2;
+    pz = (A.z + B.z) / 2;
+  }
+  // separa (cada um anda na proporção da leveza)
+  const share = ima + imb;
+  const push = Math.max(0, depth - 0.01) * 0.9;
+  a.pos[0] -= nx * push * (ima / share);
+  a.pos[2] -= nz * push * (ima / share);
+  b.pos[0] += nx * push * (imb / share);
+  b.pos[2] += nz * push * (imb / share);
+  // impulso no ponto (só no plano do chão e no giro em volta do "cima")
+  const Ia = ima ? 12 / (a.spec.mass * ((A.hl * 2) ** 2 + (A.hw * 2) ** 2)) : 0,
+    Ib = imb ? 12 / (b.spec.mass * ((B.hl * 2) ** 2 + (B.hw * 2) ** 2)) : 0;
+  const rax = px - A.x,
+    raz = pz - A.z,
+    rbx = px - B.x,
+    rbz = pz - B.z;
+  const va = [a.vel[0] + a.w[1] * raz, a.vel[2] - a.w[1] * rax],
+    vb = [b.vel[0] + b.w[1] * rbz, b.vel[2] - b.w[1] * rbx];
+  const rvx = vb[0] - va[0],
+    rvz = vb[1] - va[1];
+  const vn = rvx * nx + rvz * nz;
+  if (vn >= 0) return 0.05; // encostados, já se afastando
+  const ca = raz * nx - rax * nz,
+    cb = rbz * nx - rbx * nz;
+  const e = 0.2;
+  const j = (-(1 + e) * vn) / (ima + imb + ca * ca * Ia + cb * cb * Ib);
+  // atrito entre as latarias (raspando de lado)
+  let tx = rvx - vn * nx,
+    tz = rvz - vn * nz;
+  const tl = Math.hypot(tx, tz);
+  let jt = 0;
+  if (tl > 1e-4) {
+    tx /= tl;
+    tz /= tl;
+    const ta = raz * tx - rax * tz,
+      tb = rbz * tx - rbx * tz;
+    jt = Math.max(-0.4 * j, Math.min(0.4 * j, -tl / (ima + imb + ta * ta * Ia + tb * tb * Ib)));
+  }
+  const Jx = nx * j + tx * jt,
+    Jz = nz * j + tz * jt;
+  a.vel[0] -= Jx * ima;
+  a.vel[2] -= Jz * ima;
+  a.w[1] -= (raz * Jx - rax * Jz) * Ia;
+  b.vel[0] += Jx * imb;
+  b.vel[2] += Jz * imb;
+  b.w[1] += (rbz * Jx - rbx * Jz) * Ib;
+  const hit = Math.min(1, -vn / 12);
+  for (const c of [a, b]) {
+    c.hits++;
+    c.bump = Math.max(c.bump || 0, hit);
+    c.carHit = Math.max(c.carHit || 0, hit);
+  }
+  return hit;
 }
 
 /** Põe o carro de volta na estrada (o ponto mais perto, virado para a frente). */

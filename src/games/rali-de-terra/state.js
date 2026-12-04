@@ -14,7 +14,7 @@ export const freshProfile = () => ({
   quick: { stage: 'vale', rivals: 5 },
   champ: null, // { stage (índice), points: { nome: pontos }, car, difficulty }
   best: {}, // etapa → { time, car, ghost }
-  settings: { volume: 0.8, muted: false, quality: '', camera: 0 },
+  settings: { volume: 0.8, music: 0.5, muted: false, quality: '', camera: 0 },
   stats: { races: 0, wins: 0, titles: 0 }
 });
 const stageOk = id => STAGES.some(s => s.id === id);
@@ -31,6 +31,7 @@ export function sanitize(saved) {
   out.champ = c && Number.isInteger(c.stage) && c.stage >= 0 && c.stage < STAGES.length && c.points && typeof c.points === 'object' ? { stage: c.stage, points: c.points, car: CAR_INFO.some(x => x.id === c.car) ? c.car : 'hatch', difficulty: c.difficulty || 'normal' } : null;
   out.best = Object.fromEntries(Object.entries(saved.best || {}).filter(([k, v]) => stageOk(k) && v && Number.isFinite(v.time) && Array.isArray(v.ghost)));
   out.settings = { ...base.settings, ...(saved.settings || {}) };
+  for (const k of ['volume', 'music']) out.settings[k] = Number.isFinite(+out.settings[k]) ? Math.max(0, Math.min(1, +out.settings[k])) : base.settings[k];
   out.stats = { ...base.stats, ...(saved.stats || {}) };
   return out;
 }

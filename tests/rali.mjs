@@ -3,10 +3,11 @@
 // e o save.
 // Rodar: node tests/rali.mjs
 import { generateStage, SURF, GRIP } from '../src/games/rali-de-terra/world/track.js';
-import { createCar, stepCar, CARS, carById, yawOf } from '../src/games/rali-de-terra/core/car.js';
+import { createCar, stepCar, CARS, carById, yawOf, collideCars } from '../src/games/rali-de-terra/core/car.js';
 import { createRace } from '../src/games/rali-de-terra/core/race.js';
 import { STAGES, CAR_INFO, POINTS } from '../src/games/rali-de-terra/config/stages.js';
 import { sanitize } from '../src/games/rali-de-terra/state.js';
+import { SONGS, CHORDS, freq, parseLine } from '../src/games/rali-de-terra/music.js';
 
 let failed = 0;
 const ok = (cond, msg) => {
@@ -91,6 +92,65 @@ const drive = (car, tr, s, inp) => {
   ok(air > 0.25, `voa no salto (${air.toFixed(2)} s no ar)`);
   ok(!car.upsideDown, 'aterrissa em pé');
 }
+{
+  // batida de frente: os carros não se atravessam, o mais pesado empurra, o momento se conserva
+  const a = createCar(carById('picape'), { z: 0, yaw: 0 }),
+    b = createCar(carById('hatch'), { z: -30, yaw: Math.PI });
+  a.vel = [0, 0, -15];
+  b.vel = [0, 0, 15];
+  let hit = 0,
+    minGap = Infinity;
+  const p0 = a.spec.mass * a.vel[2] + b.spec.mass * b.vel[2];
+  for (let i = 0; i < 120 * 2; i++) {
+    for (const c of [a, b]) {
+      c.pos[0] += c.vel[0] / 120;
+      c.pos[2] += c.vel[2] / 120;
+    }
+    hit = Math.max(hit, collideCars(a, b));
+    minGap = Math.min(minGap, a.pos[2] - b.pos[2]);
+  }
+  const p1 = a.spec.mass * a.vel[2] + b.spec.mass * b.vel[2];
+  const half = (c, k) => (c.spec.wheelbase + 1.3) / 2;
+  ok(hit > 0.5 && minGap > half(a) + half(b) - 0.3, `batida de frente: não se atravessam (força ${hit.toFixed(2)})`);
+  ok(Math.abs(p1 - p0) < Math.abs(p0) * 0.01 + 50 && b.vel[2] < 0, 'o momento se conserva e a picape empurra o hatch para trás');
+  // de lado, na traseira: o carro de baixo gira
+  const c = createCar(carById('seda'), { x: 0, z: 0, yaw: 0 }),
+    d = createCar(carById('hatch'), { x: -8, z: 1.6, yaw: -Math.PI / 2 });
+  d.vel = [14, 0, 0];
+  for (let i = 0; i < 120; i++) {
+    d.pos[0] += d.vel[0] / 120;
+    c.pos[0] += c.vel[0] / 120;
+    c.pos[2] += c.vel[2] / 120;
+    collideCars(c, d);
+  }
+  ok(Math.abs(c.w[1]) > 0.3 && c.vel[0] > 1, `batida na traseira: o carro gira (${c.w[1].toFixed(2)} rad/s) e é empurrado`);
+  const r = createCar(carById('hatch'), { z: 0 }),
+    s2 = createCar(carById('hatch'), { z: -4.5 });
+  r.remote = true;
+  s2.vel = [0, 0, 5];
+  for (let i = 0; i < 60; i++) {
+    s2.pos[2] += s2.vel[2] / 120;
+    collideCars(r, s2);
+  }
+  ok(r.pos[2] === 0 && r.vel[2] === 0 && s2.vel[2] <= 0.5, 'carro de outro navegador não é empurrado aqui (só o nosso volta)');
+}
+{
+  // lama: o pneu cava o sulco e o sulco fica (a altura da estrada desce ali)
+  const st = STAGES.find(s => s.id === 'vale');
+  const tr = generateStage({ ...st, size: 900 });
+  const m = tr.muds[0];
+  const i = (m.i0 + Math.floor(m.len / 2)) % tr.N;
+  const [x, z] = tr.path[i];
+  const h0 = tr.height(x, z, i);
+  const car = createCar(carById('picape'), { x, z, y: h0, yaw: Math.atan2(-tr.dir[i][0], -tr.dir[i][1]) });
+  car.hint = i;
+  for (let k = 0; k < 120 * 1.5; k++) stepCar(car, tr, 1 / 120);
+  Object.assign(car.input, { throttle: 0.6 });
+  for (let k = 0; k < 120 * 2; k++) stepCar(car, tr, 1 / 120);
+  let deepest = 0;
+  for (let r0 = 0; r0 < m.rows; r0++) for (let c0 = 0; c0 < m.cols; c0++) deepest = Math.max(deepest, m.depth[r0 * m.cols + c0]);
+  ok(m.ver > 0 && deepest > 0.1, `a lama guarda o sulco dos pneus (${Math.round(deepest * 100)} cm)`);
+}
 
 console.log('Corrida');
 {
@@ -125,6 +185,21 @@ console.log('Corrida');
   const ghost = createRace(tr, { ghost: [0, 0, 0, 0, 10, 0, 10, 0, 20, 0, 20, 0] });
   const g = ghost.ghostAt(0.15);
   ok(g && Math.abs(g[0] - 15) < 0.01, 'o fantasma interpola entre as amostras');
+}
+
+console.log('Música');
+{
+  ok(Math.abs(freq('A4') - 440) < 1e-9 && Math.abs(freq('C#5') - 554.365) < 0.01 && Math.abs(freq('Bb2') - 116.541) < 0.01, 'notas: A4 = 440 Hz, C#5, Bb2');
+  const pl = parseLine('A2 - . C3 . . - -');
+  ok(JSON.stringify(pl) === JSON.stringify([[0, 'A2', 2], [3, 'C3', 1]]), 'linha de notas: pausa (.) e nota segurada (-)');
+  const lines = [...Object.values(SONGS.menu.bass), ...SONGS.menu.lead, ...SONGS.race.riff, ...SONGS.race.melodyB];
+  for (const ch of new Set(SONGS.race.chords)) for (const sec of ['A', 'brk']) lines.push(SONGS.race.bassLine(ch, sec));
+  const notes = lines.flat().map(n => n[1]);
+  ok(notes.length > 100 && notes.every(n => freq(n) > 20 && freq(n) < 2000), `todas as notas das duas músicas existem (${notes.length})`);
+  ok(lines.every(l => l.every(([st, , d]) => st + d <= 16)), 'cada linha cabe num compasso (16 semicolcheias)');
+  const songs = [SONGS.menu, SONGS.race];
+  ok(songs.every(s => s.chords.length === s.bars && s.chords.every(c => CHORDS[c])), 'a sequência de acordes cobre a música toda');
+  ok(SONGS.menu.bpm < SONGS.race.bpm, `menu calmo (${SONGS.menu.bpm} BPM), corrida acelerada (${SONGS.race.bpm} BPM)`);
 }
 
 console.log('Save');

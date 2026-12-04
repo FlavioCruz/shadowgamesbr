@@ -3,7 +3,7 @@
  * seguinte só conta depois do anterior), as voltas (circuito) ou a chegada (especial), as posições, o
  * tempo, os pilotos da IA e o fantasma (o percurso gravado da sua melhor passagem).
  */
-import { createCar, stepCar, resetCar, yawOf, carById } from './car.js';
+import { createCar, stepCar, resetCar, yawOf, carById, collideCars } from './car.js';
 
 const STEP = 1 / 120;
 
@@ -156,6 +156,13 @@ export function createRace(track, opts = {}) {
         stepCar(c, track, STEP);
         gates(c);
       }
+      // batidas entre os carros (depois de todos andarem)
+      if (r.time >= 0)
+        for (let i = 0; i < r.cars.length; i++)
+          for (let k = i + 1; k < r.cars.length; k++) {
+            const hit = collideCars(r.cars[i], r.cars[k]);
+            if (hit > 0.15 && (r.cars[i].local || r.cars[k].local)) emit({ t: 'crash', hit });
+          }
     }
     // gravação do fantasma (só do carro local)
     const me = r.cars.find(c => c.local);

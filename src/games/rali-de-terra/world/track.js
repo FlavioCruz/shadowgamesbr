@@ -10,15 +10,22 @@
 import { makeRng, makeNoise2, clamp, smoothstep, lerp } from '../../../shared/voxel/noise.js';
 
 export const SURF = { terra: 0, lama: 1, cascalho: 2, grama: 3, agua: 4, asfalto: 5 };
-/** Aderência e resistência de cada piso (o carro lê daqui). */
+/**
+ * Como cada piso segura o pneu (o carro lê daqui). grip = atrito de pico; slide = quanto sobra dele com o
+ * pneu escorregando (piso solto: a terra rola embaixo do pneu e a derrapagem se mantém); lat = rigidez de
+ * curva (piso solto deforma antes de segurar); drag = resistência ao rolar; sink = quanto o pneu afunda
+ * (m, com o peso do carro); bump = trepidação (pedrinhas, costelas da terra).
+ */
 export const GRIP = [
-  { grip: 1.0, drag: 0.02, dust: 0xb08a5a }, // terra
-  { grip: 0.55, drag: 0.22, dust: 0x5a4028 }, // lama
-  { grip: 0.8, drag: 0.05, dust: 0x9a9088 }, // cascalho
-  { grip: 0.72, drag: 0.1, dust: 0x5a8a3a }, // grama
-  { grip: 0.6, drag: 0.5, dust: 0x9ac8ff }, // água
-  { grip: 1.15, drag: 0.01, dust: 0x888888 } // asfalto
+  { grip: 1.0, slide: 0.86, lat: 0.78, drag: 0.02, sink: 0, bump: 0.012, dust: 0xb08a5a }, // terra
+  { grip: 0.55, slide: 0.78, lat: 0.5, drag: 0.2, sink: 0.11, bump: 0, dust: 0x4a3420 }, // lama
+  { grip: 0.8, slide: 0.84, lat: 0.62, drag: 0.05, sink: 0.02, bump: 0.03, dust: 0x9a9088 }, // cascalho
+  { grip: 0.72, slide: 0.78, lat: 0.6, drag: 0.1, sink: 0.01, bump: 0.02, dust: 0x5a8a3a }, // grama
+  { grip: 0.6, slide: 0.75, lat: 0.5, drag: 0.5, sink: 0.04, bump: 0, dust: 0x9ac8ff }, // água
+  { grip: 1.15, slide: 0.75, lat: 1.0, drag: 0.01, sink: 0, bump: 0, dust: 0x888888 } // asfalto
 ];
+/** A lama guarda os sulcos: uma grade de 25 cm em cada trecho de lama. */
+export const RUT_CELL = 0.25;
 
 export function generateStage(spec) {
   const rng = makeRng(spec.seed);
@@ -124,8 +131,10 @@ export function generateStage(spec) {
       c++;
     }
   };
+  const muds = [];
   place(features.lama, 18, (i, len) => {
     for (let k = 0; k < len; k++) kind[(i + k) % N] = SURF.lama;
+    muds.push({ i0: i, len });
   });
   place(features.cascalho, 40, (i, len) => {
     for (let k = 0; k < len; k++) kind[(i + k) % N] = SURF.cascalho;
@@ -186,6 +195,84 @@ export function generateStage(spec) {
       }
   }
   const W = spec.width ?? 9; // largura da estrada
+  // a lama de cada trecho: profundidade (m) em cada célula, ao longo (linhas) e de lado (colunas)
+  const HE = W * 0.5 + 1.5;
+  const secOf = new Int16Array(N).fill(-1);
+  muds.forEach((m, k) => {
+    m.rows = Math.round((m.len * 2) / RUT_CELL) + 1;
+    m.cols = Math.round((HE * 2) / RUT_CELL) + 1;
+    m.depth = new Float32Array(m.rows * m.cols);
+    m.half = HE;
+    m.ver = 0;
+    // a lama nunca é lisa: poças e calombos
+    for (let r = 0; r < m.rows; r++)
+      for (let c = 0; c < m.cols; c++) m.depth[r * m.cols + c] = (nB(r * 0.11 + k * 31, c * 0.23) * 0.5 + 0.5) * 0.05;
+    for (let j = 0; j < m.len; j++) secOf[(m.i0 + j) % N] = k;
+  });
+  /** Onde (linha, coluna fracionárias) um ponto perto da estrada cai na grade de lama, ou null. */
+  function rutCell(near) {
+    const k = secOf[near.j];
+    if (k < 0) return null;
+    const m = muds[k];
+    const si = (loop ? (near.j - m.i0 + N) % N : near.j - m.i0) + near.u;
+    const r = (si * 2) / RUT_CELL,
+      c = (near.d + HE) / RUT_CELL;
+    if (r < 0 || c < 0 || r > m.rows - 1 || c > m.cols - 1) return null;
+    return { m, r, c };
+  }
+  /** Quanto a lama está afundada neste ponto (m; negativo = a borda que o pneu empurrou para cima). */
+  function rutAt(near) {
+    const q = rutCell(near);
+    if (!q) return 0;
+    const { m, r, c } = q;
+    const r0 = Math.min(m.rows - 2, Math.floor(r)),
+      c0 = Math.min(m.cols - 2, Math.floor(c));
+    const fr = r - r0,
+      fc = c - c0,
+      d = m.depth,
+      C = m.cols;
+    const a = d[r0 * C + c0] + (d[r0 * C + c0 + 1] - d[r0 * C + c0]) * fc,
+      b = d[(r0 + 1) * C + c0] + (d[(r0 + 1) * C + c0 + 1] - d[(r0 + 1) * C + c0]) * fc;
+    return a + (b - a) * fr;
+  }
+  /**
+   * Um pneu passando na lama: afunda a faixa embaixo dele até `depth` (m) e empurra a lama para os lados
+   * (a borda do sulco). Os próximos pneus caem no sulco e são guiados por ele.
+   */
+  function dig(near, depth, dt) {
+    const q = rutCell(near);
+    if (!q) return;
+    const { m } = q;
+    const r = Math.round(q.r),
+      c = Math.round(q.c);
+    const C = m.cols,
+      d = m.depth;
+    let changed = false;
+    for (let dr = -1; dr <= 1; dr++)
+      for (let dc = -1; dc <= 1; dc++) {
+        const rr = r + dr,
+          cc = c + dc;
+        if (rr < 0 || cc < 0 || rr >= m.rows || cc >= C) continue;
+        const want = depth * (dc ? 0.75 : 1);
+        const i = rr * C + cc;
+        if (d[i] < want) {
+          d[i] += (want - d[i]) * Math.min(1, dt * 30);
+          changed = true;
+        }
+      }
+    if (changed)
+      for (const dc of [-3, 3]) {
+        const cc = c + dc;
+        if (cc < 0 || cc >= C) continue;
+        for (let dr = -1; dr <= 1; dr++) {
+          const rr = r + dr;
+          if (rr < 0 || rr >= m.rows) continue;
+          const i = rr * C + cc;
+          d[i] = Math.max(-0.06, d[i] - depth * dt * 2);
+        }
+      }
+    if (changed) m.ver++;
+  }
   /** O ponto da estrada mais perto de (x, z): { i, d (distância com sinal: + à esquerda), t (posição ao longo) }. */
   function nearest(x, z, hint = -1) {
     let best = -1,
@@ -241,7 +328,7 @@ export function generateStage(spec) {
     const bank = clamp(cv * 60, -0.08, 0.08) * near.d;
     const rh = roadH[near.j] + (roadH[near.j2] - roadH[near.j]) * near.u;
     const road = rh + bank - (off > W * 0.5 ? (off - W * 0.5) * 0.04 : 0);
-    return lerp(h0, road, k);
+    return lerp(h0, road, k) - (secOf[near.j] >= 0 ? rutAt(near) : 0);
   }
   /** O piso em (x, z). */
   function surface(x, z, hint = -1) {
@@ -287,5 +374,5 @@ export function generateStage(spec) {
     return out;
   }
   const length = N * 2;
-  return { spec, size: SIZE, path, N, loop, roadH, kind, jumps, fords, dir, side, curv, width: W, gates, props, length, nearest, height, surface, natural, nearProps };
+  return { spec, size: SIZE, path, N, loop, roadH, kind, jumps, fords, muds, dir, side, curv, width: W, gates, props, length, nearest, height, surface, natural, nearProps, rutAt, dig };
 }

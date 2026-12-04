@@ -95,11 +95,11 @@ export const ENTRIES = {
     'Abbatti tutte le costruzioni del pianeta Terra. Inizia con una mazza nella tua via, compra martello pneumatico, palla da demolizione, dinamite e implosione, assumi squadre che demoliscono da sole e guarda il planisfero diventare grigio: il quartiere, la città, il Brasile, i continenti e, alla fine, l’Antartide.'
   ],
   'Rali de Terra': ['Rali de Terra', 'Rali de Terra', 'Rali de Terra', 'Rali de Terra'],
-  'Rali em estradas de terra: lama que segura, cascalho que escorrega, riachos e lombadas que viram salto. Quatro carros com suspensão de verdade e freio de mão, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': [
-    'Rally on dirt roads: mud that grabs, gravel that slides, streams and crests that turn into jumps. Four cars with real suspension and a handbrake, a six-stage championship, time trials against your record ghost, quick races and multiplayer.',
-    'Rally en caminos de tierra: barro que frena, grava que resbala, arroyos y rasantes que se vuelven saltos. Cuatro coches con suspensión de verdad y freno de mano, campeonato de seis etapas, contrarreloj con el fantasma del récord, carrera rápida y multijugador.',
-    'Rallye sur routes de terre : la boue qui retient, le gravier qui glisse, des ruisseaux et des bosses qui deviennent des sauts. Quatre voitures à vraie suspension avec frein à main, un championnat de six étapes, du contre-la-montre contre le fantôme du record, course rapide et multijoueur.',
-    'Rally su strade sterrate: fango che frena, ghiaia che scivola, ruscelli e dossi che diventano salti. Quattro auto con sospensioni vere e freno a mano, campionato di sei tappe, cronometro contro il fantasma del record, gara veloce e multigiocatore.'
+  'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, trilha sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': [
+    'Rally on dirt roads: mud that sinks and keeps the ruts, gravel and loose dirt that send the car sideways, streams and crests that turn into jumps. Four cars with real suspension that bump into each other, an original soundtrack, a six-stage championship, time trials against your record ghost, quick races and multiplayer.',
+    'Rally en caminos de tierra: barro que se hunde y guarda las roderas, grava y tierra suelta que ponen el coche de lado, arroyos y rasantes que se vuelven saltos. Cuatro coches con suspensión de verdad que chocan entre sí, banda sonora propia, campeonato de seis etapas, contrarreloj con el fantasma del récord, carrera rápida y multijugador.',
+    'Rallye sur routes de terre : la boue qui s’enfonce et garde les ornières, le gravier et la terre meuble qui mettent la voiture en travers, des ruisseaux et des bosses qui deviennent des sauts. Quatre voitures à vraie suspension qui se percutent, une bande-son originale, un championnat de six étapes, du contre-la-montre contre le fantôme du record, course rapide et multijoueur.',
+    'Rally su strade sterrate: fango che affonda e conserva i solchi, ghiaia e terra smossa che mettono l’auto di traverso, ruscelli e dossi che diventano salti. Quattro auto con sospensioni vere che si urtano tra loro, colonna sonora originale, campionato di sei tappe, cronometro contro il fantasma del record, gara veloce e multigiocatore.'
   ],
   Corrida: ['Racing', 'Carreras', 'Course', 'Corse'],
   'Acelere, freie na hora certa e bata o tempo: contra rivais, contra o relógio ou contra os amigos.': [
@@ -213,6 +213,7 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
+  'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, trilha sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': 'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, banda sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
   'Mouse ou toque': 'Rato ou toque',
   'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.': 'Planeie, construa e aguente: o que levanta de dia é o que segura a noite.',
   'Jogos para jogar direto no navegador, de graça e sem instalar nada. Escolha um e comece agora: o progresso fica salvo no seu aparelho.':

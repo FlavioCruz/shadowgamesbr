@@ -1,7 +1,9 @@
 /**
  * Rali de Terra: telas, corrida e laço. Gera a etapa (world/track.js), desenha (render/), põe os carros
- * no grid, lê os controles (teclado, controle ou toque), segue o carro com a câmera, toca o motor, mostra
- * o painel (velocidade, marcha, posição, volta, tempo e a diferença para o recorde) e o minimapa.
+ * no grid, lê os controles (teclado, controle ou toque), segue o carro com a câmera (que treme nas
+ * batidas e nos pousos), solta a poeira, a lama e a água das rodas e marca o chão, toca o motor, o barulho
+ * dos pneus e a trilha (music.js), mostra o painel (velocidade, marcha, posição, volta, tempo e a
+ * diferença para o recorde) e o minimapa.
  * Modos: campeonato (seis etapas, pontos), contra o relógio (com o fantasma do recorde), corrida rápida
  * e multijogador (net/).
  */
@@ -11,8 +13,10 @@ import { createRace } from './core/race.js';
 import { yawOf, rot } from './core/car.js';
 import { buildStage } from './render/stage.js';
 import { buildCar, poseCar, poseGhost, disposeCar, wheelWorld } from './render/cars.js';
+import { createParticles } from './render/particles.js';
+import { createMarks } from './render/marks.js';
+import { createMusic } from './music.js';
 import { createScene, defaultQuality } from '../../shared/voxel/render/scene.js';
-import { createFx } from '../../shared/voxel/render/fx.js';
 import { uniforms } from '../../shared/voxel/render/materials.js';
 import { createAudio } from '../../shared/arcade/audio.js';
 import { GRIP } from './world/track.js';
@@ -25,6 +29,13 @@ import { openMulti } from './net/race.js';
 const $ = id => document.getElementById(id);
 const OVERLAYS = ['menu', 'champ', 'trial', 'quick', 'multi', 'pause', 'results', 'loading', 'help', 'settings'];
 const audio = createAudio(settingsStore, SOUNDS);
+const music = createMusic(() => app.actx);
+/** Troca a música (só depois do primeiro toque/tecla: antes disso o navegador não deixa tocar). */
+function musicTo(name) {
+  app.wantMusic = name;
+  if (app.actx) music.play(name);
+}
+const musicVolume = () => music.setVolume(profile.settings.muted ? 0 : (profile.settings.music ?? 0.5));
 const view = createScene($('view'));
 view.camera.far = 2400;
 view.camera.updateProjectionMatrix();
@@ -45,12 +56,14 @@ function show(screen) {
   $('hud').hidden = !app.run || (screen !== 'play' && screen !== 'pause');
   $('touch').hidden = screen !== 'play' || !matchMedia('(pointer: coarse)').matches;
   document.body.classList.toggle('playing', screen === 'play');
+  music.duck(!!app.run && screen !== 'play');
 }
 
 /* ------------------------------------------------------------------ menus */
 function renderMenu() {
   const c = profile.champ;
   $('champInfo').textContent = c ? t('Etapa {n} de {total}', { n: c.stage + 1, total: STAGES.length }) : t('Seis etapas contra sete rivais');
+  musicTo('menu');
   show('menu');
 }
 function carPicker(el, value, onPick) {
@@ -147,15 +160,19 @@ function setupOptions() {
   const s = profile.settings;
   $('optName').value = profile.name;
   $('optVolume').value = Math.round(s.volume * 100);
+  $('optMusic').value = Math.round((s.music ?? 0.5) * 100);
   $('optQuality').value = s.quality || defaultQuality();
   const apply = () => {
     profile.name = $('optName').value.trim().slice(0, 16);
     s.volume = $('optVolume').value / 100;
+    s.music = $('optMusic').value / 100;
     s.quality = $('optQuality').value;
     view.setQuality(s.quality);
+    musicVolume();
     save();
   };
-  for (const id of ['optName', 'optVolume', 'optQuality']) $(id).onchange = apply;
+  for (const id of ['optName', 'optVolume', 'optMusic', 'optQuality']) $(id).onchange = apply;
+  $('optMusic').oninput = apply;
   view.setQuality(s.quality || defaultQuality());
 }
 const myName = () => profile.name || t('Você');
@@ -172,12 +189,13 @@ export async function buildRun(cfg, opts = {}) {
   const st = stageById(cfg.stage);
   const track = generateStage({ ...st, size: 900 });
   view.setSky(st.sky || 'dia');
-  const stage = buildStage(view.scene, track);
-  const stub = { solid: () => false };
-  const fx = createFx(view.scene, stub, () => view.camera);
+  const quality = profile.settings.quality || defaultQuality();
+  const stage = buildStage(view.scene, track, { renderer: view.renderer, quality });
+  const fx = createParticles(view.scene, quality === 'leve' ? 1600 : 3600);
+  const marks = createMarks(view.scene, quality === 'leve' ? 2500 : 6000);
   const best = cfg.kind !== 'multi' ? profile.best[st.id] : null;
   const race = createRace(track, { laps: cfg.laps ?? st.laps ?? 2, ghost: best?.ghost || null });
-  const run = { cfg, st, track, stage, fx, race, models: new Map(), live: true, cam: { mode: profile.settings.camera || 0, pos: new THREE.Vector3(), look: new THREE.Vector3() }, best, splits: [], dustT: 0, ...opts };
+  const run = { cfg, st, track, stage, fx, marks, race, models: new Map(), live: true, cam: { mode: profile.settings.camera || 0, pos: new THREE.Vector3(), look: new THREE.Vector3(), yaw: null, shake: 0 }, best, splits: [], emitAcc: new Map(), airT: 0, ...opts };
   app.run = run;
   return run;
 }
@@ -216,6 +234,7 @@ export function beginPlay(run) {
   app.last = performance.now();
   show('play');
   startEngine();
+  musicTo('race');
 }
 export function endRun() {
   const run = app.run;
@@ -225,6 +244,7 @@ export function endRun() {
   if (run.ghostModel) disposeCar(run.ghostModel);
   run.stage.dispose();
   run.fx.dispose();
+  run.marks.dispose();
   app.run = null;
   stopEngine();
 }
@@ -263,7 +283,7 @@ function resetMe(run) {
   run.race.reset(run.me);
 }
 
-/* ------------------------------------------------------------------ motor (som contínuo) */
+/* ------------------------------------------------------------------ motor e pneus (som contínuo) */
 let engine = null;
 function startEngine() {
   stopEngine();
@@ -271,21 +291,43 @@ function startEngine() {
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC || profile.settings.muted) return;
     const ctx = (app.actx ||= new AC());
-    const osc = ctx.createOscillator(),
-      osc2 = ctx.createOscillator(),
-      filt = ctx.createBiquadFilter(),
-      gain = ctx.createGain();
-    osc.type = 'sawtooth';
-    osc2.type = 'square';
+    const out = ctx.createGain();
+    out.gain.value = 0;
+    out.connect(ctx.destination);
+    // motor: duas serras quase iguais (batimento) e a quadrada uma oitava abaixo, numa saturação leve
+    const oscs = ['sawtooth', 'sawtooth', 'square'].map(type => {
+      const o = ctx.createOscillator();
+      o.type = type;
+      return o;
+    });
+    const mix = ctx.createGain();
+    mix.gain.value = 0.5;
+    const shaper = ctx.createWaveShaper();
+    const curve = new Float32Array(512);
+    for (let i = 0; i < 512; i++) curve[i] = Math.tanh(((i / 511) * 2 - 1) * 2.2);
+    shaper.curve = curve;
+    const filt = ctx.createBiquadFilter();
     filt.type = 'lowpass';
     filt.frequency.value = 600;
-    gain.gain.value = 0;
-    osc.connect(filt);
-    osc2.connect(filt);
-    filt.connect(gain).connect(ctx.destination);
-    osc.start();
-    osc2.start();
-    engine = { ctx, osc, osc2, filt, gain };
+    filt.Q.value = 3;
+    for (const o of oscs) o.connect(mix);
+    mix.connect(shaper).connect(filt).connect(out);
+    // pneus: ruído filtrado (pedrinhas, terra rolando, a lama, a água)
+    const buf = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const nsrc = ctx.createBufferSource();
+    nsrc.buffer = buf;
+    nsrc.loop = true;
+    const nf = ctx.createBiquadFilter();
+    nf.type = 'bandpass';
+    nf.Q.value = 0.8;
+    const ng = ctx.createGain();
+    ng.gain.value = 0;
+    nsrc.connect(nf).connect(ng).connect(ctx.destination);
+    for (const o of oscs) o.start();
+    nsrc.start();
+    engine = { ctx, oscs, filt, out, nsrc, nf, ng };
   } catch {
     engine = null;
   }
@@ -293,22 +335,48 @@ function startEngine() {
 function stopEngine() {
   if (!engine) return;
   try {
-    engine.osc.stop();
-    engine.osc2.stop();
-    engine.gain.disconnect();
+    for (const o of engine.oscs) o.stop();
+    engine.nsrc.stop();
+    engine.out.disconnect();
+    engine.ng.disconnect();
   } catch {
     /* já parado */
   }
   engine = null;
 }
+// quanto cada piso faz barulho no pneu e em que tom
+const TIRE_NOISE = [
+  [0.35, 650],
+  [0.5, 260],
+  [0.9, 1500],
+  [0.15, 500],
+  [0.8, 2600],
+  [0.05, 900]
+];
 function updateEngine(car, paused) {
   if (!engine) return;
-  const vol = profile.settings.muted || paused ? 0 : profile.settings.volume * 0.06;
-  const f = 40 + car.rpm * 130;
-  engine.osc.frequency.setTargetAtTime(f, engine.ctx.currentTime, 0.05);
-  engine.osc2.frequency.setTargetAtTime(f * 0.5, engine.ctx.currentTime, 0.05);
-  engine.filt.frequency.setTargetAtTime(300 + car.rpm * 1400, engine.ctx.currentTime, 0.05);
-  engine.gain.gain.setTargetAtTime(vol * (0.5 + car.input.throttle * 0.5), engine.ctx.currentTime, 0.08);
+  const now = engine.ctx.currentTime;
+  const vol = profile.settings.muted || paused ? 0 : profile.settings.volume;
+  const f = 38 + car.rpm * 150;
+  engine.oscs[0].frequency.setTargetAtTime(f, now, 0.04);
+  engine.oscs[1].frequency.setTargetAtTime(f * 1.008, now, 0.04);
+  engine.oscs[2].frequency.setTargetAtTime(f * 0.5, now, 0.04);
+  engine.filt.frequency.setTargetAtTime(300 + car.rpm * 2000 * (0.45 + 0.55 * car.input.throttle), now, 0.05);
+  engine.out.gain.setTargetAtTime(vol * 0.09 * (0.45 + car.input.throttle * 0.55), now, 0.08);
+  // pneus
+  let slip = 0,
+    on = 0,
+    surf = 0;
+  for (const w of car.wheels)
+    if (w.contact) {
+      on++;
+      slip += w.slip + Math.min(1, w.wheelspin / 15);
+      surf = w.surf;
+    }
+  const [loud, tone] = TIRE_NOISE[surf];
+  const k = on ? Math.min(1, car.speed / 25) * loud * 0.5 + (slip / on) * 0.6 : 0;
+  engine.nf.frequency.setTargetAtTime(tone * (0.8 + Math.min(0.6, car.speed / 60)), now, 0.1);
+  engine.ng.gain.setTargetAtTime(vol * 0.1 * Math.min(1, k), now, 0.08);
 }
 
 /* ------------------------------------------------------------------ eventos */
@@ -335,6 +403,10 @@ function handleEvents(run) {
       toast(t('Chegada! {pos} lugar · {time}', { pos: ordinal(e.pos), time: fmt(e.time) }));
       setTimeout(() => results(run), 2200);
     } else if (e.t === 'reset' && e.id === me?.id) toast(t('De volta à estrada'));
+    else if (e.t === 'crash') {
+      audio.play('batida');
+      run.cam.shake = Math.min(1.2, run.cam.shake + e.hit);
+    }
   }
   r.events.length = 0;
 }
@@ -474,37 +546,44 @@ function frame(now) {
       view.scene.add(m.group);
       run.models.set(c.id, m);
     }
-    poseCar(m, c);
+    poseCar(m, c, dt);
   }
   if (run.ghostModel) {
     const g = r.ghostAt(r.time);
     run.ghostModel.group.visible = !!g;
     if (g) poseGhost(run.ghostModel, g, run.track);
   }
-  // poeira, lama e água das rodas
-  run.dustT -= dt;
-  if (run.dustT <= 0) {
-    run.dustT = 0.05;
-    for (const c of r.cars) {
-      if (c.speed < 6 || Math.hypot(c.pos[0] - cam.position.x, c.pos[2] - cam.position.z) > 120) continue;
-      for (const i of [2, 3]) {
-        const w = c.wheels[i];
-        if (!w.contact) continue;
-        const p = wheelWorld(c, i);
-        const g = GRIP[w.surf];
-        const n = Math.min(3, Math.round(c.speed / 12 + w.slip * 3));
-        if (w.surf === 4) run.fx.burst('splash', p, n * 2, 0xd8ecff, 1.5);
-        else if (w.surf !== 3 || w.slip > 0.2) run.fx.burst('dust', p, n, g.dust, 0.9 + c.speed / 30);
-      }
-    }
-  }
-  // câmera de perseguição
+  emitWheels(run, dt, cam);
+  run.stage.update(cam, dt, app.time, r.cars);
+  // câmera de perseguição (atrasa um pouco o giro: dá para ver o carro de lado na derrapagem)
   if (me) {
-    const yaw = yawOf(me);
+    const yawCar = yawOf(me);
+    if (run.cam.yaw == null) run.cam.yaw = yawCar;
+    let dy = yawCar - run.cam.yaw;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    run.cam.yaw += dy * Math.min(1, dt * (me.grounded ? 4.5 : 1.5));
+    const yaw = run.cam.yaw;
     const back = [Math.sin(yaw), 0, Math.cos(yaw)];
+    // pouso: tranco
+    if (me.grounded && run.airT > 0.35) {
+      run.cam.shake = Math.min(1.2, run.cam.shake + Math.min(0.8, run.airT * 0.5));
+      audio.play('pouso');
+    }
+    run.airT = me.grounded ? 0 : me.airT;
+    if (me.bump) {
+      run.cam.shake = Math.min(1.2, run.cam.shake + me.bump * 0.6);
+      if (me.bump > 0.2 && !me.carHit) audio.play('batida');
+      me.bump = 0;
+      me.carHit = 0;
+    }
+    run.cam.shake = Math.max(0, run.cam.shake - dt * 2.2);
+    // trepidação do piso (cascalho e costelas da terra)
+    const rough = me.grounded ? (GRIP[me.wheels[0].surf].bump || 0) * Math.min(1, me.speed / 25) * 4 : 0;
+    const sk = run.cam.shake * run.cam.shake * 0.35 + rough * 0.05;
     const modes = [
-      [6.5, 2.4],
-      [10, 3.6],
+      [6.2, 2.2],
+      [9.5, 3.4],
       [0, 0]
     ];
     const [dist, h] = modes[run.cam.mode % 3];
@@ -516,26 +595,98 @@ function frame(now) {
       const ahead = rot(me.q, [0, 0.7, -10]);
       run.cam.look.set(me.pos[0] + ahead[0], me.pos[1] + ahead[1], me.pos[2] + ahead[2]);
     } else {
-      tmpV.set(me.pos[0] + back[0] * dist, me.pos[1] + h, me.pos[2] + back[2] * dist);
-      const ground = run.track.height(tmpV.x, tmpV.z) + 1.2;
+      const far = dist + Math.min(1.6, me.speed * 0.04);
+      tmpV.set(me.pos[0] + back[0] * far, me.pos[1] + h, me.pos[2] + back[2] * far);
+      const ground = run.track.height(tmpV.x, tmpV.z) + 1.0;
       if (tmpV.y < ground) tmpV.y = ground;
-      run.cam.pos.lerp(tmpV, Math.min(1, dt * 6));
-      if (run.cam.pos.lengthSq() < 1) run.cam.pos.copy(tmpV);
-      run.cam.look.set(me.pos[0] - back[0] * 4, me.pos[1] + 1, me.pos[2] - back[2] * 4);
+      run.cam.pos.lerp(tmpV, Math.min(1, dt * 7));
+      if (run.cam.pos.distanceToSquared(tmpV) > 900) run.cam.pos.copy(tmpV);
+      run.cam.look.set(me.pos[0] - back[0] * 5, me.pos[1] + 0.9, me.pos[2] - back[2] * 5);
     }
     cam.position.copy(run.cam.pos);
+    if (sk > 0.001) cam.position.add(tmpV.set((Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk, (Math.random() - 0.5) * sk));
     cam.lookAt(run.cam.look);
-    const fov = 68 + Math.min(14, me.speed * 0.25);
+    const fov = 66 + Math.min(16, me.speed * 0.28);
     if (Math.abs(cam.fov - fov) > 0.2) {
-      cam.fov = fov;
+      cam.fov += (fov - cam.fov) * Math.min(1, dt * 4);
       cam.updateProjectionMatrix();
     }
     updateEngine(me, !playing);
     drawHud(run);
   }
-  run.fx.update(dt, null);
+  run.fx.update(dt, cam, view.renderer);
+  run.marks.flush();
   view.follow(me ? me.pos[0] : 0, me ? me.pos[1] : 0, me ? me.pos[2] : 0, app.time);
   view.renderer.render(view.scene, cam);
+}
+
+/**
+ * Poeira, lama, pedrinhas, água e capim saindo das rodas, e as marcas no chão. Quanto sai depende do piso,
+ * da velocidade, da derrapagem e de quanto a roda patina (o "rabo de galo" de terra para trás).
+ */
+const PEBBLE = 0x8a847a,
+  CLOD = 0x3a2818,
+  WATER = 0xd8ecff,
+  LEAF = 0x4a7a2a;
+function emitWheels(run, dt, cam) {
+  const fx = run.fx;
+  for (const c of run.race.cars) {
+    const dc = Math.hypot(c.pos[0] - cam.position.x, c.pos[2] - cam.position.z);
+    const near = dc < 170;
+    const fwd = rot(c.q, [0, 0, -1]);
+    for (let i = 0; i < 4; i++) {
+      const w = c.wheels[i];
+      const key = c.id * 4 + i;
+      if (!w.contact || !near) {
+        run.marks.add(key, 0, 0, 0, 0);
+        continue;
+      }
+      const p = wheelWorld(c, i);
+      const sp = c.speed,
+        slip = w.slip,
+        spin = Math.min(20, w.wheelspin),
+        surf = w.surf;
+      // marca no chão (na lama o sulco é de verdade; na água não fica)
+      if (surf !== 1 && surf !== 4 && dc < 130) {
+        const a = Math.min(0.55, (surf === 3 ? 0.06 : 0.09) * Math.min(1, sp / 8) + slip * 0.9 + spin * 0.025 + (c.input.brake > 0 && sp > 3 ? 0.12 : 0));
+        run.marks.add(key, p[0], run.track.height(p[0], p[2], c.hint) + 0.045, p[2], sp > 1 ? a : 0, 0.26, surf === 3 ? 1 : 0);
+      } else run.marks.add(key, 0, 0, 0, 0);
+      const rear = i >= 2 ? 1 : 0.45;
+      const vx = c.vel[0],
+        vy = c.vel[1],
+        vz = c.vel[2];
+      // "rabo de galo": a roda patinando joga o chão para trás e para cima
+      const rx = -fwd[0] * (2 + spin * 0.45),
+        rz = -fwd[2] * (2 + spin * 0.45);
+      const out = (type, rate, color, vxo, vyo, vzo, spread) => {
+        const acc = (run.emitAcc.get(key + type) || 0) + rate * dt;
+        const n = Math.min(6, Math.floor(acc));
+        run.emitAcc.set(key + type, acc - n);
+        if (n > 0) fx.emit(type, p[0], p[1] + 0.1, p[2], vxo, vyo, vzo, color, n, spread);
+      };
+      const g = GRIP[surf];
+      if (surf === 0 || surf === 2 || surf === 5) {
+        out('dust', rear * (Math.max(0, sp - 3) * 0.55 + slip * 18 + spin * 1.2), g.dust, vx * 0.25, 0.6, vz * 0.25, 1.1);
+        if (surf === 2) out('stone', rear * (spin * 2.5 + slip * 14 + sp * 0.25), PEBBLE, vx * 0.5 + rx, 1.8 + spin * 0.12, vz * 0.5 + rz, 1.4);
+        else out('stone', rear * (spin * 1.5 + slip * 6), 0x8a6a48, vx * 0.5 + rx, 1.6 + spin * 0.1, vz * 0.5 + rz, 1.2);
+      } else if (surf === 1) {
+        out('clod', rear * (spin * 3 + sp * 0.45 + slip * 10), CLOD, vx * 0.5 + rx, 2.2 + spin * 0.18, vz * 0.5 + rz, 1.3);
+        out('dust', rear * Math.max(0, sp - 8) * 0.12, g.dust, vx * 0.2, 0.4, vz * 0.2, 0.8);
+      } else if (surf === 4) {
+        if (sp > 2) {
+          out('drop', sp * 3.2, WATER, vx * 0.6, 2.4 + sp * 0.08, vz * 0.6, 2.2);
+          out('mist', sp * 0.7, 0xe8f4ff, vx * 0.3, 0.8, vz * 0.3, 1.2);
+        }
+      } else if (surf === 3) {
+        out('leaf', rear * (slip * 16 + spin * 2), LEAF, vx * 0.4 + rx * 0.5, 1.6, vz * 0.4 + rz * 0.5, 1.2);
+        out('dust', rear * (slip * 6 + Math.max(0, sp - 12) * 0.08), 0x8a8458, vx * 0.2, 0.4, vz * 0.2, 0.8);
+      }
+      void vy;
+    }
+    // entrou na água rápido: um barulho de água
+    if (c.local && c.wheels[0].contact && c.wheels[0].surf === 4 && !c.inWater && c.speed > 6) audio.play('agua');
+    if (c.local) c.inWater = c.wheels[0].contact && c.wheels[0].surf === 4;
+  }
 }
 
 function drawHud(run) {
@@ -596,6 +747,7 @@ export const gameCtx = () => ({ buildRun, beginPlay, endRun, leaveToMenu, show, 
 
 export function boot() {
   setupOptions();
+  musicVolume();
   $('goChamp').onclick = () => openChamp();
   $('goTrial').onclick = () => openTrial();
   $('goQuick').onclick = () => openQuick();
@@ -617,6 +769,7 @@ export function boot() {
     $('muteBtn').textContent = profile.settings.muted ? '🔇' : '🔊';
     if (profile.settings.muted) stopEngine();
     else if (app.run) startEngine();
+    musicVolume();
   };
   $('muteBtn').textContent = profile.settings.muted ? '🔇' : '🔊';
   addEventListener('keydown', e => {
@@ -656,12 +809,25 @@ export function boot() {
     b.addEventListener('pointerleave', off);
   }
   $('touchReset').onclick = () => app.run && resetMe(app.run);
-  addEventListener('pointerdown', () => {
+  // o primeiro toque ou tecla libera o áudio (e começa a música)
+  const unlockAudio = () => {
     audio.unlock?.();
-    app.actx?.resume?.();
-  });
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (AC && !app.actx) app.actx = new AC();
+      app.actx?.resume?.();
+    } catch {
+      /* sem áudio */
+    }
+    if (app.actx && app.wantMusic && music.playing() !== app.wantMusic) {
+      musicVolume();
+      music.play(app.wantMusic);
+    }
+  };
+  addEventListener('pointerdown', unlockAudio);
+  addEventListener('keydown', unlockAudio);
   view.setSky('tarde');
   renderMenu();
   requestAnimationFrame(frame);
-  window.__rali = { app, profile, t, STAGES };
+  window.__rali = { app, profile, t, STAGES, view };
 }
