@@ -709,10 +709,13 @@ body.night #phase {
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.35);
 }
+/* a camada de toque fica por baixo do HUD: os botões do HUD (pausa, som, itens) recebem o toque e o
+   resto da tela vai para o analógico e para olhar em volta */
 #touch {
   pointer-events: auto;
   top: 0;
   bottom: 84px;
+  z-index: 5;
 }
 .tbtns {
   position: absolute;
