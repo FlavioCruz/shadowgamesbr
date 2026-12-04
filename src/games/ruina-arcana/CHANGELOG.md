@@ -2,6 +2,32 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.4.0] — 2026-12-04
+
+Magias novas, primeira pessoa de verdade e muralhas que fecham.
+
+### Novo
+- **26 magias novas** (de 34 para 60), em todas as escolas:
+  - Destruição: Runa Explosiva (armadilha no chão), Trovão (raio do céu que atordoa), Anel de Fogo, Chuva de
+    Fogo (sete pedras em chamas) e Cometa (cratera de 16 metros, Mestre).
+  - Alteração: Pedregulho (arremesso em arco), Pele de Pedra, Abismo (cratera debaixo do alvo), Raízes
+    (prendem os pés), Nevasca (congela, apaga fogo e cobre de neve) e Tornado (anda, levanta gente e entulho).
+  - Conjuração: Arqueiro Espectral, Banir (some com invocação e ilusão), Troca (troca de lugar com o alvo),
+    Urso Espiritual, Portal (entrada e saída) e Cavaleiro Espectral.
+  - Restauração: Purificar, Reflexo (devolve flecha, pedra e magia), Luz Sagrada (cura aliado, queima cinza),
+    Santuário (círculo de cura) e Grande Reconstrução (raio de 9 m, bem mais rápida).
+  - Ilusão: Silêncio (ninguém conjura), Pesadelo, Cegueira e Encantar (o inimigo luta do seu lado).
+- Os bots, Vésper e Corvina usam as magias novas.
+- **Primeira pessoa**: o braço com a varinha aparece na tela, balança ao andar, dá um tranco ao conjurar e a
+  ponta brilha na cor da magia. A tecla V lembra a escolha; no toque, botão VISÃO.
+
+### Corrigido
+- **Muralhas abertas**: as torres de canto apagavam a ponta da muralha encostada nelas (sobrava um vão), e os
+  portões da cidade eram só um buraco. Agora a muralha fecha nas torres, os portões têm arco com grade
+  levadiça e o portão do castelo tem pedra por cima.
+- O aríete travava embaixo de galho de árvore baixo; agora arrebenta o que o prende.
+- Raízes: quem está preso não escapa pulando.
+
 ## [0.3.0] — 2026-12-04
 
 Mundo mais detalhado, vilas para reconstruir e a história dobrou de tamanho.

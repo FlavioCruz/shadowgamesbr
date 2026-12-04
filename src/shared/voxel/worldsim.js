@@ -84,8 +84,8 @@ export function createWorldSim(world, rng, hooks = {}) {
   function slash(a, b, half, power, budget) {
     if (api.passive) return { removed: [], blocked: null, budget };
     // o corte é uma superfície: S² voxels finos para cada voxel de 0,5 m
-    const res = destruction.cut([a[0] * V, a[1] * V, a[2] * V], [b[0] * V, b[1] * V, b[2] * V], [half[0] * V, half[1] * V, half[2] * V], power, budget * S * S);
-    res.budget /= S * S;
+    const res = destruction.cut([a[0] * V, a[1] * V, a[2] * V], [b[0] * V, b[1] * V, b[2] * V], [half[0] * V, half[1] * V, half[2] * V], power, budget == null ? budget : budget * S * S);
+    if (budget != null && res.budget != null) res.budget /= S * S;
     return res;
   }
   function settleNow() {
@@ -186,7 +186,7 @@ export function createWorldSim(world, rng, hooks = {}) {
    */
   function restore(x, y, z, radius, budget) {
     if (api.passive || !world.originals) return [];
-    budget *= S * S * S; // volume
+    if (budget != null) budget *= S * S * S; // volume
     const cx = x * V,
       cy = y * V,
       cz = z * V,

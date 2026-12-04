@@ -106,7 +106,7 @@ export const games = [
   },
   {
     slug: 'ruina-arcana',
-    version: '0.3.0',
+    version: '0.4.0',
     category: 'acao',
     title: 'Ruína Arcana',
     badge: '3D',
@@ -139,7 +139,7 @@ export const games = [
   },
   {
     slug: 'implosao',
-    version: '0.1.1',
+    version: '0.1.2',
     category: 'quebra-cabeca',
     title: 'Implosão',
     badge: '3D',

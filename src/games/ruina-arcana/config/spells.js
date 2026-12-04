@@ -6,7 +6,8 @@
  *   kind   bolt (projétil) · blade (lâmina que corta) · beam (raio instantâneo) · channel (segurando o
  *          botão) · wave (onda que corre pelo chão) · meteor (cai do céu no alvo) · self (em si) ·
  *          area (em volta) · summon (invoca) · wall (ergue pedra) · blink (teletransporte) · grab
- *          (levitação: segura e arremessa)
+ *          (levitação: segura e arremessa) · rune (armadilha no chão) · storm (tempestade que dura num
+ *          lugar) · zone (círculo que dura num lugar)
  *   mana   custo (por segundo, nas canalizadas) · cd = recarga (s)
  *   dmg    dano · power = força contra a dureza dos voxels · radius (m) · speed (m/s)
  */
@@ -41,8 +42,13 @@ export const SPELLS = [
   { id: 'cruzado', school: 'destruicao', tier: 2, kind: 'blade', n: 'Corte Cruzado', d: 'Duas lâminas em X, largas: cortam tijolo e reboco. Uma parede vira quatro pedaços.', mana: 30, cd: 1.3, dmg: 30, speed: 40, width: 3.6, power: 5.2, budget: 60, range: 55, cross: true, color: 0xbfe9ff },
   { id: 'inferno', school: 'destruicao', tier: 2, kind: 'channel', n: 'Bafo de Dragão', d: 'Segure: um jato de fogo que incendeia tudo à frente e derrete o gelo.', mana: 22, cd: 0.2, dmg: 30, range: 9, fire: 1, color: 0xff6a1a },
   { id: 'meteoro', school: 'destruicao', tier: 3, kind: 'meteor', n: 'Meteoro', d: 'Chama uma pedra em chamas do céu: cratera enorme, até pedra de muralha sai voando, e fogo em volta.', mana: 60, cd: 6, dmg: 90, radius: 5.2, power: 8, fire: 0.9, delay: 1.3, range: 90, color: 0xff4a10 },
+  { id: 'runa', school: 'destruicao', tier: 1, kind: 'rune', n: 'Runa Explosiva', d: 'Desenha uma runa no chão onde você mira. Explode quando um inimigo pisa perto (ou sozinha, depois de 30 segundos). Até três de cada vez.', mana: 22, cd: 1.5, dmg: 48, radius: 2.6, power: 3.6, fire: 0.6, range: 26, life: 30, color: 0xff7a2a },
+  { id: 'trovao', school: 'destruicao', tier: 2, kind: 'meteor', n: 'Trovão', d: 'Um raio cai do céu no ponto mirado quase na hora: atordoa quem estiver perto, abre um buraco e põe fogo no que é seco.', mana: 34, cd: 2.2, dmg: 46, radius: 2.4, power: 3.4, fire: 0.5, delay: 0.35, range: 70, lightning: true, stun: 1, color: 0xbfe4ff },
+  { id: 'chuva_fogo', school: 'destruicao', tier: 3, kind: 'meteor', n: 'Chuva de Fogo', d: 'Sete pedras em chamas caem espalhadas em volta do alvo, uma atrás da outra. Ótima contra grupos e telhados.', mana: 70, cd: 9, dmg: 32, radius: 2.1, power: 4, fire: 0.9, delay: 1, range: 80, count: 7, spread: 7, color: 0xff6a20 },
+  { id: 'anel_fogo', school: 'destruicao', tier: 2, kind: 'area', n: 'Anel de Fogo', d: 'Uma roda de chamas explode em volta de você: empurra, queima quem estiver perto e acende o chão num círculo de 6 metros.', mana: 36, cd: 6, dmg: 28, radius: 6, push: 12, fire: 1, color: 0xff7a2a },
   { id: 'guilhotina', school: 'destruicao', tier: 4, kind: 'blade', n: 'Guilhotina Celeste', d: 'Um plano de luz vertical de 12 metros que corta tudo, menos a rocha-mãe. Divide uma torre ao meio.', mana: 85, cd: 7, dmg: 70, speed: 30, width: 12, power: 9, budget: 900, range: 70, vertical: true, color: 0xfff2b0 },
 
+  { id: 'cometa', school: 'destruicao', tier: 4, kind: 'meteor', n: 'Cometa', d: 'Puxa um cometa do céu: demora para chegar, mas abre uma cratera de 16 metros e derruba muralha, torre e castelo.', mana: 100, cd: 16, dmg: 140, radius: 8, power: 11, fire: 1, delay: 2.6, range: 110, big: 2.2, color: 0xffa040 },
   /* ---------------- Alteração ---------------- */
   { id: 'jato', school: 'alteracao', tier: 0, kind: 'channel', n: "Jato d'Água", d: 'Segure: apaga incêndios, empurra e deixa poças. Molhado não pega fogo.', mana: 12, cd: 0.1, dmg: 5, range: 14, push: 9, color: 0x5ab8ff },
   { id: 'empurrao', school: 'alteracao', tier: 0, kind: 'area', n: 'Empurrão', d: 'Uma onda de força à frente: arremessa inimigos e pedaços soltos e derruba o que é fraco.', mana: 14, cd: 1, dmg: 8, range: 8, push: 16, power: 1.2, cone: 0.7, color: 0xcfe6ff },
@@ -51,6 +57,12 @@ export const SPELLS = [
   { id: 'muralha', school: 'alteracao', tier: 2, kind: 'wall', n: 'Muralha de Pedra', d: 'Ergue um muro de pedra conjurada onde você mira: abrigo na hora (e ele também quebra).', mana: 28, cd: 3, range: 30, width: 7, height: 3.5, color: 0x8fa3d8 },
   { id: 'torrente', school: 'alteracao', tier: 2, kind: 'wave', n: 'Torrente', d: 'Uma onda que corre pelo chão: derruba, apaga incêndios e leva terra, folha, palha e areia.', mana: 38, cd: 2.5, dmg: 20, speed: 16, range: 30, width: 4, power: 2.2, push: 14, color: 0x3a9ad8 },
   { id: 'terremoto', school: 'alteracao', tier: 3, kind: 'area', n: 'Terremoto', d: 'O chão em volta do alvo treme e racha: quem está perto cai, e as construções perdem a base.', mana: 60, cd: 7, dmg: 30, range: 50, radius: 9, power: 4.5, quake: true, color: 0xb08a5a },
+  { id: 'pedregulho', school: 'alteracao', tier: 1, kind: 'boulder', n: 'Pedregulho', d: 'Arranca uma pedra do chão e arremessa em arco, como uma catapulta: quebra parede e derruba quem estiver no caminho.', mana: 24, cd: 1.6, dmg: 38, speed: 30, radius: 1.7, power: 4.2, color: 0x9a8a70 },
+  { id: 'pele_pedra', school: 'alteracao', tier: 1, kind: 'self', n: 'Pele de Pedra', d: 'Por 20 segundos, a pele vira pedra: corte e golpe tiram metade, magia tira um quarto a menos.', mana: 30, cd: 24, duration: 20, color: 0xa8a090 },
+  { id: 'abismo', school: 'alteracao', tier: 2, kind: 'area', n: 'Abismo', d: 'Abre uma cratera funda debaixo do ponto mirado: quem estiver em cima cai, e a casa perde o chão.', mana: 40, cd: 6, dmg: 14, range: 40, radius: 3.4, power: 5.5, pit: true, color: 0x8a6a4a },
+  { id: 'raizes', school: 'alteracao', tier: 2, kind: 'area', n: 'Raízes', d: 'Raízes saem do chão no ponto mirado e prendem os pés de quem estiver perto por 3,5 segundos.', mana: 30, cd: 7, dmg: 10, range: 45, radius: 4.5, root: 3.5, color: 0x6aa84a },
+  { id: 'nevasca', school: 'alteracao', tier: 3, kind: 'storm', n: 'Nevasca', d: 'Uma tempestade de neve no ponto mirado por 8 segundos: congela a água, apaga o fogo, cobre o chão de neve e deixa lento e machuca quem estiver dentro.', mana: 62, cd: 14, dmg: 7, range: 60, radius: 8, duration: 8, slow: 1.5, color: 0xdff4ff },
+  { id: 'tornado', school: 'alteracao', tier: 4, kind: 'storm', n: 'Tornado', d: 'Um redemoinho que anda para onde você mirou por 7 segundos: levanta gente e entulho, arranca telhado de palha, folhas e mato.', mana: 85, cd: 18, dmg: 10, range: 40, radius: 3.6, duration: 7, speed: 4.5, tornado: true, color: 0xc8d8e0 },
   { id: 'maremoto', school: 'alteracao', tier: 4, kind: 'wave', n: 'Maremoto', d: 'Uma parede de água de 12 metros: arrasta quase tudo que não é pedra no caminho.', mana: 90, cd: 9, dmg: 55, speed: 14, range: 55, width: 12, height: 6, power: 5.5, push: 26, color: 0x2a7ac0 },
 
   /* ---------------- Conjuração ---------------- */
@@ -58,23 +70,38 @@ export const SPELLS = [
   { id: 'passo', school: 'conjuracao', tier: 1, kind: 'blink', n: 'Passo Sombrio', d: 'Some e aparece até 16 metros à frente, onde você mira.', mana: 18, cd: 2.5, range: 16, color: 0x8a6aff },
   { id: 'golem', school: 'conjuracao', tier: 2, kind: 'summon', n: 'Golem de Pedra', d: 'Um golem que esmurra inimigos e paredes por 40 segundos.', mana: 50, cd: 16, summon: 'golem', life: 40, color: 0xa0a0b0 },
   { id: 'espadas', school: 'conjuracao', tier: 3, kind: 'summon', n: 'Espadas Espectrais', d: 'Três espadas voam em volta de você e atacam quem chegar perto, por 20 segundos.', mana: 45, cd: 14, summon: 'espadas', life: 20, color: 0xc8b0ff },
+  { id: 'arqueiro_esp', school: 'conjuracao', tier: 1, kind: 'summon', n: 'Arqueiro Espectral', d: 'Um arqueiro de luz que atira de longe do seu lado por 30 segundos.', mana: 30, cd: 10, summon: 'arqueiroEsp', life: 30, color: 0x9fe0ff },
+  { id: 'banir', school: 'conjuracao', tier: 1, kind: 'bolt', n: 'Banir', d: 'Manda de volta para o plano de onde veio: invocação ou ilusão some na hora. Nos outros, um choque que atordoa.', mana: 18, cd: 2, dmg: 20, speed: 60, radius: 0.5, banish: true, stun: 0.6, color: 0xa07aff },
+  { id: 'troca', school: 'conjuracao', tier: 2, kind: 'blink', n: 'Troca', d: 'Troca de lugar com quem estiver na mira, amigo ou inimigo, até 40 metros. Ótimo para tirar o chefe de cima da muralha.', mana: 26, cd: 5, range: 40, swap: true, color: 0xc08aff },
+  { id: 'urso', school: 'conjuracao', tier: 2, kind: 'summon', n: 'Urso Espiritual', d: 'Um urso de luz, forte e lento, que luta do seu lado por 35 segundos.', mana: 40, cd: 14, summon: 'urso', life: 35, color: 0xb0f0a0 },
+  { id: 'portal', school: 'conjuracao', tier: 3, kind: 'portal', n: 'Portal', d: 'Primeiro clique: abre a entrada onde você mira. Segundo: a saída. Por 40 segundos, você e os aliados que pisarem num círculo saem no outro.', mana: 40, cd: 1, range: 60, life: 40, color: 0xb070ff },
+  { id: 'cavaleiro_esp', school: 'conjuracao', tier: 3, kind: 'summon', n: 'Cavaleiro Espectral', d: 'Um cavaleiro de armadura e escudo que segura a linha por 35 segundos.', mana: 55, cd: 20, summon: 'cavaleiroEsp', life: 35, color: 0xd0c0ff },
   { id: 'elemental', school: 'conjuracao', tier: 4, kind: 'summon', n: 'Elemental de Fogo', d: 'Um gigante de chamas que incendeia tudo por onde passa, por 25 segundos.', mana: 90, cd: 30, summon: 'elemental', life: 25, color: 0xff6a20 },
 
   /* ---------------- Restauração ---------------- */
   { id: 'curar', school: 'restauracao', tier: 0, kind: 'channel', n: 'Curar', d: 'Segure: recupera a sua vida. Também apaga você se estiver pegando fogo.', mana: 16, cd: 0.2, heal: 22, color: 0xfff0a0 },
   { id: 'escudo', school: 'restauracao', tier: 0, kind: 'channel', n: 'Escudo', d: 'Segure: um escudo à frente segura projéteis e golpes. Cada golpe custa mana.', mana: 6, cd: 0.2, block: 0.85, color: 0xffe07a },
-  { id: 'reconstruir', school: 'restauracao', tier: 1, kind: 'channel', n: 'Reconstruir', d: 'Segure e mire: o que foi destruído volta ao lugar, bloco por bloco e de baixo para cima — paredes, telhados, árvores e o chão. Também apaga o fogo ali.', mana: 15, cd: 0.2, radius: 4, rate: 70, range: 32, color: 0x8affc8 },
+  { id: 'purificar', school: 'restauracao', tier: 0, kind: 'area', n: 'Purificar', d: 'Tira de você e dos aliados perto o fogo, a lentidão, o atordoamento, o medo, as raízes e a cegueira, e cura um pouco.', mana: 20, cd: 5, heal: 12, radius: 6, cleanse: true, color: 0xfff8e0 },
+  { id: 'reconstruir', school: 'restauracao', tier: 1, kind: 'channel', n: 'Reconstruir', d: 'Segure e mire: o que foi destruído volta ao lugar, bloco por bloco e de baixo para cima — paredes, telhados, árvores e o chão. Também apaga o fogo ali.', mana: 15, cd: 0.2, radius: 4, rate: 70, range: 32, rebuild: true, color: 0x8affc8 },
   { id: 'cura_aliada', school: 'restauracao', tier: 1, kind: 'area', n: 'Círculo de Cura', d: 'Cura você e os aliados em volta de uma vez.', mana: 30, cd: 6, heal: 45, radius: 7, color: 0xfff6b8 },
   { id: 'barreira', school: 'restauracao', tier: 2, kind: 'self', n: 'Barreira', d: 'Uma bolha que segura tudo, de qualquer lado, por 5 segundos.', mana: 38, cd: 12, duration: 5, color: 0xffd860 },
   { id: 'egide', school: 'restauracao', tier: 3, kind: 'self', n: 'Égide Elemental', d: 'Por 20 segundos: fogo, gelo e raio tiram 60% menos, e você não pega fogo.', mana: 40, cd: 25, duration: 20, color: 0xffc040 },
+  { id: 'reflexo', school: 'restauracao', tier: 2, kind: 'self', n: 'Reflexo', d: 'Por 4 segundos, flecha, virote, pedra e magia que acertam você voltam para quem mandou.', mana: 32, cd: 14, duration: 4, color: 0xfff0c0 },
+  { id: 'luz', school: 'restauracao', tier: 2, kind: 'bolt', n: 'Luz Sagrada', d: 'Um raio de luz: em aliado, cura; em inimigo, machuca, e queima três vezes mais quem é de cinza, de outro plano ou ilusão.', mana: 22, cd: 1, dmg: 26, heal: 30, speed: 65, radius: 0.6, holy: true, color: 0xfff4b0 },
+  { id: 'santuario', school: 'restauracao', tier: 3, kind: 'zone', n: 'Santuário', d: 'Um círculo sagrado de 7 metros por 12 segundos: dentro, os aliados se curam e não pegam fogo, e os inimigos ficam lentos.', mana: 55, cd: 22, range: 30, radius: 7, duration: 12, heal: 9, color: 0xffe890 },
+  { id: 'grande_reconstrucao', school: 'restauracao', tier: 3, kind: 'channel', n: 'Grande Reconstrução', d: 'Como a Reconstruir, mas num raio de 9 metros e muito mais rápida: uma casa inteira volta em segundos.', mana: 34, cd: 0.2, radius: 9, rate: 300, range: 45, rebuild: true, color: 0x6affb0 },
   { id: 'renascer', school: 'restauracao', tier: 4, kind: 'self', n: 'Renascer', d: 'Se cair nos próximos 60 segundos, levanta na hora com metade da vida.', mana: 80, cd: 90, duration: 60, color: 0xfff8d0 },
 
   /* ---------------- Ilusão ---------------- */
   { id: 'atordoar', school: 'ilusao', tier: 0, kind: 'bolt', n: 'Atordoar', d: 'Um lampejo que deixa o alvo tonto por 1,5 segundo.', mana: 14, cd: 1.2, dmg: 6, speed: 60, radius: 0.5, stun: 1.5, color: 0xff7ad9 },
   { id: 'desarmar', school: 'ilusao', tier: 1, kind: 'bolt', n: 'Desarmar', d: 'Arranca a arma da mão: o soldado larga a espada; o bruxo fica 4 segundos sem conjurar.', mana: 20, cd: 3, dmg: 4, speed: 60, radius: 0.5, disarm: 4, color: 0xff9a5a },
+  { id: 'silencio', school: 'ilusao', tier: 1, kind: 'area', n: 'Silêncio', d: 'No ponto mirado, ninguém conjura por 5 segundos e os soldados se atrapalham com as armas.', mana: 24, cd: 8, range: 40, radius: 5, silence: 5, color: 0xd0a0ff },
+  { id: 'pesadelo', school: 'ilusao', tier: 1, kind: 'bolt', n: 'Pesadelo', d: 'Um sonho ruim acordado: o alvo foge de você por 3 segundos e sangra um pouco.', mana: 18, cd: 2.5, dmg: 14, speed: 55, radius: 0.5, fear: 3, color: 0x7a4aff },
+  { id: 'cegueira', school: 'ilusao', tier: 2, kind: 'bolt', n: 'Cegueira', d: 'O alvo não enxerga nada além de 4 metros por 6 segundos: perde você de vista e erra o caminho.', mana: 24, cd: 4, dmg: 6, speed: 60, radius: 0.5, blind: 6, color: 0x5a3a8a },
   { id: 'medo', school: 'ilusao', tier: 2, kind: 'area', n: 'Pavor', d: 'Quem estiver em volta foge de você por 6 segundos.', mana: 32, cd: 10, radius: 12, fear: 6, color: 0x9a5aff },
   { id: 'invisivel', school: 'ilusao', tier: 2, kind: 'self', n: 'Invisibilidade', d: 'Some de vista por 8 segundos (conjurar mostra você de novo).', mana: 40, cd: 18, duration: 8, color: 0xd0c0ff },
   { id: 'sosia', school: 'ilusao', tier: 3, kind: 'summon', n: 'Sósia', d: 'Duas cópias suas correm e fingem conjurar, atraindo os inimigos por 12 segundos.', mana: 40, cd: 15, summon: 'sosia', life: 12, color: 0xe0b0ff },
+  { id: 'encanto', school: 'ilusao', tier: 3, kind: 'bolt', n: 'Encantar', d: 'O alvo passa para o seu lado por 15 segundos e luta pelos seus. Não funciona em chefe nem em bruxo.', mana: 45, cd: 12, dmg: 0, speed: 50, radius: 0.5, charm: 15, color: 0xff9ae0 },
   { id: 'furia', school: 'ilusao', tier: 4, kind: 'area', n: 'Fúria', d: 'Os inimigos em volta do alvo atacam uns aos outros por 10 segundos.', mana: 70, cd: 25, range: 60, radius: 10, frenzy: 10, color: 0xff3a6a }
 ];
 localize(SPELLS);

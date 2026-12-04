@@ -16,7 +16,7 @@ export const setNextId = n => (nextId = n);
 
 export const blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, cast: false, castStart: false, castEnd: false, slot: -1, yaw: 0, pitch: 0, aim: [0, 0, 0], origin: [0, 0, 0] });
 
-export const blankStatus = () => ({ burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0 });
+export const blankStatus = () => ({ stone: 0, root: 0, reflect: 0, blind: 0, burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0 });
 
 /** Bruxo (jogador, bot ou outro jogador). levels = nível de cada escola. */
 /**
@@ -179,6 +179,8 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   const res = def?.resist?.[type];
   if (res) dmg *= 1 - res;
   if (st.ward > 0 && (type === 'fire' || type === 'frost' || type === 'shock')) dmg *= 0.4;
+  // pele de pedra: metade do corte e do golpe, um quarto a menos do resto
+  if (st.stone > 0 && type !== 'fall') dmg *= type === 'cut' || type === 'blunt' ? 0.5 : 0.75;
   if (type === 'shock' && st.wet > 0) dmg *= 1.5;
   if (type === 'fire' && st.wet > 0) dmg *= 0.5;
   if (a.channel?.spell === 'escudo' && info.dir && type !== 'fall' && type !== 'fire-tick') {
@@ -225,6 +227,15 @@ export function tickStatus(a, dt) {
   for (const k of Object.keys(a.anim)) if (a.anim[k] > 0 && k !== 'walk') a.anim[k] = Math.max(0, a.anim[k] - dt);
   if (a.hurtFrom) a.hurtFrom.t += dt;
   if (a.life != null) a.life -= dt;
+  // encanto: volta para o time de antes
+  if (a.charm) {
+    a.charm.t -= dt;
+    if (a.charm.t <= 0) {
+      a.team = a.charm.team;
+      a.charm = null;
+      if (a.brain) a.brain.target = null;
+    }
+  }
   return burn;
 }
 

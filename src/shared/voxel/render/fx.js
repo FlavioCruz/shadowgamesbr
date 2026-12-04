@@ -345,6 +345,7 @@ export function createFx(scene, world, getCamera) {
   }
   const meteorMeshes = new Map();
   const swordGeo = new THREE.BoxGeometry(0.06, 0.06, 0.9);
+  const ringGeo = new THREE.RingGeometry(0.86, 1, 48).rotateX(-Math.PI / 2);
 
   /* ---------------- quadro ---------------- */
   let flameScan = 0;
@@ -529,9 +530,34 @@ export function createFx(scene, world, getCamera) {
             meteorMeshes.set(e, m);
           }
           m.position.set(...e.pos);
+          m.scale.setScalar(e.bolt ? 0.01 : (e.scale ?? 1) * (e.spell?.big ?? 1));
           m.rotation.x += dt * 3;
-          burst('fire', e.pos, 4, 0xff6a20, 2);
-          burst('smoke', e.pos, 2, 0x3a3a3a, 1.5);
+          if (!e.bolt) {
+            burst('fire', e.pos, 4 * (e.scale ?? 1), 0xff6a20, 2 * (e.spell?.big ?? 1));
+            burst('smoke', e.pos, 2, 0x3a3a3a, 1.5 * (e.spell?.big ?? 1));
+          }
+        } else if (e.type === 'rune' || e.type === 'zone' || e.type === 'portal') {
+          // círculos no chão: runa, santuário e as duas bocas do portal
+          live.add(e);
+          const spots = e.type === 'portal' ? [e.a, e.b].filter(Boolean) : [e.center];
+          const radius = e.type === 'zone' ? e.spell.radius : e.type === 'portal' ? 1.1 : 1.3;
+          let ms = meteorMeshes.get(e);
+          if (!ms || ms.length !== spots.length) {
+            for (const x of ms || []) scene.remove(x);
+            ms = spots.map(() => {
+              const m = new THREE.Mesh(ringGeo, new THREE.MeshBasicMaterial({ color: e.spell.color, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+              scene.add(m);
+              return m;
+            });
+            meteorMeshes.set(e, ms);
+          }
+          spots.forEach((p, i) => {
+            const m = ms[i];
+            m.position.set(p[0], p[1] + 0.08, p[2]);
+            m.scale.setScalar(radius * (1 + Math.sin(performance.now() / 300 + i) * 0.04));
+            m.rotation.y += dt * (e.type === 'portal' ? 2.5 : 0.6);
+            m.material.opacity = e.type === 'rune' && e.arm > 0 ? 0.3 : 0.75;
+          });
         } else if (e.type === 'swords') {
           live.add(e);
           let ms = meteorMeshes.get(e);
@@ -553,7 +579,7 @@ export function createFx(scene, world, getCamera) {
         if (!live.has(e)) {
           for (const x of [].concat(m)) {
             scene.remove(x);
-            x.geometry !== swordGeo && x.geometry.dispose();
+            if (x.geometry !== swordGeo && x.geometry !== ringGeo) x.geometry.dispose();
           }
           meteorMeshes.delete(e);
         }

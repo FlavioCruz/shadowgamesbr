@@ -120,7 +120,7 @@ function pickTarget(sim, a, range) {
     if (!b.alive || b === a) continue;
     if (!(a.st.frenzy > 0 ? b.id !== a.owner : hostile(a, b))) continue;
     let d = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
-    if (d > range) continue;
+    if (d > (a.st.blind > 0 ? Math.min(range, 4) : range)) continue;
     if (b.st.invis > 0 && d > 2.5) continue;
     if (b.def?.decoy) d *= 0.4;
     if (b.id === a.hurtFrom?.id && a.hurtFrom.t < 4) d *= 0.5;
@@ -398,15 +398,35 @@ function thinkSiege(sim, a, dt, diff) {
   const ux = (goal[0] - a.x) / (d || 1),
     uz = (goal[2] - a.z) / (d || 1);
   // só arrebenta construção (e árvore); morro e pedra do chão ele contorna. Procura logo à frente (a
-  // muralha pode estar encostada nele) e até 1,3 m adiante
+  // muralha pode estar encostada nele) e até 1,3 m adiante, do chão até o topo (galho de árvore também)
   const builtAt = (x, y, z) => BUILT[sim.ws.at(x, y, z)] === 1;
   let ahead = null;
   for (const reach of [a.r + 0.2, a.r + 0.7, a.r + 1.3]) {
     const p = [a.x + ux * reach, a.y + 1.1, a.z + uz * reach];
-    if (builtAt(p[0], p[1], p[2]) || builtAt(p[0], p[1] + 1, p[2])) {
+    if (builtAt(p[0], p[1], p[2]) || builtAt(p[0], p[1] + 1, p[2]) || builtAt(p[0], p[1] + a.h - 1.25, p[2])) {
       ahead = p;
       break;
     }
+  }
+  // travado há tempo (galho baixo, entulho, canto de casa): arrebenta o que estiver na frente de onde
+  // ele está tentando ir, do chão até o topo
+  a.ramT = (a.ramT ?? 0) + dt;
+  if (a.ramT > 2.5) {
+    const moved = Math.hypot(a.x - (a.ramX ?? a.x), a.z - (a.ramZ ?? a.z));
+    if (moved < 0.6 && d > 2 && a.attackT <= 0) {
+      const sp = Math.hypot(a.vx, a.vz);
+      const mx = sp > 0.05 ? a.vx / sp : ux,
+        mz = sp > 0.05 ? a.vz / sp : uz;
+      a.attackT = def.every;
+      a.anim.swing = 0.5;
+      for (const hy of [0.9, 1.9, a.h - 0.3]) sim.ws.blast(a.x + mx * (a.r + 0.8), a.y + hy, a.z + mz * (a.r + 0.8), def.radius * 0.8, def.power, { cause: 'smash', kick: [mx * 5, 3, mz * 5, 1, 0, 1] });
+      sim.fx.burst?.('dust', [a.x + mx * 1.4, a.y + 1.5, a.z + mz * 1.4], 14, 0x9a8a70);
+      sim.fx.sound?.('golpe', [a.x, a.y + 1, a.z]);
+      if (a.brain) a.brain.path = null;
+    }
+    a.ramT = 0;
+    a.ramX = a.x;
+    a.ramZ = a.z;
   }
   const blocked = !!ahead;
   if (!ahead) ahead = [a.x + ux * (a.r + 1.1), a.y + 1.1, a.z + uz * (a.r + 1.1)];
@@ -540,7 +560,8 @@ function mageAttack(sim, a, target, dist, dt, diff) {
 
 /* ------------------------------------------------------------------ bruxos-bot */
 
-const ATTACK = ['faisca', 'bola', 'centelha', 'gelo', 'atordoar', 'desarmar', 'lamina', 'cruzado', 'meteoro', 'torrente', 'maremoto', 'terremoto', 'guilhotina', 'empurrao', 'inferno', 'furia'];
+const ATTACK = ['faisca', 'bola', 'centelha', 'gelo', 'atordoar', 'desarmar', 'lamina', 'cruzado', 'meteoro', 'torrente', 'maremoto', 'terremoto', 'guilhotina', 'empurrao', 'inferno', 'furia', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'luz', 'pesadelo', 'encanto', 'cometa', 'pedregulho', 'raizes', 'tornado', 'banir', 'silencio', 'cegueira'];
+const GROUND = new Set(['terremoto', 'meteoro', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'santuario', 'cometa', 'raizes', 'tornado', 'silencio']);
 
 /** Escolhe e solta uma magia (bots e magos inimigos). */
 function wizardSpells(sim, a, target, dist, see, dt, diff) {
@@ -595,7 +616,11 @@ function wizardSpells(sim, a, target, dist, see, dt, diff) {
   if (incoming && has('escudo') && sim.rng() < 0.35 * diff.spells) return void use('escudo', 0.7);
   if (!see) return;
   // invocações primeiro
-  for (const id of ['elemental', 'golem', 'lobo', 'espadas', 'sosia']) if (has(id) && dist < 35 && sim.rng() < 0.5) return void use(id);
+  for (const id of ['elemental', 'cavaleiro_esp', 'urso', 'golem', 'arqueiro_esp', 'lobo', 'espadas', 'sosia']) if (has(id) && dist < 35 && sim.rng() < 0.5) return void use(id);
+  if (has('anel_fogo') && dist < 5.5 && sim.rng() < 0.4) return void use('anel_fogo');
+  if (has('purificar') && (a.st.burn > 0 || a.st.slow > 0 || a.st.root > 0 || a.st.blind > 0) && sim.rng() < 0.4) return void use('purificar');
+  if (has('reflexo') && incoming && sim.rng() < 0.3) return void use('reflexo');
+  if (has('pele_pedra') && dist < 12 && sim.rng() < 0.2) return void use('pele_pedra');
   if (has('invisivel') && dist < 20 && sim.rng() < 0.05) return void use('invisivel');
   if (has('medo') && dist < 8 && sim.rng() < 0.3) return void use('medo');
   // ataque pela distância
@@ -608,7 +633,9 @@ function wizardSpells(sim, a, target, dist, see, dt, diff) {
     if (s.range && dist > s.range) v = -1;
     if (id === 'empurrao' && dist > 7) v = -1;
     if ((id === 'torrente' || id === 'maremoto') && dist > 25) v = -1;
-    if (id === 'meteoro' && dist < 10) v = -1;
+    if ((id === 'meteoro' || id === 'chuva_fogo' || id === 'nevasca' || id === 'cometa' || id === 'tornado') && dist < (id === 'cometa' ? 18 : 10)) v = -1;
+    if (id === 'encanto' && (target.kind === 'wizard' || target.def?.boss)) v = -1;
+    if (id === 'runa' && dist > 14) v = -1;
     if (id === 'guilhotina' && dist > 40) v = -1;
     return v * (0.6 + sim.rng() * 0.8);
   };
@@ -629,7 +656,7 @@ function aimWith(sim, a, target, spell, diff) {
   const d = Math.hypot(t[0] - o[0], t[1] - o[1], t[2] - o[2]);
   const err = diff.aim * d;
   t = [t[0] + (sim.rng() - 0.5) * err, t[1] + (sim.rng() - 0.5) * err * 0.6, t[2] + (sim.rng() - 0.5) * err];
-  if (spell?.kind === 'wave' || spell?.id === 'terremoto' || spell?.id === 'meteoro') t[1] = target.y + 0.2;
+  if (spell?.kind === 'wave' || GROUND.has(spell?.id)) t[1] = target.y + 0.2;
   sim.aimAt(a, t);
 }
 

@@ -392,9 +392,11 @@ export function generateWorld(spec) {
     for (let zz = z * SC; zz < (z + sd) * SC; zz++) for (let xx = x * SC; xx < (x + sw) * SC; xx++) yF = Math.max(yF, groundF(xx, zz));
     yF += 1;
     // limpa o espaço (plantas, terreno que sobra) e encosta a fundação
-    const clear = (opts.clear ?? 40) * SC;
-    for (let zz = (z - 1) * SC; zz < (z + sd + 1) * SC; zz++)
-      for (let xx = (x - 1) * SC; xx < (x + sw + 1) * SC; xx++) for (let yy = yF; yy < yF + clear; yy++) if (world.get(xx, yy, zz) !== AIR) world.setRaw(xx, yy, zz, AIR);
+    // (margin 0: torre de muralha, que não pode apagar a ponta da muralha encostada nela)
+    const clear = (opts.clear ?? 40) * SC,
+      mg = opts.margin ?? 1;
+    for (let zz = (z - mg) * SC; zz < (z + sd + mg) * SC; zz++)
+      for (let xx = (x - mg) * SC; xx < (x + sw + mg) * SC; xx++) for (let yy = yF; yy < yF + clear; yy++) if (world.get(xx, yy, zz) !== AIR) world.setRaw(xx, yy, zz, AIR);
     let out = null;
     if (fn.fine) {
       // construção detalhada (buildings.js): desenha em voxels finos, medidas em metros
@@ -575,6 +577,16 @@ export function generateWorld(spec) {
         const [p1x, p1z] = at(g1),
           [q1x, q1z] = at(len);
         S.wallSegment(cw, p1x, p1z, q1x, q1z, y, h);
+        // o portão: arco por cima do vão (a muralha continua inteira lá em cima) e a grade levadiça erguida
+        for (let i = g0 + 1; i < g1; i++) {
+          const [gx, gz] = at(i);
+          for (let ox = 0; ox < 2; ox++)
+            for (let oz = 0; oz < 2; oz++) {
+              for (let k = y + 7; k <= y + h; k++) cw.setRaw(gx + ox, k, gz + oz, M.cobble);
+              if ((i + ox + oz) % 2 === 0) cw.setRaw(gx + ox, y + 6, gz + oz, M.iron);
+            }
+          if (i % 2 === 0) cw.setRaw(gx, y + h + 1, gz, M.cobble);
+        }
       };
       seg(x0, z0, x1, z0);
       seg(x0, z1, x1, z1);
@@ -586,7 +598,7 @@ export function generateWorld(spec) {
         [x0, z1],
         [x1, z1]
       ])
-        place((b, r) => S.wallTower(b, 20), cx - 4, cz - 4, 10, 10, 0, { force: true });
+        place((b, r) => S.wallTower(b, 20), cx - 4, cz - 4, 10, 10, 0, { force: true, margin: 0 });
       t.walls = { x0, z0, x1, z1 };
     }
   }
@@ -610,7 +622,7 @@ export function generateWorld(spec) {
       [c.x + R, c.z + R]
     ])
     {
-      const tw = place((b, r) => S.wallTower(b, 22, M.castle), cx - 4, cz - 4, 10, 10, 0, { force: true });
+      const tw = place((b, r) => S.wallTower(b, 22, M.castle), cx - 4, cz - 4, 10, 10, 0, { force: true, margin: 0 });
       if (tw) c.buildings.push({ kind: 'tower', ...tw });
     }
     // portão de madeira no vão da muralha (é nele que o aríete bate)
@@ -618,6 +630,9 @@ export function generateWorld(spec) {
       for (let zz = c.z + R; zz <= c.z + R + 1; zz++) {
         const g = groundY(x, zz);
         for (let k = g + 1; k <= y + 9; k++) cw.setRaw(x, k, zz, k === y + 9 ? M.iron : M.darkwood);
+        // a muralha fecha por cima do portão
+        for (let k = y + 10; k <= y + 14; k++) cw.setRaw(x, k, zz, M.castle);
+        if (zz === c.z + R && (x - c.x) % 2 === 0) cw.setRaw(x, y + 15, zz, M.castle);
       }
   }
 

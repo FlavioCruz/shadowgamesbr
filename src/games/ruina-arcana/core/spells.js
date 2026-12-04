@@ -109,6 +109,28 @@ export function cast(sim, a, id) {
     case 'area':
       areaSpell(sim, a, spell, pw, o, d);
       break;
+    case 'rune':
+      rune(sim, a, spell, pw, o, d);
+      break;
+    case 'boulder': {
+      // pedregulho: arco de catapulta
+      const sp = spell.speed;
+      sim.projectiles.push({ id: sim.nextFxId(), type: 'boulder', spell, owner: a.id, team: a.team, pos: [...o], vel: [d[0] * sp, d[1] * sp + 4, d[2] * sp], grav: 9, life: 6, rad: 0.45, dmg: spell.dmg * pw, power: spell.power * pw, radius: spell.radius * Math.min(1.4, pw) });
+      sim.fx.burst?.('dust', [a.x, a.y + 0.2, a.z], 10, 0x8a7a5a);
+      sim.fx.sound?.('arremesso', o);
+      break;
+    }
+    case 'portal':
+      portal(sim, a, spell, pw, o, d);
+      break;
+    case 'storm':
+    case 'zone': {
+      const p = groundTarget(sim, a, o, d, spell.range);
+      sim.effects.push({ type: spell.kind, spell, owner: a.id, team: a.team, center: p, t: spell.duration, pw, tick: 0, dir: norm([d[0], 0, d[2]]) });
+      sim.fx.ring?.([p[0], p[1] + 0.2, p[2]], spell.radius, spell.color);
+      sim.fx.sound?.(spell.kind === 'storm' ? 'gelo' : 'cura', p);
+      break;
+    }
   }
   return true;
 }
@@ -222,8 +244,72 @@ function beam(sim, a, spell, pw, o, d) {
 /** O meteoro: cai do céu no ponto mirado depois de um tempo. */
 function meteor(sim, a, spell, pw, o, d) {
   const p = groundTarget(sim, a, o, d, spell.range);
-  sim.effects.push({ type: 'meteor', spell, owner: a.id, team: a.team, target: p, t: spell.delay, pw, from: [p[0] - 30, p[1] + 70, p[2] - 18] });
-  sim.fx.mark?.(p, spell.radius * pw, spell.color, spell.delay);
+  const n = spell.count || 1;
+  for (let i = 0; i < n; i++) {
+    let q = p;
+    if (i > 0) {
+      // chuva: espalhadas em volta do alvo, cada uma no chão de onde cai
+      const ang = sim.rng() * Math.PI * 2,
+        r = (0.35 + sim.rng() * 0.65) * spell.spread;
+      const x = p[0] + Math.cos(ang) * r,
+        z = p[2] + Math.sin(ang) * r;
+      q = [x, groundBelow(sim.world, x, z, p[1] + 12), z];
+    }
+    const t = spell.delay + i * 0.28;
+    const from = spell.lightning ? [q[0], q[1] + 60, q[2]] : [q[0] - 30, q[1] + 70, q[2] - 18];
+    sim.effects.push({ type: 'meteor', spell, owner: a.id, team: a.team, target: q, t, t0: t, pw, from, scale: n > 1 ? 0.55 : 1, bolt: !!spell.lightning });
+    sim.fx.mark?.(q, spell.radius * pw, spell.color, t);
+  }
+}
+
+/** Portal: o primeiro clique abre a entrada; o segundo, a saída. Um par por bruxo. */
+function portal(sim, a, spell, pw, o, d) {
+  const p = groundTarget(sim, a, o, d, spell.range);
+  const open = sim.effects.find(e => e.type === 'portal' && e.owner === a.id && !e.b);
+  if (open) {
+    open.b = [p[0], p[1], p[2]];
+    open.t = spell.life * Math.min(1.5, pw);
+    a.cds[spell.id] = 8;
+  } else {
+    for (const e of sim.effects) if (e.type === 'portal' && e.owner === a.id) e.t = 0;
+    sim.effects.push({ type: 'portal', spell, owner: a.id, team: a.team, a: [p[0], p[1], p[2]], b: null, t: 30, pw, cool: new Map() });
+    a.mana += spell.mana * 0.5; // a entrada custa metade; a saída, a outra metade
+  }
+  sim.fx.burst?.('magic', p, 40, spell.color);
+  sim.fx.sound?.('passo', p);
+}
+function stepPortal(sim, e, dt) {
+  e.t -= dt;
+  for (const [id, c] of e.cool) if (c - dt <= 0) e.cool.delete(id);
+  else e.cool.set(id, c - dt);
+  const owner = sim.actorById(e.owner);
+  for (const p of [e.a, e.b]) if (p && sim.rng() < dt * 14) sim.fx.burst?.('magic', [p[0] + (sim.rng() - 0.5) * 1.6, p[1] + sim.rng() * 2.2, p[2] + (sim.rng() - 0.5) * 1.6], 1, e.spell.color);
+  if (!e.b) return e.t <= 0;
+  for (const b of sim.actors) {
+    if (!b.alive || b.remote || e.cool.has(b.id) || (owner && hostile(owner, b)) || b.def?.big || b.def?.siege) continue;
+    for (const [from, to] of [
+      [e.a, e.b],
+      [e.b, e.a]
+    ]) {
+      if (Math.hypot(b.x - from[0], b.z - from[2]) > 1.1 || Math.abs(b.y - from[1]) > 1.6) continue;
+      sim.fx.burst?.('magic', [b.x, b.y + 1, b.z], 30, e.spell.color);
+      sim.place(b, to[0], to[1] + 0.3, to[2]);
+      sim.fx.burst?.('magic', [b.x, b.y + 1, b.z], 30, e.spell.color);
+      sim.fx.sound?.('passo', to);
+      e.cool.set(b.id, 1.6);
+      break;
+    }
+  }
+  return e.t <= 0;
+}
+
+/** Runa explosiva: fica no chão até um inimigo chegar perto (ou o tempo acabar). Três por bruxo. */
+function rune(sim, a, spell, pw, o, d) {
+  const p = groundTarget(sim, a, o, d, spell.range);
+  const mine = sim.effects.filter(e => e.type === 'rune' && e.owner === a.id);
+  if (mine.length >= 3) mine[0].t = 0; // a mais velha explode
+  sim.effects.push({ type: 'rune', spell, owner: a.id, team: a.team, center: [p[0], p[1] + 0.05, p[2]], t: spell.life, pw, arm: 0.8 });
+  sim.fx.burst?.('magic', p, 20, spell.color);
 }
 
 /** Ondas (torrente, maremoto): correm pelo chão na direção da mira. */
@@ -261,6 +347,18 @@ function wall(sim, a, spell, pw, o, d) {
 
 function blink(sim, a, spell, o, d) {
   const hit = sim.rayHit(o, d, spell.range, a);
+  if (spell.swap) {
+    const b = hit.actor;
+    if (!b || !b.alive || b.def?.big) return sim.fx.burst?.('magic', hit.point, 10, spell.color);
+    const [ax, ay, az] = [a.x, a.y, a.z];
+    sim.fx.burst?.('magic', [a.x, a.y + 1, a.z], 40, spell.color);
+    sim.fx.burst?.('magic', [b.x, b.y + 1, b.z], 40, spell.color);
+    sim.place(a, b.x, b.y + 0.1, b.z);
+    sim.place(b, ax, ay + 0.1, az);
+    a.vy = b.vy = 0;
+    sim.fx.sound?.('passo', [a.x, a.y, a.z]);
+    return;
+  }
   let p = hit.point;
   if (hit.voxel || hit.actor) p = [p[0] - d[0] * 0.8, p[1] - d[1] * 0.8, p[2] - d[2] * 0.8];
   const y = findFree(sim.world, p[0], Math.max(p[1] - 1, 0), p[2], a.r, a.h);
@@ -302,6 +400,8 @@ function selfSpell(sim, a, spell) {
     st.burn = 0;
   } else if (spell.id === 'invisivel') st.invis = spell.duration;
   else if (spell.id === 'renascer') st.revive = spell.duration;
+  else if (spell.id === 'pele_pedra') st.stone = spell.duration;
+  else if (spell.id === 'reflexo') st.reflect = spell.duration;
   sim.fx.burst?.('magic', [a.x, a.y + 1, a.z], 40, spell.color);
   sim.fx.sound?.('aura', [a.x, a.y, a.z]);
 }
@@ -346,6 +446,83 @@ function areaSpell(sim, a, spell, pw, o, d) {
     sim.effects.push({ type: 'quake', spell, owner: a.id, team: a.team, center: p, t: 1.6, pw, tick: 0, hit: new Set() });
     sim.fx.shake?.(0.8, p);
     sim.fx.sound?.('terremoto', p);
+    return;
+  }
+  if (spell.id === 'anel_fogo') {
+    const R = spell.radius * Math.min(1.3, pw);
+    for (const b of sim.actors) {
+      if (!b.alive || b === a || !hostile(a, b)) continue;
+      const dx = b.x - a.x,
+        dz = b.z - a.z,
+        dist = Math.hypot(dx, dz);
+      if (dist > R || Math.abs(b.y - a.y) > 3) continue;
+      sim.push(b, (dx / (dist || 1)) * spell.push * pw, 5, (dz / (dist || 1)) * spell.push * pw);
+      sim.damage(b, spell.dmg * pw, { from: a, type: 'fire', spell: spell.id, dir: [dx / (dist || 1), dz / (dist || 1)] });
+      if (b.st.wet <= 0 && b.st.ward <= 0) b.st.burn = Math.max(b.st.burn, 4);
+    }
+    // o chão pega fogo num anel
+    for (let k = 0; k < 28; k++) {
+      const ang = (k / 28) * Math.PI * 2,
+        x = a.x + Math.cos(ang) * R * 0.8,
+        z = a.z + Math.sin(ang) * R * 0.8;
+      const y = groundBelow(sim.world, x, z, a.y + 2);
+      sim.ws.fire.igniteArea(Math.floor(x / VOXEL), Math.floor(y / VOXEL) - 1, Math.floor(z / VOXEL), 1.2 / VOXEL);
+      sim.fx.burst?.('fire', [x, y + 0.3, z], 3, spell.color, 1.5);
+    }
+    sim.fx.ring?.([a.x, a.y + 0.3, a.z], R, spell.color);
+    sim.fx.sound?.('bola', [a.x, a.y, a.z]);
+    return;
+  }
+  if (spell.root || spell.silence) {
+    const p = groundTarget(sim, a, o, d, spell.range);
+    const R = spell.radius * Math.min(1.3, pw);
+    for (const b of sim.actors) {
+      if (!b.alive || !hostile(a, b) || b.def?.siege || Math.hypot(b.x - p[0], b.z - p[2]) > R || Math.abs(b.y - p[1]) > 3) continue;
+      if (spell.root) {
+        b.st.root = Math.max(b.st.root, spell.root * Math.min(1.4, pw) * (b.def?.boss ? 0.4 : 1));
+        sim.damage(b, spell.dmg * pw, { from: a, type: 'cut', spell: spell.id });
+      } else {
+        b.st.silence = Math.max(b.st.silence, spell.silence * Math.min(1.4, pw));
+        if (b.kind !== 'wizard' && !b.def?.mage && !b.def?.boss) b.st.disarm = Math.max(b.st.disarm, 2);
+      }
+    }
+    for (let k = 0; k < (spell.root ? 30 : 20); k++) {
+      const ang = sim.rng() * Math.PI * 2,
+        rr = Math.sqrt(sim.rng()) * R;
+      sim.fx.burst?.(spell.root ? 'dust' : 'magic', [p[0] + Math.cos(ang) * rr, p[1] + 0.2, p[2] + Math.sin(ang) * rr], 2, spell.color, 0.6);
+    }
+    sim.fx.ring?.([p[0], p[1] + 0.2, p[2]], R, spell.color);
+    sim.fx.sound?.(spell.root ? 'terremoto' : 'ilusao', p);
+    return;
+  }
+  if (spell.cleanse) {
+    for (const b of sim.actors) {
+      if (!b.alive || hostile(a, b) || Math.hypot(b.x - a.x, b.z - a.z) > spell.radius) continue;
+      for (const k of ['burn', 'slow', 'stun', 'fear', 'root', 'blind', 'silence', 'disarm', 'frenzy']) b.st[k] = 0;
+      b.hp = Math.min(b.maxHp, b.hp + spell.heal * pw);
+    }
+    sim.fx.ring?.([a.x, a.y + 0.2, a.z], spell.radius, spell.color);
+    sim.fx.burst?.('heal', [a.x, a.y + 1, a.z], 30, spell.color);
+    sim.fx.sound?.('cura', [a.x, a.y, a.z]);
+    return;
+  }
+  if (spell.pit) {
+    // abismo: uma cratera funda logo abaixo do ponto mirado
+    const p = groundTarget(sim, a, o, d, spell.range);
+    const r = spell.radius * Math.min(1.4, pw);
+    let removed = 0;
+    for (const dy of [-0.3, -1.6, -2.9]) removed += sim.ws.blast(p[0], p[1] + dy, p[2], r * (1 - Math.abs(dy) * 0.08), spell.power * pw, { cause: 'force', kick: [0, -2, 0, 0.5, 0, 0.5] }).length;
+    if (a.stats) a.stats.destroyed += removed;
+    for (const b of sim.actors) {
+      if (!b.alive || Math.hypot(b.x - p[0], b.z - p[2]) > r + 0.5) continue;
+      b.onGround = false;
+      b.vy = Math.min(b.vy, -3);
+      if (hostile(a, b)) sim.damage(b, spell.dmg * pw, { from: a, type: 'blunt', spell: spell.id });
+    }
+    sim.fx.burst?.('dust', p, 40, 0x8a6a4a, 2.5);
+    sim.fx.shake?.(0.5, p);
+    sim.fx.sound?.('terremoto', p);
+    xp(sim, a, spell, Math.min(12, removed * 0.03));
     return;
   }
   if (spell.id === 'cura_aliada') {
@@ -398,7 +575,7 @@ export function updateChannel(sim, a, dt) {
     }
     return;
   }
-  if (spell.id === 'reconstruir') {
+  if (spell.rebuild) {
     if (ch.tick <= 0) {
       ch.tick = 0.1;
       const { o, d } = aimDir(a);
@@ -532,6 +709,18 @@ export function stepProjectiles(sim, dt) {
     if (p.type === 'blade') gone = stepBlade(sim, p, from, to) || gone;
     else if (!gone) {
       const res = sweep(sim, p, from, to);
+      const back = res?.actor;
+      if (res && back?.st.reflect > 0 && (p.type === 'bolt' || p.type === 'arrow' || p.type === 'boulder') && back.id !== p.owner) {
+        // reflexo: volta para quem mandou
+        p.vel = [-p.vel[0], Math.abs(p.vel[1]) * 0.3 - p.vel[1] * 0.2, -p.vel[2]];
+        p.owner = back.id;
+        p.team = back.team;
+        p.life = Math.max(p.life, 2);
+        sim.fx.burst?.('spark', res.point, 14, 0xfff0c0);
+        sim.fx.sound?.('bloqueio', res.point);
+        p.pos = [...from];
+        continue;
+      }
       if (res) {
         impact(sim, p, res);
         gone = true;
@@ -559,7 +748,7 @@ function sweep(sim, p, from, to) {
   if (vox) best = { t: vox.dist / len, voxel: vox, point: [vox.px, vox.py, vox.pz] };
   for (const b of sim.actors) {
     if (!b.alive || b.id === p.owner) continue;
-    if (p.type !== 'water' && !hostile(owner || { team: p.team, st: {} }, b) && b.team === p.team) continue;
+    if (p.type !== 'water' && !p.spell?.holy && !hostile(owner || { team: p.team, st: {} }, b) && b.team === p.team) continue;
     const t = segmentHits(b, from, to, p.rad);
     if (t >= 0 && (!best || t < best.t)) best = { t, actor: b, point: [from[0] + dx * t, from[1] + dy * t, from[2] + dz * t] };
   }
@@ -609,8 +798,9 @@ function impact(sim, p, hit) {
   if (p.type === 'boulder') {
     const removed = sim.ws.blast(pt[0], pt[1], pt[2], p.radius, p.power, { kick: [d[0] * 4, 5, d[2] * 4, 1, 0, 1] });
     if (owner.stats) owner.stats.destroyed += removed.length;
-    if (target) sim.damage(target, p.dmg * 0.5, { from: owner, type: 'blunt', spell: 'catapulta', dir: [d[0], d[2]] });
-    sim.explosion(pt, p.radius * 1.7, p.dmg, owner, 'blunt', 'catapulta', target);
+    const sid = p.spell?.id || 'catapulta';
+    if (target) sim.damage(target, p.dmg * 0.5, { from: owner, type: 'blunt', spell: sid, dir: [d[0], d[2]] });
+    sim.explosion(pt, p.radius * 1.7, p.dmg, owner, 'blunt', sid, target);
     sim.fx.explode?.(pt, p.radius, 0xb0a090);
     return;
   }
@@ -622,6 +812,14 @@ function impact(sim, p, hit) {
   }
   // bolts
   const dir2 = [d[0], d[2]];
+  if (target && s.holy && !hostile(owner, target)) {
+    // luz em aliado: cura
+    target.hp = Math.min(target.maxHp, target.hp + s.heal * pw);
+    target.st.burn = 0;
+    sim.fx.burst?.('heal', pt, 16, s.color);
+    sim.fx.sound?.('cura', pt);
+    return;
+  }
   if (target) {
     const dmg = s.dmg * pw;
     const type = s.fire ? 'fire' : s.freeze ? 'frost' : s.id === 'centelha' ? 'shock' : 'magic';
@@ -630,7 +828,28 @@ function impact(sim, p, hit) {
       sim.fx.burst?.('spark', pt, 12, 0xffffff);
       sim.fx.sound?.('bloqueio', pt);
     } else {
-      sim.damage(target, s.blast ? dmg * 0.6 : dmg, { from: owner, type, spell: s.id, dir: dir2 });
+      // luz: três vezes mais em quem é de cinza, de outro plano ou ilusão
+      const unholy = s.holy && (target.def?.summon || target.def?.decoy || target.kind === 'cinzento' || target.kind === 'arauto' || target.kind === 'corvina');
+      if (dmg > 0) sim.damage(target, (s.blast ? dmg * 0.6 : dmg) * (unholy ? 3 : 1), { from: owner, type, spell: s.id, dir: dir2 });
+      if (s.banish && (target.def?.summon || target.def?.decoy) && target.alive) {
+        sim.fx.burst?.('magic', [target.x, target.y + 1, target.z], 40, s.color);
+        sim.kill(target, { from: owner, spell: s.id });
+      }
+      if (s.blind && target.alive) {
+        target.st.blind = s.blind * Math.min(1.4, pw) * (target.def?.boss ? 0.5 : 1);
+        if (target.brain) target.brain.target = null;
+      }
+      if (s.fear && !target.def?.boss && target.alive) {
+        target.st.fear = s.fear * Math.min(1.4, pw);
+        target.fearFrom = [owner.x ?? pt[0], owner.z ?? pt[2]];
+      }
+      if (s.charm && target.alive && !target.def?.boss && target.kind !== 'wizard' && !target.def?.siege && hostile(owner, target)) {
+        target.charm = { team: target.charm?.team ?? target.team, t: s.charm * Math.min(1.4, pw) };
+        target.team = owner.team;
+        if (target.brain) target.brain.target = null;
+        target.order = null;
+        sim.fx.text?.(target, 'encantado');
+      }
       if (s.stun) target.st.stun = Math.max(target.st.stun, s.stun * Math.min(1.4, pw));
       if (s.slow) target.st.slow = Math.max(target.st.slow, s.slow * pw);
       if (s.fire && target.st.wet <= 0 && target.st.ward <= 0 && sim.rng() < s.fire) target.st.burn = Math.max(target.st.burn, 4);
@@ -727,6 +946,9 @@ export function stepEffects(sim, dt) {
     else if (e.type === 'wave') done = stepWave(sim, e, dt);
     else if (e.type === 'quake') done = stepQuake(sim, e, dt);
     else if (e.type === 'swords') done = stepSwords(sim, e, dt);
+    else if (e.type === 'rune') done = stepRune(sim, e, dt);
+    else if (e.type === 'portal') done = stepPortal(sim, e, dt);
+    else if (e.type === 'storm' || e.type === 'zone') done = stepZone(sim, e, dt);
     else if (e.type === 'conjured') {
       e.t -= dt;
       if (e.t <= 0) {
@@ -750,6 +972,20 @@ function stepMeteor(sim, e, dt) {
     pw = e.pw,
     p = e.target;
   const r = s.radius * Math.min(1.4, pw);
+  if (e.bolt) {
+    // trovão: buraco pequeno, fogo no que é seco e atordoa quem está perto
+    const removed = sim.ws.blast(p[0], p[1], p[2], r * 0.6, s.power * pw, { fire: s.fire, kick: [0, 6, 0, 2, 1, 2] });
+    owner.stats.destroyed += removed.length;
+    sim.explosion(p, r * 1.3, s.dmg * pw, owner, 'shock', s.id, null);
+    for (const b of sim.actors) if (b.alive && hostile(owner, b) && distToBody(b, p[0], p[1], p[2]) < r * 1.3) b.st.stun = Math.max(b.st.stun, s.stun);
+    sim.fx.arc?.([e.from, [p[0] + 0.6, p[1] + 25, p[2] - 0.4], [p[0] - 0.3, p[1] + 9, p[2] + 0.5], p], s.color);
+    sim.fx.lightFlash?.(p, s.color);
+    sim.fx.burst?.('spark', p, 30, s.color, 2);
+    sim.fx.sound?.('raio', p);
+    sim.fx.shake?.(0.4, p);
+    xp(sim, owner, s, Math.min(10, removed.length * 0.04));
+    return true;
+  }
   const removed = sim.ws.blast(p[0], p[1], p[2], r, s.power * pw, { fire: s.fire, kick: [0, 12, 0, 3, 1, 3] });
   owner.stats.destroyed += removed.length;
   // rocha derretida no fundo da cratera
@@ -770,6 +1006,127 @@ function stepMeteor(sim, e, dt) {
   sim.fx.shake?.(1.2, p);
   xp(sim, owner, s, Math.min(25, removed.length * 0.03));
   return true;
+}
+
+/** Runa: espera armar, explode quando um inimigo chega perto ou quando o tempo acaba. */
+function stepRune(sim, e, dt) {
+  e.t -= dt;
+  e.arm -= dt;
+  const s = e.spell,
+    p = e.center;
+  const owner = sim.actorById(e.owner) || { id: e.owner, team: e.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  let go = e.t <= 0;
+  if (!go && e.arm <= 0) for (const b of sim.actors) if (b.alive && hostile(owner, b) && Math.hypot(b.x - p[0], b.z - p[2]) < 2.4 && Math.abs(b.y - p[1]) < 2.5) go = true;
+  if (sim.rng() < dt * 3) sim.fx.burst?.('magic', [p[0] + (sim.rng() - 0.5) * 1.6, p[1] + 0.2, p[2] + (sim.rng() - 0.5) * 1.6], 1, s.color);
+  if (!go) return false;
+  const r = s.radius * Math.min(1.4, e.pw);
+  const removed = sim.ws.blast(p[0], p[1] + 0.3, p[2], r, s.power * e.pw, { fire: s.fire, kick: [0, 9, 0, 2, 1, 2] });
+  owner.stats.destroyed += removed.length;
+  sim.explosion([p[0], p[1] + 0.5, p[2]], r * 1.4, s.dmg * e.pw, owner, 'fire', s.id, null);
+  sim.fx.explode?.(p, r, s.color);
+  return true;
+}
+
+/** Nevasca e santuário: duram num lugar; a cada 0,25 s agem em quem está dentro. */
+function stepZone(sim, e, dt) {
+  e.t -= dt;
+  e.tick -= dt;
+  const s = e.spell,
+    c = e.center,
+    R = s.radius * Math.min(1.3, e.pw);
+  const owner = sim.actorById(e.owner) || { id: e.owner, team: e.team, st: {}, stats: { destroyed: 0, dmg: 0 }, levels: {} };
+  if (s.tornado) return stepTornado(sim, e, dt, owner);
+  // visual: neve caindo ou luz subindo
+  for (let k = 0; k < (e.type === 'storm' ? 3 : 1); k++) {
+    const ang = sim.rng() * Math.PI * 2,
+      rr = Math.sqrt(sim.rng()) * R;
+    const x = c[0] + Math.cos(ang) * rr,
+      z = c[2] + Math.sin(ang) * rr;
+    if (e.type === 'storm') sim.fx.burst?.('frost', [x, c[1] + 5 + sim.rng() * 3, z], 1, s.color, 0.6);
+    else if (sim.rng() < 0.5) sim.fx.burst?.('heal', [x, c[1] + 0.3, z], 1, s.color);
+  }
+  if (e.tick > 0) return e.t <= 0;
+  e.tick = 0.25;
+  for (const b of sim.actors) {
+    if (!b.alive || Math.hypot(b.x - c[0], b.z - c[2]) > R || Math.abs(b.y - c[1]) > 6) continue;
+    const foe = hostile(owner, b);
+    if (e.type === 'storm') {
+      if (!foe) continue;
+      b.st.slow = Math.max(b.st.slow, s.slow);
+      b.st.burn = 0;
+      sim.damage(b, s.dmg * e.pw * 0.25, { from: owner, type: 'frost', spell: s.id });
+    } else if (foe) b.st.slow = Math.max(b.st.slow, 0.5);
+    else {
+      b.hp = Math.min(b.maxHp, b.hp + s.heal * e.pw * 0.25);
+      b.st.burn = 0;
+    }
+  }
+  if (e.type === 'storm') {
+    // gelo na água, fogo apagado e neve por cima do chão
+    const w = sim.world;
+    sim.ws.fire.extinguish(c[0] / VOXEL, c[1] / VOXEL, c[2] / VOXEL, R / VOXEL);
+    for (let k = 0; k < 6; k++) {
+      const ang = sim.rng() * Math.PI * 2,
+        rr = Math.sqrt(sim.rng()) * R;
+      const x = c[0] + Math.cos(ang) * rr,
+        z = c[2] + Math.sin(ang) * rr;
+      const vx = Math.floor(x / VOXEL),
+        vz = Math.floor(z / VOXEL);
+      const top = w.top(vx, vz);
+      const m = w.get(vx, top, vz);
+      if (m === M.water) sim.ws.freeze(x, (top + 0.5) * VOXEL, z, 1.2);
+      else if (SOLID[m] && m !== M.snow && w.get(vx, top + 1, vz) === 0 && top * VOXEL < c[1] + 8) w.set(vx, top + 1, vz, M.snow);
+    }
+  }
+  return e.t <= 0;
+}
+
+/** Tornado: anda para a frente, levanta gente e entulho e arranca o que é leve. */
+function stepTornado(sim, e, dt, owner) {
+  const s = e.spell,
+    R = s.radius * Math.min(1.3, e.pw);
+  const c = e.center;
+  c[0] += e.dir[0] * s.speed * dt;
+  c[2] += e.dir[2] * s.speed * dt;
+  c[1] = groundBelow(sim.world, c[0], c[2], c[1] + 4);
+  // o funil de poeira
+  for (let k = 0; k < 4; k++) {
+    const h = sim.rng() * 9,
+      ang = sim.rng() * Math.PI * 2,
+      rr = 0.4 + h * 0.28;
+    sim.fx.burst?.('dust', [c[0] + Math.cos(ang) * rr, c[1] + h, c[2] + Math.sin(ang) * rr], 1, 0xb8b0a0, 0.8);
+  }
+  for (const b of sim.actors) {
+    if (!b.alive || b.id === e.owner || b.def?.big) continue;
+    const dx = b.x - c[0],
+      dz = b.z - c[2],
+      dist = Math.hypot(dx, dz);
+    if (dist > R || b.y - c[1] > 10) continue;
+    // sobe girando
+    b.vx += (-dz / (dist || 1)) * 14 * dt - dx * 2 * dt;
+    b.vz += (dx / (dist || 1)) * 14 * dt - dz * 2 * dt;
+    b.vy = Math.max(b.vy, 6);
+    b.onGround = false;
+    b.thrownBy = { id: e.owner, t: 3 };
+  }
+  for (const body of sim.ws.debris.bodies) {
+    const dx = body.pos[0] - c[0],
+      dz = body.pos[2] - c[2];
+    if (Math.hypot(dx, dz) > R * 1.3) continue;
+    body.vel[1] = Math.max(body.vel[1], 7);
+    body.vel[0] += -dz * 3 * dt;
+    body.vel[2] += dx * 3 * dt;
+    body.still = 0;
+  }
+  e.tick -= dt;
+  if (e.tick <= 0) {
+    e.tick = 0.3;
+    const removed = sim.ws.blast(c[0], c[1] + 1, c[2], R * 0.7, 1.4 * e.pw, { cause: 'force', kick: [0, 10, 0, 3, 2, 3] });
+    if (owner.stats) owner.stats.destroyed += removed.length;
+    for (const b of sim.actors) if (b.alive && hostile(owner, b) && Math.hypot(b.x - c[0], b.z - c[2]) < R) sim.damage(b, s.dmg * e.pw * 0.3, { from: owner, type: 'blunt', spell: s.id });
+    sim.fx.sound?.('vento', c);
+  }
+  return e.t <= 0;
 }
 
 function stepWave(sim, e, dt) {

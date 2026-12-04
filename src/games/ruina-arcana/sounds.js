@@ -37,5 +37,6 @@ export const SOUNDS = {
   derrota: { wave: 'triangle', from: 440, to: 80, duration: 1.1, volume: 0.15 },
   radio: { wave: 'sine', from: 900, to: 1100, duration: 0.06, volume: 0.04 },
   semMana: { wave: 'square', from: 200, to: 160, duration: 0.08, volume: 0.05 },
+  fala: { wave: 'triangle', from: 200, to: 230, duration: 0.045, volume: 0.03 },
   clique: { wave: 'sine', from: 700, to: 900, duration: 0.04, volume: 0.05 }
 };

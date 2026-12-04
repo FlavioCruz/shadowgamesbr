@@ -2,6 +2,12 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.1.2] — 2026-12-04
+
+### Corrigido
+- Os cortes (serra, lâmina) voltaram a derrubar: na versão anterior do site, uma mudança na base de voxels
+  comum fazia o corte não tirar nada.
+
 ## [0.1.1] — 2026-12-04
 
 ### Corrigido

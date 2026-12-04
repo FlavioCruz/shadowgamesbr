@@ -220,7 +220,106 @@ console.log('Magias');
     sim.projectiles.length = 0;
   }
   ok(!errors.length, `as ${SPELLS.length} magias conjuram sem erro${errors.length ? ': ' + errors.join('; ') : ''}`);
-  ok(hits >= 14, `${hits} magias machucam o guerreiro à frente`);
+  ok(hits >= 24, `${hits} magias machucam o guerreiro à frente`);
+}
+{
+  // magias novas: cada uma faz o que promete (num mundo novo, sem as crateras do teste de cima)
+  const { world, info } = generateWorld(small(ARENAS[0]));
+  const sim = createSim({ world, info, rng: makeRng(11), rules: { difficulty: 'normal' } });
+  const sp = info.spawns[0];
+  const me = sim.spawnWizard({ name: 'teste', team: 0, levels: Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])), local: true }, sp.x * V, sp.y * V + 1, sp.z * V);
+  sim.player = me;
+  for (let i = 0; i < 60; i++) sim.step(1 / 60);
+  const reset = () => {
+    for (const a of sim.actors.slice()) if (a !== me) sim.remove(a);
+    sim.effects.length = 0;
+    sim.projectiles.length = 0;
+    me.mana = me.maxMana = 1e4;
+    me.cds = {};
+    me.st.stun = me.st.silence = 0;
+  };
+  const castAt = (id, p) => {
+    me.cds = {};
+    me.yaw = me.input.yaw = Math.atan2(-(p[0] - me.x), -(p[2] - me.z));
+    me.input.aim = p;
+    sim.cast(me, id);
+  };
+  const run = n => {
+    for (let i = 0; i < n; i++) sim.step(1 / 60);
+  };
+  reset();
+  {
+    // reflexo: a flecha volta para o arqueiro
+    const archer = sim.spawnCreature('arqueiro', me.x, me.y + 0.3, me.z - 5, { team: 1 });
+    archer.st.stun = 99;
+    run(20);
+    castAt('reflexo', [me.x, me.y, me.z]);
+    const o = [archer.x, archer.y + 1.4, archer.z],
+      t = [me.x, me.y + 1, me.z];
+    const L = Math.hypot(t[0] - o[0], t[1] - o[1], t[2] - o[2]);
+    sim.projectiles.push({ id: 99999, type: 'arrow', spell: { id: 'flecha', color: 0 }, owner: archer.id, team: 1, pos: o, vel: [((t[0] - o[0]) / L) * 40, ((t[1] - o[1]) / L) * 40, ((t[2] - o[2]) / L) * 40], grav: 0, life: 3, rad: 0.12, dmg: 12 });
+    const hp0 = archer.hp,
+      me0 = me.hp;
+    run(60);
+    ok(me.hp === me0 && archer.hp < hp0, `Reflexo: a flecha volta e acerta quem atirou (${Math.round(hp0 - archer.hp)} de dano nele)`);
+  }
+  reset();
+  {
+    // runa: arma, espera, explode quando o ladrão chega
+    const g = [me.x, me.y, me.z - 8];
+    castAt('runa', g);
+    run(60);
+    const armed = sim.effects.some(e => e.type === 'rune');
+    const thief = sim.spawnCreature('ladrao', g[0] + 1, g[1] + 0.5, g[2], { team: 1 });
+    thief.st.stun = 99;
+    const hp0 = thief.hp;
+    run(30);
+    ok(armed && !sim.effects.some(e => e.type === 'rune') && (thief.hp < hp0 || !thief.alive), 'Runa Explosiva: fica no chão e explode quando o inimigo pisa perto');
+  }
+  reset();
+  {
+    // encanto: o guerreiro muda de lado e volta depois
+    const foe = sim.spawnCreature('guerreiro', me.x, me.y + 0.5, me.z - 8, { team: 1 });
+    foe.st.stun = 99;
+    castAt('encanto', [foe.x, foe.y + 1, foe.z]);
+    run(40);
+    const charmed = foe.team === me.team;
+    foe.charm && (foe.charm.t = 0.01);
+    run(5);
+    ok(charmed && foe.team === 1, 'Encantar: o inimigo passa para o seu lado e volta quando acaba');
+  }
+  reset();
+  {
+    // troca: o bruxo e o guerreiro trocam de lugar
+    const foe = sim.spawnCreature('guerreiro', me.x + 3, me.y + 0.5, me.z - 15, { team: 1 });
+    run(30);
+    const [mx, mz, fx, fz] = [me.x, me.z, foe.x, foe.z];
+    castAt('troca', [foe.x, foe.y + 1, foe.z]);
+    ok(Math.hypot(me.x - fx, me.z - fz) < 1 && Math.hypot(foe.x - mx, foe.z - mz) < 1, 'Troca: o bruxo e o alvo trocam de lugar');
+  }
+  reset();
+  {
+    // portal: entrada, saída e quem pisa sai do outro lado
+    const a0 = [me.x, me.y, me.z],
+      b0 = [me.x + 12, me.y, me.z - 12];
+    castAt('portal', [a0[0], a0[1] - 0.5, a0[2]]);
+    castAt('portal', [b0[0], b0[1] - 0.5, b0[2]]);
+    const e = sim.effects.find(x => x.type === 'portal');
+    sim.place(me, e.a[0], e.a[1] + 0.2, e.a[2]);
+    run(10);
+    ok(e && e.b && Math.hypot(me.x - e.b[0], me.z - e.b[2]) < 1.5, 'Portal: quem pisa na entrada sai na saída');
+  }
+  reset();
+  {
+    // raízes: o guerreiro não sai do lugar
+    const foe = sim.spawnCreature('guerreiro', me.x, me.y + 0.5, me.z - 10, { team: 1 });
+    run(30);
+    castAt('raizes', [foe.x, foe.y, foe.z]);
+    const [x0, z0] = [foe.x, foe.z];
+    run(90);
+    ok(foe.st.root > 0 && Math.hypot(foe.x - x0, foe.z - z0) < 0.3, `Raízes: o guerreiro fica preso (${Math.hypot(foe.x - x0, foe.z - z0).toFixed(2)} m)`);
+  }
+  reset();
 }
 
 /* ---------------- bots ---------------- */

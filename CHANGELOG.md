@@ -13,6 +13,17 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.25.0] — 2026-12-04
+
+### Mudado
+- **Ruína Arcana** (0.4.0): 26 magias novas (agora são 60), primeira pessoa com o braço e a varinha na tela,
+  muralhas que fecham de verdade (torres encostadas e portões com arco) e o aríete que não trava mais em galho.
+
+### Corrigido
+- **Implosão** (0.1.2): na 2.24.0 os cortes paravam de derrubar o prédio (a conta nova do tamanho do voxel
+  estragava o corte sem limite). Voltou ao normal.
+- Teste do navegador: a história da Ruína agora tem 23 missões.
+
 ## [2.24.0] — 2026-12-04
 
 ### Mudado

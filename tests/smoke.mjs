@@ -259,7 +259,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.click('#quit');
     ok(await page.locator('#menu').isVisible(), 'Sair da partida volta ao menu');
     await page.click('#menu [data-go="story"]');
-    ok((await page.locator('#chapters .mission').count()) === 13 && (await page.locator('#chapters .mission:disabled').count()) === 12, 'história: 13 missões, só a primeira liberada');
+    ok((await page.locator('#chapters .mission').count()) === 23 && (await page.locator('#chapters .mission:disabled').count()) === 22, 'história: 23 missões, só a primeira liberada');
     await page.click('[data-mission="1-1"]');
     ok((await page.locator('#brief').isVisible()) && /Pedravale/.test(await page.textContent('#briefLines')), 'briefing da missão 1-1');
     await page.click('#briefGo');

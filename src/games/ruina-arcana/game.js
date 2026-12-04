@@ -13,6 +13,7 @@ import { createBackdrop } from '../../shared/voxel/render/backdrop.js';
 import { uniforms } from '../../shared/voxel/render/materials.js';
 import { createFx } from '../../shared/voxel/render/fx.js';
 import { buildModel, poseModel, disposeModel, ROBES, TEAM_ROBES } from './render/actors.js';
+import { createViewModel } from './render/viewmodel.js';
 import { createSim } from './core/sim.js';
 import { createMission } from './core/mission.js';
 import { createMatch, MODES as MATCH_MODES, RESPAWN } from './core/match.js';
@@ -182,6 +183,7 @@ function setupOptions() {
     $(id).addEventListener('change', () => {
       settingsStore.update({ [key]: $(id).checked });
       input.state.invert = profile.settings.invert;
+      if (key === 'firstPerson' && app.run) app.run.cam.first = $(id).checked;
     });
   }
   $('optName').addEventListener('change', () => {
@@ -651,6 +653,7 @@ function endRun() {
     view.scene.remove(m.group);
     disposeModel(m);
   }
+  run.viewmodel?.dispose();
   run.chunks?.dispose();
   run.backdrop?.dispose();
   run.fx?.dispose();
@@ -731,7 +734,7 @@ function fxHooks(run) {
       sound('morte', [a.x, a.y, a.z]);
       fx.burst('magic', [a.x, a.y + 1, a.z], 20, 0x9a7aff);
     },
-    text: (a, what) => hud.text3d([a.x, a.y + a.h + 0.5, a.z], what === 'renasceu' ? t('Renasceu!') : what === 'desarmado' ? t('Desarmado!') : what),
+    text: (a, what) => hud.text3d([a.x, a.y + a.h + 0.5, a.z], what === 'renasceu' ? t('Renasceu!') : what === 'desarmado' ? t('Desarmado!') : what === 'encantado' ? t('Encantado!') : what),
     toast: what => {
       if (what === 'mana') {
         hud.toast(t('Sem mana'));
@@ -835,7 +838,11 @@ function playFrame(run, dt) {
     for (let i = 0; i < 6; i++) if (inp.pressed.has('slot' + i)) me.input.slot = i;
     if (inp.pressed.has('next')) me.input.slot = (me.slot + 1) % me.spells.length;
     if (inp.pressed.has('prev')) me.input.slot = (me.slot + me.spells.length - 1) % me.spells.length;
-    if (inp.pressed.has('view')) c.first = !c.first;
+    if (inp.pressed.has('view')) {
+      c.first = !c.first;
+      settingsStore.update({ firstPerson: c.first });
+      if ($('optFirst')) $('optFirst').checked = c.first;
+    }
     // o Esc que solta o mouse travado já abriu a pausa (pointerlockchange): não conta duas vezes
     if (inp.pressed.has('pause') && performance.now() - (app.lockLostAt || 0) > 500) togglePause();
     if (inp.pressed.has('book')) tryBook(run);
@@ -886,6 +893,9 @@ function playFrame(run, dt) {
     if (a.st.invis > 0 && a.team === me.team) m.group.traverse(o => o.isMesh && (o.material.opacity = 0.35));
   }
   if (!frozen) hearthFx(run, run.world, run.info, run.fx, dt);
+  // primeira pessoa: o braço com a varinha
+  run.viewmodel ||= createViewModel(view.camera);
+  run.viewmodel.update(me, run.cam.first && me.alive && !app.camOverride && app.screen === 'play', dt, app.time);
   run.fx.update(dt, sim);
   run.chunks.update(view.camera.position, view.state.view, dt);
   view.follow(me.x, me.y, me.z, app.time);

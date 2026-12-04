@@ -267,6 +267,11 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
         if (a.def.mage) updateChannel(sim, a, dt);
       }
       if (a.remote) continue;
+      // raízes: pés presos no chão
+      if (a.st.root > 0) {
+        a.vx = a.vz = 0;
+        if (a.vy > 0) a.vy = 0;
+      }
       const landed = moveActor(world, a, dt);
       if (landed > 13 && !a.flying) sim.damage(a, (landed - 13) * 6, { type: 'fall', from: a.thrownBy?.t > 0 ? sim.actorById(a.thrownBy.id) : null, spell: a.thrownBy?.t > 0 ? 'levitar' : null });
       if (a.thrownBy) a.thrownBy.t -= dt;
