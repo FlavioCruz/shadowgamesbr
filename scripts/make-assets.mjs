@@ -57,6 +57,12 @@ const THEMES = {
     accent: '#f0b24a',
     decor: '<div class="hill green"></div><div class="hill green b"></div>',
   },
+  sea: {
+    font: "'Pirata One'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#f0c070 0,transparent 60%),linear-gradient(#1d4a6e,#0c1a26)',
+    accent: '#e8c26a',
+    decor: '<div class="hill sea"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -68,7 +74,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Pirata+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -76,6 +82,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.b{left:520px;bottom:-350px;background:#d8e8fb}
   .hill.green{background:#4b8c45}
   .hill.green.b{background:#3f7f3c}
+  .hill.sea{background:#1f5a86;bottom:-360px}
   .hill.moon{background:#6b5f66}
   .hill.moon.b{background:#594e57}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
@@ -201,6 +208,22 @@ const fortTower = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg"
   <g transform="translate(246 262)"><rect x="-18" y="-22" width="36" height="22" rx="6" fill="#5a4a52" ${OUTLINE}/><rect x="-14" y="-36" width="22" height="16" fill="#3a3236" ${OUTLINE}/><rect x="-10" y="-31" width="4" height="4" fill="#ffd04a"/><rect x="-2" y="-31" width="4" height="4" fill="#ffd04a"/></g>
 </svg>`;
 
+/** Navio de três mastros, de velas cheias, com a fumaça de uma bordada saindo do costado (Bordada). */
+const shipBroadside = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <g ${OUTLINE}>
+    <path d="M30 196 L250 196 L232 236 L52 236 Z" fill="#4a3322"/>
+    <rect x="36" y="196" width="210" height="10" fill="#2c4f86"/>
+    <rect x="70" y="40" width="7" height="156" fill="#6a4a2c"/><rect x="138" y="24" width="7" height="172" fill="#6a4a2c"/><rect x="202" y="52" width="7" height="144" fill="#6a4a2c"/>
+    <path d="M44 62 Q73 74 102 62 L104 104 Q73 116 42 104 Z" fill="#efe6cc"/><path d="M46 112 Q73 124 100 112 L102 150 Q73 162 44 150 Z" fill="#efe6cc"/>
+    <path d="M110 46 Q141 58 172 46 L174 92 Q141 104 108 92 Z" fill="#efe6cc"/><path d="M112 100 Q141 112 170 100 L172 150 Q141 162 110 150 Z" fill="#efe6cc"/>
+    <path d="M178 72 Q205 82 232 72 L234 110 Q205 120 176 110 Z" fill="#efe6cc"/><path d="M180 118 Q205 128 230 118 L232 156 Q205 166 178 156 Z" fill="#efe6cc"/>
+    <rect x="140" y="12" width="26" height="12" fill="#34588f"/>
+  </g>
+  <g fill="#8a5a2a"><rect x="64" y="210" width="10" height="8"/><rect x="104" y="210" width="10" height="8"/><rect x="144" y="210" width="10" height="8"/><rect x="184" y="210" width="10" height="8"/></g>
+  <g fill="#e8e8e8" opacity=".85"><circle cx="70" cy="226" r="14"/><circle cx="110" cy="230" r="16"/><circle cx="150" cy="228" r="13"/><circle cx="188" cy="232" r="15"/></g>
+  <path d="M0 246 Q35 236 70 246 T140 246 T210 246 T280 246 L280 280 L0 280 Z" fill="#2a6a9a" opacity=".9"/>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -211,6 +234,7 @@ const OG = [
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
+  { file: 'bordada', theme: 'sea', title: 'Bor', accent: 'dada', joined: true, tag: '3D', size: 112, art: shipBroadside, subtitle: 'Navios de blocos que alagam, perdem os mastros e vão a pique. Vento, canhão e abordagem — sozinho ou em dois times.' },
   { file: 'fortim', theme: 'fort', title: 'For', accent: 'tim', joined: true, tag: '3D', size: 110, art: fortTower, subtitle: 'Construa de dia, defenda à noite: um forte de blocos que racha, pega fogo e desaba. Sozinho ou com até 4.' },
   { file: 'fratura', theme: 'moon', title: 'Fra', accent: 'tura', joined: true, tag: '3D', size: 96, art: crackingRock, subtitle: 'Mineração manual numa lua de poeira: rache a rocha com o laser e fabrique o seu equipamento.' },
   { file: 'lasca-a-lasca', theme: 'forest', title: 'Lasca', accent: 'a Lasca', tag: '3D', size: 80, art: pineAndToothpick, subtitle: 'Arranque lascas com a mão e monte uma fábrica de palitos de dente.' },
@@ -307,6 +331,36 @@ const THUMBS = [
         d.fx.explode(pt, 2.6, 0xff6a20);
       });
       await p.waitForTimeout(2500);
+    },
+  },
+  {
+    file: 'bordada',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('bordada', JSON.stringify({ v: 1, data: { settings: { quality: 'media' }, seenHelp: true, quick: { sea: 'arquipelago', ship: 'galeao', allies: 2, enemies: 3, difficulty: 'normal' } } }))),
+    play: async (p) => {
+      // batalha rápida: o galeão no meio da frota, os piratas chegando e uma bordada
+      await p.click('#goQuick');
+      await p.click('#quickGo');
+      await p.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 120000 });
+      await p.evaluate(() => {
+        const r = window.__bordada.app.run,
+          b = r.battle;
+        const foe = b.ships.find((s) => s.team === 1);
+        foe.x = r.me.x + 70;
+        foe.z = r.me.z - 20;
+        r.cam.yaw = r.me.yaw - 2.2;
+        r.cam.pitch = -0.2;
+      });
+      await p.waitForTimeout(1500);
+      await p.evaluate(() => {
+        const r = window.__bordada.app.run,
+          b = r.battle;
+        const foe = b.ships.find((s) => s.team === 1);
+        b.fire(r.me, 1, [foe.x, 6.5, foe.z], 'bala');
+        b.fire(r.me, -1, [r.me.x - 60, 6.5, r.me.z], 'bala');
+      });
+      await p.waitForTimeout(900);
+      await p.evaluate(() => ['hud', 'touch', 'overlay'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden')));
+      await p.waitForTimeout(300);
     },
   },
   {

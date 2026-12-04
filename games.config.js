@@ -95,6 +95,17 @@ export const games = [
     image: 'img/ruina-arcana.jpg'
   },
   {
+    slug: 'bordada',
+    version: '0.1.0',
+    category: 'acao',
+    title: 'Bordada',
+    badge: '3D',
+    description:
+      'Batalhas navais com navios de blocos: as balas abrem rombos de verdade, o porão alaga, mastros caem e o paiol explode. Vento, quatro munições, abordagem, uma campanha de corsário com estaleiro, batalha rápida e multijogador em dois times.',
+    controls: 'Teclado e mouse, controle ou toque',
+    image: 'img/bordada.jpg'
+  },
+  {
     slug: 'fortim',
     version: '0.1.0',
     category: 'estrategia',

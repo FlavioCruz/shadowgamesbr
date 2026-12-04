@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Bordada</title>
+    <meta name="description" content="Batalhas navais em 3D com navios de blocos: as balas abrem rombos, a água entra no porão, mastros caem e o paiol explode. Campanha de corsário, batalha rápida e multijogador em dois times." />
+    <meta name="theme-color" content="#0c1a26" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}bordada/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="Bordada" />
+    <meta property="og:description" content="Navios de blocos que racham, alagam, perdem os mastros e vão a pique. Vento, canhão e abordagem — sozinho ou em dois times." />
+    <meta property="og:url" content="{{SITE_URL}}bordada/" />
+    <meta property="og:image" content="{{SITE_URL}}og/bordada.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Pirata+One&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/bordada/main.js"></script>
+  </head>
+  <body>
+    <canvas id="view" aria-label="O mar"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+
+    <div class="ui" id="hud" hidden>
+      <div id="shipBox">
+        <b id="shipName"></b>
+        <div class="row2"><span>Casco</span><div class="bar"><i id="hullBar" class="hull"></i></div></div>
+        <div class="row2" id="waterBox"><span>Água</span><div class="bar"><i id="waterBar" class="water"></i></div></div>
+        <div class="row2"><span>Tripulação</span><div class="bar"><i id="crewBar" class="crew"></i></div><small id="crewText"></small></div>
+        <div class="row2"><span>Velas</span><div class="bar"><i id="sailBar" class="sails"></i></div></div>
+        <small id="repairing" hidden>🔨 Consertando</small>
+        <small id="fireAboard" hidden>🔥 Fogo a bordo</small>
+      </div>
+      <div id="top">
+        <div id="objective"></div>
+        <div id="wind"><span id="windArrow" aria-hidden="true">➤</span><small id="windStr"></small></div>
+      </div>
+      <ul id="fleet" aria-label="Navios"></ul>
+      <div id="helm">
+        <div class="reload"><small>Bombordo <kbd>Q</kbd></small><div class="bar"><i id="reloadPort"></i></div></div>
+        <div id="sailInfo"><b id="sailSet"></b><small id="speed"></small></div>
+        <div class="reload"><small>Boreste <kbd>E</kbd></small><div class="bar"><i id="reloadStbd"></i></div></div>
+      </div>
+      <ol id="shots" aria-label="Munição"></ol>
+      <div id="boardBar" hidden><small>Abordagem</small><div class="bar"><i></i></div></div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="banner" aria-live="polite"><b></b><small></small></div>
+      <div id="corner">
+        <button class="btn sm alt" id="pauseBtn" type="button" aria-label="Pausa" translate="no">II</button>
+        <button class="btn sm alt" id="muteBtn" type="button" aria-label="Desligar o som">🔊</button>
+      </div>
+    </div>
+
+    <div class="ui" id="touch" hidden>
+      <div class="stick" hidden><i></i></div>
+      <div class="tbtns">
+        <button type="button" data-touch-act="port">BOMBORDO</button>
+        <button type="button" data-touch-act="stbd">BORESTE</button>
+        <button type="button" data-touch-act="sailUp">+ PANO</button>
+        <button type="button" data-touch-act="sailDown">− PANO</button>
+      </div>
+      <div class="tside">
+        <button type="button" data-touch-act="repair">CONSERTAR</button>
+        <button type="button" data-touch-act="board">ABORDAR</button>
+      </div>
+    </div>
+
+    <div id="nowebgl" class="overlay" hidden>
+      <div class="box">
+        <h1>Sem 3D por aqui</h1>
+        <p class="lead">Este navegador não conseguiu abrir o modo 3D (WebGL). Tente outro navegador ou atualize o seu.</p>
+        <p><a class="back" href="../">← Outros jogos</a></p>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay">
+      <div class="box wide">
+        <p class="kicker"><a class="back" href="../">← Todos os jogos</a></p>
+        <h1 class="logo" translate="no">Bordada</h1>
+        <p class="lead">Navios feitos de blocos. As balas abrem rombos de verdade: abaixo da linha d’água, o porão enche e o navio aderna até ir a pique. Corrente derruba mastros, metralha derruba a tripulação, bala em brasa põe fogo — e perto do paiol, é o fim.</p>
+        <div class="modes">
+          <button type="button" class="mode" id="goCampaign"><b>Campanha</b><small>Corsário da Coroa contra a Maré Negra</small><em id="campaignInfo"></em></button>
+          <button type="button" class="mode" id="goQuick"><b>Batalha rápida</b><small>Escolha o navio, os aliados e os inimigos</small></button>
+          <button type="button" class="mode" id="goMulti"><b>Multijogador</b><small>Dois times, até 8 capitães</small></button>
+        </div>
+        <p class="row">
+          <button type="button" class="btn alt sm" id="goHelp">Como jogar</button>
+          <button type="button" class="btn alt sm" id="goSettings">Configurações</button>
+        </p>
+        <p class="muted small" id="statsLine"></p>
+        <footer class="foot">
+          <span class="muted small ver">v{{VERSION:bordada}}</span>
+          <!--LANG-->
+        </footer>
+        <nav class="similar"><!--SIMILAR:bordada--></nav>
+      </div>
+    </div>
+
+    <div id="campaign" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Corsário da Coroa</h2>
+        <p class="lead">Seis missões contra a Irmandade da Maré Negra. O ouro das missões compra navios e melhorias no estaleiro.</p>
+        <div class="missions" id="missions"></div>
+        <h3>Estaleiro <span class="gold">💰 <span id="gold"></span></span></h3>
+        <ul class="yard" id="yard"></ul>
+        <ul class="ups" id="upgrades"></ul>
+        <p class="row">
+          <label>Dificuldade <select id="campaignDiff"></select></label>
+          <button type="button" class="btn alt" data-back>Voltar</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="brief" class="overlay" hidden>
+      <div class="box">
+        <h2 id="briefTitle"></h2>
+        <p class="lead" id="briefText"></p>
+        <p><b id="briefGoal"></b></p>
+        <p class="muted" id="briefShip"></p>
+        <p class="row">
+          <button type="button" class="btn" id="briefGo">Zarpar</button>
+          <button type="button" class="btn alt" data-back="campaign">Voltar</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="quick" class="overlay" hidden>
+      <div class="box">
+        <h2>Batalha rápida</h2>
+        <div class="form">
+          <label>Mar <select id="quickSea"></select></label>
+          <label>Seu navio <select id="quickShip"></select></label>
+          <label>Aliados <select id="quickAllies"></select></label>
+          <label>Inimigos <select id="quickEnemies"></select></label>
+          <label>Dificuldade <select id="quickDiff"></select></label>
+        </div>
+        <p class="row">
+          <button type="button" class="btn" id="quickGo">Zarpar</button>
+          <button type="button" class="btn alt" data-back>Voltar</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="multi" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Multijogador</h2>
+        <p class="lead">Dois times, um navio para cada capitão. Os bots completam os times.</p>
+        <div class="form">
+          <label>Seu nome <input id="multiName" maxlength="16" autocomplete="off" /></label>
+          <label>Seu navio <select id="multiShip"></select></label>
+        </div>
+        <div id="multiJoin">
+          <p class="row"><button type="button" class="btn" id="multiCreate">Criar sala</button></p>
+          <p class="row">
+            <label>Código da sala <input id="multiCode" maxlength="8" autocomplete="off" class="code" /></label>
+            <button type="button" class="btn alt" id="multiJoinGo">Entrar</button>
+          </p>
+        </div>
+        <div id="lobby" hidden>
+          <p>Sala <b id="roomCode" class="code" translate="no"></b> · <span id="playersCount"></span></p>
+          <ul id="players"></ul>
+          <p class="row">
+            <label>Mar <select id="multiSea"></select></label>
+            <label>Bots por time <select id="multiBots"></select></label>
+          </p>
+          <p class="row">
+            <button type="button" class="btn" id="multiStart">Começar</button>
+            <span id="waitHost" class="muted">Esperando o anfitrião começar a partida.</span>
+            <button type="button" class="btn alt" id="multiLeave">Sair da sala</button>
+          </p>
+        </div>
+        <p class="muted" id="multiStatus" aria-live="polite"></p>
+        <p class="row"><button type="button" class="btn alt" data-back>Voltar</button></p>
+      </div>
+    </div>
+
+    <div id="pause" class="overlay" hidden>
+      <div class="box">
+        <h2>Pausa</h2>
+        <p class="col">
+          <button type="button" class="btn" id="resume">Continuar</button>
+          <button type="button" class="btn alt" id="pauseHelp">Como jogar</button>
+          <button type="button" class="btn alt" id="pauseSettings">Configurações</button>
+          <button type="button" class="btn alt" id="quit">Sair para o menu</button>
+        </p>
+      </div>
+    </div>
+
+    <div id="help" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Como jogar</h2>
+        <div class="help">
+          <section>
+            <h3>Navegar</h3>
+            <p><b>W</b>/<b>S</b> soltam e recolhem o pano (três pontos) · <b>A</b>/<b>D</b> o leme. Contra o vento o navio quase para; com o vento de lado ele voa. A rosa no alto mostra o vento.</p>
+          </section>
+          <section>
+            <h3>Atirar</h3>
+            <p>O <b>mouse</b> gira a câmera e a mira cai na água. O <b>clique</b> (ou <b>Espaço</b>) dispara o bordo virado para a mira; <b>Q</b> e <b>E</b> disparam bombordo e boreste. <b>1</b> a <b>4</b> trocam a munição: bala, corrente, metralha e incendiária.</p>
+          </section>
+          <section>
+            <h3>Sobreviver</h3>
+            <p>Rombo abaixo da linha d’água enche o porão: <b>R</b> põe a tripulação para consertar (bombeiam menos enquanto isso). Navio quase sem gente arria a bandeira: <b>F</b> aborda e toma o navio. <b>Z</b>/<b>X</b>/<b>C</b>: a frota segue, ataca ou segura.</p>
+            <p class="muted">Também dá para jogar com controle ou no toque.</p>
+          </section>
+        </div>
+        <p class="row"><button type="button" class="btn" id="helpClose">Entendi</button></p>
+      </div>
+    </div>
+
+    <div id="settings" class="overlay" hidden>
+      <div class="box">
+        <h2>Configurações</h2>
+        <div class="form">
+          <label>Seu nome <input id="optName" maxlength="16" autocomplete="off" /></label>
+          <label>Volume <input type="range" id="optVolume" min="0" max="100" /></label>
+          <label>Qualidade <select id="optQuality"><option value="leve">Leve</option><option value="media">Média</option><option value="alta">Alta</option></select></label>
+          <label>Sensibilidade do mouse <input type="range" id="optSens" min="30" max="250" /></label>
+          <label class="check"><input type="checkbox" id="optInvert" /> Inverter o eixo vertical</label>
+          <label class="check"><input type="checkbox" id="optShake" /> Tremor da tela</label>
+        </div>
+        <p class="row"><button type="button" class="btn" id="settingsClose">Pronto</button></p>
+      </div>
+    </div>
+
+    <div id="results" class="overlay" hidden>
+      <div class="box">
+        <h2 id="resultsTitle"></h2>
+        <p class="lead" id="resultsSub"></p>
+        <ul id="resultsLines"></ul>
+        <p class="row" id="resultsActions"></p>
+      </div>
+    </div>
+
+    <div id="loading" class="overlay" hidden>
+      <div class="box">
+        <p id="loadText"></p>
+        <div class="bar load"><i id="loadBar"></i></div>
+      </div>
+    </div>
+  </body>
+</html>

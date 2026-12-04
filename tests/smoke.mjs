@@ -330,6 +330,45 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Bordada (3D, voxels): menu, campanha (missões e estaleiro), briefing, batalha rápida (bordada), pausa. */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('bordada')) localStorage.setItem('bordada', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8 }, seenHelp: true } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'bordada/');
+    ok(status === 200, `Bordada carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('bordada'), `menu com a versão do jogo (v${gameVersion('bordada')})`);
+    await page.click('#goCampaign');
+    ok((await page.locator('#missions .mission').count()) === 6 && (await page.locator('#missions .mission:disabled').count()) === 5 && (await page.locator('#yard .ship').count()) === 4, 'campanha: 6 missões (só a primeira liberada) e 4 navios no estaleiro');
+    await page.click('[data-mission="m1"]');
+    ok(await page.locator('#brief').isVisible(), 'briefing da primeira missão');
+    await page.click('#brief [data-back]');
+    await page.click('#campaign [data-back]');
+    await page.click('#goQuick');
+    ok((await page.locator('#quick select').count()) === 5, 'batalha rápida: mar, navio, aliados, inimigos e dificuldade');
+    await page.click('#quickGo');
+    const started = await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started && (await page.locator('#shots .shot').count()) === 4, 'o mar é gerado e a batalha começa com as 4 munições');
+    if (name === 'celular') {
+      ok(await page.locator('#touch [data-touch-act="stbd"]').isVisible(), 'no celular: botões de bordada');
+      await page.evaluate(() => {
+        const b = document.querySelector('#touch [data-touch-act="stbd"]');
+        const r = b.getBoundingClientRect();
+        b.dispatchEvent(new PointerEvent('pointerdown', { pointerId: 9, pointerType: 'touch', clientX: r.x + 5, clientY: r.y + 5, bubbles: true }));
+      });
+    } else await page.keyboard.press('e');
+    await page.waitForFunction(() => window.__bordada.app.run?.battle.events.length >= 0 && window.__bordada.app.run.me.reload['1'] > 0, null, { timeout: 15000 }).catch(() => {});
+    ok(await page.evaluate(() => window.__bordada.app.run?.me.reload['1'] > 0), 'dispara a bordada de boreste');
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: `${SHOTS}/${name}-bordada.png` });
+    await page.click('#pauseBtn');
+    ok(await page.locator('#pause').isVisible(), 'pausa');
+    await page.click('#quit');
+    ok(await page.locator('#menu').isVisible(), 'Sair da batalha volta ao menu');
+    ok(errors.length === 0, `Bordada sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Continente Nevado. A neve só começa a 55 m da base e a cena é pesada para o WebGL por
      software (~2 quadros/s sem GPU), então o teste começa com um save que põe o jogador
      150 m ao sul da base, já na neve. O save só existe neste navegador de teste. */
@@ -850,6 +889,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   {
+    const { page, errors } = await openPage(ctx, 'bordada/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'bordada: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `bordada: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  {
     const { page, errors } = await openPage(ctx, 'fortim/');
     ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'fortim: aviso amigável aparece (sem o menu)');
     ok(errors.length === 0, `fortim: sem erros no console ${noErrors(errors)}`);
@@ -900,7 +945,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -956,6 +1001,18 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.waitForTimeout(5000); // a prévia da peça, a noite e a primeira onda
       await page.click('#pauseBtn');
       await page.click('#quit');
+    } else if (path.startsWith('bordada')) {
+      await page.click('#goCampaign');
+      await page.click('[data-mission="m1"]');
+      await page.click('#briefGo');
+      await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      await page.click('#pauseBtn');
+      await page.click('#quit');
+      await page.click('#goQuick');
+      await page.click('#quick [data-back]');
+      await page.click('#goMulti');
+      await page.click('#multi [data-back]');
     } else if (path.startsWith('lasca-a-lasca')) {
       await page.click('#play');
       await page.keyboard.press('b');
@@ -977,6 +1034,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await ctx.addInitScript(() => {
       localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } }));
       localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
+      localStorage.setItem('bordada', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
     });
     for (const path of PAGES) {
       const { page, errors } = await openPage(ctx, path);

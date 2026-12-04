@@ -87,6 +87,13 @@ export const ENTRIES = {
     'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
     'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
   ],
+  Bordada: ['Bordada', 'Bordada', 'Bordada', 'Bordada'],
+  'Batalhas navais com navios de blocos: as balas abrem rombos de verdade, o porão alaga, mastros caem e o paiol explode. Vento, quatro munições, abordagem, uma campanha de corsário com estaleiro, batalha rápida e multijogador em dois times.': [
+    'Naval battles with block-built ships: shots punch real holes, the hold floods, masts fall and the powder magazine blows. Wind, four kinds of ammo, boarding, a privateer campaign with a shipyard, quick battles and two-team multiplayer.',
+    'Batallas navales con barcos de bloques: las balas abren boquetes de verdad, la bodega se inunda, caen mástiles y el pañol explota. Viento, cuatro municiones, abordaje, una campaña de corsario con astillero, batalla rápida y multijugador en dos equipos.',
+    'Batailles navales avec des navires en blocs : les boulets percent de vraies brèches, la cale s’inonde, les mâts tombent et la soute à poudre explose. Vent, quatre munitions, abordage, une campagne de corsaire avec chantier naval, bataille rapide et multijoueur en deux équipes.',
+    'Battaglie navali con navi a blocchi: le palle aprono falle vere, la stiva si allaga, gli alberi cadono e la santabarbara esplode. Vento, quattro munizioni, arrembaggio, una campagna da corsaro con cantiere, battaglia rapida e multigiocatore a due squadre.'
+  ],
   Fortim: ['Fortim', 'Fortim', 'Fortim', 'Fortim'],
   'Construa de dia, defenda à noite. Junte madeira, pedra e ferro, levante muralhas, portões e balistas em volta do Coração e aguente os Ocos que saem das fendas. Tudo é feito de blocos: paredes racham, madeira pega fogo e o que fica sem apoio desaba. Sozinho ou com até 4 amigos.': [
     'Build by day, defend by night. Gather wood, stone and iron, raise walls, gates and ballistas around the Heart and hold off the Hollows crawling out of the rifts. Everything is made of blocks: walls crack, wood catches fire and whatever loses its support comes down. Alone or with up to 4 friends.',

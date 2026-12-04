@@ -13,6 +13,19 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.19.0] — 2026-12-04
+
+Um jogo novo.
+
+### Novo
+- **Bordada** (0.1.0), em `/bordada/`: batalhas navais em 3D com navios feitos de blocos. As balas abrem rombos
+  de verdade — o porão alaga, o navio aderna e vai a pique —, mastros caem, a metralha derruba a tripulação e o
+  paiol explode. Vento, quatro munições, abordagem, uma campanha de corsário com estaleiro, batalha rápida e
+  multijogador em dois times. Está na categoria **Ação**.
+
+### Mudou
+- Base de voxels: materiais de navio (casco pintado de azul, vela negra) e o desenho das balas de canhão.
+
 ## [2.18.0] — 2026-12-03
 
 Um jogo novo.

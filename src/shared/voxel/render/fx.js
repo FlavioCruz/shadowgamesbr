@@ -248,6 +248,11 @@ export function createFx(scene, world, getCamera) {
     } else if (p.type === 'arrow') {
       m = new THREE.Mesh(arrowGeo, new THREE.MeshLambertMaterial({ color: p.bolt ? 0x5a5a60 : 0x8a6a40 }));
     } else if (p.type === 'water' || p.type === 'flame') return null;
+    else if (p.type === 'ball') {
+      // bala de canhão (Bordada): esfera escura; a incendiária brilha
+      m = new THREE.Mesh(orbGeo, p.spell?.fire ? glowMat(0xff7a2a) : new THREE.MeshLambertMaterial({ color: p.color ?? 0x2a2a2a }));
+      m.scale.setScalar(p.size ?? 0.16);
+    }
     else if (p.type === 'boulder') {
       m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5), new THREE.MeshLambertMaterial({ color: 0x8a8070 }));
       m.castShadow = true;
@@ -460,6 +465,9 @@ export function createFx(scene, world, getCamera) {
           if (Math.random() < 0.5) burst('trail', p.pos, 1, p.color);
         } else if (p.type === 'arrow') {
           m.lookAt(p.pos[0] + p.vel[0], p.pos[1] + p.vel[1], p.pos[2] + p.vel[2]);
+        } else if (p.type === 'ball') {
+          if (p.spell?.fire) burst('ember', p.pos, 1, 0xffaa40);
+          else if (Math.random() < 0.25) burst('smoke', p.pos, 1, 0x8a8a8a, 0.2);
         } else if (p.type === 'boulder') {
           m.rotation.x += dt * 4;
           m.rotation.z += dt * 3;

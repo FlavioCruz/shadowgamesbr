@@ -36,7 +36,8 @@ const DICTIONARIES = [
   'src/games/fratura/i18n.js',
   'src/games/brigada-sombra/i18n.js',
   'src/games/ruina-arcana/i18n.js',
-  'src/games/fortim/i18n.js'
+  'src/games/fortim/i18n.js',
+  'src/games/bordada/i18n.js'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
@@ -84,6 +85,7 @@ const PAGE_DICTIONARIES = {
   'src/games/brigada-sombra/': [SITE, 'src/games/brigada-sombra/i18n.js'],
   'src/games/ruina-arcana/': [SITE, 'src/games/ruina-arcana/i18n.js'],
   'src/games/fortim/': [SITE, 'src/games/fortim/i18n.js'],
+  'src/games/bordada/': [SITE, 'src/games/bordada/i18n.js'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -175,6 +177,10 @@ const tables = [];
       enemies = await import(F + 'enemies.js'),
       ups = await import(F + 'upgrades.js'),
       maps = await import(F + 'maps.js');
+    const B2 = '../src/games/bordada/config/';
+    const ships = await import(B2 + 'ships.js'),
+      missions = await import(B2 + 'missions.js');
+    tables.push(['Bordada', [ships.SHIPS, ships.SHOTS, ships.UPGRADES, ships.DIFFICULTY, missions.MISSIONS, missions.SEAS].flatMap(list => fieldTexts(list)).concat(missions.MISSIONS.map(m => m.g)), reachable('src/games/bordada/')]);
     tables.push(['Fortim', [blocks.RESOURCES, blocks.BUILD_MATS, blocks.PIECES, enemies.ENEMIES, enemies.DIFFICULTY, ups.UPGRADES, maps.MAPS].flatMap(list => fieldTexts(list)), reachable('src/games/fortim/')]);
   }
   const catalog = await import('../src/games/continente-nevado/config/catalog.js');
