@@ -225,7 +225,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     ok(status === 200, `Ruína Arcana carrega (HTTP ${status})`);
     ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('ruina-arcana'), `menu com a versão do jogo (v${gameVersion('ruina-arcana')})`);
     await page.click('#menu [data-go="book"]');
-    ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 34 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 34 magias em 5 escolas, as fortes bloqueadas');
+    ok((await page.locator('#bookSlots .slot').count()) === 6 && (await page.locator('#bookSchools .spell').count()) === 60 && (await page.locator('#bookSchools .spell:disabled').count()) > 20, 'grimório: 6 casas, 60 magias em 5 escolas, as fortes bloqueadas');
     await page.click('#bookClose');
     await page.click('#menu [data-go="wardrobe"]');
     ok((await page.locator('#wardrobeParts .piece').count()) === 24 && (await page.locator('#wardrobeRobe .swatch').count()) === 8, 'guarda-roupa: 24 peças em 5 partes e as cores do manto');
