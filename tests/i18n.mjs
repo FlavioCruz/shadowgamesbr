@@ -165,7 +165,7 @@ const tables = [];
       story = await import(R + 'config/story.js'),
       progression = await import(R + 'config/progression.js'),
       match = await import(R + 'core/match.js');
-    const lines = story.MISSIONS.flatMap(m => [...m.brief, ...m.ending, ...m.steps.flatMap(s => s.radio || [])].map(l => l.text));
+    const lines = story.MISSIONS.flatMap(m => [...m.brief, ...m.ending, ...m.steps.flatMap(s => [...(s.radio || []), ...(s.milestones || []).flatMap(x => x.radio || [])])].map(l => l.text));
     const steps = story.MISSIONS.flatMap(m => m.steps.map(s => s.text).filter(Boolean));
     tables.push([
       'Ruína Arcana',

@@ -9,7 +9,6 @@ import { VOXEL } from '../materials.js';
 import { meshChunk } from './mesher.js';
 import { terrainMaterial, terrainLocal, terrainDepth, waterMaterial } from './materials.js';
 
-const SIZE = CS * VOXEL; // 16 m
 
 function geometry(part) {
   const g = new THREE.BufferGeometry();
@@ -55,6 +54,7 @@ function startPool() {
  * materiais acompanha o barco em vez de "escorregar" por ele. opts.parent: onde pendurar as malhas.
  */
 export function createChunkView(world, scene, opts = {}) {
+  const SIZE = CS * VOXEL; // 16 m (ou 8 m com voxel de 0,25)
   const group = new THREE.Group();
   (opts.parent || scene).add(group);
   const local = !!opts.local;

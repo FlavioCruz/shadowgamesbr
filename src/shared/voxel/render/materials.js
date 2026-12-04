@@ -21,6 +21,7 @@ float h12(vec2 p){ vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.
 
 const VERTEX_HEAD = /* glsl */ `
 attribute float aMat;
+uniform float uVoxInv;
 ${COMMON}
 `;
 /* posição do voxel no mundo; as plantas balançam com o vento (só a parte de cima) */
@@ -28,7 +29,7 @@ const VERTEX_BODY = /* glsl */ `
 vPat = aMat;
 vWN = normal;
 vec4 wp0 = modelMatrix * vec4(transformed, 1.0);
-vVox = wp0.xyz / ${VOXEL.toFixed(2)};
+vVox = wp0.xyz * uVoxInv;
 if (aMat > 13.5 && aMat < 16.5) {
   // só os vértices de cima (y fracionário: a base fica no inteiro) balançam
   float k = fract(transformed.y) > 0.01 ? 1.0 : 0.0;
@@ -56,8 +57,10 @@ float plantCut(vec3 vv, float pat){
 
 function patch(shader, fragmentBody, depthOnly = false, local = false) {
   shader.uniforms.uTime = uniforms.uTime;
+  // lido a cada quadro: o tamanho do voxel pode mudar de uma partida para outra
+  shader.uniforms.uVoxInv = { get value() { return 1 / VOXEL; } };
   // local: o voxel vem da posição dentro da própria malha (navio), não do mundo
-  const body = local ? VERTEX_BODY.replace(`vVox = wp0.xyz / ${VOXEL.toFixed(2)};`, 'vVox = transformed;') : VERTEX_BODY;
+  const body = local ? VERTEX_BODY.replace('vVox = wp0.xyz * uVoxInv;', 'vVox = transformed;') : VERTEX_BODY;
   shader.vertexShader = VERTEX_HEAD + shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n' + body);
   shader.fragmentShader = COMMON + PLANT_CUT + shader.fragmentShader.replace(depthOnly ? '#include <clipping_planes_fragment>' : '#include <color_fragment>', (depthOnly ? '#include <clipping_planes_fragment>\n' : '#include <color_fragment>\n') + fragmentBody);
 }

@@ -15,13 +15,14 @@ import { DIFFICULTY } from '../config/creatures.js';
 import { hostile, centerY, wandTip, eyeY } from './actors.js';
 import { castBlock } from './spells.js';
 
-const V = VOXEL;
-const HEAD = 4; // voxels livres para passar (1,8 m)
+/** Voxels livres para passar (1,8 m), na escala do mundo de agora. */
+const head = () => Math.ceil(1.8 / VOXEL);
 
 /* ------------------------------------------------------------------ caminho */
 
 /** Altura (voxel) em que dá para ficar em pé na coluna (x, z), perto de y. -1 se não der. */
-function standY(world, x, z, y, up = 2, down = 8) {
+function standY(world, x, z, y, up = Math.round(1 / VOXEL), down = Math.round(4 / VOXEL)) {
+  const HEAD = head();
   for (let yy = y + up; yy >= y - down; yy--) {
     if (!SOLID[world.get(x, yy - 1, z)] || isWater(world.get(x, yy - 1, z))) continue;
     let free = true;
@@ -35,10 +36,14 @@ function standY(world, x, z, y, up = 2, down = 8) {
   return -1;
 }
 
-/** A* nas colunas: de (sx, sy, sz) até perto de (tx, tz). Devolve pontos em metros ou null. */
+/**
+ * A* nas colunas: de (sx, sy, sz) até perto de (tx, tz). Devolve pontos em metros ou null. Anda em casas
+ * de meio metro (com voxel de 0,25 m, de dois em dois voxels, conferindo a coluna do meio).
+ */
 export function findPath(world, sx, sy, sz, tx, ty, tz, limit = 2600) {
-  const start = [Math.floor(sx / V), Math.floor(sy / V), Math.floor(sz / V)];
-  const goal = [Math.floor(tx / V), Math.floor(ty / V), Math.floor(tz / V)];
+  const s = Math.max(1, Math.round(0.5 / VOXEL));
+  const start = [Math.floor(sx / VOXEL), Math.floor(sy / VOXEL), Math.floor(sz / VOXEL)];
+  const goal = [Math.floor(tx / VOXEL), Math.floor(ty / VOXEL), Math.floor(tz / VOXEL)];
   const key = (x, z) => x * 100003 + z;
   const open = [{ x: start[0], y: start[1], z: start[2], g: 0, f: 0, parent: null }];
   const seen = new Map([[key(start[0], start[2]), 0]]);
@@ -54,17 +59,23 @@ export function findPath(world, sx, sy, sz, tx, ty, tz, limit = 2600) {
     open.pop();
     const h = Math.hypot(cur.x - goal[0], cur.z - goal[2]);
     if (h < bestH) (bestH = h), (best = cur);
-    if (h < 2) break;
+    if (h < 2 * s) break;
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {
         if (!dx && !dz) continue;
-        const nx = cur.x + dx,
-          nz = cur.z + dz;
-        const ny = standY(world, nx, nz, cur.y);
+        const nx = cur.x + dx * s,
+          nz = cur.z + dz * s;
+        let ny = -1;
+        if (s > 1) {
+          // a coluna do meio (parede fina de um voxel)
+          const my = standY(world, cur.x + dx, cur.z + dz, cur.y);
+          if (my >= 0) ny = standY(world, nx, nz, my);
+          if (ny - cur.y > 1 / VOXEL) ny = -1;
+        } else ny = standY(world, nx, nz, cur.y);
         if (ny < 0) continue;
-        if (dx && dz && (standY(world, cur.x + dx, cur.z, cur.y) < 0 || standY(world, cur.x, cur.z + dz, cur.y) < 0)) continue;
-        const climb = ny - cur.y;
-        const g = cur.g + (dx && dz ? 1.41 : 1) + (climb > 1 ? 3 : 0) + (climb < -2 ? 1 : 0);
+        if (dx && dz && (standY(world, cur.x + dx * s, cur.z, cur.y) < 0 || standY(world, cur.x, cur.z + dz * s, cur.y) < 0)) continue;
+        const climb = (ny - cur.y) * VOXEL;
+        const g = cur.g + ((dx && dz ? 1.41 : 1) + (climb > 0.6 ? 3 : 0) + (climb < -1.1 ? 1 : 0)) * s;
         const k = key(nx, nz);
         if (seen.has(k) && seen.get(k) <= g) continue;
         seen.set(k, g);
@@ -73,7 +84,7 @@ export function findPath(world, sx, sy, sz, tx, ty, tz, limit = 2600) {
   }
   if (!best || best === open[0]?.parent) return null;
   const pts = [];
-  for (let c = best; c; c = c.parent) pts.push([(c.x + 0.5) * V, c.y * V, (c.z + 0.5) * V]);
+  for (let c = best; c; c = c.parent) pts.push([(c.x + 0.5) * VOXEL, c.y * VOXEL, (c.z + 0.5) * VOXEL]);
   pts.reverse();
   // tira pontos intermediários em linha reta (anda mais solto)
   const out = [];
@@ -174,6 +185,39 @@ function steer(sim, a, tx, ty, tz, speed, dt, flee = false) {
 
 /* ------------------------------------------------------------------ criaturas */
 
+/** Morador: passeia perto de casa (para na porta, na oficina, na praça); foge de quem ataca. */
+function thinkVillager(sim, a, speed, dt) {
+  const brain = a.brain;
+  brain.scanT = (brain.scanT || 0) - dt;
+  if (brain.scanT <= 0) {
+    brain.scanT = 0.6;
+    brain.threat = null;
+    let bd = 16;
+    for (const b of sim.actors) {
+      if (!b.alive || !hostile(a, b) || b.def?.villager) continue;
+      const d = Math.hypot(b.x - a.x, b.z - a.z);
+      if (d < bd) (bd = d), (brain.threat = b.id);
+    }
+  }
+  const threat = brain.threat != null ? sim.actorById(brain.threat) : null;
+  if (threat?.alive) {
+    steer(sim, a, threat.x, threat.y, threat.z, speed * 1.15, dt, true);
+    return;
+  }
+  const home = a.home || [a.x, a.y, a.z];
+  brain.wanderT = (brain.wanderT || 0) - dt;
+  if (brain.wanderT <= 0 || !brain.goal) {
+    brain.wanderT = 4 + sim.rng() * 6;
+    const r = sim.rng() < 0.4 ? 1.5 : 9;
+    brain.goal = [home[0] + (sim.rng() - 0.5) * 2 * r, home[2] + (sim.rng() - 0.5) * 2 * r];
+  }
+  if (Math.hypot(brain.goal[0] - a.x, brain.goal[1] - a.z) > 1.2) steer(sim, a, brain.goal[0], a.y, brain.goal[1], speed * 0.38, dt);
+  else {
+    a.vx *= 1 - 6 * dt;
+    a.vz *= 1 - 6 * dt;
+  }
+}
+
 export function thinkCreature(sim, a, dt) {
   const def = a.def;
   a.brain ||= { target: null };
@@ -204,6 +248,7 @@ export function thinkCreature(sim, a, dt) {
     steer(sim, a, brain.goal[0], a.y, brain.goal[1], speed, dt);
     return;
   }
+  if (def.villager) return thinkVillager(sim, a, speed, dt);
   if (def.siege) return thinkSiege(sim, a, dt, diff);
   const order = a.order;
   let target = pickTarget(sim, a, def.boss ? 70 : order ? (order.type === 'hold' ? 26 : 40) : 45);
@@ -604,7 +649,7 @@ export function thinkBot(sim, a, dt) {
     if (brain.wanderT <= 0 || !brain.goal) {
       brain.wanderT = 4 + sim.rng() * 4;
       const sp = sim.info.spawns[Math.floor(sim.rng() * sim.info.spawns.length)];
-      brain.goal = sp ? [sp.x * V, sp.y * V, sp.z * V] : [a.x, a.y, a.z];
+      brain.goal = sp ? [sp.x * VOXEL, sp.y * VOXEL, sp.z * VOXEL] : [a.x, a.y, a.z];
     }
     moveToward(sim, a, brain.goal, dt, true);
     if (a.channel) sim.release(a);

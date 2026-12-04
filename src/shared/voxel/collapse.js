@@ -13,7 +13,6 @@
 import { SOLID, AIR, VOXEL, M } from './materials.js';
 import { checkLoad } from './load.js';
 
-const V = 1 / VOXEL;
 const DIAG = [
   [1, 0],
   [-1, 0],
@@ -122,13 +121,13 @@ export function createCollapse({ world, ws, reach, isPart, rubbleOf = m => m, is
           const wx = b.pos[0] + vx + qw * tx + (qy * tz - qz * ty),
             wy = b.pos[1] + vy + qw * ty + (qz * tx - qx * tz),
             wz = b.pos[2] + vz + qw * tz + (qx * ty - qy * tx);
-          const x = Math.floor(wx * V),
-            z = Math.floor(wz * V);
+          const x = Math.floor(wx / VOXEL),
+            z = Math.floor(wz / VOXEL);
           const k = x + ',' + z;
           let col = cols.get(k);
           if (!col) cols.set(k, (col = { x, z, n: 0, y: Infinity, mats: [] }));
           col.n++;
-          col.y = Math.min(col.y, Math.floor(wy * V));
+          col.y = Math.min(col.y, Math.floor(wy / VOXEL));
           const r = rubbleOf(m);
           if (col.mats.length < 64 && r) col.mats.push(r);
         }

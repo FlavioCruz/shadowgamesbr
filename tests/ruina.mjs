@@ -1,20 +1,20 @@
 // Testes de Ruína Arcana (Node, sem navegador): mapas, malha, destruição (explosão, corte, apoio e
-// pedaços que caem), fogo, água, física do bruxo, todas as magias, bots numa arena, as 12 missões da
-// história e o save.
+// pedaços que caem), fogo, água, física do bruxo, todas as magias, bots numa arena, as missões da
+// história (com a reconstrução e os moradores), o voxel fino de 0,25 m e o save.
 // Rodar: node tests/ruina.mjs
 import { generateWorld } from '../src/shared/voxel/gen.js';
 import { makeRng } from '../src/shared/voxel/noise.js';
 import { createWorldSim } from '../src/shared/voxel/worldsim.js';
 import { meshChunk } from '../src/shared/voxel/render/mesher.js';
 import { createSim } from '../src/games/ruina-arcana/core/sim.js';
-import { createMission, placeOf } from '../src/games/ruina-arcana/core/mission.js';
+import { createMission, placeOf, ruinPlace } from '../src/games/ruina-arcana/core/mission.js';
 import { createMatch } from '../src/games/ruina-arcana/core/match.js';
 import { moveActor } from '../src/shared/voxel/physics.js';
 import { createWizard } from '../src/games/ruina-arcana/core/actors.js';
 import { ARENAS, STORY_MAPS } from '../src/games/ruina-arcana/config/maps.js';
 import { MISSIONS, CHAPTERS } from '../src/games/ruina-arcana/config/story.js';
 import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
-import { M, VOXEL, SOLID, isWater, LOGS } from '../src/shared/voxel/materials.js';
+import { M, VOXEL, SOLID, isWater, LOGS, setVoxelSize } from '../src/shared/voxel/materials.js';
 import { levelInfo, xpForLevel, unlocked } from '../src/games/ruina-arcana/config/progression.js';
 import { sanitize } from '../src/games/ruina-arcana/state.js';
 import { rle, unrle } from '../src/games/ruina-arcana/net/sync.js';
@@ -34,7 +34,7 @@ console.log('Mapas');
 const built = new Map();
 for (const spec of [...ARENAS, ...Object.values(STORY_MAPS)]) {
   const t0 = performance.now();
-  const { world, info } = generateWorld(spec);
+  const { world, info } = generateWorld({ ...spec, detailed: true });
   const ms = performance.now() - t0;
   built.set(spec.id, { world, info, spec });
   const p = info.places;
@@ -274,6 +274,7 @@ for (const mission of MISSIONS) {
     if (s.type === 'destroy') for (const k of ms.targets) world.set(...world.unkey(k), 0);
     if (s.type === 'extinguish') sim.ws.fire.burning.clear();
     if (s.type === 'defend') ms.timer = s.seconds;
+    if (s.type === 'rebuild') ms.rebuildKeys.forEach((k, i) => world.set(...world.unkey(k), ms.rebuildOrig[i]));
     for (const a of sim.actors) if (a.team === 1 && a.alive) sim.kill(a, { from: me });
     for (let i = 0; i < 90; i++) {
       sim.step(1 / 60);
@@ -311,6 +312,65 @@ for (const id of ['2-3', '4-1']) {
   }
   if (id === '2-3') ok(ms.stepI >= 2 || (ms.targetLeft ?? ms.targetTotal) < ms.targetTotal, `2-3: com o capitão no comando, o exército chega e o aríete arromba o portão (passo ${ms.stepI}, ${shots} pedras de catapulta)`);
   else ok(ms.integrity < 1 && ms.integrity > 0.5 && shots > 0, `4-1: o cerco do Conclave estraga o castelo aos poucos (${Math.round(ms.integrity * 1000) / 10}% de pé, ${shots} pedras)`);
+}
+
+/* ---------------- voxel fino (0,25 m) e reconstrução ---------------- */
+console.log('Voxel fino e reconstrução');
+{
+  const spec = STORY_MAPS.pedravale;
+  setVoxelSize(0.25);
+  const t0 = performance.now();
+  const { world, info } = generateWorld({ ...spec, scale: 2, detailed: true });
+  const genMs = performance.now() - t0;
+  const v = info.places.villages[0];
+  const kinds = new Set(v.buildings.map(b => b.parts?.kind).filter(Boolean));
+  ok(info.S === 2 && info.W === spec.size[0] * 2 && ['forge', 'bakery', 'tavern'].every(k => kinds.has(k)), `mapa em 0,25 m (${info.W}×${info.H}×${info.D}, ${Math.round(genMs)} ms) com oficinas: ${[...kinds].join(', ')}`);
+  const chim = v.buildings.flatMap(b => b.parts?.chimneys || []);
+  ok(chim.length >= 4 && chim.every(([x, y, z]) => SOLID[world.get(x, y - 1, z)] && world.get(x, y, z) === 0), `${chim.length} chaminés inteiras, com a boca livre para a fumaça`);
+  // física: anda no chão e sobe um degrau de meio metro
+  const sim = createSim({ world, info, rng: makeRng(4), rules: { difficulty: 'normal' } });
+  const sp = info.spawns[0];
+  const me = sim.spawnWizard({ name: 'fino', team: 0, local: true }, sp.x * 0.25, sp.y * 0.25 + 1, sp.z * 0.25);
+  sim.player = me;
+  me.st.barrier = 1e9;
+  for (let i = 0; i < 120; i++) sim.step(1 / 60);
+  const gy = (world.top(Math.floor(me.x / 0.25), Math.floor(me.z / 0.25)) + 1) * 0.25;
+  ok(me.onGround && Math.abs(me.y - gy) < 0.6, `o bruxo fica de pé no chão fino (y ${me.y.toFixed(2)}, chão ${gy.toFixed(2)})`);
+  // arruína a vila, reconstrói metade, depois tudo: os moradores voltam
+  const mission = {
+    id: 't',
+    chapter: 4,
+    n: 't',
+    brief: [],
+    ending: [],
+    ruin: [{ place: 'villages', i: 0, amount: 0.6 }],
+    steps: [{ type: 'rebuild', place: 'villages', i: 0, ratio: 0.85, villagers: 6, text: 't', milestones: [{ at: 0.5, radio: [{ who: 'lia', text: 'meio' }] }] }]
+  };
+  const ms = createMission(sim, mission);
+  ms.begin(0);
+  const keys = ms.rebuildKeys;
+  ok(keys.length > 2000, `a vila começa arruinada: ${keys.length} voxels para refazer`);
+  for (let i = 0; i < 40; i++) (sim.step(1 / 60), ms.update(1 / 60));
+  ok(ms.progress < 0.2 && ms.rebuildFocus && sim.actors.filter(a => a.def?.villager).length === 0, `sem reconstruir: ${Math.round(ms.progress * 100)}%, a seta aponta a casa mais estragada e ninguém voltou`);
+  const half = Math.floor(keys.length * 0.5);
+  for (let i = 0; i < half; i++) world.set(...world.unkey(keys[i]), ms.rebuildOrig[i]);
+  for (let i = 0; i < 40; i++) (sim.step(1 / 60), ms.update(1 / 60));
+  const back1 = sim.actors.filter(a => a.def?.villager).length;
+  ok(ms.progress > 0.4 && back1 >= 2 && back1 < 6 && ms.radio.some(l => l.text === 'meio'), `metade refeita: ${Math.round(ms.progress * 100)}%, ${back1} moradores voltaram e o rádio comemora`);
+  for (let i = half; i < keys.length; i++) world.set(...world.unkey(keys[i]), ms.rebuildOrig[i]);
+  for (let i = 0; i < 40; i++) (sim.step(1 / 60), ms.update(1 / 60));
+  const folks = sim.actors.filter(a => a.def?.villager);
+  ok(ms.state === 'won' && folks.length === 6 && folks.every(a => a.team === 0 && a.home), `vila de pé: missão cumprida e ${folks.length} moradores em casa`);
+  // morador foge de ladrão
+  const f = folks[0];
+  sim.place(f, f.home[0], f.home[1] + 1, f.home[2]);
+  const thief = sim.spawnCreature('ladrao', f.x + 5, f.y + 1, f.z);
+  thief.st.stun = 99;
+  const d0 = Math.hypot(thief.x - f.x, thief.z - f.z);
+  for (let i = 0; i < 120; i++) sim.step(1 / 60);
+  const d1 = Math.hypot(thief.x - f.x, thief.z - f.z);
+  ok(d1 > d0 + 2, `morador foge do ladrão (${d0.toFixed(1)} m → ${d1.toFixed(1)} m)`);
+  setVoxelSize(0.5);
 }
 
 /* ---------------- guarda-roupa ---------------- */

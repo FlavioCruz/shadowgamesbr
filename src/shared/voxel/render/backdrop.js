@@ -7,8 +7,9 @@ import { VOXEL } from '../materials.js';
 
 export function createBackdrop(scene, info) {
   const { W, D, rawHeight, waterY, spec } = info;
-  const STEP = 16; // voxels por célula (8 m)
-  const R = 900; // voxels além da borda
+  const S = info.S ?? 1; // voxels por 0,5 m (2 com voxel de 0,25 m)
+  const STEP = 16 * S; // voxels por célula (8 m)
+  const R = 900 * S; // voxels além da borda (450 m)
   const nx = Math.ceil((W + 2 * R) / STEP),
     nz = Math.ceil((D + 2 * R) / STEP);
   const pos = [],
@@ -25,12 +26,12 @@ export function createBackdrop(scene, info) {
       if (inside) continue;
       let h = rawHeight(x, z);
       const out = Math.max(-x, -z, x - W, z - D, 0);
-      h += Math.min(40, out * 0.05);
+      h += Math.min(40 * S, out * 0.05);
       grid[i + j * (nx + 1)] = pos.length / 3;
-      pos.push(x * VOXEL, (h - 1.5) * VOXEL, z * VOXEL);
-      if (h > snow) c.set(0xeef2f6);
-      else if (h > snow - 22 || h > waterY + 60) c.set(0x7b7d80);
-      else c.set(0x5b8a3a).lerp(new THREE.Color(0x3f6a34), Math.min(1, Math.max(0, (h - waterY) / 40)));
+      pos.push(x * VOXEL, (h - 1.5 * S) * VOXEL, z * VOXEL);
+      if (h > snow * S) c.set(0xeef2f6);
+      else if (h > (snow - 22) * S || h > waterY + 60 * S) c.set(0x7b7d80);
+      else c.set(0x5b8a3a).lerp(new THREE.Color(0x3f6a34), Math.min(1, Math.max(0, (h - waterY) / (40 * S))));
       col.push(c.r, c.g, c.b);
     }
   for (let j = 0; j < nz; j++)

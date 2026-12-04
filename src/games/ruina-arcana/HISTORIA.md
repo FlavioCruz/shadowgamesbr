@@ -76,15 +76,45 @@ escola até dominá-la.
 4. **A Arquimaga** — Vésper no topo da Torre do Conclave. Vencida, o grimório vai para o fundo do lago, e
    Alarico diz que o aprendiz já não é aprendiz.
 
+### Capítulo 5 — As cinzas de Pedravale (mapa: Vale de Pedravale)
+
+1. **A volta para casa** — três meses depois, Pedravale foi queimada de noite por gente de manto cinza: os
+   Cinzentos, seguidores que sobraram de Vésper. Apagar o que ainda arde e expulsá-los.
+2. **Pedra sobre pedra** — reconstruir a vila com a magia Reconstruir. Os moradores voltam conforme as casas
+   ficam de pé: o moleiro, a forja da Lia, a taverna.
+3. **A noite dos mantos cinza** — os Cinzentos voltam para terminar o serviço; defender e reconstruir ao mesmo
+   tempo. Um prisioneiro revela o nome da chefe, Corvina, e o lugar: o Lago de Prata, onde Alarico jogou o
+   grimório.
+
+### Capítulo 6 — O Lago de Prata (mapa: Lago de Prata)
+
+1. **Remanso em chamas** — a vila de pescadores na margem do lago; os Cinzentos queimaram os barcos. Nádia, a
+   barqueira, conta que eles descem toda noite até a torre afogada.
+2. **O acampamento da margem** — queimar o acampamento (lona, tronco e barris de óleo). O mapa deles marca a
+   torre afogada com a data de hoje.
+3. **Corvina** — o duelo com a discípula de Vésper (gelo e raio) na Torre Afogada. Ela perde, mas o grimório
+   já está a caminho da capital.
+
+### Capítulo 7 — Valmira (mapa: Valmira, a capital)
+
+1. **A capital em chamas** — apagar os incêndios de Valmira com a Ordem de Bertrand segurando as ruas. A
+   rainha chama o bruxo de Pedravale, pela primeira vez em cem anos.
+2. **O Paço Real** — defender o paço com o exército da Ordem enquanto Corvina lê a última página.
+3. **O Arauto de Cinzas** — o grimório refez Corvina em cinza. Fogo não serve; água e gelo, sim. O livro vira
+   cinza de verdade, junto com quem o leu.
+4. **Valmira de pé** — reconstruir a capital. Pedravale vem ajudar com a forja numa carroça, os barcos voltam
+   ao rio e o sino da catedral toca para um bruxo. Alarico quer abrir uma escola: magia não precisa mais ser
+   segredo.
+
 ## Ideias para refinar
 
 - **Escolhas**: deixar o jogador decidir entre poupar ou não alguns inimigos (Ulrico, Bertrand) e mudar o
   final (a Ordem aceitando ou não os bruxos de volta).
-- **Pedravale que muda**: o que o jogador destruiu na vila continuar destruído nas missões seguintes (ou ser
-  reconstruído aos poucos pelos moradores).
+- **Pedravale que muda**: o que o jogador destruiu na vila continuar destruído nas missões seguintes (a
+  reconstrução já existe no capítulo 5; falta guardar o estado entre missões).
 - **Alarico jogável** num prólogo da Ruína, cem anos antes, com as magias de Mestre (para mostrar o que vem).
 - **Grimórios** escondidos nos mapas que ensinam uma magia antes do nível (recompensa de exploração).
 - **Missões secundárias** no mapa aberto: escoltar uma carroça, apagar um incêndio florestal, achar um
   aprendiz perdido.
-- **Capítulo 5**: o que sobrou do Conclave tenta tirar o grimório do lago — missão debaixo d'água (gelo para
-  fazer caminhos, maremoto para esvaziar uma caverna).
+- **Missão debaixo d'água** no Lago de Prata (gelo para fazer caminhos, maremoto para esvaziar uma caverna).
+- **A escola de magia** em Valmira como base depois do capítulo 7 (construir salas, aceitar alunos).

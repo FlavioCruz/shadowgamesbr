@@ -13,6 +13,15 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.24.0] — 2026-12-04
+
+### Mudado
+- **Ruína Arcana** (0.3.0): voxel de 0,25 m no computador (0,5 m no celular e no multijogador), construções
+  novas e detalhadas com oficinas que funcionam, missões de reconstruir vilas com os moradores voltando e três
+  capítulos novos na história (de 13 para 23 missões). Detalhes no histórico do jogo.
+- Motor de voxels: o tamanho do voxel agora é configurável por mundo (`setVoxelSize`), com terreno, destruição,
+  fogo, água, física e efeitos escalando junto. Os outros jogos continuam em 0,5 m, sem mudança.
+
 ## [2.23.0] — 2026-12-04
 
 ### Mudado

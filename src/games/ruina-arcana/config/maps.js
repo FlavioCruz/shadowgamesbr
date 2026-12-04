@@ -186,6 +186,40 @@ export const STORY_MAPS = {
     ruins: [{ at: [0.5, 0.45], r: 16 }],
     sky: 'noite',
     snow: 60
+  },
+  lago: {
+    id: 'lago',
+    n: 'Lago de Prata',
+    seed: 7405,
+    size: [512, 112, 512],
+    water: 28,
+    mountains: 0.45,
+    forest: 0.55,
+    autumn: 0.15,
+    lake: [0.5, 0.5, 0.17],
+    rivers: 1,
+    villages: [{ at: [0.22, 0.28], houses: 8, r: 36, name: 'Remanso' }],
+    camps: [{ at: [0.8, 0.24], r: 20, name: 'Acampamento Cinzento' }],
+    towers: [{ at: [0.26, 0.76], r: 12, height: 30, name: 'Torre Afogada' }],
+    ruins: [{ at: [0.74, 0.74], r: 15 }],
+    sky: 'tarde',
+    snow: 999
+  },
+  valmira: {
+    id: 'valmira',
+    n: 'Valmira, a capital',
+    seed: 7506,
+    size: [576, 120, 576],
+    water: 27,
+    mountains: 0.4,
+    forest: 0.3,
+    rivers: 1,
+    towns: [{ at: [0.48, 0.42], r: 60, name: 'Valmira' }],
+    castles: [{ at: [0.78, 0.76], r: 30, name: 'Paço Real' }],
+    villages: [{ at: [0.2, 0.74], houses: 8, r: 36, name: 'Vau' }],
+    sky: 'nublado',
+    banner: M.clothRed,
+    snow: 999
   }
 };
 localize(Object.values(STORY_MAPS), ['n']);

@@ -8,15 +8,47 @@
  * Tudo sai da semente (spec.seed): o mesmo mapa em todo navegador. Devolve o mundo de voxels e um
  * resumo (`info`) com a altura do terreno, o nível da água e os lugares (para as missões, as bases e
  * os pontos de nascer).
+ *
+ * Escala: o plano do mapa (relevo, rios, lugares, estradas, lotes) é sempre feito em unidades de 0,5 m
+ * (spec.size). Com spec.scale = 2 (voxel de 0,25 m) o mundo tem o dobro de voxels em cada direção: o
+ * relevo é interpolado (encostas mais lisas), as árvores, as plantas e as construções detalhadas
+ * (spec.detailed, em buildings.js) são desenhadas em metros e ganham o detalhe fino; o que ainda é feito
+ * em unidades de 0,5 m (cercas, muralhas, paliçadas) passa por uma "vista grossa" que pinta blocos de
+ * S × S × S. Tudo que sai em `info` (lugares, alturas, tamanho) já vem em voxels do mundo de verdade.
  */
 import { VoxelWorld, CS } from './voxels.js';
 import { M, AIR, BEDROCK, SOLID } from './materials.js';
 import { makeRng, makeNoise2, hash3, clamp, lerp, smoothstep } from './noise.js';
 import * as S from './structures.js';
+import * as B from './buildings.js';
 
 const BEDROCK_DEPTH = 16; // quanto do chão dá para cavar (8 m)
 
+/**
+ * Vista "grossa" do mundo fino: coordenadas em unidades de 0,5 m; cada voxel grosso pinta um bloco de
+ * sc³ voxels finos. Com sc = 1, é o próprio mundo.
+ */
+function coarseView(world, sc) {
+  if (sc === 1) return world;
+  return {
+    sx: world.sx / sc,
+    sy: world.sy / sc,
+    sz: world.sz / sc,
+    get: (x, y, z) => world.get(x * sc, y * sc, z * sc),
+    solid: (x, y, z) => world.solid(x * sc, y * sc, z * sc),
+    inside: (x, y, z) => world.inside(x * sc, y * sc, z * sc),
+    setRaw(x, y, z, m) {
+      for (let a = 0; a < sc; a++) for (let b = 0; b < sc; b++) for (let c = 0; c < sc; c++) world.setRaw(x * sc + c, y * sc + a, z * sc + b, m);
+    },
+    top(x, z) {
+      const t = world.top(x * sc, z * sc);
+      return t < 0 ? -1 : Math.floor((t + 1) / sc) - 1;
+    }
+  };
+}
+
 export function generateWorld(spec) {
+  const SC = spec.scale ?? 1; // voxels por 0,5 m
   const W = spec.size[0],
     H = spec.size[1],
     D = spec.size[2];
@@ -235,11 +267,38 @@ export function generateWorld(spec) {
   height.set(smooth);
 
   /* ---------------- voxels do terreno ---------------- */
-  const world = new VoxelWorld(W, H, D);
-  const top = new Int16Array(W * D);
-  for (let i = 0; i < W * D; i++) top[i] = clamp(Math.round(height[i]), 2, H - 20);
+  // FW × FH × FD: o mundo de verdade (fino). top: o voxel sólido mais alto de cada coluna fina.
+  const FW = W * SC,
+    FH = H * SC,
+    FD = D * SC;
+  const world = new VoxelWorld(FW, FH, FD);
+  const cw = coarseView(world, SC);
+  const top = new Int16Array(FW * FD);
+  /** Altura grossa interpolada (bilinear) em (gx, gz), unidades de 0,5 m. */
+  const heightLerp = (gx, gz) => {
+    const x0 = clamp(Math.floor(gx), 0, W - 1),
+      z0 = clamp(Math.floor(gz), 0, D - 1);
+    const x1 = Math.min(W - 1, x0 + 1),
+      z1 = Math.min(D - 1, z0 + 1);
+    const fx = clamp(gx - x0, 0, 1),
+      fz = clamp(gz - z0, 0, 1);
+    const a = height[x0 + W * z0],
+      b = height[x1 + W * z0],
+      c = height[x0 + W * z1],
+      d = height[x1 + W * z1];
+    return a + (b - a) * fx + (c - a) * fz + (a - b - c + d) * fx * fz;
+  };
+  // estradas e beiras de rio ficam com o passo de 0,5 m (a vista grossa casa com elas)
+  for (let z = 0; z < FD; z++)
+    for (let x = 0; x < FW; x++) {
+      const gi = ((x / SC) | 0) + W * ((z / SC) | 0);
+      const h = SC === 1 || roadMask[gi] ? height[gi] : heightLerp((x + 0.5) / SC - 0.5, (z + 0.5) / SC - 0.5);
+      top[x + FW * z] = clamp(Math.round((h + 1) * SC - 1), 2 * SC, FH - 20 * SC);
+    }
+  /** Índice da célula grossa (planejamento) de uma coluna fina. */
+  const gIdx = (x, z) => ((x / SC) | 0) + W * ((z / SC) | 0);
   const slopeAt = (x, z) => {
-    const h = top[x + W * z];
+    const h = top[x + FW * z];
     let s = 0;
     for (const [dx, dz] of [
       [1, 0],
@@ -247,18 +306,19 @@ export function generateWorld(spec) {
       [0, 1],
       [0, -1]
     ]) {
-      const xx = clamp(x + dx, 0, W - 1),
-        zz = clamp(z + dz, 0, D - 1);
-      s = Math.max(s, Math.abs(top[xx + W * zz] - h));
+      const xx = clamp(x + dx * SC, 0, FW - 1),
+        zz = clamp(z + dz * SC, 0, FD - 1);
+      s = Math.max(s, Math.abs(top[xx + FW * zz] - h) / SC);
     }
     return s;
   };
+  const WY = (waterY + 1) * SC - 1; // o último voxel de água (fino)
   // pedaços inteiros abaixo da rocha-mãe não ocupam memória
   const firstY = new Int16Array(world.ncx * world.ncz);
   for (let cz = 0; cz < world.ncz; cz++)
     for (let cx = 0; cx < world.ncx; cx++) {
       let minBed = Infinity;
-      for (let z = cz * CS; z < Math.min(D, cz * CS + CS); z++) for (let x = cx * CS; x < Math.min(W, cx * CS + CS); x++) minBed = Math.min(minBed, top[x + W * z] - BEDROCK_DEPTH);
+      for (let z = cz * CS; z < Math.min(FD, cz * CS + CS); z++) for (let x = cx * CS; x < Math.min(FW, cx * CS + CS); x++) minBed = Math.min(minBed, top[x + FW * z] - BEDROCK_DEPTH * SC);
       let first = 0;
       for (let cy = 0; cy < world.ncy; cy++)
         if ((cy + 1) * CS <= minBed) {
@@ -268,41 +328,45 @@ export function generateWorld(spec) {
       firstY[cx + world.ncx * cz] = first * CS;
     }
   const snowLine = spec.snow ?? 999;
-  for (let z = 0; z < D; z++)
-    for (let x = 0; x < W; x++) {
-      const i = x + W * z,
-        t = top[i],
-        bed = t - BEDROCK_DEPTH;
+  for (let z = 0; z < FD; z++)
+    for (let x = 0; x < FW; x++) {
+      const gi = gIdx(x, z),
+        t = top[x + FW * z],
+        tg = (t + 1) / SC - 1, // a mesma altura em unidades de 0,5 m
+        bed = t - BEDROCK_DEPTH * SC;
       const slope = slopeAt(x, z);
-      const n = hash3(x, 0, z, spec.seed);
+      const n = SC === 1 ? hash3(x, 0, z, spec.seed) : hash3((x / SC) | 0, 0, (z / SC) | 0, spec.seed) * 0.7 + hash3(x, 5, z, spec.seed) * 0.3;
       let surf = M.grass,
         sub = M.dirt;
-      if (t < waterY) {
+      if (tg < waterY) {
         surf = n < 0.4 ? M.gravel : n < 0.75 ? M.sand : M.dirt;
         sub = M.dirt;
-      } else if (t <= waterY + 1 && riverDist[i] < 2.5) surf = sub = M.sand;
-      else if (t <= waterY + 1) surf = M.sand;
-      if (t > snowLine + nA(x / 30, z / 30) * 6) {
+      } else if (tg <= waterY + 1 && riverDist[gi] < 2.5) surf = sub = M.sand;
+      else if (tg <= waterY + 1) surf = M.sand;
+      if (tg > snowLine + nA(x / SC / 30, z / SC / 30) * 6) {
         surf = slope > 3 ? M.stone : M.snow;
         sub = M.stone;
-      } else if (slope >= 3 || (t > snowLine - 18 && slope >= 2)) {
+      } else if (slope >= 3 || (tg > snowLine - 18 && slope >= 2)) {
         surf = n < 0.5 ? M.stone : M.darkstone;
         sub = M.stone;
       }
-      if (roadMask[i] && t >= waterY) surf = n < 0.15 ? M.gravel : M.path;
+      if (roadMask[gi] && tg >= waterY) surf = n < 0.15 ? M.gravel : M.path;
       const cx = x >> 5,
         cz = z >> 5;
-      for (let y = firstY[cx + world.ncx * cz]; y <= Math.max(t, waterY); y++) {
+      for (let y = firstY[cx + world.ncx * cz]; y <= Math.max(t, WY); y++) {
         let m;
         if (y < bed) m = BEDROCK;
         else if (y > t) m = M.water;
         else if (y === t) m = surf;
-        else if (y > t - 4) m = sub;
+        else if (y > t - 4 * SC) m = sub;
         else m = M.stone;
         world.setRaw(x, y, z, m);
       }
     }
-  const groundY = (x, z) => top[clamp(x, 0, W - 1) + W * clamp(z, 0, D - 1)];
+  /** Chão (voxel sólido mais alto) em unidades de 0,5 m: o bloco grosso que fica todo abaixo da superfície. */
+  const groundY = (x, z) => (SC === 1 ? top[clamp(x, 0, W - 1) + W * clamp(z, 0, D - 1)] : Math.floor((top[clamp(x * SC, 0, FW - 1) + FW * clamp(z * SC, 0, FD - 1)] + 1) / SC) - 1);
+  /** Chão fino (voxel sólido mais alto da coluna fina). */
+  const groundF = (x, z) => top[clamp(x, 0, FW - 1) + FW * clamp(z, 0, FD - 1)];
 
   /* ---------------- construções ---------------- */
   const markPlot = (x0, z0, x1, z1) => {
@@ -314,7 +378,7 @@ export function generateWorld(spec) {
         if (x < 0 || z < 0 || x >= W || z >= D) return false;
         const o = occupied[x + W * z];
         if (o === 2 || o === 3) return false;
-        if (top[x + W * z] < waterY) return false;
+        if (groundY(x, z) < waterY) return false;
       }
     return true;
   };
@@ -323,16 +387,25 @@ export function generateWorld(spec) {
     const sw = rot & 1 ? d : w,
       sd = rot & 1 ? w : d;
     if (!opts.force && !plotFree(x, z, x + sw - 1, z + sd - 1)) return null;
-    let y = -Infinity;
-    for (let zz = z; zz < z + sd; zz++) for (let xx = x; xx < x + sw; xx++) y = Math.max(y, groundY(xx, zz));
-    y += 1;
+    // chão: o mais alto do lote (fino)
+    let yF = -Infinity;
+    for (let zz = z * SC; zz < (z + sd) * SC; zz++) for (let xx = x * SC; xx < (x + sw) * SC; xx++) yF = Math.max(yF, groundF(xx, zz));
+    yF += 1;
     // limpa o espaço (plantas, terreno que sobra) e encosta a fundação
-    for (let zz = z - 1; zz <= z + sd; zz++)
-      for (let xx = x - 1; xx <= x + sw; xx++) for (let yy = y; yy < y + (opts.clear ?? 40); yy++) if (world.get(xx, yy, zz) !== AIR && yy >= y) world.setRaw(xx, yy, zz, AIR);
-    const b = new S.Builder(world, x, y, z, w, d, rot);
-    fn(b, rng);
+    const clear = (opts.clear ?? 40) * SC;
+    for (let zz = (z - 1) * SC; zz < (z + sd + 1) * SC; zz++)
+      for (let xx = (x - 1) * SC; xx < (x + sw + 1) * SC; xx++) for (let yy = yF; yy < yF + clear; yy++) if (world.get(xx, yy, zz) !== AIR) world.setRaw(xx, yy, zz, AIR);
+    let out = null;
+    if (fn.fine) {
+      // construção detalhada (buildings.js): desenha em voxels finos, medidas em metros
+      const b = new B.FineBuilder(world, x * SC, yF, z * SC, w * SC, d * SC, rot, SC);
+      out = fn(b, rng, opts.arg);
+    } else {
+      const b = new S.Builder(cw, x, Math.floor(yF / SC), z, w, d, rot);
+      fn(b, rng);
+    }
     markPlot(x, z, x + sw - 1, z + sd - 1);
-    return { x, z, y, w: sw, d: sd, cx: x + sw / 2, cz: z + sd / 2 };
+    return { x, z, y: yF / SC, w: sw, d: sd, cx: x + sw / 2, cz: z + sd / 2, rot, ...(out && typeof out === 'object' ? { parts: out } : {}) };
   };
   /** Rotação para a frente da casa olhar para (tx, tz). */
   const facing = (x, z, tx, tz) => {
@@ -342,12 +415,34 @@ export function generateWorld(spec) {
     return dz > 0 ? 2 : 0;
   };
 
+  // construções detalhadas (spec.detailed): a vila tem oficinas de verdade antes das casas
+  const DET = !!spec.detailed;
+  const VILLAGE_KINDS = [
+    ['forge', B.smithy, 12, 12],
+    ['bakery', B.bakery, 14, 10],
+    ['tavern', B.tavern, 18, 12],
+    ['carpenter', B.carpenter, 16, 10],
+    ['barn', B.barn, 16, 12]
+  ];
   for (const v of places.villages) {
     v.buildings = [];
-    const well = place(S.well, v.x - 2, v.z - 2, 5, 5, 0);
+    const well = place(DET ? B.well : S.well, v.x - 2, v.z - 2, 5, 5, 0);
     if (well) v.buildings.push({ kind: 'well', ...well });
     let placed = 0;
-    for (let tries = 0; placed < v.houses && tries < 220; tries++) {
+    if (DET)
+      for (let tries = 0; placed < v.houses && tries < 260; tries++) {
+        const a = rng() * Math.PI * 2,
+          dist = rng.range(10, v.r * 0.85);
+        const [kind, fn, w, d] = VILLAGE_KINDS[placed] ?? (rng() < 0.12 ? VILLAGE_KINDS[4] : ['house', B.cottage, 12, 10]);
+        const x = Math.round(v.x + Math.cos(a) * dist - w / 2),
+          z = Math.round(v.z + Math.sin(a) * dist - d / 2);
+        const got = place(fn, x, z, w, d, facing(x + w / 2, z + d / 2, v.x, v.z));
+        if (got) {
+          placed++;
+          v.buildings.push({ kind, ...got });
+        }
+      }
+    for (let tries = 0; !DET && placed < v.houses && tries < 220; tries++) {
       const a = rng() * Math.PI * 2,
         dist = rng.range(10, v.r * 0.85);
       const big = rng() < 0.25;
@@ -368,7 +463,7 @@ export function generateWorld(spec) {
         const a = rng() * Math.PI * 2;
         const x = Math.round(v.x + Math.cos(a) * (v.r + 8)),
           z = Math.round(v.z + Math.sin(a) * (v.r + 8));
-        const got = place(S.windmill, x, z, 11, 11, 0);
+        const got = place(DET ? B.windmill : S.windmill, x, z, 11, 11, 0);
         if (got) {
           v.buildings.push({ kind: 'windmill', ...got });
           break;
@@ -386,19 +481,30 @@ export function generateWorld(spec) {
           z0 = Math.round(v.z + Math.sin(a) * dist - fd / 2);
         if (!plotFree(x0, z0, x0 + fw, z0 + fd)) continue;
         let ok = true;
-        for (let z = z0; z <= z0 + fd && ok; z++) for (let x = x0; x <= x0 + fw; x++) if (Math.abs(groundY(x, z) - groundY(x0, z0)) > 3 || slopeAt(x, z) > 1) ok = false;
+        for (let z = z0; z <= z0 + fd && ok; z++) for (let x = x0; x <= x0 + fw; x++) if (Math.abs(groundY(x, z) - groundY(x0, z0)) > 3 || slopeAt(x * SC, z * SC) > 1) ok = false;
         if (!ok) continue;
-        for (let z = z0 + 1; z < z0 + fd; z++)
-          for (let x = x0 + 1; x < x0 + fw; x++) {
-            const g = groundY(x, z);
+        // sulcos a cada 2 m; o trigo tem meio metro (dois voxels finos com voxel de 0,25 m)
+        for (let z = (z0 + 1) * SC; z < (z0 + fd) * SC; z++)
+          for (let x = (x0 + 1) * SC; x < (x0 + fw) * SC; x++) {
+            const g = groundF(x, z);
             if (world.get(x, g, z) !== M.grass) continue;
-            if ((z - z0) % 4 === 0) world.setRaw(x, g, z, M.dirt);
-            else world.setRaw(x, g + 1, z, M.crop);
+            if ((z - z0 * SC) % (4 * SC) === 0) world.setRaw(x, g, z, M.dirt);
+            else for (let k = 1; k <= SC; k++) world.setRaw(x, g + k, z, M.crop);
           }
-        S.fence(world, x0, z0, x0 + fw, z0, groundY);
-        S.fence(world, x0, z0 + fd, x0 + fw, z0 + fd, groundY);
-        S.fence(world, x0, z0, x0, z0 + fd, groundY);
-        S.fence(world, x0 + fw, z0, x0 + fw, z0 + fd, groundY);
+        if (DET && SC > 1)
+          for (const [ax, az, bx, bz] of [
+            [x0, z0, x0 + fw, z0],
+            [x0, z0 + fd, x0 + fw, z0 + fd],
+            [x0, z0, x0, z0 + fd],
+            [x0 + fw, z0, x0 + fw, z0 + fd]
+          ])
+            B.fineFence(world, ax * SC, az * SC, bx * SC, bz * SC, groundF, SC);
+        else {
+          S.fence(cw, x0, z0, x0 + fw, z0, groundY);
+          S.fence(cw, x0, z0 + fd, x0 + fw, z0 + fd, groundY);
+          S.fence(cw, x0, z0, x0, z0 + fd, groundY);
+          S.fence(cw, x0 + fw, z0, x0 + fw, z0 + fd, groundY);
+        }
         markPlot(x0, z0, x0 + fw, z0 + fd);
         places.fields.push({ x: x0 + fw / 2, z: z0 + fd / 2, w: fw, d: fd });
       }
@@ -409,11 +515,11 @@ export function generateWorld(spec) {
     t.buildings = [];
     const R = t.r;
     // praça com poço e barracas
-    const well = place(S.well, t.x - 2, t.z - 2, 5, 5, 0, { force: true });
+    const well = place(DET ? B.well : S.well, t.x - 2, t.z - 2, 5, 5, 0, { force: true });
     if (well) t.buildings.push({ kind: 'well', ...well });
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.3;
-      const got = place(S.stall, Math.round(t.x + Math.cos(a) * 11 - 3), Math.round(t.z + Math.sin(a) * 11 - 2), 6, 4, facing(t.x + Math.cos(a) * 11, t.z + Math.sin(a) * 11, t.x, t.z));
+      const got = place(DET ? B.stall : S.stall, Math.round(t.x + Math.cos(a) * 11 - 3), Math.round(t.z + Math.sin(a) * 11 - 2), 6, 4, facing(t.x + Math.cos(a) * 11, t.z + Math.sin(a) * 11, t.x, t.z));
       if (got) t.buildings.push({ kind: 'stall', ...got });
     }
     // igreja
@@ -421,7 +527,7 @@ export function generateWorld(spec) {
       const a = rng() * Math.PI * 2;
       const x = Math.round(t.x + Math.cos(a) * 26 - 8),
         z = Math.round(t.z + Math.sin(a) * 26 - 16);
-      const got = place(S.church, x, z, 16, 32, facing(x + 8, z + 16, t.x, t.z), { clear: 50 });
+      const got = place(DET ? B.church : S.church, x, z, 16, 32, facing(x + 8, z + 16, t.x, t.z), { clear: 50 });
       if (got) {
         t.buildings.push({ kind: 'church', ...got });
         break;
@@ -440,10 +546,13 @@ export function generateWorld(spec) {
         const x = Math.round(t.x + Math.cos(a) * dist - w / 2),
           z = Math.round(t.z + Math.sin(a) * dist - d / 2);
         if (Math.hypot(x + w / 2 - t.x, z + d / 2 - t.z) > R - 8) continue;
-        const got = place(big ? S.tavern : S.townhouse, x, z, w, d, facing(x + w / 2, z + d / 2, t.x, t.z));
+        // (detalhado: algumas viram forja e padaria)
+        const shop = DET && !big ? (n % 7 === 3 ? 'forge' : n % 7 === 5 ? 'bakery' : null) : null;
+        const fn = shop === 'forge' ? B.smithy : shop === 'bakery' ? B.bakery : big ? (DET ? B.tavern : S.tavern) : DET ? B.townhouse : S.townhouse;
+        const got = place(fn, x, z, w, d, facing(x + w / 2, z + d / 2, t.x, t.z));
         if (got) {
           n++;
-          t.buildings.push({ kind: big ? 'tavern' : 'townhouse', ...got });
+          t.buildings.push({ kind: shop ?? (big ? 'tavern' : 'townhouse'), ...got });
         }
       }
     }
@@ -462,10 +571,10 @@ export function generateWorld(spec) {
         const at = i => [Math.round(ax + ((bx - ax) * i) / len), Math.round(az + ((bz - az) * i) / len)];
         const [p0x, p0z] = at(0),
           [q0x, q0z] = at(g0);
-        S.wallSegment(world, p0x, p0z, q0x, q0z, y, h);
+        S.wallSegment(cw, p0x, p0z, q0x, q0z, y, h);
         const [p1x, p1z] = at(g1),
           [q1x, q1z] = at(len);
-        S.wallSegment(world, p1x, p1z, q1x, q1z, y, h);
+        S.wallSegment(cw, p1x, p1z, q1x, q1z, y, h);
       };
       seg(x0, z0, x1, z0);
       seg(x0, z1, x1, z1);
@@ -489,11 +598,11 @@ export function generateWorld(spec) {
     const R = c.r - 2,
       y = c.y + 1;
     c.walls = { x0: c.x - R, z0: c.z - R, x1: c.x + R, z1: c.z + R, gate: [c.x, c.z + R] };
-    S.wallSegment(world, c.x - R, c.z - R, c.x + R, c.z - R, y, 14, M.castle);
-    S.wallSegment(world, c.x - R, c.z + R, c.x - 4, c.z + R, y, 14, M.castle);
-    S.wallSegment(world, c.x + 4, c.z + R, c.x + R, c.z + R, y, 14, M.castle);
-    S.wallSegment(world, c.x - R, c.z - R, c.x - R, c.z + R, y, 14, M.castle);
-    S.wallSegment(world, c.x + R, c.z - R, c.x + R, c.z + R, y, 14, M.castle);
+    S.wallSegment(cw, c.x - R, c.z - R, c.x + R, c.z - R, y, 14, M.castle);
+    S.wallSegment(cw, c.x - R, c.z + R, c.x - 4, c.z + R, y, 14, M.castle);
+    S.wallSegment(cw, c.x + 4, c.z + R, c.x + R, c.z + R, y, 14, M.castle);
+    S.wallSegment(cw, c.x - R, c.z - R, c.x - R, c.z + R, y, 14, M.castle);
+    S.wallSegment(cw, c.x + R, c.z - R, c.x + R, c.z + R, y, 14, M.castle);
     for (const [cx, cz] of [
       [c.x - R, c.z - R],
       [c.x + R, c.z - R],
@@ -508,7 +617,7 @@ export function generateWorld(spec) {
     for (let x = c.x - 4; x <= c.x + 4; x++)
       for (let zz = c.z + R; zz <= c.z + R + 1; zz++) {
         const g = groundY(x, zz);
-        for (let k = g + 1; k <= y + 9; k++) world.setRaw(x, k, zz, k === y + 9 ? M.iron : M.darkwood);
+        for (let k = g + 1; k <= y + 9; k++) cw.setRaw(x, k, zz, k === y + 9 ? M.iron : M.darkwood);
       }
   }
 
@@ -522,7 +631,7 @@ export function generateWorld(spec) {
       [c.x + R, c.z + R, c.x - R, c.z + R],
       [c.x - R, c.z + R, c.x - R, c.z - R]
     ];
-    sides.forEach((s, i) => S.palisade(world, ...s, groundY, i === gapAt ? [R - 3, R + 3] : null));
+    sides.forEach((s, i) => S.palisade(cw, ...s, groundY, i === gapAt ? [R - 3, R + 3] : null));
     for (let i = 0; i < 6; i++) {
       const a = (i / 6) * Math.PI * 2 + 0.4;
       const got = place(S.tent, Math.round(c.x + Math.cos(a) * (R - 8) - 3), Math.round(c.z + Math.sin(a) * (R - 8) - 4), 7, 8, facing(c.x + Math.cos(a) * (R - 8), c.z + Math.sin(a) * (R - 8), c.x, c.z));
@@ -532,15 +641,15 @@ export function generateWorld(spec) {
     if (tw) c.buildings.push({ kind: 'watchtower', ...tw });
     // fogueira
     const g = groundY(c.x, c.z);
-    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dz) world.setRaw(c.x + dx, g + 1, c.z + dz, M.cobble);
-    world.setRaw(c.x, g + 1, c.z, M.char);
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (dx || dz) cw.setRaw(c.x + dx, g + 1, c.z + dz, M.cobble);
+    cw.setRaw(c.x, g + 1, c.z, M.char);
     c.fire = { x: c.x, y: g + 2, z: c.z };
     for (let i = 0; i < 6; i++) {
       const x = c.x + rng.int(-R + 3, R - 3),
         z = c.z + rng.int(-R + 3, R - 3);
       const gy = groundY(x, z) + 1;
-      world.setRaw(x, gy, z, rng() < 0.5 ? M.hay : M.planks);
-      if (rng() < 0.5) world.setRaw(x, gy + 1, z, M.planks);
+      cw.setRaw(x, gy, z, rng() < 0.5 ? M.hay : M.planks);
+      if (rng() < 0.5) cw.setRaw(x, gy + 1, z, M.planks);
     }
     markPlot(c.x - R, c.z - R, c.x + R, c.z + R);
   }
@@ -555,21 +664,29 @@ export function generateWorld(spec) {
   }
   for (const b of places.bases) {
     // círculo mágico de pedra conjurada e um altar no meio (onde se troca de magias)
+    // (em voxels finos: o círculo fica redondo de verdade com voxel de 0,25 m)
     const g = Math.round(b.y);
-    for (let dz = -b.r; dz <= b.r; dz++)
-      for (let dx = -b.r; dx <= b.r; dx++) {
-        const d = Math.hypot(dx, dz);
-        const x = b.x + dx,
-          z = b.z + dz;
-        for (let y = g + 1; y < g + 12; y++) if (world.get(x, y, z) !== AIR) world.setRaw(x, y, z, AIR);
+    const gF = (g + 1) * SC - 1,
+      cx = b.x * SC + SC / 2 - 0.5,
+      cz = b.z * SC + SC / 2 - 0.5;
+    for (let fz = (b.z - b.r) * SC; fz < (b.z + b.r + 1) * SC; fz++)
+      for (let fx = (b.x - b.r) * SC; fx < (b.x + b.r + 1) * SC; fx++) {
+        const d = Math.hypot(fx - cx, fz - cz) / SC;
+        for (let y = gF + 1; y < gF + 12 * SC; y++) if (world.get(fx, y, fz) !== AIR) world.setRaw(fx, y, fz, AIR);
         if (d > b.r) continue;
+        for (let y = gF; y > gF - 3 * SC && !world.solid(fx, y, fz); y--) world.setRaw(fx, y, fz, M.cobble);
         // spec.plainBases: só a clareira plana, com grama (o jogo põe o que quiser em cima)
-        if (spec.plainBases) world.setRaw(x, g, z, M.grass);
-        else world.setRaw(x, g, z, d > b.r - 1.2 || (d < 3.2 && d > 2.2) ? M.conjured : M.cobble);
+        if (spec.plainBases) world.setRaw(fx, gF, fz, M.grass);
+        else {
+          const ring = d > b.r - 1.2 || (d < 3.2 && d > 2.2);
+          // runas: pontos de ouro no anel de fora (só aparecem no voxel fino)
+          const rune = SC > 1 && d > b.r - 0.9 && d < b.r - 0.3 && Math.floor((Math.atan2(fz - cz, fx - cx) + Math.PI) * 6) % 4 === 0;
+          world.setRaw(fx, gF, fz, rune ? M.gold : ring ? M.conjured : d < 2.2 ? M.castle : M.cobble);
+        }
       }
     if (!spec.plainBases) {
-      for (let y = g + 1; y <= g + 2; y++) world.setRaw(b.x, y, b.z, M.conjured);
-      world.setRaw(b.x, g + 3, b.z, M.gold);
+      for (let y = gF + 1; y <= gF + 2 * SC; y++) for (let a = 0; a < SC; a++) for (let c = 0; c < SC; c++) world.setRaw(b.x * SC + a, y, b.z * SC + c, M.conjured);
+      for (let k = 1; k <= SC; k++) for (let a = 0; a < SC; a++) for (let c = 0; c < SC; c++) world.setRaw(b.x * SC + a, gF + 2 * SC + k, b.z * SC + c, M.gold);
     }
     b.y = g + 1;
     markPlot(b.x - b.r, b.z - b.r, b.x + b.r, b.z + b.r);
@@ -595,15 +712,15 @@ export function generateWorld(spec) {
       for (let o = -2; o <= 2; o++) {
         const x = Math.round(cx - uz * o),
           z = Math.round(cz + ux * o);
-        world.setRaw(x, y, z, M.planks);
-        for (let k = 1; k < 4; k++) if (world.get(x, y + k, z) !== AIR) world.setRaw(x, y + k, z, AIR);
-        if (Math.abs(o) === 2) world.setRaw(x, y + 1, z, Math.round(i) % 3 === 0 ? M.log : M.planks);
+        cw.setRaw(x, y, z, M.planks);
+        for (let k = 1; k < 4; k++) if (cw.get(x, y + k, z) !== AIR) cw.setRaw(x, y + k, z, AIR);
+        if (Math.abs(o) === 2) cw.setRaw(x, y + 1, z, Math.round(i) % 3 === 0 ? M.log : M.planks);
       }
       if (Math.round(i * 2) % 12 === 0)
         for (const o of [-2, 2]) {
           const x = Math.round(cx - uz * o),
             z = Math.round(cz + ux * o);
-          for (let yy = y - 1; yy > y - 12 && !world.solid(x, yy, z); yy--) world.setRaw(x, yy, z, M.log);
+          for (let yy = y - 1; yy > y - 12 && !cw.solid(x, yy, z); yy--) cw.setRaw(x, yy, z, M.log);
         }
     }
     br.x = Math.round(sx + ux * (total / 2));
@@ -636,117 +753,203 @@ export function generateWorld(spec) {
         z = gz + Math.floor(hash3(gx, 2, gz, spec.seed) * CELL);
       if (x >= W || z >= D) continue;
       const g = groundY(x, z);
-      const surf = world.get(x, g, z);
+      const fx = x * SC,
+        fz = z * SC,
+        gF = groundF(fx, fz);
+      const surf = world.get(fx, gF, fz);
       if (surf !== M.grass && surf !== M.snow && surf !== M.dirt) continue;
       const dens = forest(x, z) * 0.9 + 0.04;
       const roll = hash3(gx, 3, gz, spec.seed);
       if (roll > dens) {
-        if (roll < dens + 0.06 && treeFree(x, z, 1)) bush(x, g + 1, z);
-        else if (roll > 0.985 && treeFree(x, z, 2)) boulder(x, g, z);
+        if (roll < dens + 0.06 && treeFree(x, z, 1)) bush(fx, gF + 1, fz);
+        else if (roll > 0.985 && treeFree(x, z, 2)) boulder(fx, gF, fz);
         continue;
       }
-      if (slopeAt(x, z) > 2 || g <= waterY + 1) continue;
+      if (slopeAt(fx, fz) > 2 || g <= waterY + 1) continue;
       if (!treeFree(x, z, 2)) continue;
       const alt = g - waterY;
       const kind = alt > 40 || surf === M.snow ? 'pine' : roll < dens * 0.22 ? 'birch' : roll < dens * 0.45 ? 'pine' : 'oak';
-      if (kind === 'oak') oak(x, g + 1, z, autumn(x, z) ? M.autumn : M.leaves);
-      else if (kind === 'birch') birch(x, g + 1, z, autumn(x, z) ? M.autumn : M.leaves);
-      else pine(x, g + 1, z, surf === M.snow);
+      if (kind === 'oak') oak(fx, gF + 1, fz, autumn(x, z) ? M.autumn : M.leaves);
+      else if (kind === 'birch') birch(fx, gF + 1, fz, autumn(x, z) ? M.autumn : M.leaves);
+      else pine(fx, gF + 1, fz, surf === M.snow);
     }
-  function oak(x, y, z, leaf) {
-    const big = rng() < 0.4;
-    const trunk = rng.int(7, 11) + (big ? 2 : 0);
-    const t2 = big ? 2 : 1;
-    for (let k = -2; k < trunk; k++) for (let dx = 0; dx < t2; dx++) for (let dz = 0; dz < t2; dz++) world.setRaw(x + dx, y + k, z + dz, M.log);
-    const rx = big ? rng.range(4.5, 6) : rng.range(3.2, 4.5),
-      ry = rx * rng.range(0.7, 0.9);
-    const cy = y + trunk - 1 + ry * 0.35,
-      cx = x + t2 / 2 - 0.5,
-      cz = z + t2 / 2 - 0.5;
+  /* As árvores recebem a base em voxels finos; as medidas são em unidades de 0,5 m vezes SC. */
+  function blob(cx, cy, cz, rx, ry, rz, leaf, holes, seed) {
     for (let yy = Math.floor(cy - ry); yy <= cy + ry; yy++)
-      for (let zz = Math.floor(cz - rx); zz <= cz + rx; zz++)
+      for (let zz = Math.floor(cz - rz); zz <= cz + rz; zz++)
         for (let xx = Math.floor(cx - rx); xx <= cx + rx; xx++) {
-          const d = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 + ((zz - cz) / rx) ** 2;
+          const d = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 + ((zz - cz) / rz) ** 2;
           if (d > 1) continue;
-          if (d > 0.72 && hash3(xx, yy, zz, spec.seed) < 0.35) continue;
+          if (d > 0.72 && hash3(xx, yy, zz, seed) < holes) continue;
           if (world.get(xx, yy, zz) === AIR) world.setRaw(xx, yy, zz, leaf);
         }
+  }
+  function oak(x, y, z, leaf) {
+    const big = rng() < 0.4;
+    const trunk = (rng.int(7, 11) + (big ? 2 : 0)) * SC;
+    const t2 = (big ? 2 : 1) * SC;
+    for (let k = -2 * SC; k < trunk; k++)
+      for (let dx = 0; dx < t2; dx++)
+        for (let dz = 0; dz < t2; dz++) {
+          // tronco grosso arredondado (sem os cantos), mais largo no pé
+          const corner = t2 >= 4 && (dx === 0 || dx === t2 - 1) && (dz === 0 || dz === t2 - 1);
+          if (corner && k > SC) continue;
+          world.setRaw(x + dx, y + k, z + dz, M.log);
+        }
+    if (SC > 1)
+      for (const [dx, dz] of [
+        [-1, 0],
+        [t2, 0],
+        [0, -1],
+        [0, t2]
+      ])
+        for (let k = -1; k < SC; k++) world.setRaw(x + dx + (dz ? Math.floor(t2 / 2) : 0), y + k, z + dz + (dx ? Math.floor(t2 / 2) : 0), M.log);
+    const rx = (big ? rng.range(4.5, 6) : rng.range(3.2, 4.5)) * SC,
+      ry = rx * rng.range(0.7, 0.9);
+    const cy = y + trunk - SC + ry * 0.35,
+      cx = x + t2 / 2 - 0.5,
+      cz = z + t2 / 2 - 0.5;
+    blob(cx, cy, cz, rx, ry, rx, leaf, 0.35, spec.seed);
+    if (SC > 1)
+      // copa em tufos: bolas menores em volta da principal (sem tirar números do rng: o mapa não muda)
+      for (let k = 0; k < 4; k++) {
+        const a = hash3(x, k, z, spec.seed + 3) * 6.283,
+          rr = rx * (0.45 + hash3(x, k, z, spec.seed + 4) * 0.2);
+        blob(cx + Math.cos(a) * rx * 0.7, cy - ry * 0.15 + hash3(z, k, x, spec.seed) * ry * 0.4, cz + Math.sin(a) * rx * 0.7, rr, rr * 0.75, rr, leaf, 0.4, spec.seed + k);
+      }
     // galhos
     for (let b = 0; b < 3; b++) {
       const a = rng() * 6.283;
-      for (let k = 1; k < rx - 0.5; k++) world.setRaw(Math.round(cx + Math.cos(a) * k), Math.round(y + trunk - 3 + k * 0.6), Math.round(cz + Math.sin(a) * k), M.log);
+      for (let k = 1; k < rx - 0.5 * SC; k++) world.setRaw(Math.round(cx + Math.cos(a) * k), Math.round(y + trunk - 3 * SC + k * 0.6), Math.round(cz + Math.sin(a) * k), M.log);
     }
   }
   function birch(x, y, z, leaf) {
-    const trunk = rng.int(9, 13);
-    for (let k = -2; k < trunk; k++) world.setRaw(x, y + k, z, M.birch);
-    const rx = rng.range(2.6, 3.4),
+    const trunk = rng.int(9, 13) * SC;
+    for (let k = -2 * SC; k < trunk; k++) world.setRaw(x, y + k, z, M.birch);
+    const rx = rng.range(2.6, 3.4) * SC,
       ry = rx * 1.3,
-      cy = y + trunk - 1;
-    for (let yy = Math.floor(cy - ry); yy <= cy + ry; yy++)
-      for (let zz = Math.floor(z - rx); zz <= z + rx; zz++)
-        for (let xx = Math.floor(x - rx); xx <= x + rx; xx++) {
-          const d = ((xx - x) / rx) ** 2 + ((yy - cy) / ry) ** 2 + ((zz - z) / rx) ** 2;
-          if (d > 1 || (d > 0.7 && hash3(xx, yy, zz, spec.seed + 1) < 0.35)) continue;
-          if (world.get(xx, yy, zz) === AIR) world.setRaw(xx, yy, zz, leaf);
-        }
+      cy = y + trunk - SC;
+    blob(x, cy, z, rx, ry, rx, leaf, 0.35, spec.seed + 1);
+    if (SC > 1)
+      // galhinhos finos saindo do tronco
+      for (let k = 0; k < 5; k++) {
+        const a = hash3(x, k, z, spec.seed + 7) * 6.283,
+          h = y + trunk * (0.45 + 0.1 * k);
+        for (let j = 1; j <= 3; j++) world.setRaw(Math.round(x + Math.cos(a) * j), Math.round(h + j * 0.7), Math.round(z + Math.sin(a) * j), M.birch);
+      }
   }
   function pine(x, y, z, snowy) {
-    const trunk = rng.int(13, 20);
-    for (let k = -2; k < trunk; k++) world.setRaw(x, y + k, z, M.log);
+    const trunk = rng.int(13, 20) * SC;
+    const tw = SC > 1 ? 2 : 1;
+    for (let k = -2 * SC; k < trunk; k++) for (let a = 0; a < tw; a++) for (let c = 0; c < tw; c++) world.setRaw(x + a, y + k, z + c, M.log);
     const r0 = rng.range(3.4, 4.6);
-    for (let k = 3; k <= trunk + 1; k++) {
-      const t = (k - 3) / (trunk - 2);
-      const r = r0 * (1 - t) * (k % 3 === 0 ? 0.75 : 1) + 0.6;
+    const cx = x + (tw - 1) / 2,
+      cz = z + (tw - 1) / 2;
+    const tier = 3 * SC;
+    for (let k = 3 * SC; k <= trunk + SC; k++) {
+      const t = (k - 3 * SC) / (trunk - 2 * SC);
+      // em camadas: cada uma mais larga embaixo (a "saia" do pinheiro)
+      const f = SC > 1 ? 1 - 0.4 * ((k - 3 * SC) % tier) / tier : Math.floor(k / SC) % 3 === 0 ? 0.75 : 1;
+      const r = (r0 * (1 - t) * f + 0.6) * SC;
+      const r2 = r * r;
       for (let dz = -Math.ceil(r); dz <= r; dz++)
         for (let dx = -Math.ceil(r); dx <= r; dx++) {
-          if (dx * dx + dz * dz > r * r) continue;
-          if (world.get(x + dx, y + k, z + dz) === AIR) world.setRaw(x + dx, y + k, z + dz, snowy && k % 3 === 1 && dx * dx + dz * dz > (r - 1.2) ** 2 ? M.snow : M.pine);
+          const xx = Math.round(cx + dx),
+            zz = Math.round(cz + dz);
+          const d2 = (xx - cx) ** 2 + (zz - cz) ** 2;
+          if (d2 > r2) continue;
+          if (world.get(xx, y + k, zz) !== AIR) continue;
+          const edge = d2 > (r - 1.2 * SC) ** 2;
+          const snowTop = SC > 1 ? (k - 3 * SC) % tier >= tier - 2 : k % 3 === 1;
+          world.setRaw(xx, y + k, zz, snowy && snowTop && edge ? M.snow : M.pine);
         }
     }
-    world.setRaw(x, y + trunk + 2, z, M.pine);
+    for (let k = 1; k <= SC; k++) world.setRaw(x, y + trunk + SC + k, z, M.pine);
   }
   function bush(x, y, z) {
-    const r = rng.range(1.2, 2);
-    for (let dy = 0; dy <= 1; dy++)
-      for (let dz = -2; dz <= 2; dz++)
-        for (let dx = -2; dx <= 2; dx++) if (dx * dx + dz * dz + dy * dy * 2 <= r * r && world.get(x + dx, y + dy, z + dz) === AIR && world.solid(x + dx, y - 1, z + dz)) world.setRaw(x + dx, y + dy, z + dz, M.bush);
+    const r = rng.range(1.2, 2) * SC;
+    const R = Math.ceil(r);
+    for (let dy = 0; dy <= 2 * SC - 1; dy++)
+      for (let dz = -R; dz <= R; dz++)
+        for (let dx = -R; dx <= R; dx++) {
+          const yy = dy / SC;
+          if ((dx * dx + dz * dz) / (SC * SC) + yy * yy * 2 > (r / SC) ** 2 * (SC > 1 ? 0.85 + hash3(x + dx, y + dy, z + dz, spec.seed) * 0.3 : 1)) continue;
+          if (world.get(x + dx, y + dy, z + dz) === AIR && world.solid(x + dx, y + dy - 1, z + dz)) world.setRaw(x + dx, y + dy, z + dz, M.bush);
+          // arbusto em cima de outro arbusto (dois voxels finos de altura)
+          else if (dy > 0 && world.get(x + dx, y + dy - 1, z + dz) === M.bush && world.get(x + dx, y + dy, z + dz) === AIR) world.setRaw(x + dx, y + dy, z + dz, M.bush);
+        }
   }
   function boulder(x, y, z) {
-    const r = rng.range(1.5, 3.2),
+    const r = rng.range(1.5, 3.2) * SC,
       m = rng() < 0.5 ? M.stone : M.mossy;
-    for (let dy = -1; dy <= r; dy++)
-      for (let dz = -Math.ceil(r); dz <= r; dz++)
-        for (let dx = -Math.ceil(r); dx <= r; dx++) if (dx * dx + dz * dz + dy * dy * 1.6 <= r * r) world.setRaw(x + dx, y + dy, z + dz, m);
+    const R = Math.ceil(r);
+    for (let dy = -SC; dy <= r; dy++)
+      for (let dz = -R; dz <= R; dz++)
+        for (let dx = -R; dx <= R; dx++) {
+          // pedra irregular (no voxel fino, a borda ganha calombos)
+          const bump = SC > 1 ? 0.8 + hash3((x + dx) >> 1, (y + dy) >> 1, (z + dz) >> 1, spec.seed + 9) * 0.4 : 1;
+          if (dx * dx + dz * dz + dy * dy * 1.6 > r * r * bump) continue;
+          const top = SC > 1 && dy > r * 0.55 && m === M.stone && hash3(x + dx, y + dy, z + dz, spec.seed) < 0.3;
+          world.setRaw(x + dx, y + dy, z + dz, top ? M.mossy : m);
+        }
   }
-  // capim e flores nos campos abertos
-  for (let z = 1; z < D - 1; z++)
-    for (let x = 1; x < W - 1; x++) {
-      const i = x + W * z;
-      if (occupied[i]) continue;
-      const g = top[i];
+  // capim e flores nos campos abertos (no voxel fino: tufos menores, mais numerosos, de 1 ou 2 de altura)
+  for (let z = SC; z < FD - SC; z++)
+    for (let x = SC; x < FW - SC; x++) {
+      if (occupied[gIdx(x, z)]) continue;
+      const g = top[x + FW * z];
       if (world.get(x, g, z) !== M.grass || world.get(x, g + 1, z) !== AIR) continue;
-      const meadow = nA(x / 40 + 7, z / 40 - 3) * 0.5 + 0.5;
+      const meadow = nA(x / SC / 40 + 7, z / SC / 40 - 3) * 0.5 + 0.5;
       const r = hash3(x, 7, z, spec.seed);
-      if (r < 0.1 * meadow * meadow + 0.01) world.setRaw(x, g + 1, z, r < 0.012 * meadow ? M.flowers : M.tallgrass);
+      if (r < (0.1 * meadow * meadow + 0.01) / SC) {
+        const m = r < (0.012 * meadow) / SC ? M.flowers : M.tallgrass;
+        world.setRaw(x, g + 1, z, m);
+        if (SC > 1 && m === M.tallgrass && hash3(x, 8, z, spec.seed) < 0.5) world.setRaw(x, g + 2, z, m);
+      }
     }
 
   /* ---------------- pontos de nascer ---------------- */
   const spawns = [];
   for (let tries = 0; spawns.length < 16 && tries < 400; tries++) {
-    const x = rng.int(edge + 12, W - edge - 12),
-      z = rng.int(edge + 12, D - edge - 12);
+    const x = rng.int(edge + 12, W - edge - 12) * SC,
+      z = rng.int(edge + 12, D - edge - 12) * SC;
     const g = world.top(x, z);
-    if (g < waterY || !SOLID[world.get(x, g, z)] || spawns.some(s => Math.hypot(s.x - x, s.z - z) < 40)) continue;
+    if (g < WY || !SOLID[world.get(x, g, z)] || spawns.some(s => Math.hypot(s.x - x, s.z - z) < 40 * SC)) continue;
     if (world.get(x, g + 1, z) !== AIR && world.get(x, g + 1, z) !== M.tallgrass && world.get(x, g + 1, z) !== M.flowers) continue;
     spawns.push({ x, z, y: g + 1 });
   }
 
+  /* ---------------- tudo em voxels do mundo de verdade ---------------- */
+  if (SC !== 1) {
+    const K = ['x', 'z', 'cx', 'cz', 'r', 'w', 'd', 'x0', 'x1', 'z0', 'z1', 'y', 'len'];
+    const scaleObj = o => {
+      for (const k of K) if (typeof o[k] === 'number') o[k] *= SC;
+    };
+    for (const list of Object.values(places))
+      for (const p of list) {
+        scaleObj(p);
+        if (p.walls && typeof p.walls === 'object') {
+          scaleObj(p.walls);
+          if (p.walls.gate) p.walls.gate = p.walls.gate.map(v => v * SC);
+        }
+        if (p.fire) scaleObj(p.fire);
+        if (p.pts) p.pts = p.pts.map(([a, b]) => [a * SC, b * SC]);
+        for (const b of p.buildings || []) scaleObj(b);
+      }
+    for (const r of rivers) {
+      r.pts = r.pts.map(([a, b]) => [a * SC, b * SC]);
+      r.half *= SC;
+    }
+    for (let i = 0; i < roads.length; i++) roads[i] = roads[i].map(([a, b]) => [a * SC, b * SC]);
+  }
+  world.compact();
   world.changes.length = 0;
   world.dirty.clear();
   world.originals = new Map(); // daqui em diante, guarda o estado original de cada pedaço que mudar
+  // altura natural em qualquer ponto (voxels finos), até fora do mapa (o horizonte usa)
+  const rawFine = SC === 1 ? rawHeight : (x, z) => (rawHeight(x / SC, z / SC) + 1) * SC - 1;
   return {
     world,
-    info: { spec, waterY, top, height, rawHeight, rivers, roads, places, spawns, W, H, D, edge, groundY }
+    info: { spec, S: SC, waterY: WY, top, height, rawHeight: rawFine, rivers, roads, places, spawns, W: FW, H: FH, D: FD, edge: edge * SC, groundY: groundF }
   };
 }

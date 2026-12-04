@@ -11,7 +11,15 @@
  *            rebites, 20 portão (tábuas em pé com cintas de ferro), 21 lanterna (brilha)
  *   weak   explosões e ondas arrancam com metade da força (solo solto, folhas, palha)
  */
-export const VOXEL = 0.5; // metros por voxel
+/**
+ * Metros por voxel. Fica 0,5 em todo jogo; o Ruína Arcana troca para 0,25 no computador (mais detalhe),
+ * antes de gerar o mundo, com setVoxelSize. Quem usa lê VOXEL na hora (não guarde em constante no topo).
+ */
+export let VOXEL = 0.5;
+/** Troca o tamanho do voxel (antes de gerar o mundo e montar as malhas). */
+export function setVoxelSize(m) {
+  VOXEL = m;
+}
 
 const RAW = [
   // id, chave, nome, cor, dureza, corte, inflamável, queima (s), vira, tipo, padrão

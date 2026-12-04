@@ -29,7 +29,7 @@ import { MISSIONS, CHAPTERS, SPEAKERS, missionById, nextMission, missionOpen } f
 import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT } from './config/spells.js';
 import { DIFFICULTY, DIFFICULTY_IDS, BOT_NAMES } from './config/creatures.js';
 import { unlocked, XP, levelInfo, titleFor, totalLevel } from './config/progression.js';
-import { VOXEL, MATERIALS } from '../../shared/voxel/materials.js';
+import { VOXEL, MATERIALS, setVoxelSize } from '../../shared/voxel/materials.js';
 import { t, localize } from './i18n.js';
 import * as net from './net/session.js';
 import { createSync } from './net/sync.js';
@@ -47,6 +47,18 @@ const input = createInput({ canvas: $('view'), touchRoot: $('touch') });
 const hud = createHud();
 hud.onSlot = i => app.run?.me && (app.run.me.input.slot = i); // toque na barra de magias
 const touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
+/**
+ * Detalhe do mundo: voxel de 0,25 m (fino, computador) ou 0,5 m (normal, celular e multijogador — a rede
+ * e o aparelho mais fraco da sala agradecem). Escala = voxels por 0,5 m.
+ */
+const defaultDetail = () => (touchDevice ? 'normal' : 'fino');
+const worldScale = kind => (kind === 'multi' ? 1 : (profile.settings.detail || defaultDetail()) === 'fino' ? 2 : 1);
+/** Escolhe o tamanho do voxel e gera o mundo (os mapas são desenhados em unidades de 0,5 m). */
+function makeWorld(spec, kind) {
+  const scale = worldScale(kind);
+  setVoxelSize(0.5 / scale);
+  return generateWorld({ ...spec, scale, detailed: true });
+}
 
 const app = { screen: 'menu', run: null, demo: null, paused: false, time: 0, bookFrom: null, shake: 0, hurtT: 0 };
 const ROBE_NAMES = localize(['Anil', 'Vinho', 'Musgo', 'Ametista', 'Âmbar', 'Mar', 'Ameixa', 'Fuligem'].map(n => ({ n })), ['n']).map(x => x.n);
@@ -130,6 +142,21 @@ function setupOptions() {
     view.setQuality($('optQuality').value);
   });
   view.setQuality(s.quality || defaultQuality());
+  $('optDetail').innerHTML = [
+    ['fino', t('Fino (voxel de 0,25 m)')],
+    ['normal', t('Normal (voxel de 0,5 m)')]
+  ]
+    .map(([v, n]) => `<option value="${v}">${n}</option>`)
+    .join('');
+  $('optDetail').value = s.detail || defaultDetail();
+  $('optDetail').addEventListener('change', () => {
+    settingsStore.update({ detail: $('optDetail').value });
+    // o fundo do menu já mostra a escolha
+    if (app.demo) {
+      stopDemo();
+      startDemo();
+    }
+  });
   const range = (id, key, scale, fmt) => {
     $(id).value = Math.round(s[key] * scale);
     $(id + 'Out').textContent = fmt(s[key]);
@@ -332,7 +359,7 @@ async function buildRun(kind, spec, opts = {}) {
   $('loadText').textContent = t('Gerando o mundo…');
   $('loadBar').style.width = '5%';
   await new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));
-  const { world, info } = generateWorld(spec);
+  const { world, info } = makeWorld(spec, kind);
   $('loadBar').style.width = '25%';
   view.setSky(spec.sky || 'dia');
   const rng = makeRng((spec.seed * 31 + 7) >>> 0);
@@ -858,6 +885,7 @@ function playFrame(run, dt) {
     m.group.visible = !(a === me && run.cam.first) && (a.st.invis <= 0 || a.team === me.team) && !(a === me && run.cam.dist < 0.6);
     if (a.st.invis > 0 && a.team === me.team) m.group.traverse(o => o.isMesh && (o.material.opacity = 0.35));
   }
+  if (!frozen) hearthFx(run, run.world, run.info, run.fx, dt);
   run.fx.update(dt, sim);
   run.chunks.update(view.camera.position, view.state.view, dt);
   view.follow(me.x, me.y, me.z, app.time);
@@ -888,6 +916,12 @@ function updateCamera(run, dt) {
   const me = run.me,
     c = run.cam,
     cam = view.camera;
+  // câmera livre para fotos e testes (window.__ruina.app.camOverride = { pos, look })
+  if (app.camOverride) {
+    cam.position.set(...app.camOverride.pos);
+    cam.lookAt(...app.camOverride.look);
+    return;
+  }
   c.smoothY += (me.y - c.smoothY) * Math.min(1, dt * (Math.abs(me.y - c.smoothY) > 2 ? 30 : 12));
   const pivot = [me.x, c.smoothY + (c.first ? me.h * 0.92 : 1.62), me.z];
   const f = [-Math.sin(c.yaw) * Math.cos(c.pitch), Math.sin(c.pitch), -Math.cos(c.yaw) * Math.cos(c.pitch)];
@@ -1170,7 +1204,7 @@ async function startDemo() {
   const token = (demoGen = {});
   await new Promise(r => setTimeout(r, 50));
   if (demoGen !== token || app.run) return;
-  const { world, info } = generateWorld(spec);
+  const { world, info } = makeWorld(spec, 'demo');
   const rng = makeRng(5);
   const fx = createFx(view.scene, world, () => view.camera);
   const sim = createSim({ world, info, rng, fx: { shard: fx.shard, bodySpawn: fx.bodySpawn, bodyRemove: fx.bodyRemove, burst: fx.burst, explode: fx.explode } });
@@ -1188,13 +1222,44 @@ function stopDemo() {
   d.fx.dispose();
   app.demo = null;
 }
+/**
+ * Vida nas casas: fumaça nas chaminés e faísca na forja. Só sai fumaça de chaminé inteira — a casa
+ * arruinada fica apagada até alguém reconstruir.
+ */
+function hearthFx(holder, world, info, fx, dt) {
+  if (!holder.hearths) {
+    holder.hearths = [];
+    for (const list of Object.values(info.places || {}))
+      for (const p of list || [])
+        for (const b of p.buildings || []) {
+          for (const c of b.parts?.chimneys || []) holder.hearths.push({ c, smoke: true });
+          if (b.parts?.kind === 'forge') for (const c of b.parts.lamps || []) holder.hearths.push({ c, smoke: false });
+        }
+  }
+  holder.hearthT = (holder.hearthT || 0) - dt;
+  if (holder.hearthT > 0 || !holder.hearths.length) return;
+  holder.hearthT = 0.22;
+  const cam = view.camera.position;
+  for (const h of holder.hearths) {
+    const [x, y, z] = h.c;
+    const px = (x + 0.5) * VOXEL,
+      py = y * VOXEL,
+      pz = (z + 0.5) * VOXEL;
+    if (Math.hypot(px - cam.x, pz - cam.z) > 110) continue;
+    if (h.smoke) {
+      if (MATERIALS[world.get(x, y - 1, z)]?.kind !== 'solid' || world.get(x, y, z) !== 0) continue;
+      if (Math.random() < 0.7) fx.burst('smoke', [px, py + 0.2, pz], 1, 0xa8a49c, 0.35);
+    } else if ((world.get(x, y, z) || world.get(x, y - 1, z)) && Math.random() < 0.35) fx.burst('spark', [px, py + 0.3, pz], 2, 0xffa040, 0.3);
+  }
+}
+
 function demoFrame(dt) {
   const d = app.demo;
   d.t += dt;
   const v = d.info.places.villages[0];
-  const cx = (v ? v.x : 128) * VOXEL,
-    cz = (v ? v.z : 128) * VOXEL,
-    cy = (v ? v.y : 40) * VOXEL;
+  const cx = v ? v.x * VOXEL : 64,
+    cz = v ? v.z * VOXEL : 64,
+    cy = v ? v.y * VOXEL : 20;
   const a = d.t * 0.05;
   view.camera.position.set(cx + Math.cos(a) * 34, cy + 16, cz + Math.sin(a) * 34);
   view.camera.lookAt(cx, cy + 2, cz);
@@ -1203,11 +1268,12 @@ function demoFrame(dt) {
   if (d.boom <= 0 && v?.buildings?.length) {
     d.boom = 5 + Math.random() * 4;
     const b = v.buildings[Math.floor(Math.random() * v.buildings.length)];
-    const p = [(b.x + b.w / 2) * VOXEL, (b.y + 3) * VOXEL, (b.z + b.d / 2) * VOXEL];
+    const p = [(b.x + b.w / 2) * VOXEL, b.y * VOXEL + 1.5, (b.z + b.d / 2) * VOXEL];
     d.sim.ws.blast(p[0], p[1], p[2], 2.2, 4.5, { fire: 0.7 });
     d.fx.explode(p, 2.2, 0xff6a20);
   }
   d.sim.ws.step(Math.min(dt, 0.05));
+  hearthFx(d, d.world, d.info, d.fx, dt);
   d.fx.update(dt, d.sim);
   d.chunks.update(view.camera.position, 120, dt, 6);
   view.follow(cx, cy, cz, app.time);

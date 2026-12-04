@@ -1,12 +1,12 @@
 /**
  * Movimento dos personagens no mundo de voxels: uma caixa (largura `r*2`, altura `h`) que anda eixo a
- * eixo, sobe sozinha degraus de um voxel (0,5 m), pula, cai, nada e leva dano de queda. Posição em
+ * eixo, sobe sozinha degraus de até 0,5 m, pula, cai, nada e leva dano de queda. Posição em
  * metros: (x, z) é o centro e y é a altura dos pés.
  */
 import { VOXEL, SOLID, isWater } from './materials.js';
 
 export const GRAVITY = 22;
-const STEP = VOXEL + 0.02;
+const STEP = 0.52; // o degrau mais alto que se sobe andando (metros)
 const EPS = 0.001;
 
 /** A caixa encosta em algum voxel sólido? */
@@ -84,14 +84,25 @@ export function moveActor(world, a, dt) {
         continue;
       }
       // degrau: sobe se der (no chão ou nadando)
-      if ((wasGround || a.onGround || wet > 0.3) && !hits(world, a, nx, a.y + STEP, nz) && !hits(world, a, a.x, a.y + STEP, a.z)) {
-        a.y += STEP;
+      // (o menor degrau que dá: com voxel de 0,25 m, um ou dois voxels)
+      let st = 0;
+      if (wasGround || a.onGround || wet > 0.3)
+        for (let k = VOXEL + 0.02; k <= STEP + 0.001; k += VOXEL)
+          if (!hits(world, a, nx, a.y + k, nz) && !hits(world, a, a.x, a.y + k, a.z)) {
+            st = k;
+            break;
+          }
+      if (st) {
+        a.y += st;
         a.x = nx;
         a.z = nz;
-        a.stepUp = (a.stepUp || 0) + STEP;
+        a.stepUp = (a.stepUp || 0) + st;
         // assenta no degrau
         const down = Math.floor(a.y / VOXEL) * VOXEL;
-        if (!hits(world, a, a.x, down, a.z)) a.y = down;
+        if (!hits(world, a, a.x, down, a.z)) {
+          a.stepUp -= a.y - down;
+          a.y = down;
+        }
         continue;
       }
       if (axis === 'x') a.vx = 0;
@@ -113,7 +124,7 @@ export function moveActor(world, a, dt) {
   }
   // preso dentro de algo (um muro conjurado em cima dele): empurra para cima
   if (hits(world, a, a.x, a.y, a.z)) {
-    for (let k = 1; k <= 8; k++)
+    for (let k = 1; k <= 4 / VOXEL; k++)
       if (!hits(world, a, a.x, a.y + k * VOXEL, a.z)) {
         a.y += k * VOXEL;
         break;
@@ -137,7 +148,7 @@ export function groundBelow(world, x, z, fromY) {
 
 /** Acha um lugar livre perto de (x, y, z) para pôr alguém (nascer, teletransporte). */
 export function findFree(world, x, y, z, r = 0.32, h = 1.8) {
-  for (let up = 0; up < 40; up++) {
+  for (let up = 0; up < 20 / VOXEL; up++) {
     const yy = y + up * VOXEL;
     if (!boxHits(world, x - r, yy, z - r, x + r, yy + h, z + r)) {
       const g = groundBelow(world, x, z, yy + 0.01);

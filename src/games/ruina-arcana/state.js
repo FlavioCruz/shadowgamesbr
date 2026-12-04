@@ -26,7 +26,7 @@ export const freshProfile = () => ({
   story: { done: [], difficulty: 'normal' },
   arena: { map: 'vale', mode: 'ffa', bots: 5, difficulty: 'normal', minutes: 8 },
   sandbox: { map: 'vale' },
-  settings: { volume: 0.8, muted: false, quality: '', sens: 1, invert: false, fov: 75, firstPerson: false, shake: true, numbers: true },
+  settings: { volume: 0.8, muted: false, quality: '', detail: '', sens: 1, invert: false, fov: 75, firstPerson: false, shake: true, numbers: true },
   stats: { kills: 0, deaths: 0, matches: 0, wins: 0, missions: 0, destroyed: 0, playSeconds: 0 }
 });
 
@@ -57,6 +57,7 @@ export function sanitize(saved) {
   };
   out.sandbox = { map: ARENAS.some(a => a.id === saved.sandbox?.map) ? saved.sandbox.map : 'vale' };
   out.settings = { ...base.settings, ...(saved.settings || {}) };
+  if (!['', 'fino', 'normal'].includes(out.settings.detail)) out.settings.detail = '';
   out.stats = { ...base.stats, ...(saved.stats || {}) };
   return out;
 }

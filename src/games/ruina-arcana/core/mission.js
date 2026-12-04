@@ -1,29 +1,32 @@
 /**
- * Uma missão da história rodando: passo a passo (chegar, derrotar, derrubar, apagar, aguentar, chefe),
- * com os inimigos de cada passo, as ondas, a seta do objetivo e o ponto de recomeço (onde o passo
- * começou). Não mexe na tela: o jogo lê `objective()`, `marker()` e `boss`.
+ * Uma missão da história rodando: passo a passo (chegar, derrotar, derrubar, apagar, aguentar, chefe,
+ * defender, reconstruir), com os inimigos de cada passo, as ondas, a seta do objetivo e o ponto de
+ * recomeço (onde o passo começou). Não mexe na tela: o jogo lê `objective()`, `marker()` e `boss`.
+ *
+ * Medidas em voxels (as folgas em volta das construções) são em voxels de 0,5 m vezes info.S (voxel de
+ * 0,25 m: o dobro de voxels para a mesma folga em metros).
  */
-import { VOXEL, SOLID, FLAM, M, MATERIALS } from '../../../shared/voxel/materials.js';
+import { VOXEL, SOLID, FLAM, M, MATERIALS, AIR, PLANT, isWater, BEDROCK } from '../../../shared/voxel/materials.js';
 import { CREATURES } from '../config/creatures.js';
 import { t } from '../i18n.js';
 
-const V = VOXEL;
 
 /** Onde fica um lugar do mapa, em metros: { x, y, z, r, place }. */
 export function placeOf(info, ref) {
   const list = info.places[ref.place] || [];
   const p = list[ref.i ?? 0] || list[0];
   if (!p) return null;
-  const x = (p.x ?? p.cx) * V,
-    z = (p.z ?? p.cz) * V;
-  const y = (info.top[Math.round(p.x) + info.W * Math.round(p.z)] + 1) * V;
-  return { x, y: p.y != null && ref.place === 'bridges' ? p.y * V : y, z, r: (p.r || 12) * V, p };
+  const x = (p.x ?? p.cx) * VOXEL,
+    z = (p.z ?? p.cz) * VOXEL;
+  const y = (info.top[Math.round(p.x) + info.W * Math.round(p.z)] + 1) * VOXEL;
+  return { x, y: p.y != null && ref.place === 'bridges' ? p.y * VOXEL : y, z, r: (p.r || 12) * VOXEL, p };
 }
 
 /** Os voxels de uma construção ou lugar (para "derrube"/"queime"), conforme `what`. */
 function targetVoxels(world, info, ref, what) {
   const pl = placeOf(info, ref);
   const p = pl.p;
+  const S = info.S || 1;
   const list = [];
   const add = (x0, y0, z0, x1, y1, z1, test) => {
     for (let y = y0; y <= y1; y++)
@@ -35,27 +38,126 @@ function targetVoxels(world, info, ref, what) {
   };
   const natural = new Set([M.grass, M.dirt, M.stone, M.sand, M.gravel, M.bedrock, M.path, M.snow, M.darkstone, M.leaves, M.pine, M.autumn, M.log, M.birch, M.bush, M.water, M.burnt]);
   if (what === 'bridge') {
-    const r = Math.ceil(p.len / 2 + 2);
-    add(p.x - r, p.y - 12, p.z - r, p.x + r, p.y + 2, p.z + r, m => m === M.planks || m === M.log);
+    const r = Math.ceil(p.len / 2 + 2 * S);
+    add(p.x - r, p.y - 12 * S, p.z - r, p.x + r, p.y + 2 * S, p.z + r, m => m === M.planks || m === M.log);
   } else if (what === 'walls' || what === 'castle') {
     const w = p.walls;
     const built = m => m === M.cobble || m === M.planks || m === M.castle || m === M.darkwood || m === M.iron;
-    if (w) add(w.x0 - 6, p.y - 2, w.z0 - 6, w.x1 + 6, p.y + 24, w.z1 + 6, (m, x, y, z) => built(m) && (Math.abs(x - w.x0) < 6 || Math.abs(x - w.x1) < 6 || Math.abs(z - w.z0) < 6 || Math.abs(z - w.z1) < 6));
-    if (what === 'castle') for (const b of p.buildings || []) if (b.kind === 'tower') add(b.x - 1, b.y - 1, b.z - 1, b.x + b.w + 1, b.y + 45, b.z + b.d + 1, m => !natural.has(m));
+    const e = 6 * S;
+    if (w) add(w.x0 - e, p.y - 2 * S, w.z0 - e, w.x1 + e, p.y + 24 * S, w.z1 + e, (m, x, y, z) => built(m) && (Math.abs(x - w.x0) < e || Math.abs(x - w.x1) < e || Math.abs(z - w.z0) < e || Math.abs(z - w.z1) < e));
+    if (what === 'castle') for (const b of p.buildings || []) if (b.kind === 'tower') add(b.x - S, b.y - S, b.z - S, b.x + b.w + S, b.y + 45 * S, b.z + b.d + S, m => !natural.has(m));
   } else if (what === 'gate') {
     // as tábuas e o ferro do portão
     const g = p.walls?.gate;
-    if (g) add(g[0] - 6, p.y - 2, g[1] - 3, g[0] + 6, p.y + 12, g[1] + 3, m => m === M.darkwood || m === M.iron);
+    if (g) add(g[0] - 6 * S, p.y - 2 * S, g[1] - 3 * S, g[0] + 6 * S, p.y + 12 * S, g[1] + 3 * S, m => m === M.darkwood || m === M.iron);
   } else {
     for (const b of p.buildings || []) {
-      add(b.x - 2, b.y - 1, b.z - 2, b.x + b.w + 2, b.y + 60, b.z + b.d + 2, m => !natural.has(m) && (what !== 'flammable' || FLAM[m] > 0));
+      add(b.x - 2 * S, b.y - S, b.z - 2 * S, b.x + b.w + 2 * S, b.y + 60 * S, b.z + b.d + 2 * S, m => !natural.has(m) && (what !== 'flammable' || FLAM[m] > 0));
     }
     if (what === 'flammable') {
       const R = p.r;
-      add(p.x - R, p.y - 3, p.z - R, p.x + R, p.y + 12, p.z + R, m => m === M.log || m === M.hay || m === M.planks || m === M.clothCream || m === M.clothRed);
+      add(p.x - R, p.y - 3 * S, p.z - R, p.x + R, p.y + 12 * S, p.z + R, m => m === M.log || m === M.hay || m === M.planks || m === M.clothCream || m === M.clothRed);
     }
   }
   return [...new Set(list)];
+}
+
+/** As caixas (em voxels) das construções de um lugar, com folga para beiral, chaminé e entulho. */
+function buildingBoxes(info, p) {
+  const S = info.S || 1;
+  return (p.buildings || []).map(b => [b.x - 3 * S, Math.floor(b.y) - 2 * S, b.z - 3 * S, b.x + b.w + 3 * S, Math.floor(b.y) + 32 * S, b.z + b.d + 3 * S]);
+}
+
+/**
+ * Deixa um lugar em ruínas (missões de reconstrução): buracos nas paredes e nos telhados, madeira e palha
+ * queimadas, chão chamuscado — com world.set, então o estado de antes fica guardado e a magia Reconstruir
+ * sabe devolver. O que fica sem apoio cai de verdade (vira entulho no chão).
+ */
+export function ruinPlace(sim, ref, amount = 0.5) {
+  const { world, info } = sim;
+  const pl = placeOf(info, ref);
+  if (!pl) return 0;
+  const S = info.S || 1;
+  const rng = sim.rng;
+  const natural = new Set([M.grass, M.dirt, M.stone, M.sand, M.gravel, M.path, M.snow, M.darkstone, M.water, M.bedrock]);
+  let n = 0;
+  for (const b of pl.p.buildings || []) {
+    if (b.kind === 'well') continue;
+    const [x0, y0, z0, x1, y1, z1] = buildingBoxes(info, { buildings: [b] })[0];
+    const yb = Math.floor(b.y);
+    // telhado e paredes furados (bolas de 1 a 2,6 m, mais no alto)
+    const holes = Math.max(2, Math.round(amount * ((b.w * b.d) / (S * S)) / 24));
+    for (let k = 0; k < holes; k++) {
+      const cx = b.x + rng() * b.w,
+        cz = b.z + rng() * b.d,
+        cy = yb + (0.35 + rng() * 0.75) * 10 * S;
+      const r = (1 + rng() * 1.6) / VOXEL;
+      for (let y = Math.floor(cy - r); y <= cy + r; y++)
+        for (let z = Math.floor(cz - r); z <= cz + r; z++)
+          for (let x = Math.floor(cx - r); x <= cx + r; x++) {
+            if ((x + 0.5 - cx) ** 2 + (y + 0.5 - cy) ** 2 + (z + 0.5 - cz) ** 2 > r * r || y < yb) continue;
+            const m = world.get(x, y, z);
+            if (m === AIR || natural.has(m) || m === BEDROCK || PLANT[m]) continue;
+            if (world.set(x, y, z, AIR) >= 0) n++;
+          }
+    }
+    // queimado: palha some, madeira e pano viram carvão
+    for (let y = yb; y <= y1; y++)
+      for (let z = z0; z <= z1; z++)
+        for (let x = x0; x <= x1; x++) {
+          const m = world.get(x, y, z);
+          if (!FLAM[m] || natural.has(m) || PLANT[m]) continue;
+          const r = rng();
+          if ((m === M.thatch || m === M.hay) && r < amount * 0.8) world.set(x, y, z, AIR), n++;
+          else if (r < amount * 0.55) world.set(x, y, z, M.char), n++;
+        }
+    void y0;
+  }
+  // chão chamuscado em volta
+  const R = pl.p.r;
+  for (let z = pl.p.z - R; z <= pl.p.z + R; z++)
+    for (let x = pl.p.x - R; x <= pl.p.x + R; x++) {
+      if ((x - pl.p.x) ** 2 + (z - pl.p.z) ** 2 > R * R || rng() > amount * 0.35) continue;
+      const y = world.top(x, z);
+      const m = world.get(x, y, z);
+      if (m === M.grass) world.set(x, y, z, M.burnt);
+      else if (PLANT[m]) world.set(x, y, z, AIR);
+    }
+  sim.ws.settleNow(); // o que ficou sem apoio cai
+  return n;
+}
+
+/** Voxels (chaves) dentro das caixas que estão diferentes do original (sem contar água e plantas). */
+function damagedKeys(world, boxes) {
+  const out = new Set();
+  if (!world.originals) return [];
+  for (const [ci, orig] of world.originals) {
+    const cx = ci % world.ncx,
+      t = (ci - cx) / world.ncx,
+      cz = t % world.ncz,
+      cy = (t - cz) / world.ncz;
+    const bx = cx * 32,
+      by = cy * 32,
+      bz = cz * 32;
+    for (const b of boxes) {
+      const x0 = Math.max(b[0], bx),
+        x1 = Math.min(b[3], bx + 31),
+        y0 = Math.max(b[1], by),
+        y1 = Math.min(b[4], by + 31),
+        z0 = Math.max(b[2], bz),
+        z1 = Math.min(b[5], bz + 31);
+      if (x0 > x1 || y0 > y1 || z0 > z1) continue;
+      for (let y = y0; y <= y1; y++)
+        for (let z = z0; z <= z1; z++)
+          for (let x = x0; x <= x1; x++) {
+            const o = typeof orig === 'number' ? orig : orig[(x & 31) | ((z & 31) << 5) | ((y & 31) << 10)];
+            const cur = world.get(x, y, z);
+            if (o === cur || (isWater(o) && isWater(cur)) || PLANT[o] || PLANT[cur]) continue;
+            out.add(world.key(x, y, z));
+          }
+    }
+  }
+  return [...out];
 }
 
 export function createMission(sim, mission, opts = {}) {
@@ -104,8 +206,8 @@ export function createMission(sim, mission, opts = {}) {
             t = 0.15 + sim.rng() * 0.7;
           const vx = side < 2 ? w.x0 + (w.x1 - w.x0) * t : side === 2 ? w.x0 + 0.5 : w.x1 + 0.5,
             vz = side < 2 ? (side === 0 ? w.z0 + 0.5 : w.z1 + 0.5) : w.z0 + (w.z1 - w.z0) * t;
-          x = vx * V;
-          z = vz * V;
+          x = vx * VOXEL;
+          z = vz * VOXEL;
         } else if (g.ring) {
           // no pátio: entre a torre do meio e a muralha
           const ang = sim.rng() * Math.PI * 2,
@@ -116,10 +218,10 @@ export function createMission(sim, mission, opts = {}) {
           x = cx + (sim.rng() - 0.5) * spread * 2;
           z = cz + (sim.rng() - 0.5) * spread * 2;
         }
-        x = Math.max(4, Math.min(info.W * V - 4, x));
-        z = Math.max(4, Math.min(info.D * V - 4, z));
-        const top = world.top(Math.floor(x / V), Math.floor(z / V));
-        const a = sim.spawnCreature(kind, x, (top + 1) * V, z, { team, hpScale: team === 1 ? (opts.hpScale ?? 1) : 1 });
+        x = Math.max(4, Math.min(info.W * VOXEL - 4, x));
+        z = Math.max(4, Math.min(info.D * VOXEL - 4, z));
+        const top = world.top(Math.floor(x / VOXEL), Math.floor(z / VOXEL));
+        const a = sim.spawnCreature(kind, x, (top + 1) * VOXEL, z, { team, hpScale: team === 1 ? (opts.hpScale ?? 1) : 1 });
         // ordens: avançar até o lugar, segurar onde nasceu; máquinas de cerco miram no castelo
         if (g.order === 'advance') a.order = { type: 'advance', point: [at.x, at.y, at.z] };
         else if (g.order === 'hold' || g.walls) a.order = { type: 'hold', point: [a.x, a.y, a.z] };
@@ -139,8 +241,8 @@ export function createMission(sim, mission, opts = {}) {
   /** Um ponto logo depois do portão (para o aríete atravessar em vez de parar nele). */
   function gateInside(at) {
     const g = at.p.walls.gate;
-    const gx = g[0] * V,
-      gz = g[1] * V;
+    const gx = g[0] * VOXEL,
+      gz = g[1] * VOXEL;
     const d = Math.hypot(at.x - gx, at.z - gz) || 1;
     return [gx + ((at.x - gx) / d) * 5, at.y, gz + ((at.z - gz) / d) * 5];
   }
@@ -151,7 +253,7 @@ export function createMission(sim, mission, opts = {}) {
     const pts = [];
     for (let k = 0; k < 6; k++) {
       const t = k / 5;
-      pts.push([(w.x0 + (w.x1 - w.x0) * t) * V, y, w.z1 * V], [(w.x0 + (w.x1 - w.x0) * t) * V, y, w.z0 * V], [w.x0 * V, y, (w.z0 + (w.z1 - w.z0) * t) * V], [w.x1 * V, y, (w.z0 + (w.z1 - w.z0) * t) * V]);
+      pts.push([(w.x0 + (w.x1 - w.x0) * t) * VOXEL, y, w.z1 * VOXEL], [(w.x0 + (w.x1 - w.x0) * t) * VOXEL, y, w.z0 * VOXEL], [w.x0 * VOXEL, y, (w.z0 + (w.z1 - w.z0) * t) * VOXEL], [w.x1 * VOXEL, y, (w.z0 + (w.z1 - w.z0) * t) * VOXEL]);
     }
     pts.push([at.x, y + 6, at.z]);
     return pts;
@@ -170,8 +272,8 @@ export function createMission(sim, mission, opts = {}) {
           r = 2 + Math.sqrt(k) * 1.4;
         const x = leader.x + back[0] + Math.cos(ang) * r,
           z = leader.z + back[1] + Math.sin(ang) * r;
-        const top = world.top(Math.floor(x / V), Math.floor(z / V));
-        const a = sim.spawnCreature(kind, x, (top + 1) * V, z, { team: 0 });
+        const top = world.top(Math.floor(x / VOXEL), Math.floor(z / VOXEL));
+        const a = sim.spawnCreature(kind, x, (top + 1) * VOXEL, z, { team: 0 });
         a.army = true;
         a.formation = k++;
         a.order = { type: 'follow', leader: leader.id };
@@ -195,7 +297,7 @@ export function createMission(sim, mission, opts = {}) {
           return [goal.x + Math.cos(ang) * 46, goal.y, goal.z + Math.sin(ang) * 46];
         }
         if (a.def.siege === 'ram') return breached ? [goal.x, goal.y, goal.z + 9] : gateInside(goal);
-        if (!breached) return [w.gate[0] * V, goal.y, w.gate[1] * V + 10];
+        if (!breached) return [w.gate[0] * VOXEL, goal.y, w.gate[1] * VOXEL + 10];
         return [goal.x, goal.y, goal.z + 12];
       };
     }
@@ -229,12 +331,22 @@ export function createMission(sim, mission, opts = {}) {
       const at = placeOf(info, s);
       let lit = 0;
       for (let k = 0; k < 400 && lit < s.ignite; k++) {
-        const x = Math.floor((at.x + (sim.rng() - 0.5) * s.radius * 1.4) / V),
-          z = Math.floor((at.z + (sim.rng() - 0.5) * s.radius * 1.4) / V);
+        const x = Math.floor((at.x + (sim.rng() - 0.5) * s.radius * 1.4) / VOXEL),
+          z = Math.floor((at.z + (sim.rng() - 0.5) * s.radius * 1.4) / VOXEL);
         const y = world.top(x, z);
-        if (FLAM[world.get(x, y, z)] && sim.ws.fire.igniteArea(x, y, z, 2.5) > 0) lit++;
+        if (FLAM[world.get(x, y, z)] && sim.ws.fire.igniteArea(x, y, z, 2.5 * (info.S || 1)) > 0) lit++;
       }
       ms.fireCenter = at;
+    }
+    if (s.type === 'rebuild') {
+      // o estrago a desfazer: o que está diferente do original nas construções do lugar
+      const at = placeOf(info, s);
+      ms.rebuildBoxes = buildingBoxes(info, at.p);
+      ms.rebuildKeys = damagedKeys(world, ms.rebuildBoxes);
+      ms.rebuildOrig = Uint8Array.from(ms.rebuildKeys, k => world.original(...world.unkey(k)));
+      ms.progress = ms.rebuildKeys.length ? 0 : 1;
+      ms.villagersBack = 0;
+      ms.milestoneI = 0;
     }
     if (s.type === 'boss') {
       const at = placeOf(info, s);
@@ -287,7 +399,7 @@ export function createMission(sim, mission, opts = {}) {
         const xyz = [0, 0, 0];
         for (const k of sim.ws.fire.burning.keys()) {
           world.unkey(k, xyz);
-          if (Math.hypot(xyz[0] * V - c.x, xyz[2] * V - c.z) < s.radius) burning++;
+          if (Math.hypot(xyz[0] * VOXEL - c.x, xyz[2] * VOXEL - c.z) < s.radius) burning++;
         }
         ms.burning = burning;
         done = ms.timer > 1 && burning === 0;
@@ -305,6 +417,48 @@ export function createMission(sim, mission, opts = {}) {
       case 'boss':
         done = ms.boss && !ms.boss.alive;
         break;
+      case 'rebuild': {
+        const waves = s.waves || [];
+        while (ms.waveI < waves.length && ms.timer >= waves[ms.waveI].t) {
+          for (const g of waves[ms.waveI].spawn) ms.spawned.push(...spawnGroup(g));
+          ms.waveI++;
+        }
+        ms.rebuildT = (ms.rebuildT || 0) - dt;
+        if (ms.rebuildT <= 0) {
+          ms.rebuildT = 0.5;
+          const xyz = [0, 0, 0];
+          const keys = ms.rebuildKeys;
+          let ok = 0;
+          // o que falta, por construção (a seta aponta a mais estragada)
+          const left = new Float64Array(ms.rebuildBoxes.length * 4);
+          for (let i = 0; i < keys.length; i++) {
+            world.unkey(keys[i], xyz);
+            const cur = world.get(xyz[0], xyz[1], xyz[2]),
+              o = ms.rebuildOrig[i];
+            if (cur === o || (isWater(o) && isWater(cur))) ok++;
+            else {
+              const bi = ms.rebuildBoxes.findIndex(b => xyz[0] >= b[0] && xyz[0] <= b[3] && xyz[2] >= b[2] && xyz[2] <= b[5]);
+              if (bi >= 0) {
+                left[bi * 4]++;
+                left[bi * 4 + 1] += xyz[0];
+                left[bi * 4 + 2] += xyz[1];
+                left[bi * 4 + 3] += xyz[2];
+              }
+            }
+          }
+          ms.progress = keys.length ? ok / keys.length : 1;
+          let best = -1;
+          for (let b = 0; b < ms.rebuildBoxes.length; b++) if (left[b * 4] > (best < 0 ? 0 : left[best * 4])) best = b;
+          ms.rebuildFocus = best >= 0 ? [(left[best * 4 + 1] / left[best * 4]) * VOXEL, (left[best * 4 + 2] / left[best * 4]) * VOXEL, (left[best * 4 + 3] / left[best * 4]) * VOXEL] : null;
+          // os moradores voltam conforme a vila fica de pé
+          const want = Math.floor((s.villagers || 0) * Math.min(1, ms.progress / s.ratio));
+          while (ms.villagersBack < want) spawnVillager(s, ms.villagersBack++);
+          const mile = s.milestones || [];
+          while (ms.milestoneI < mile.length && ms.progress >= mile[ms.milestoneI].at * s.ratio) ms.radio.push(...(mile[ms.milestoneI++].radio || []));
+          done = ms.progress >= s.ratio && (!s.waves || hostilesLeft() === 0);
+        }
+        break;
+      }
       case 'defend': {
         const waves = s.waves || [];
         while (ms.waveI < waves.length && ms.timer >= waves[ms.waveI].t) {
@@ -335,9 +489,26 @@ export function createMission(sim, mission, opts = {}) {
     if (done) begin(ms.stepI + 1);
   }
 
+  /** Um morador volta: chega pela estrada e vai para a porta de uma casa (foge de inimigo). */
+  function spawnVillager(s, k) {
+    const at = placeOf(info, s);
+    const houses = (at.p.buildings || []).filter(b => b.parts?.doors?.length);
+    const b = houses[k % Math.max(1, houses.length)];
+    const ang = sim.rng() * Math.PI * 2;
+    const x = Math.max(4, Math.min(info.W * VOXEL - 4, at.x + Math.cos(ang) * (at.r + 6))),
+      z = Math.max(4, Math.min(info.D * VOXEL - 4, at.z + Math.sin(ang) * (at.r + 6)));
+    const top = world.top(Math.floor(x / VOXEL), Math.floor(z / VOXEL));
+    const a = sim.spawnCreature(k % 2 ? 'aldea' : 'aldeao', x, (top + 1) * VOXEL, z, { team: 0 });
+    const door = b?.parts.doors[0];
+    a.home = door ? [(door[0] + 0.5) * VOXEL, door[1] * VOXEL, (door[2] + 0.5) * VOXEL] : [at.x, at.y, at.z];
+    a.villager = true;
+    return a;
+  }
+
   function objective() {
     const s = ms.step;
     if (!s) return '';
+    if (s.type === 'rebuild') return `${s.text} · ${Math.min(100, Math.round(((ms.progress ?? 0) / s.ratio) * 100))}%`;
     if (s.type === 'destroy') return `${s.text} · ${Math.max(0, Math.round(100 - ((ms.targetLeft ?? ms.targetTotal) / Math.max(1, ms.targetTotal)) * 100))}% / ${Math.round((1 - s.ratio) * 100)}%`;
     if (s.type === 'kill') return `${s.text} · ${t('faltam {n}', { n: hostilesLeft() })}`;
     if (s.type === 'survive') return `${s.text} · ${Math.max(0, Math.ceil(s.seconds - ms.timer))} s`;
@@ -352,6 +523,11 @@ export function createMission(sim, mission, opts = {}) {
     const s = ms.step;
     if (!s) return null;
     if (s.type === 'boss' && ms.boss?.alive) return { x: ms.boss.x, y: ms.boss.y + 3, z: ms.boss.z };
+    if (s.type === 'rebuild' && ms.rebuildFocus) {
+      const me = sim.player;
+      const f = ms.rebuildFocus;
+      if (hostilesLeft() === 0 || !me) return { x: f[0], y: f[1] + 3, z: f[2] };
+    }
     if (s.type === 'kill' || s.type === 'survive' || s.type === 'defend') {
       // o inimigo vivo mais perto
       const me = sim.player;
@@ -370,6 +546,9 @@ export function createMission(sim, mission, opts = {}) {
     }
     return null;
   }
+
+  // missões de reconstrução: o lugar já começa em ruínas
+  for (const r of mission.ruin || []) ruinPlace(sim, r, r.amount ?? 0.5);
 
   return Object.assign(ms, { begin, update, objective, marker, spawnGroup, spawnArmy, creatureName: k => CREATURES[k]?.n, materials: MATERIALS });
 }

@@ -7,7 +7,7 @@
  * As magias de água criam fontes que duram alguns segundos (`pour`). Só é atualizado o que está
  * "acordado" (perto de uma mudança), com limite por passo.
  */
-import { AIR, PLANT, SOLID, FLOW0, WATER, isWater, waterLevel } from './materials.js';
+import { AIR, PLANT, SOLID, FLOW0, WATER, isWater, waterLevel, VOXEL } from './materials.js';
 
 const TICK = 0.12;
 const BUDGET = 2500;
@@ -19,6 +19,10 @@ const SIDES = [
 ];
 
 export function createWater(world, hooks = {}) {
+  // voxel de 0,25 m: passos mais curtos (a água corre os mesmos metros por segundo)
+  const S = Math.max(1, Math.round(0.5 / VOXEL));
+  const TICK_S = TICK / S,
+    BUDGET_S = BUDGET * S * S;
   let active = new Set();
   const temp = new Map(); // fonte passageira (magia): key → segundos restantes
   let acc = 0;
@@ -111,14 +115,14 @@ export function createWater(world, hooks = {}) {
       }
     }
     acc += dt;
-    if (acc < TICK) return;
+    if (acc < TICK_S) return;
     acc = 0;
     if (!active.size) return;
     const list = active;
     active = new Set();
     let n = 0;
     for (const key of list) {
-      if (n++ > BUDGET) {
+      if (n++ > BUDGET_S) {
         active.add(key); // sobrou: fica para o próximo passo
         continue;
       }

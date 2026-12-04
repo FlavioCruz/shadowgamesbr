@@ -16,11 +16,17 @@ export const CREATURES = {
   cavaleiro: { n: 'Cavaleiro', hp: 170, speed: 4.1, armor: 0.45, shield: 0.6, look: 'cavaleiro', weapon: { kind: 'melee', reach: 2.1, dmg: 20, every: 1.3 }, resist: { shock: -0.3 }, xp: 55 },
   besteiro: { n: 'Besteiro', hp: 80, speed: 4.2, armor: 0.3, look: 'besteiro', weapon: { kind: 'bow', dmg: 22, speed: 55, every: 2.8, range: 55, bolt: true }, keep: 22, xp: 40 },
   mago: { n: 'Mago do Conclave', hp: 110, speed: 4.6, armor: 0, look: 'mago', mage: ['faisca', 'bola', 'gelo', 'escudo', 'centelha'], mana: 160, keep: 16, xp: 70 },
+  cinzento: { n: 'Cinzento', hp: 120, speed: 4.9, armor: 0.2, look: 'cinzento', weapon: { kind: 'melee', reach: 2, dmg: 17, every: 0.95, burn: true }, resist: { fire: 0.7, frost: -0.2 }, xp: 45 },
+  // moradores (do lado do jogador; não lutam: fogem de quem ataca e voltam para casa)
+  aldeao: { n: 'Aldeão', hp: 60, speed: 4.4, armor: 0, look: 'aldeao', villager: true, xp: 0 },
+  aldea: { n: 'Aldeã', hp: 55, speed: 4.5, armor: 0, look: 'aldea', villager: true, xp: 0 },
   // chefes
   dente: { n: 'Dente-de-Lobo', hp: 520, speed: 5.2, armor: 0.15, look: 'chefeLadrao', weapon: { kind: 'melee', reach: 2.2, dmg: 22, every: 0.8 }, boss: true, xp: 300 },
   barao: { n: 'Barão Ulrico', hp: 750, speed: 4.2, armor: 0.4, shield: 0.4, look: 'barao', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1.1 }, boss: true, xp: 400 },
   graomestre: { n: 'Grão-Mestre Bertrand', hp: 1100, speed: 4.4, armor: 0.55, shield: 0.7, look: 'graomestre', weapon: { kind: 'melee', reach: 2.6, dmg: 32, every: 1.2 }, resist: { shock: -0.2, fire: 0.2 }, boss: true, xp: 600 },
   vesper: { n: 'Arquimaga Vésper', hp: 1300, speed: 5, armor: 0, look: 'arquimaga', mage: ['bola', 'centelha', 'cruzado', 'gelo', 'meteoro', 'barreira', 'passo', 'torrente'], mana: 999, keep: 22, boss: true, resist: { fire: 0.3 }, xp: 900 },
+  corvina: { n: 'Corvina, a discípula', hp: 1050, speed: 5.2, armor: 0, look: 'corvina', mage: ['gelo', 'centelha', 'cruzado', 'barreira', 'passo', 'bola'], mana: 999, keep: 20, boss: true, resist: { frost: 0.4 }, xp: 800 },
+  arauto: { n: 'O Arauto de Cinzas', hp: 2300, speed: 3.9, armor: 0.35, look: 'arauto', weapon: { kind: 'melee', reach: 3, dmg: 38, every: 1.4, smash: true, burn: true }, boss: true, big: true, resist: { fire: 1, frost: -0.35, shock: 0.2 }, aura: 'fire', xp: 1500 },
   // máquinas de cerco (sem tripulação: se movem e disparam sozinhas; madeira queima)
   catapulta: { n: 'Catapulta', hp: 320, speed: 1.3, armor: 0.3, look: 'catapulta', siege: 'catapult', every: 6.5, range: 80, dmg: 40, power: 6.2, radius: 2, resist: { fire: -0.5, cut: 0.3 }, big: true, xp: 60 },
   ariete: { n: 'Aríete', hp: 460, speed: 2.1, armor: 0.5, look: 'ariete', siege: 'ram', every: 2.3, power: 6.5, radius: 1.7, resist: { fire: -0.4, cut: 0.4 }, big: true, xp: 60 },

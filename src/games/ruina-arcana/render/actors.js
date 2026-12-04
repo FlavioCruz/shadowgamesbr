@@ -39,6 +39,11 @@ const LOOKS = {
   chefeLadrao: { tunic: 0x3a2a22, legs: 0x2a2018, hood: 0x1a1612, weapon: 'adaga', scale: 1.15, cape: 0x6a1a1a },
   barao: { tunic: 0x6a2a2a, legs: 0x3a2a2a, helm: 0xd0a040, plate: true, weapon: 'espada', shield: 0x8a2a2a, scale: 1.2, cape: 0x8a1a1a },
   graomestre: { tunic: 0xd8dce4, legs: 0xb8bcc4, helm: 0xe8ecf4, plate: true, weapon: 'martelo', shield: 0xe0c050, scale: 1.3, cape: 0xf0f0f0, tabard: 0xc8a030 },
+  aldeao: { tunic: 0x8a6a3a, legs: 0x5a4a32, beard: 0x5a4028, straw: 0xd8c070, weapon: 'forcado' },
+  aldea: { tunic: 0xa05a4a, legs: 0x6a4a3a, hood: 0xe8dcc0, weapon: 'cesto' },
+  cinzento: { tunic: 0x4a4a50, legs: 0x2a2a30, hood: 0x6a6a70, weapon: 'espada', tabard: 0x2a2a2e, cape: 0x3a3a40 },
+  corvina: { robe: 0x14262a, hat: 0x0a1416, trim: 0x40e0c0, weapon: 'cajado', scale: 1.1, cape: 0x0a1a1e },
+  arauto: { golem: true, color: 0x4a4448, glow: true },
   arquimaga: { robe: 0x1a1a24, hat: 0x0e0e14, trim: 0xff3a6a, weapon: 'cajado', scale: 1.15, cape: 0x3a0a1a },
   lobo: { quad: true, color: 0x9fd0ff, glow: true },
   golem: { golem: true, color: 0x8a8a92 },
@@ -96,6 +101,10 @@ function humanoid(look, robeColor, skin) {
     head.add(box(0.36, 0.2, 0.36, look.hood, 0, 0.26, 0.02));
     head.add(box(0.36, 0.3, 0.08, look.hood, 0, 0.12, 0.17));
     head.add(box(0.34, 0.1, 0.06, look.hood, 0, 0.05, -0.16));
+  } else if (look.straw) {
+    head.add(box(0.62, 0.04, 0.62, look.straw, 0, 0.31, 0));
+    head.add(box(0.32, 0.14, 0.32, look.straw, 0, 0.38, 0));
+    head.add(box(0.33, 0.04, 0.33, 0x8a3a2a, 0, 0.34, 0));
   } else if (look.helm) {
     head.add(box(0.36, 0.22, 0.36, look.helm, 0, 0.24, 0, { shininess: 70, specular: 0x777777 }));
     if (look.plate) head.add(box(0.34, 0.12, 0.04, look.helm, 0, 0.12, -0.17, { shininess: 70, specular: 0x777777 }), box(0.28, 0.03, 0.02, 0x111111, 0, 0.16, -0.19));
@@ -127,6 +136,8 @@ function humanoid(look, robeColor, skin) {
   } else if (w === 'espada') hand.add(box(0.06, 0.06, 0.18, 0x3a2a1a, 0, 0, 0), box(0.24, 0.04, 0.05, 0x8a8a90, 0, 0, -0.1), box(0.06, 0.03, 0.8, 0xd0d4dc, 0, 0, -0.5, { shininess: 90, specular: 0x999999 }));
   else if (w === 'machado') hand.add(box(0.05, 0.05, 0.9, 0x5a3a22, 0, 0, -0.3), box(0.04, 0.28, 0.22, 0x9a9ea6, 0, 0.08, -0.72));
   else if (w === 'martelo') hand.add(box(0.06, 0.06, 1.1, 0x4a3a2a, 0, 0, -0.4), box(0.3, 0.3, 0.42, 0xc8a030, 0, 0, -0.95));
+  else if (w === 'forcado') hand.add(box(0.05, 0.05, 1.3, 0x7a5a32, 0, 0, -0.35), box(0.26, 0.04, 0.04, 0x8a8e96, 0, 0, -1.0), box(0.03, 0.03, 0.26, 0x8a8e96, -0.11, 0, -1.13), box(0.03, 0.03, 0.26, 0x8a8e96, 0, 0, -1.13), box(0.03, 0.03, 0.26, 0x8a8e96, 0.11, 0, -1.13));
+  else if (w === 'cesto') hand.add(box(0.34, 0.22, 0.26, 0xb08a50, 0, -0.14, -0.08), box(0.3, 0.06, 0.22, 0xc8463a, 0, -0.01, -0.08));
   else if (w === 'adaga') hand.add(box(0.04, 0.03, 0.38, 0xc8ccd4, 0, 0, -0.22));
   else if (w === 'arco') {
     const bow = new THREE.Group();
@@ -399,7 +410,7 @@ export function buildModel(a) {
     else if (look.quad) m = quadruped(look);
     else if (look.golem) m = golem(look);
     else if (look.wizard) m = wizardModel(a.outfit, ROBES[(a.robe ?? 0) % ROBES.length], skin);
-    else m = humanoid(a.team === 0 ? { ...look, tabard: 0x2f62c8, shield: look.shield && 0x2f62c8, hood: look.hood && 0x2f4a7a, cape: look.cape && 0x2f62c8 } : look, look.tunic, skin);
+    else m = humanoid(a.team === 0 && !a.def.villager ? { ...look, tabard: 0x2f62c8, shield: look.shield && 0x2f62c8, hood: look.hood && 0x2f4a7a, cape: look.cape && 0x2f62c8 } : look, look.tunic, skin);
     if (look.ghost) {
       m.group.traverse(o => {
         if (o.isMesh) {

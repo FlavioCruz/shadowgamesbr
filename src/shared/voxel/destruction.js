@@ -6,7 +6,7 @@
  *
  * Coordenadas em voxels (podem ser fracionárias). Quem chama converte de metros.
  */
-import { AIR, BEDROCK, SOLID, HARD, CUT, WEAK, PLANT, LEAF, LOGS, MATERIALS, M, isWater } from './materials.js';
+import { AIR, BEDROCK, SOLID, HARD, CUT, WEAK, PLANT, LEAF, LOGS, MATERIALS, M, isWater, VOXEL } from './materials.js';
 
 const N6 = [
   [0, -1, 0],
@@ -21,6 +21,11 @@ const MAX_BODY = 16000;
 const LEAF_REACH = 6; // folha a mais que isso de um tronco não se segura
 
 export function createDestruction(world, hooks = {}) {
+  // limites em voxels, na escala do mundo (voxel de 0,25 m: 8× mais voxels no mesmo volume)
+  const S = Math.max(1, Math.round(0.5 / VOXEL));
+  const SEARCH_LIMIT_S = SEARCH_LIMIT * S * S * S,
+    MAX_BODY_S = MAX_BODY * S * S * S,
+    LEAF_REACH_S = LEAF_REACH * S;
   const damage = new Map(); // dano acumulado em voxels duros
   const seeds = new Set(); // vizinhos de voxels que sumiram (checar apoio)
   const shard = hooks.onRemoved || (() => {});
@@ -164,7 +169,7 @@ export function createDestruction(world, hooks = {}) {
    * O que não chega na rocha-mãe sai do mundo e volta como lista de voxels soltos [{ voxels, min, max }],
    * com as folhas que ficaram sem tronco perto.
    */
-  function checkSupport(maxSeeds = 400) {
+  function checkSupport(maxSeeds = 400 * S * S) {
     if (!seeds.size) return [];
     const loose = [];
     const anchored = new Set();
@@ -210,7 +215,7 @@ export function createDestruction(world, hooks = {}) {
           seen.add(nk);
           stack.push(nk);
         }
-        if (found || seen.size > SEARCH_LIMIT) {
+        if (found || seen.size > SEARCH_LIMIT_S) {
           found = true;
           break;
         }
@@ -225,7 +230,7 @@ export function createDestruction(world, hooks = {}) {
         const m = world.get(xyz[0], xyz[1], xyz[2]);
         if (SOLID[m]) take(group, xyz[0], xyz[1], xyz[2], m);
       }
-      if (group.voxels.length / 4 > MAX_BODY) continue;
+      if (group.voxels.length / 4 > MAX_BODY_S) continue;
       // as folhas encostadas vêm conferidas logo abaixo (já sem o tronco que saiu)
       for (let i = 0; i < group.voxels.length; i += 4) {
         world.set(group.voxels[i], group.voxels[i + 1], group.voxels[i + 2], AIR);
@@ -243,7 +248,7 @@ export function createDestruction(world, hooks = {}) {
     // folhas: junta as ligadas (por folha) às sementes; ficam as que estão a até LEAF_REACH passos
     // (por folha) de um tronco; o resto cai — junto com o tronco que saiu, se veio dele
     const leafDone = new Set();
-    const PAD = 10;
+    const PAD = 10 * S;
     for (const { k: seed, owner } of leafSeeds) {
       if (leafDone.has(seed)) continue;
       // só olha uma caixa em volta (a copa de uma árvore cabe nela); a folha da borda da caixa conta
@@ -291,7 +296,7 @@ export function createDestruction(world, hooks = {}) {
             break;
           }
       }
-      for (let depth = 1; depth < LEAF_REACH && front.length; depth++) {
+      for (let depth = 1; depth < LEAF_REACH_S && front.length; depth++) {
         const next = [];
         for (const k of front) {
           world.unkey(k, xyz);

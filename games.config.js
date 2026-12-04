@@ -106,7 +106,7 @@ export const games = [
   },
   {
     slug: 'ruina-arcana',
-    version: '0.2.0',
+    version: '0.3.0',
     category: 'acao',
     title: 'Ruína Arcana',
     badge: '3D',

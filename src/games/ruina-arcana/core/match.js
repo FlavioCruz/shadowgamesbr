@@ -6,7 +6,6 @@
 import { VOXEL } from '../../../shared/voxel/materials.js';
 import { t, localize } from '../i18n.js';
 
-const V = VOXEL;
 export const RESPAWN = 4;
 export const MODES = {
   ffa: { n: 'Todos contra todos', limit: 15, teams: false },
@@ -40,23 +39,23 @@ export function createMatch(sim, opts) {
       bd = -1;
     for (const b of bases) {
       let near = Infinity;
-      for (const o of sim.actors) if (o.alive && o !== a && o.kind === 'wizard') near = Math.min(near, Math.hypot(o.x - b.x * V, o.z - b.z * V));
+      for (const o of sim.actors) if (o.alive && o !== a && o.kind === 'wizard') near = Math.min(near, Math.hypot(o.x - b.x * VOXEL, o.z - b.z * VOXEL));
       const score = near + Math.random() * 8;
       if (score > bd) (bd = score), (best = b);
     }
     return best;
   };
-  m.basePos = b => [b.x * V + 0.25, b.y * V, b.z * V + 2.2];
+  m.basePos = b => [b.x * VOXEL + 0.25, b.y * VOXEL, b.z * VOXEL + 2.2];
   m.atBase = a => {
     for (const b of bases) {
       if (mode.teams && b.team !== a.team) continue;
-      if (Math.hypot(a.x - b.x * V, a.z - b.z * V) < b.r * V) return b;
+      if (Math.hypot(a.x - b.x * VOXEL, a.z - b.z * VOXEL) < b.r * VOXEL) return b;
     }
     return null;
   };
   m.spawn = a => {
     const b = m.baseFor(a);
-    const p = b ? m.basePos(b) : [info.spawns[0].x * V, info.spawns[0].y * V, info.spawns[0].z * V];
+    const p = b ? m.basePos(b) : [info.spawns[0].x * VOXEL, info.spawns[0].y * VOXEL, info.spawns[0].z * VOXEL];
     const ang = Math.random() * Math.PI * 2;
     sim.place(a, p[0] + Math.cos(ang) * 1.5, p[1] + 0.5, p[2] + Math.sin(ang) * 1.5);
     a.alive = true;
@@ -67,8 +66,8 @@ export function createMatch(sim, opts) {
     a.deadFor = 0;
     a.cds = {};
     // olha para o centro do mapa
-    const cx = (info.W * V) / 2,
-      cz = (info.D * V) / 2;
+    const cx = (info.W * VOXEL) / 2,
+      cz = (info.D * VOXEL) / 2;
     a.yaw = a.input.yaw = Math.atan2(-(cx - a.x), -(cz - a.z));
   };
   m.join = (a, name) => {

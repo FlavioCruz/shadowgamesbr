@@ -1,5 +1,5 @@
 /**
- * A história: quatro capítulos de três missões no reino de Valmira, onde a magia foi proibida depois da
+ * A história: sete capítulos no reino de Valmira, onde a magia foi proibida depois da
  * Ruína — a catástrofe que um grimório antigo causou há cem anos. O texto completo, os personagens e
  * as ideias para continuar estão em HISTORIA.md.
  *
@@ -7,6 +7,8 @@
  *   reach      chegar a um lugar               kill     derrotar quem aparecer (spawn)
  *   destroy    derrubar/queimar uma construção  extinguish  apagar os incêndios de um lugar
  *   survive    aguentar as ondas por um tempo   boss     derrotar o chefe (barra no topo)
+ *   defend     manter um castelo de pé           rebuild  reconstruir um lugar arruinado (os moradores voltam)
+ * `ruin` na missão: lugares que já começam arruinados (buracos, telhado queimado, madeira em carvão).
  * Lugares: { place: 'villages' | 'towns' | 'castles' | 'camps' | 'ruins' | 'towers' | 'bridges', i }.
  */
 import { localize } from '../i18n.js';
@@ -18,6 +20,9 @@ export const SPEAKERS = {
   ulrico: { n: 'Barão Ulrico', color: '#ff8a8a' },
   bertrand: { n: 'Grão-Mestre Bertrand', color: '#e8e8f0' },
   vesper: { n: 'Arquimaga Vésper', color: '#ff5a8a' },
+  nadia: { n: 'Nádia, a barqueira', color: '#7ad0ff' },
+  corvina: { n: 'Corvina, a discípula', color: '#40e0c0' },
+  arauto: { n: 'O Arauto de Cinzas', color: '#c8c0c0' },
   eu: { n: 'Você', color: '#9fd8ff' }
 };
 localize(Object.values(SPEAKERS), ['n']);
@@ -26,7 +31,10 @@ export const CHAPTERS = [
   { n: 'Capítulo 1 — Os ladrões de Pedravale', map: 'pedravale' },
   { n: 'Capítulo 2 — O ouro do Barão', map: 'baronia' },
   { n: 'Capítulo 3 — A Ordem do Martelo', map: 'rocaferro' },
-  { n: 'Capítulo 4 — O Conclave Cinzento', map: 'conclave' }
+  { n: 'Capítulo 4 — O Conclave Cinzento', map: 'conclave' },
+  { n: 'Capítulo 5 — As cinzas de Pedravale', map: 'pedravale' },
+  { n: 'Capítulo 6 — O Lago de Prata', map: 'lago' },
+  { n: 'Capítulo 7 — Valmira', map: 'valmira' }
 ];
 localize(CHAPTERS, ['n']);
 
@@ -281,11 +289,245 @@ export const MISSIONS = [
       L('alarico', 'O grimório vai para o fundo do lago, onde devia estar há cem anos. E você, aprendiz… já não é aprendiz.')
     ],
     reward: { destruicao: 900, alteracao: 600, conjuracao: 600, restauracao: 600, ilusao: 600 }
+  },
+  /* ---------------- capítulo 5 ---------------- */
+  {
+    id: '5-1',
+    chapter: 4,
+    n: 'A volta para casa',
+    start: { place: 'towers', i: 0, back: 14 },
+    ruin: [{ place: 'villages', i: 0, amount: 0.6 }],
+    brief: [
+      L('alarico', 'Três meses longe, e a primeira coisa que vejo da torre é fumaça. De novo em Pedravale.'),
+      L('lia', '(no espelho de recados) Vieram de noite, de manto cinza. Não roubaram nada: só queimaram. A gente fugiu para o bosque.'),
+      L('eu', 'Manto cinza. Vésper caiu, mas os seguidores dela não.')
+    ],
+    steps: [
+      { type: 'reach', place: 'villages', i: 0, radius: 34, text: 'Volte a Pedravale', radio: [L('alarico', 'Ande com cuidado. Quem queima uma vila assim costuma ficar para olhar.')] },
+      { type: 'extinguish', place: 'villages', i: 0, radius: 50, ignite: 8, text: 'Apague o que ainda arde', spawn: [{ place: 'villages', i: 0, kinds: { ladrao: 3, cinzento: 2 }, spread: 30 }], radio: [L('lia', 'O celeiro ainda está queimando! E tem gente de cinza perto do poço!')] },
+      { type: 'kill', text: 'Expulse os Cinzentos', spawn: [{ place: 'villages', i: 0, kinds: { cinzento: 3, arqueiro: 2 }, spread: 40 }] }
+    ],
+    ending: [L('lia', 'Sobrou o esqueleto da vila. A forja, a padaria, a taverna… tudo aberto como casca de ovo.'), L('alarico', 'Casca se remenda, Lia. E agora você tem um bruxo que sabe Reconstruir.')],
+    reward: { alteracao: 400, destruicao: 300 }
+  },
+  {
+    id: '5-2',
+    chapter: 4,
+    n: 'Pedra sobre pedra',
+    start: { place: 'villages', i: 0, back: 10 },
+    grant: ['reconstruir'],
+    ruin: [{ place: 'villages', i: 0, amount: 0.6 }],
+    brief: [
+      L('lia', 'O povo está esperando no bosque. Ninguém volta para casa sem telhado.'),
+      L('alarico', 'Reconstruir devolve cada pedra e cada telha para onde estavam. Comece pelas paredes: telhado sem parede não fica de pé.'),
+      L('eu', 'E a seta?'),
+      L('alarico', 'Aponta a casa mais estragada. Quando uma oficina fica inteira, quem trabalha nela volta.')
+    ],
+    steps: [
+      {
+        type: 'rebuild',
+        place: 'villages',
+        i: 0,
+        ratio: 0.85,
+        villagers: 8,
+        text: 'Reconstrua Pedravale',
+        radio: [L('alarico', 'Segure Reconstruir e mire no estrago. Os moradores voltam conforme as casas ficam de pé.')],
+        milestones: [
+          { at: 0.25, radio: [L('lia', 'Olha lá! A família do moleiro voltou. A primeira chaminé acesa em uma semana.')] },
+          { at: 0.55, radio: [L('lia', 'A forja está de pé. Vou acender o fogo — o martelo também ajuda a reconstruir.')] },
+          { at: 0.85, radio: [L('alarico', 'A taverna de novo com telhado. Quando a taverna volta, a vila volta.')] }
+        ]
+      }
+    ],
+    ending: [L('lia', 'Pedravale tem cheiro de pão outra vez.'), L('alarico', 'E de reboco fresco. Agora, aprendiz… quero saber quem mandou queimar.')],
+    reward: { restauracao: 700, alteracao: 300 }
+  },
+  {
+    id: '5-3',
+    chapter: 4,
+    n: 'A noite dos mantos cinza',
+    start: { place: 'villages', i: 0, back: 8 },
+    ruin: [{ place: 'villages', i: 0, amount: 0.3 }],
+    brief: [L('lia', 'Eles voltaram! Tochas na estrada, dos dois lados do rio.'), L('alarico', 'Querem terminar o serviço. Segure a vila — e o que cair, você levanta de novo.')],
+    steps: [
+      {
+        type: 'rebuild',
+        place: 'villages',
+        i: 0,
+        ratio: 0.9,
+        villagers: 10,
+        text: 'Defenda e reconstrua Pedravale',
+        waves: [
+          { t: 3, spawn: [{ place: 'villages', i: 0, dist: 55, kinds: { cinzento: 3, ladrao: 2 } }] },
+          { t: 40, spawn: [{ place: 'villages', i: 0, dist: 55, kinds: { cinzento: 3, arqueiro: 3 } }] },
+          { t: 85, spawn: [{ place: 'villages', i: 0, dist: 55, kinds: { cinzento: 4, guerreiro: 2, mago: 1 } }] }
+        ],
+        milestones: [{ at: 0.5, radio: [L('lia', 'O muro do celeiro voltou! Os arqueiros não passam mais por ali.')] }]
+      },
+      { type: 'kill', text: 'Derrote os últimos Cinzentos' }
+    ],
+    ending: [
+      L('eu', 'Quem é a sua chefe?'),
+      L('lia', 'O prisioneiro só repete um nome: Corvina. E um lugar: o Lago de Prata, onde o Alarico jogou o grimório.'),
+      L('alarico', '…Então ela foi buscá-lo.')
+    ],
+    reward: { destruicao: 500, restauracao: 400, conjuracao: 300 }
+  },
+  /* ---------------- capítulo 6 ---------------- */
+  {
+    id: '6-1',
+    chapter: 5,
+    n: 'Remanso em chamas',
+    start: { place: 'villages', i: 0, back: 30 },
+    brief: [
+      L('alarico', 'Remanso é a vila de pescadores na margem do lago. Se a Corvina procura o grimório no fundo, é ali que ela se abastece.'),
+      L('eu', 'E se a vila estiver do lado dela?'),
+      L('alarico', 'Pescador não queima a própria rede. Veja a fumaça.')
+    ],
+    steps: [
+      { type: 'extinguish', place: 'villages', i: 0, radius: 50, ignite: 12, text: 'Apague os incêndios de Remanso', spawn: [{ place: 'villages', i: 0, kinds: { cinzento: 3, arqueiro: 2 }, spread: 40 }], radio: [L('nadia', 'Bruxo! Eles botaram fogo nos barcos para ninguém atravessar o lago!')] },
+      { type: 'kill', text: 'Expulse os Cinzentos de Remanso', spawn: [{ place: 'villages', i: 0, kinds: { cinzento: 3, guerreiro: 2 }, spread: 45 }] }
+    ],
+    ending: [
+      L('nadia', 'Eu sou Nádia. O meu barco é o único que sobrou. Os Cinzentos acampam na outra margem, e toda noite descem até a torre afogada.'),
+      L('alarico', 'A torre afogada… Foi lá que eu joguei o grimório.')
+    ],
+    reward: { alteracao: 500, destruicao: 300 }
+  },
+  {
+    id: '6-2',
+    chapter: 5,
+    n: 'O acampamento da margem',
+    start: { place: 'camps', i: 0, back: 60 },
+    brief: [L('nadia', 'Lona, tronco e barril de óleo. Eles guardam o óleo para iluminar o fundo do lago.'), L('alarico', 'Óleo e fogo, aprendiz. Só não fique perto quando acender.')],
+    steps: [
+      { type: 'destroy', place: 'camps', i: 0, what: 'flammable', ratio: 0.45, text: 'Queime o acampamento Cinzento', spawn: [{ place: 'camps', i: 0, kinds: { cinzento: 4, arqueiro: 3, mago: 1 }, spread: 16 }], radio: [L('alarico', 'O Raio pula de um em um quando eles estão molhados. E aqui todo mundo está molhado.')] },
+      { type: 'kill', text: 'Derrote os guardas', spawn: [{ place: 'camps', i: 0, kinds: { cinzento: 3, guerreiro: 2 }, spread: 30 }] }
+    ],
+    ending: [L('nadia', 'Nos mapas deles, a torre afogada está marcada com um X. E uma data: hoje.')],
+    reward: { destruicao: 600, ilusao: 300 }
+  },
+  {
+    id: '6-3',
+    chapter: 5,
+    n: 'Corvina',
+    start: { place: 'towers', i: 0, back: 34 },
+    brief: [
+      L('alarico', 'Corvina foi a melhor aluna de Vésper. Gelo e raio, e muito rápida.'),
+      L('corvina', 'Alarico jogou o livro no lago e chamou isso de vitória. Eu chamo de esconderijo.'),
+      L('eu', 'Então vem buscar.')
+    ],
+    steps: [
+      { type: 'reach', place: 'towers', i: 0, radius: 30, text: 'Chegue à Torre Afogada', spawn: [{ place: 'towers', i: 0, kinds: { cinzento: 3, mago: 1 }, spread: 18 }] },
+      { type: 'boss', boss: 'corvina', place: 'towers', i: 0, dist: 14, escort: { mago: 2 }, text: 'Derrote Corvina', radio: [L('corvina', 'Tarde demais. As páginas já estão secando.')] }
+    ],
+    ending: [
+      L('corvina', 'Você chegou a tempo de me vencer… não de me impedir. O grimório já está a caminho de Valmira.'),
+      L('alarico', 'Na capital? Ela quer ler o livro no meio de cem mil pessoas.'),
+      L('nadia', 'Então rema. O meu barco leva vocês até o Vau.')
+    ],
+    reward: { conjuracao: 600, destruicao: 500, restauracao: 300 }
+  },
+  /* ---------------- capítulo 7 ---------------- */
+  {
+    id: '7-1',
+    chapter: 6,
+    n: 'A capital em chamas',
+    start: { place: 'villages', i: 0, back: 10 },
+    brief: [L('nadia', 'O Vau fica a uma hora da capital. Dá para ver a fumaça daqui.'), L('alarico', 'Na capital, magia ainda dá forca. Hoje vão ter que abrir uma exceção.')],
+    steps: [
+      { type: 'reach', place: 'towns', i: 0, radius: 70, text: 'Chegue a Valmira' },
+      { type: 'extinguish', place: 'towns', i: 0, radius: 60, ignite: 16, text: 'Apague os incêndios da capital', spawn: [{ place: 'towns', i: 0, kinds: { cinzento: 4, arqueiro: 2 }, spread: 50 }], radio: [L('bertrand', 'Bruxo! A Ordem segura as ruas. Você segura o fogo.')] },
+      { type: 'kill', text: 'Limpe as ruas', spawn: [{ place: 'towns', i: 0, kinds: { cinzento: 4, mago: 2 }, spread: 50 }] }
+    ],
+    ending: [L('bertrand', 'O rei mandou fechar o paço. A rainha mandou chamar o bruxo de Pedravale. Pela primeira vez em cem anos.')],
+    reward: { alteracao: 700, destruicao: 300 }
+  },
+  {
+    id: '7-2',
+    chapter: 6,
+    n: 'O Paço Real',
+    start: { place: 'castles', i: 0, back: 7 },
+    army: { kinds: { cavaleiro: 3, besteiro: 4, guerreiro: 3 } },
+    brief: [
+      L('bertrand', 'A Corvina quer o paço: é o coração do reino, e o grimório precisa de um lugar assim para ser lido.'),
+      L('alarico', 'Defenda as muralhas. O que cair, Reconstruir levanta.')
+    ],
+    steps: [
+      {
+        type: 'defend',
+        place: 'castles',
+        i: 0,
+        seconds: 150,
+        minIntegrity: 0.86,
+        text: 'Defenda o Paço Real',
+        waves: [
+          { t: 4, spawn: [{ place: 'castles', i: 0, dist: 62, order: 'advance', kinds: { cinzento: 5, besteiro: 2, ariete: 1 } }] },
+          { t: 40, spawn: [{ place: 'castles', i: 0, dist: 66, order: 'advance', kinds: { catapulta: 2, cinzento: 3, mago: 1 } }] },
+          { t: 85, spawn: [{ place: 'castles', i: 0, dist: 62, order: 'advance', kinds: { ariete: 1, cinzento: 4, mago: 2 } }] }
+        ],
+        radio: [L('bertrand', 'Aríete na estrada do rio! Besteiros, nas ameias!')]
+      }
+    ],
+    ending: [L('corvina', 'Muros! Você defende muros enquanto eu leio. A última página, aprendiz.'), L('alarico', 'Ela está na catedral. Depressa!')],
+    reward: { restauracao: 700, destruicao: 400 }
+  },
+  {
+    id: '7-3',
+    chapter: 6,
+    n: 'O Arauto de Cinzas',
+    start: { place: 'towns', i: 0, back: 40 },
+    brief: [
+      L('alarico', 'O grimório não destrói, ele refaz — foi o que Vésper disse. Ele refez a Corvina. Em cinza.'),
+      L('eu', 'Como se luta contra cinza?'),
+      L('alarico', 'Com água e gelo. Fogo, ela come.')
+    ],
+    steps: [
+      { type: 'kill', text: 'Abra caminho até a catedral', spawn: [{ place: 'towns', i: 0, kinds: { cinzento: 5, mago: 2 }, spread: 30 }] },
+      { type: 'boss', boss: 'arauto', place: 'towns', i: 0, dist: 18, escort: { cinzento: 3 }, text: 'Derrote o Arauto de Cinzas', radio: [L('arauto', 'EU SOU O QUE SOBROU DA RUÍNA. E A RUÍNA VOLTA.')] }
+    ],
+    ending: [L('eu', 'Acabou?'), L('alarico', 'O livro virou cinza de verdade desta vez. Junto com quem o leu.'), L('bertrand', 'E metade da capital junto.')],
+    reward: { destruicao: 700, alteracao: 700, conjuracao: 700, restauracao: 700, ilusao: 700 }
+  },
+  {
+    id: '7-4',
+    chapter: 6,
+    n: 'Valmira de pé',
+    start: { place: 'towns', i: 0, back: 20 },
+    ruin: [{ place: 'towns', i: 0, amount: 0.4 }],
+    brief: [
+      L('bertrand', 'Os cavaleiros carregam pedra. Os padeiros carregam pedra. Até o rei carrega pedra, mal.'),
+      L('alarico', 'Uma cidade inteira, aprendiz. Comece pela catedral: é dela que todo mundo vê o resto.'),
+      L('eu', 'E depois?'),
+      L('alarico', 'Depois, uma escola. Magia não precisa mais ser segredo.')
+    ],
+    steps: [
+      {
+        type: 'rebuild',
+        place: 'towns',
+        i: 0,
+        ratio: 0.8,
+        villagers: 12,
+        text: 'Reconstrua Valmira',
+        milestones: [
+          { at: 0.3, radio: [L('lia', 'O povo de Pedravale veio ajudar! Trouxemos a forja inteira numa carroça.')] },
+          { at: 0.6, radio: [L('nadia', 'O mercado está de pé. Os barcos voltaram a descer o rio.')] },
+          { at: 0.9, radio: [L('bertrand', 'O sino da catedral! Faz cem anos que ele não toca para um bruxo.')] }
+        ]
+      }
+    ],
+    ending: [
+      L('alarico', 'Há cem anos, um bruxo destruiu este reino. Hoje, um bruxo o levantou.'),
+      L('lia', 'E deixou a cidade mais bonita do que era. Não conte para o rei.'),
+      L('eu', 'Para onde vamos agora?'),
+      L('alarico', 'Para casa. Pedravale tem um telhado esperando por você.')
+    ],
+    reward: { restauracao: 1000, alteracao: 600, conjuracao: 400 }
   }
 ];
 for (const m of MISSIONS) {
   m.n = localize([{ n: m.n }])[0].n;
-  for (const l of [...m.brief, ...m.ending, ...m.steps.flatMap(s => s.radio || [])]) localize([l], ['text']);
+  for (const l of [...m.brief, ...m.ending, ...m.steps.flatMap(s => [...(s.radio || []), ...(s.milestones || []).flatMap(x => x.radio || [])])]) localize([l], ['text']);
   for (const s of m.steps) localize([s], ['text']);
 }
 export const missionById = id => MISSIONS.find(m => m.id === id);

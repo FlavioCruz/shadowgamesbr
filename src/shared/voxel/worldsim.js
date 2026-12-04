@@ -9,9 +9,10 @@ import { createFire } from './fire.js';
 import { createWater } from './water.js';
 import { createDebris } from './debris.js';
 
-const V = 1 / VOXEL;
-
 export function createWorldSim(world, rng, hooks = {}) {
+  const V = 1 / VOXEL; // o tamanho do voxel já está escolhido quando o mundo nasce
+  // voxels finos por voxel de 0,5 m: os orçamentos das magias (em voxels de 0,5 m) crescem junto
+  const S = Math.max(1, Math.round(0.5 / VOXEL));
   const destruction = createDestruction(world, { onRemoved: (x, y, z, m, cause) => hooks.shard?.(x, y, z, m, cause) });
   const fire = createFire(world, destruction, rng, { onIgnite: hooks.ignite, onBurnt: hooks.burnt });
   const water = createWater(world);
@@ -82,7 +83,9 @@ export function createWorldSim(world, rng, hooks = {}) {
   /** Corte de a até b (metros), lâmina com meia-largura `half` (vetor em metros). */
   function slash(a, b, half, power, budget) {
     if (api.passive) return { removed: [], blocked: null, budget };
-    const res = destruction.cut([a[0] * V, a[1] * V, a[2] * V], [b[0] * V, b[1] * V, b[2] * V], [half[0] * V, half[1] * V, half[2] * V], power, budget);
+    // o corte é uma superfície: S² voxels finos para cada voxel de 0,5 m
+    const res = destruction.cut([a[0] * V, a[1] * V, a[2] * V], [b[0] * V, b[1] * V, b[2] * V], [half[0] * V, half[1] * V, half[2] * V], power, budget * S * S);
+    res.budget /= S * S;
     return res;
   }
   function settleNow() {
@@ -183,6 +186,7 @@ export function createWorldSim(world, rng, hooks = {}) {
    */
   function restore(x, y, z, radius, budget) {
     if (api.passive || !world.originals) return [];
+    budget *= S * S * S; // volume
     const cx = x * V,
       cy = y * V,
       cz = z * V,

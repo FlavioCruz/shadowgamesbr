@@ -1,5 +1,5 @@
 /**
- * O mundo em voxels: uma grade de cubos de 0,5 m guardada em pedaços (chunks) de 32 × 32 × 32. Pedaço
+ * O mundo em voxels: uma grade de cubos de 0,5 m (ou 0,25 m, ver VOXEL) guardada em pedaços (chunks) de 32 × 32 × 32. Pedaço
  * vazio (só ar) ou todo de rocha-mãe não ocupa memória: fica só o material que o preenche.
  *
  * Coordenadas: x e z no chão, y para cima, em voxels (inteiros). Em metros, o voxel (x, y, z) ocupa de
@@ -49,6 +49,26 @@ export class VoxelWorld {
   }
   solid(x, y, z) {
     return SOLID[this.get(x, y, z)] === 1;
+  }
+  /** Solta a memória dos pedaços de um material só (pedra funda, água funda): ficam como `fill`. */
+  compact() {
+    let freed = 0;
+    for (let ci = 0; ci < this.chunks.length; ci++) {
+      const c = this.chunks[ci];
+      if (!c) continue;
+      const m = c[0];
+      let same = true;
+      for (let i = 1; i < CS3; i++)
+        if (c[i] !== m) {
+          same = false;
+          break;
+        }
+      if (!same) continue;
+      this.chunks[ci] = null;
+      this.fill[ci] = m;
+      freed++;
+    }
+    return freed;
   }
   /** O pedaço com memória (cria se ainda não tiver). */
   alloc(ci) {

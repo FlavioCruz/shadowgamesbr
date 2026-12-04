@@ -39,13 +39,16 @@ export function createFx(scene, world, getCamera) {
       cy = (y + 0.5) * VOXEL,
       cz = (z + 0.5) * VOXEL;
     if (shards.length > MAX_SHARDS * 0.9 && Math.random() < 0.6) return;
-    const n = cause === 'fire' ? 0 : cause === 'cut' ? 1 : 1 + (Math.random() < 0.4 ? 1 : 0);
+    // voxel menor: mais voxels arrancados, cada um com menos chance de virar estilhaço (e menor)
+    const k = VOXEL / 0.5;
+    const n = cause === 'fire' || Math.random() > k * k * 1.6 ? 0 : cause === 'cut' ? 1 : 1 + (Math.random() < 0.4 ? 1 : 0);
     for (let i = 0; i < n; i++) {
       const sp = cause === 'blast' ? 7 : cause === 'water' ? 3 : 2.5;
-      addShard(cx + (Math.random() - 0.5) * 0.3, cy, cz + (Math.random() - 0.5) * 0.3, m, (Math.random() - 0.5) * sp, Math.random() * sp * 0.9 + 1, (Math.random() - 0.5) * sp);
+      addShard(cx + (Math.random() - 0.5) * 0.3, cy, cz + (Math.random() - 0.5) * 0.3, m, (Math.random() - 0.5) * sp, Math.random() * sp * 0.9 + 1, (Math.random() - 0.5) * sp, 0.22 * (0.4 + 0.6 * k));
     }
-    if (cause === 'fire') burst('smoke', [cx, cy, cz], 1, 0x333333);
-    else if (Math.random() < 0.3) burst('dust', [cx, cy, cz], 1, 0xb0a090);
+    if (cause === 'fire') {
+      if (Math.random() < k * k * 1.5) burst('smoke', [cx, cy, cz], 1, 0x333333);
+    } else if (Math.random() < 0.3 * k * k) burst('dust', [cx, cy, cz], 1, 0xb0a090);
   }
 
   /* ---------------- partículas (pontos com tamanho) ---------------- */
@@ -407,11 +410,13 @@ export function createFx(scene, world, getCamera) {
           y = xyz[1] * VOXEL + VOXEL * 0.6,
           z = (xyz[2] + 0.5) * VOXEL;
         if (Math.abs(x - cx) > 160 || Math.abs(z - cz) > 160) continue;
-        tmpM.makeScale(0.95, 0.95, 0.95);
+        // voxel de 0,25 m: chamas menores e menos fumaça por voxel (a mesma por metro quadrado)
+        const fk = VOXEL / 0.5;
+        tmpM.makeScale(0.95 * (0.35 + 0.65 * fk), 0.95 * (0.5 + 0.5 * fk), 0.95 * (0.35 + 0.65 * fk));
         tmpM.setPosition(x, y, z);
         flames.setMatrixAt(i++, tmpM);
-        if (Math.random() < 0.04) burst('smoke', [x, y + 0.8, z], 1, 0x2a2a2a);
-        if (Math.random() < 0.03) burst('ember', [x, y + 0.5, z], 1, 0xffaa40);
+        if (Math.random() < 0.04 * fk * fk) burst('smoke', [x, y + 0.8, z], 1, 0x2a2a2a);
+        if (Math.random() < 0.03 * fk) burst('ember', [x, y + 0.5, z], 1, 0xffaa40);
       }
       flames.count = i;
       flames.instanceMatrix.needsUpdate = true;

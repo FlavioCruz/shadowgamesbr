@@ -2,6 +2,38 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.0] — 2026-12-04
+
+Mundo mais detalhado, vilas para reconstruir e a história dobrou de tamanho.
+
+### Novo
+- **Voxel de 0,25 m** (antes 0,5 m): quatro vezes mais detalhe na parede, oito vezes no volume. Opção
+  "Detalhe do mundo" nas configurações: Fino (padrão no computador) ou Normal (padrão no celular). O
+  multijogador usa sempre o Normal.
+- **Construções novas, desenhadas em metros**: casas de enxaimel com janelas de verdade (caixilho, vidro,
+  peitoril, venezianas e floreiras), portas com batente, lanterna e degrau, beirais, cumeeira, chaminés com
+  lareira, sacadas nos sobrados e móveis dentro (mesa, banco, cama, barril, caixote, prateleira, tapete).
+- **Oficinas que funcionam**: ferraria (forja acesa, coifa, bigorna, tina), padaria (forno de cúpula), taverna
+  (balcão, mesas, placa), carpintaria (pilha de toras, cavalete), celeiro (palheiro, escada, feno), moinho de
+  vento, poço, barracas de feira com toldo listrado e uma igreja com torre, sino, rosácea e bancos. As
+  chaminés soltam fumaça e a forja solta faísca — só enquanto estão inteiras.
+- **Missão de reconstrução**: a vila começa arruinada (buracos, telhado queimado, madeira virada carvão); a
+  seta aponta a casa mais estragada e, conforme as casas ficam de pé com a magia Reconstruir, os moradores
+  voltam para elas. Dá para reconstruir sob ataque.
+- **Moradores** (aldeões e aldeãs): passeiam perto de casa e fogem de quem ataca.
+- **Capítulo 5 — As cinzas de Pedravale**: a volta para a vila queimada, "Pedra sobre pedra" (reconstruir
+  Pedravale) e "A noite dos mantos cinza" (defender e reconstruir ao mesmo tempo).
+- **Capítulo 6 — O Lago de Prata** (mapa novo): Remanso em chamas, o acampamento da margem e o duelo com
+  Corvina, a discípula de Vésper, na Torre Afogada.
+- **Capítulo 7 — Valmira** (mapa novo, a capital): incêndios na cidade, a defesa do Paço Real, o Arauto de
+  Cinzas (chefe final) e "Valmira de pé", a reconstrução da capital.
+- Inimigos novos: os Cinzentos (seguidores de Vésper, espada que queima), Corvina (maga de gelo e raio) e o
+  Arauto de Cinzas (gigante de cinza: fogo não faz nada, gelo e água sim).
+
+### Mudado
+- Árvores, arbustos, pedras, plantações e cercas redesenhados no voxel fino.
+- Fragmentos, poeira, fumaça e chamas proporcionais ao tamanho do voxel.
+
 ## [0.2.0] — 2026-12-03
 
 Cercos, exércitos, cooperativo e o guarda-roupa.

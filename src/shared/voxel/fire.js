@@ -7,7 +7,7 @@
  * Passo fixo de 0,1 s com sorteio próprio (rng). O multijogador roda o fogo só no anfitrião e manda as
  * mudanças.
  */
-import { AIR, FLAM, MATERIALS, M, SOLID, PLANT, isWater, FLOW0 } from './materials.js';
+import { AIR, FLAM, MATERIALS, M, SOLID, PLANT, isWater, FLOW0, VOXEL } from './materials.js';
 
 const MAX_BURNING = 3200;
 const SPREAD = 0.55; // chance base por segundo
@@ -22,6 +22,11 @@ for (let dy = -1; dy <= 1; dy++)
     }
 
 export function createFire(world, destruction, rng, hooks = {}) {
+  // voxel de 0,25 m: o fogo pula de voxel em voxel mais rápido (a frente anda os mesmos metros por
+  // segundo) e cabem mais voxels acesos
+  const S = Math.max(1, Math.round(0.5 / VOXEL));
+  const SPREAD_S = SPREAD * S,
+    MAX_BURNING_S = MAX_BURNING * S * S;
   const burning = new Map(); // key → segundos restantes
   const xyz = [0, 0, 0];
   let acc = 0;
@@ -43,7 +48,7 @@ export function createFire(world, destruction, rng, hooks = {}) {
     const m = world.get(x, y, z);
     if (!FLAM[m]) return false;
     const key = world.key(x, y, z);
-    if (burning.has(key) || burning.size >= MAX_BURNING) return false;
+    if (burning.has(key) || burning.size >= MAX_BURNING_S) return false;
     if (wetAround(x, y, z)) return false;
     if (!force && rng() > FLAM[m]) return false;
     burning.set(key, MATERIALS[m].burn * (0.75 + rng() * 0.5));
@@ -104,7 +109,7 @@ export function createFire(world, destruction, rng, hooks = {}) {
       // espalha
       for (const [dx, dy, dz, w] of NEIGHBORS) {
         const nm = world.get(x + dx, y + dy, z + dz);
-        if (FLAM[nm] && rng() < FLAM[nm] * SPREAD * w * t) fresh.push(x + dx, y + dy, z + dz);
+        if (FLAM[nm] && rng() < FLAM[nm] * SPREAD_S * w * t) fresh.push(x + dx, y + dy, z + dz);
         else if ((nm === M.ice || nm === M.snow) && rng() < 0.3 * t) world.set(x + dx, y + dy, z + dz, FLOW0 + 6);
       }
       if (rest <= 0) done.push(key, m);
