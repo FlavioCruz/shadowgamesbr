@@ -32,6 +32,11 @@ export const categories = [
     text: 'Pense antes de agir: poucas jogadas, um jeito certo e a física decide se deu.',
   },
   {
+    id: 'corrida',
+    name: 'Corrida',
+    text: 'Acelere, freie na hora certa e bata o tempo: contra rivais, contra o relógio ou contra os amigos.',
+  },
+  {
     id: 'naves',
     name: 'Naves de fliperama',
     text: 'Partidas rápidas no estilo dos fliperamas clássicos, com os mesmos caças, power-ups e recordes.',
@@ -131,6 +136,17 @@ export const games = [
       'Quebra-cabeça de demolição: com poucas cargas e o atraso certo de cada uma, derrube o prédio de blocos dentro da área marcada sem arranhar os vizinhos. O que perde o apoio cai, tomba e vira entulho. Chaminés, caixas-d’água, prédios e um arranha-céu.',
     controls: 'Mouse ou toque',
     image: 'img/implosao.jpg'
+  },
+  {
+    slug: 'rali-de-terra',
+    version: '0.1.0',
+    category: 'corrida',
+    title: 'Rali de Terra',
+    badge: '3D',
+    description:
+      'Rali em estradas de terra: lama que segura, cascalho que escorrega, riachos e lombadas que viram salto. Quatro carros com suspensão de verdade e freio de mão, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
+    controls: 'Teclado, controle ou toque',
+    image: 'img/rali-de-terra.jpg'
   },
   {
     slug: 'patrulha-do-canion',

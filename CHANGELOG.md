@@ -13,6 +13,16 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.21.0] — 2026-12-04
+
+Um jogo novo.
+
+### Novo
+- **Rali de Terra** (0.1.0), em `/rali-de-terra/`: rali em 3D em estradas de terra geradas por semente — lama
+  que segura, cascalho que escorrega, riachos e lombadas que viram salto. Carros com suspensão de verdade e
+  freio de mão, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e
+  multijogador para até 6 pilotos. Está na categoria nova **Corrida**.
+
 ## [2.20.0] — 2026-12-04
 
 Um jogo novo.

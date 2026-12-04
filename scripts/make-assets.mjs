@@ -69,6 +69,12 @@ const THEMES = {
     accent: '#ffcf2e',
     decor: '<div class="hill green"></div><div class="hill green b"></div>',
   },
+  rally: {
+    font: "'Russo One'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#ffb04a 0,transparent 55%),linear-gradient(#5a6e8a,#2a2016)',
+    accent: '#ff8a2a',
+    decor: '<div class="hill rally"></div><div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -80,7 +86,7 @@ const THEMES = {
 const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme = 'snow', art = snowman }) => {
   const t = THEMES[theme];
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Pirata+One&family=Bebas+Neue&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Press+Start+2P&family=Chakra+Petch:wght@700&family=Cinzel:wght@900&family=Alegreya+SC:wght@800&family=Pirata+One&family=Bebas+Neue&family=Russo+One&family=Nunito:wght@600;800&display=swap" rel="stylesheet">
 <style>
   *{box-sizing:border-box}
   body{margin:0;width:1200px;height:630px;overflow:hidden;font-family:Nunito,sans-serif;color:#eef4ff;background:${t.background};position:relative}
@@ -89,6 +95,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.green{background:#4b8c45}
   .hill.green.b{background:#3f7f3c}
   .hill.sea{background:#1f5a86;bottom:-360px}
+  .hill.rally{background:#8a6a42}
   .hill.moon{background:#6b5f66}
   .hill.moon.b{background:#594e57}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
@@ -246,6 +253,22 @@ const collapsingTower = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/200
   <g fill="#7a7468"><rect x="40" y="196" width="10" height="10" transform="rotate(20 45 201)"/><rect x="226" y="188" width="12" height="12" transform="rotate(-30 232 194)"/><rect x="58" y="170" width="8" height="8"/></g>
 </svg>`;
 
+/** Carro de rali voando numa lombada, com a poeira levantando (Rali de Terra). */
+const rallyCar = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0 250 Q90 200 150 232 T280 214 L280 280 L0 280 Z" fill="#a07a4e"/>
+  <g fill="#c8a87a" opacity=".85"><circle cx="54" cy="214" r="22"/><circle cx="26" cy="226" r="18"/><circle cx="80" cy="226" r="14"/><circle cx="40" cy="196" r="12"/></g>
+  <g transform="rotate(-12 150 140)" ${OUTLINE}>
+    <rect x="84" y="118" width="148" height="40" rx="8" fill="#d8382a"/>
+    <path d="M118 118 L136 88 L196 88 L214 118 Z" fill="#d8382a"/>
+    <path d="M128 116 L141 94 L165 94 L165 116 Z M171 116 L171 94 L192 94 L205 116 Z" fill="#223040"/>
+    <rect x="96" y="128" width="22" height="10" fill="#fff2c0"/>
+    <circle cx="200" cy="134" r="11" fill="#fff"/><text x="200" y="139" font-size="13" text-anchor="middle" font-family="sans-serif" font-weight="bold" fill="#8a1a10">1</text>
+    <rect x="200" y="84" width="34" height="6" fill="#222"/>
+    <circle cx="112" cy="162" r="20" fill="#1c1c1e"/><circle cx="112" cy="162" r="9" fill="#b8b8c0"/>
+    <circle cx="204" cy="162" r="20" fill="#1c1c1e"/><circle cx="204" cy="162" r="9" fill="#b8b8c0"/>
+  </g>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -256,6 +279,7 @@ const OG = [
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
+  { file: 'rali-de-terra', theme: 'rally', title: 'Rali', accent: 'de Terra', tag: '3D', size: 92, art: rallyCar, subtitle: 'Lama, cascalho, riachos e saltos. Suspensão de verdade, freio de mão e o fantasma do seu recorde.' },
   { file: 'implosao', theme: 'demo', title: 'Imp', accent: 'losão', joined: true, tag: '3D', size: 110, art: collapsingTower, subtitle: 'Poucas cargas, o atraso certo e um prédio de blocos que desaba de verdade — dentro da área, sem arranhar os vizinhos.' },
   { file: 'bordada', theme: 'sea', title: 'Bor', accent: 'dada', joined: true, tag: '3D', size: 112, art: shipBroadside, subtitle: 'Navios de blocos que alagam, perdem os mastros e vão a pique. Vento, canhão e abordagem — sozinho ou em dois times.' },
   { file: 'fortim', theme: 'fort', title: 'For', accent: 'tim', joined: true, tag: '3D', size: 110, art: fortTower, subtitle: 'Construa de dia, defenda à noite: um forte de blocos que racha, pega fogo e desaba. Sozinho ou com até 4.' },
@@ -354,6 +378,24 @@ const THUMBS = [
         d.fx.explode(pt, 2.6, 0xff6a20);
       });
       await p.waitForTimeout(2500);
+    },
+  },
+  {
+    file: 'rali-de-terra',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('raliDeTerra', JSON.stringify({ v: 1, data: { settings: { quality: 'media', muted: true }, quick: { stage: 'morro', rivals: 5 } } }))),
+    play: async (p) => {
+      // corrida rápida: largada e os carros embolados na primeira curva, com poeira
+      await p.click('#goQuick');
+      await p.click('#quickGo');
+      await p.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 120000 });
+      // o carro do jogador dirige sozinho (IA) para seguir a estrada atrás dos rivais
+      await p.evaluate(() => (window.__rali.app.run.me.ai = { skill: 0.95, line: 0 }));
+      await p.waitForFunction(() => window.__rali.app.run?.race.time > 3.2, null, { timeout: 60000 });
+      await p.evaluate(() => {
+        window.__rali.app.run.cam.mode = 1;
+        ['hud', 'touch'].forEach((id) => (document.getElementById(id).style.visibility = 'hidden'));
+      });
+      await p.waitForTimeout(700);
     },
   },
   {

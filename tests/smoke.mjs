@@ -330,6 +330,42 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* Rali de Terra (3D): menu, campeonato (carros e dificuldade), contra o relógio (6 etapas), corrida rápida
+     (largada, acelerar), pausa. */
+  {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('raliDeTerra')) localStorage.setItem('raliDeTerra', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8, muted: true } } }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'rali-de-terra/');
+    ok(status === 200, `Rali de Terra carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('rali-de-terra'), `menu com a versão do jogo (v${gameVersion('rali-de-terra')})`);
+    await page.click('#goChamp');
+    ok((await page.locator('#champCars .card').count()) === 4 && (await page.locator('#champDiff option').count()) === 3, 'campeonato: 4 carros e 3 dificuldades');
+    await page.click('#champ [data-back]');
+    await page.click('#goTrial');
+    ok((await page.locator('#trialStages .card').count()) === 6, 'contra o relógio: 6 etapas');
+    await page.click('#trial [data-back]');
+    await page.click('#goQuick');
+    await page.click('#quickGo');
+    const started = await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).then(() => true, () => false);
+    ok(started, 'a etapa é gerada e a corrida começa');
+    await page.waitForFunction(() => window.__rali.app.run?.race.time > 0.5, null, { timeout: 60000 }).catch(() => {});
+    if (name === 'celular') {
+      ok(await page.locator('#touch [data-pedal="gas"]').isVisible(), 'no celular: pedais na tela');
+      await page.evaluate(() => (window.__rali.app.touch.gas = true));
+    } else await page.keyboard.down('KeyW');
+    await page.waitForFunction(() => window.__rali.app.run?.me.speed > 5, null, { timeout: 30000 }).catch(() => {});
+    ok(await page.evaluate(() => window.__rali.app.run?.me.speed > 5), `acelera (${await page.evaluate(() => Math.round((window.__rali.app.run?.me.speed || 0) * 3.6))} km/h)`);
+    if (name !== 'celular') await page.keyboard.up('KeyW');
+    await page.screenshot({ path: `${SHOTS}/${name}-rali-de-terra.png` });
+    await page.click('#pauseBtn');
+    ok(await page.locator('#pause').isVisible(), 'pausa');
+    await page.click('#quit');
+    ok(await page.locator('#menu').isVisible(), 'Sair da corrida volta ao menu');
+    ok(errors.length === 0, `Rali de Terra sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Implosão (3D, voxels): menu, fases (só a primeira aberta), pôr cargas na chaminé com clique e detonar. */
   {
     await ctx.addInitScript(() => {
@@ -925,6 +961,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   {
+    const { page, errors } = await openPage(ctx, 'rali-de-terra/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'rali-de-terra: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `rali-de-terra: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  {
     const { page, errors } = await openPage(ctx, 'implosao/');
     ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'implosao: aviso amigável aparece (sem o menu)');
     ok(errors.length === 0, `implosao: sem erros no console ${noErrors(errors)}`);
@@ -987,7 +1029,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -1043,6 +1085,19 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.waitForTimeout(5000); // a prévia da peça, a noite e a primeira onda
       await page.click('#pauseBtn');
       await page.click('#quit');
+    } else if (path.startsWith('rali-de-terra')) {
+      await page.click('#goChamp');
+      await page.click('#champ [data-back]');
+      await page.click('#goTrial');
+      await page.click('#trial [data-back]');
+      await page.click('#goMulti');
+      await page.click('#multi [data-back]');
+      await page.click('#goQuick');
+      await page.click('#quickGo');
+      await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
+      await page.waitForTimeout(2500);
+      await page.click('#pauseBtn');
+      await page.click('#quit');
     } else if (path.startsWith('implosao')) {
       await page.click('#goHelp');
       await page.click('#helpClose');
@@ -1086,6 +1141,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' } } }));
       localStorage.setItem('fortim', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
       localStorage.setItem('bordada', JSON.stringify({ v: 1, data: { settings: { quality: 'leve' }, seenHelp: true } }));
+      localStorage.setItem('raliDeTerra', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', muted: true } } }));
     });
     for (const path of PAGES) {
       const { page, errors } = await openPage(ctx, path);

@@ -87,6 +87,20 @@ export const ENTRIES = {
     'Un jeu de tir de plateforme en 2D, en visant à la souris. Cinq classes, trois équipements par classe et 50 niveaux de spécialisation qui débloquent de meilleures armes. Jouez la campagne contre les Xarn, contre des bots ou entre amis dans un salon.',
     'Uno sparatutto a piattaforme in 2D, mirando con il mouse. Cinque classi, tre equipaggiamenti per classe e 50 livelli di specializzazione che sbloccano armi migliori. Gioca la campagna contro gli Xarn, contro i bot o con gli amici in una stanza.'
   ],
+  'Rali de Terra': ['Rali de Terra', 'Rali de Terra', 'Rali de Terra', 'Rali de Terra'],
+  'Rali em estradas de terra: lama que segura, cascalho que escorrega, riachos e lombadas que viram salto. Quatro carros com suspensão de verdade e freio de mão, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': [
+    'Rally on dirt roads: mud that grabs, gravel that slides, streams and crests that turn into jumps. Four cars with real suspension and a handbrake, a six-stage championship, time trials against your record ghost, quick races and multiplayer.',
+    'Rally en caminos de tierra: barro que frena, grava que resbala, arroyos y rasantes que se vuelven saltos. Cuatro coches con suspensión de verdad y freno de mano, campeonato de seis etapas, contrarreloj con el fantasma del récord, carrera rápida y multijugador.',
+    'Rallye sur routes de terre : la boue qui retient, le gravier qui glisse, des ruisseaux et des bosses qui deviennent des sauts. Quatre voitures à vraie suspension avec frein à main, un championnat de six étapes, du contre-la-montre contre le fantôme du record, course rapide et multijoueur.',
+    'Rally su strade sterrate: fango che frena, ghiaia che scivola, ruscelli e dossi che diventano salti. Quattro auto con sospensioni vere e freno a mano, campionato di sei tappe, cronometro contro il fantasma del record, gara veloce e multigiocatore.'
+  ],
+  Corrida: ['Racing', 'Carreras', 'Course', 'Corse'],
+  'Acelere, freie na hora certa e bata o tempo: contra rivais, contra o relógio ou contra os amigos.': [
+    'Throttle, brake at the right moment and beat the clock: against rivals, against the timer or against friends.',
+    'Acelera, frena en el momento justo y bate el tiempo: contra rivales, contra el reloj o contra amigos.',
+    'Accélérez, freinez au bon moment et battez le chrono : contre des rivaux, contre la montre ou entre amis.',
+    'Accelera, frena al momento giusto e batti il tempo: contro i rivali, contro il cronometro o contro gli amici.'
+  ],
   Implosão: ['Implosão', 'Implosão', 'Implosão', 'Implosão'],
   'Quebra-cabeça de demolição: com poucas cargas e o atraso certo de cada uma, derrube o prédio de blocos dentro da área marcada sem arranhar os vizinhos. O que perde o apoio cai, tomba e vira entulho. Chaminés, caixas-d’água, prédios e um arranha-céu.': [
     'Demolition puzzle: with a few charges and the right delay on each, bring the block building down inside the marked area without scratching the neighbors. Whatever loses its support falls, topples and turns to rubble. Chimneys, water towers, apartment blocks and a skyscraper.',
