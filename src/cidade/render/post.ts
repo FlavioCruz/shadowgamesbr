@@ -506,8 +506,8 @@ export class Post {
       uniform float ev;
       void main() {
         float l = texelFetch(avg, ivec2(0), 0).r;
-        // exposição alvo: cinzento médio a 0,18
-        float target = 0.18 / max(l, 1e-4);
+        // exposição alvo: cinzento médio a 0,16 (os claros ao sol ficam com textura)
+        float target = 0.16 / max(l, 1e-4);
         target = clamp(target, 0.03, 30.0) * exp2(ev);
         float p = texelFetch(prev, ivec2(0), 0).r;
         float speed = target > p ? 1.4 : 2.6;

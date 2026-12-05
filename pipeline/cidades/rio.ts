@@ -12,6 +12,8 @@ export const CITY: CityDef = {
   origin: { lon: -43.2508, lat: -22.9167 }, // a Praça Barão de Drummond (Vila Isabel)
   scales: [
     { id: 'piloto', name: 'Vila Isabel, Grajaú e Andaraí', bbox: [-43.287, -22.945, -43.226, -22.905], mapRes: 2 },
+    // a zona norte até ao Méier, com o Jacarezinho, Engenho Novo, Sampaio, Rocha e Riachuelo
+    { id: 'zona-norte', name: 'Zona Norte: de Vila Isabel ao Méier e ao Jacarezinho', bbox: [-43.3, -22.945, -43.226, -22.872], mapRes: 2 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -42,15 +44,34 @@ export const CITY: CityDef = {
   bareGround: 'grass',
   tileRoofs: 0.4,
   fill: { width: [7, 11], depth: [12, 18], levels: [2, 4] },
+  // o OSM recortado do extrato do Sudeste (Geofabrik); o OSM do Rio tem poucos prédios: os que faltam vêm do
+  // Overture (contornos da Microsoft e do Google)
+  pbf: 'south-america/brazil/sudeste',
+  overture: true,
+  // sem altura nas tags: casas de 1-3 andares nas plantas pequenas, prédios de 6 a 12 nas grandes
+  guessFloors: (area, r) =>
+    area < 50
+      ? 1 + (r < 0.5 ? 1 : 0)
+      : area < 140
+        ? 2 + (r < 0.3 ? 1 : 0)
+        : area < 350
+          ? r < 0.7 ? 2 + Math.floor((r / 0.7) * 3) : 6 + Math.floor(((r - 0.7) / 0.3) * 7)
+          : r < 0.6 ? 7 + Math.floor((r / 0.6) * 6) : 3 + Math.floor(((r - 0.6) / 0.4) * 3),
   trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9 },
   informalFloors: [1, 4],
-  informalAuto: { maxArea: 110, minNeighbours: 10, minSlope: 0.1 },
+  informalAuto: { maxArea: 110, minNeighbours: 10, minSlope: 0.1, flatNeighbours: 17 },
+  // favelas planas que o OSM só marca pelo nome do bairro
+  informalZones: [{ name: 'Jacarezinho', lon: -43.2575, lat: -22.8878, r: 430 }],
+  fibroRoofs: 0.45,
   arches: [],
   places: [
     ['drummond', 'Praça Barão de Drummond', -43.2508, -22.9167],
     ['boulevard', 'Boulevard 28 de Setembro', -43.2445, -22.9147],
     ['maracana', 'Estádio do Maracanã', -43.2302, -22.9135],
     ['grajau', 'Praça Edmundo Rêgo (Grajaú)', -43.2615, -22.9205],
-    ['andarai', 'Andaraí', -43.2535, -22.9285]
+    ['andarai', 'Andaraí', -43.2535, -22.9285],
+    ['meier', 'Méier', -43.2797, -22.9022],
+    ['jacarezinho', 'Jacarezinho', -43.2575, -22.8878],
+    ['engenho-novo', 'Engenho Novo', -43.2667, -22.9045]
   ]
 };

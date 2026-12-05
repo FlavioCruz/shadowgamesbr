@@ -219,8 +219,11 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     // telhado
     const roofA = [...st.roofColor, st.roof] as const;
     const tiled = st.roof === CELL.telha;
+    // fibrocimento ondulado: águas baixas, beiral curto
+    const fibro = st.roof === CELL.fibro;
+    const pitched = tiled || fibro;
     // o beiral: o telhado de telha sai 30 cm da parede (e vê-se o lado de baixo)
-    const eave = tiled && !lm && !st.spire && !holes.length ? offsetRing(outer, 0.32) : outer;
+    const eave = pitched && !lm && !st.spire && !holes.length ? offsetRing(outer, fibro ? 0.22 : 0.32) : outer;
     if (eave !== outer)
       for (let i = 0; i < outer.length; i++) {
         const j = (i + 1) % outer.length;
@@ -239,13 +242,38 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     let ridge = 0;
     if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
     else if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
-    else if (st.hip && !holes.length && eave.length === 4 && isConvex(eave)) ridge = roofHip(m, eave, top, roofA);
-    else if (tiled && !holes.length) {
+    else if (st.hip && !holes.length && eave.length === 4 && isConvex(eave)) {
+      ridge = roofHip(m, eave, top, roofA, fibro ? 0.2 : 0.47);
+      // trapeiras nos lados compridos que dão para a rua, por cima de cada vão (casas antigas de telha)
+      if (tiled && !lm && facade && h >= 8.5 && rnd(id, 180) < 0.55) {
+        const e = [0, 1].map(i => Math.hypot(eave[i + 1][0] - eave[i][0], eave[i + 1][1] - eave[i][1]));
+        const W = Math.min(e[0], e[1]);
+        const k = ridge / (W / 2);
+        const back = Math.min(4, W / 2 - 0.92 - 0.15);
+        if (ridge - 0.92 * k > 1.55 && back > 1.5)
+          for (let i = 0; i < 4; i++) {
+            if (!streetEdge(i) || partyEdge(i)) continue;
+            const [ax, az] = outer[i],
+              [bx, bz] = outer[(i + 1) % 4];
+            const len = Math.hypot(bx - ax, bz - az);
+            if (len < W * 0.9 + 0.64 || len < 5) continue; // só os lados compridos
+            const nx = (bz - az) / len,
+              nz = -(bx - ax) / len;
+            const bays = Math.round(len / bayW);
+            for (let b = 0; b < bays; b++) {
+              const t = (b + 0.5) / bays;
+              if (t * len < 1.6 || (1 - t) * len < 1.6) continue;
+              detail(parts, ax + (bx - ax) * t - nx * 0.6, top + 0.92 * k, az + (bz - az) * t - nz * 0.6, Math.atan2(nx, nz), DETAIL.dormer, back);
+            }
+          }
+      }
+    }
+    else if (pitched && !holes.length) {
       // plantas complicadas: águas de telha à volta e o topo plano (de baixo parece um telhado inteiro)
       let per = 0;
       for (let i = 0; i < eave.length; i++) per += Math.hypot(eave[(i + 1) % eave.length][0] - eave[i][0], eave[(i + 1) % eave.length][1] - eave[i][1]);
       const inset = Math.min(2.4, Math.max(0.8, (0.45 * Math.abs(ringArea(eave))) / (per / 2)));
-      ridge = inset * 0.55;
+      ridge = inset * (fibro ? 0.22 : 0.55);
       roofMansard(m, eave, top, ridge, roofA, inset);
     } else {
       roofFlat(m, outer, holes, top, roofA);
@@ -286,8 +314,44 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           if (pointInRing(x, z, outer)) detail(parts, x, top, z, rnd(id, 60 + k) * Math.PI, DETAIL.chimney, ridge + 0.9 + rnd(id, 70 + k) * 0.6);
         }
       } else if (st.cell === CELL.tijolo) {
-        // casas das favelas: a caixa d'água azul na laje (tamanho 2 = a azul)
-        if (rnd(id, 140) < 0.85) {
+        // casas das favelas: o "puxadinho" (mais um quarto em cima de parte da laje) ou os ferros de espera
+        // nos cantos (a obra continua um dia), e a caixa d'água azul (tamanho 2 = a azul)
+        let best = 0,
+          bi = 0;
+        for (let i = 0; i < outer.length; i++) {
+          const l = Math.hypot(outer[(i + 1) % outer.length][0] - outer[i][0], outer[(i + 1) % outer.length][1] - outer[i][1]);
+          if (l > best) (best = l), (bi = i);
+        }
+        const [ax, az] = outer[bi],
+          [bx, bz] = outer[(bi + 1) % outer.length];
+        const dx = (bx - ax) / (best || 1),
+          dz = (bz - az) / (best || 1);
+        const ix = -dz,
+          iz = dx; // para dentro (contorno positivo)
+        const r = rnd(id, 145);
+        if (r < 0.45 && area > 20 && best > 4) {
+          const L = best * (0.45 + rnd(id, 146) * 0.3),
+            W = Math.min(4.5, Math.sqrt(area) * (0.5 + rnd(id, 147) * 0.25));
+          const t0 = rnd(id, 148) < 0.5 ? 0.3 : best - L - 0.3;
+          const c0x = ax + dx * (t0 + L / 2) + ix * (W / 2 + 0.25),
+            c0z = az + dz * (t0 + L / 2) + iz * (W / 2 + 0.25);
+          const corners = [-1, 1].flatMap(a => [-1, 1].map(b => [c0x + dx * a * L * 0.5 + ix * b * W * 0.5, c0z + dz * a * L * 0.5 + iz * b * W * 0.5]));
+          if (corners.every(([x, z]) => pointInRing(x, z, outer))) {
+            const ph = 2.5 + rnd(id, 149) * 0.4;
+            m.box(c0x, top, c0z, dx, dz, L, W, ph, wallA);
+            detail(parts, c0x + ix * W * 0.1, top + ph, c0z + iz * W * 0.1, 0, DETAIL.tank, 2);
+          }
+        } else if (r < 0.8)
+          for (let i = 0; i < outer.length; i++) {
+            const [px, pz] = outer[i];
+            const [qx, qz] = outer[(i + 1) % outer.length];
+            const l = Math.hypot(qx - px, qz - pz);
+            if (l < 2) continue;
+            // um pouco para dentro do canto
+            const [nx2, nz2] = [-(qz - pz) / l, (qx - px) / l];
+            detail(parts, px + ((qx - px) / l) * 0.2 + nx2 * 0.2, top, pz + ((qz - pz) / l) * 0.2 + nz2 * 0.2, rnd(id, 160 + i), DETAIL.rebar, 0.5 + rnd(id, 170 + i) * 0.7);
+          }
+        if (rnd(id, 140) < 0.85 && r >= 0.45) {
           const p = outer[Math.floor(rnd(id, 141) * outer.length)];
           const t = 0.35 + rnd(id, 142) * 0.3;
           const x = p[0] + (cx - p[0]) * t,
@@ -414,14 +478,14 @@ function roofMansard(m: MB, r: Ring, y: number, height: number, a: readonly [num
   roofFlat(m, inner, [], y + height, a);
 }
 
-function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number, number]): number {
+function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number, number], pitch = 0.47): number {
   const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]),
     e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
   // q[0]-q[1] e q[2]-q[3] são os lados compridos
   const q = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]];
   const L = Math.max(e0, e1),
     W = Math.min(e0, e1);
-  const rise = Math.min(4, (W / 2) * 0.47);
+  const rise = Math.min(4, (W / 2) * pitch);
   const mid = (p: [number, number], s: [number, number]): [number, number] => [(p[0] + s[0]) / 2, (p[1] + s[1]) / 2];
   const sa = mid(q[0], q[3]),
     sb = mid(q[1], q[2]); // meio dos lados curtos

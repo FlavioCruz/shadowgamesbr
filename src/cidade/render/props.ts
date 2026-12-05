@@ -7,16 +7,17 @@ import * as THREE from 'three';
 type RGB = [number, number, number];
 
 /** Junta várias geometrias (cada uma com uma cor e brilho) numa só, sem índice. */
-export function merge(parts: { geo: THREE.BufferGeometry; color: RGB | ((y: number) => RGB); glow?: number; surf?: number; m?: THREE.Matrix4 }[]): THREE.BufferGeometry {
+export function merge(parts: { geo: THREE.BufferGeometry; color: RGB | ((y: number) => RGB); glow?: number; surf?: number; m?: THREE.Matrix4; smooth?: boolean }[]): THREE.BufferGeometry {
   const pos: number[] = [],
     nor: number[] = [],
     col: number[] = [],
     glow: number[] = [],
     surfs: number[] = [];
-  for (const { geo, color, glow: g = 0, surf = 0, m } of parts) {
+  for (const { geo, color, glow: g = 0, surf = 0, m, smooth } of parts) {
     const ge = geo.index ? geo.toNonIndexed() : geo;
     if (m) ge.applyMatrix4(m);
-    ge.computeVertexNormals();
+    // `smooth`: guarda as normais da geometria (cantos arredondados); senão, faces planas
+    if (!smooth || !ge.getAttribute('normal')) ge.computeVertexNormals();
     const p = ge.getAttribute('position'),
       n = ge.getAttribute('normal');
     for (let i = 0; i < p.count; i++) {

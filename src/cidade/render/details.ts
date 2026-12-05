@@ -79,6 +79,49 @@ export function tank(): THREE.BufferGeometry {
   ]);
 }
 
+/** Trapeira: janela no telhado com as faces de lado, o frontão e duas águas de telha (o fundo estica com a
+ * instância, até entrar no telhado). Frente em +z, base à frente na água do telhado. */
+export function dormer(): THREE.BufferGeometry {
+  const wall: RGB = [0.86, 0.84, 0.8];
+  const tile: RGB = [0.62, 0.27, 0.15];
+  const frame: RGB = [0.92, 0.92, 0.9];
+  const glass: RGB = [0.05, 0.06, 0.07];
+  const parts: Parameters<typeof merge>[0] = [
+    // as faces de lado (do telhado ao beiral da trapeira), de 1 m de fundo (a instância estica)
+    { geo: new THREE.BoxGeometry(0.1, 1.32, 1), color: wall, m: at(-0.62, 0.66, -0.5) },
+    { geo: new THREE.BoxGeometry(0.1, 1.32, 1), color: wall, m: at(0.62, 0.66, -0.5) },
+    // a frente: peitoril, umbrais, padieira e o frontão
+    { geo: new THREE.BoxGeometry(1.34, 0.3, 0.1), color: wall, m: at(0, 0.15, -0.05) },
+    { geo: new THREE.BoxGeometry(1.34, 0.22, 0.1), color: wall, m: at(0, 1.25, -0.05) },
+    { geo: new THREE.BoxGeometry(0.9, 0.06, 0.12), color: frame, m: at(0, 0.31, 0.0) },
+    { geo: new THREE.BoxGeometry(0.07, 0.86, 0.12), color: frame, m: at(-0.42, 0.74, 0.0) },
+    { geo: new THREE.BoxGeometry(0.07, 0.86, 0.12), color: frame, m: at(0.42, 0.74, 0.0) },
+    { geo: new THREE.BoxGeometry(0.9, 0.06, 0.12), color: frame, m: at(0, 1.15, 0.0) },
+    { geo: new THREE.BoxGeometry(0.04, 0.8, 0.06), color: frame, m: at(0, 0.74, -0.04) },
+    { geo: new THREE.BoxGeometry(0.78, 0.8, 0.02), color: glass, surf: 2, m: at(0, 0.74, -0.08) },
+    // as duas águas de telha (com beiral à frente)
+    { geo: new THREE.BoxGeometry(0.82, 0.05, 1.25), color: tile, m: at(-0.34, 1.53, -0.45, 0, 0, 0.55) },
+    { geo: new THREE.BoxGeometry(0.82, 0.05, 1.25), color: tile, m: at(0.34, 1.53, -0.45, 0, 0, -0.55) },
+    // o tímpano (frente do frontão)
+    { geo: new THREE.BoxGeometry(1.0, 0.3, 0.08), color: wall, m: at(0, 1.47, -0.04) }
+  ];
+  return merge(parts);
+}
+
+/** Ferros de espera: quatro varões de aço a sair do pilar (1 m: a instância estica em y), com arame. */
+export function rebar(): THREE.BufferGeometry {
+  const steel: RGB = [0.22, 0.12, 0.08];
+  const parts: Parameters<typeof merge>[0] = [{ geo: new THREE.BoxGeometry(0.22, 0.08, 0.22), color: [0.6, 0.59, 0.56], m: at(0, 0.04, 0) }];
+  for (const [x, z] of [
+    [-0.07, -0.07],
+    [0.07, -0.07],
+    [-0.07, 0.07],
+    [0.07, 0.07]
+  ])
+    parts.push({ geo: new THREE.CylinderGeometry(0.008, 0.008, 1, 3, 1, true), color: steel, surf: 3, m: at(x + x * 0.3, 0.5, z, x * 0.6, 0, z * 0.6) });
+  return merge(parts);
+}
+
 /** Toldo de lona às riscas (a cor vem da instância nas riscas brancas puras) e a sanefa. */
 export function awning(): THREE.BufferGeometry {
   const parts: Parameters<typeof merge>[0] = [];

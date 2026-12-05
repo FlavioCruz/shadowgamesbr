@@ -71,10 +71,11 @@ export function fillLots(buildings: Building[], roads: Road[], areas: Area[], te
   const cfg = city().fill;
   if (!cfg) return 0;
   // o que não se pode tocar
-  const solid = new Grid<Ring>();
+  // (o contorno e a caixa: a caixa descarta depressa os que nem se aproximam)
+  const solid = new Grid<[Ring, number, number, number, number]>();
   for (const b of buildings) {
     const [x0, z0, x1, z1] = bbox(b.outer);
-    solid.add(x0, z0, x1, z1, b.outer);
+    solid.add(x0, z0, x1, z1, [b.outer, x0, z0, x1, z1]);
   }
   const open = new Grid<Area>();
   const built = new Grid<Area>();
@@ -136,14 +137,14 @@ export function fillLots(buildings: Building[], roads: Road[], areas: Area[], te
           const ok =
             (streetOfBlock || inAreas(built, cx, cz)) &&
             !probes.some(([x, z]) => onRoad(x, z) || inAreas(open, x, z)) &&
-            ![...solid.near(x0, z0, x1, z1)].some(o => overlaps(ring, o));
+            ![...solid.near(x0, z0, x1, z1)].some(([o, ox0, oz0, ox1, oz1]) => ox0 <= x1 && ox1 >= x0 && oz0 <= z1 && oz1 >= z0 && overlaps(ring, o));
           if (ok) {
             // a planta no sentido do contorno dos prédios (o pipeline orienta-a de novo)
             // na encosta sem andares marcados: a altura vem da regra das favelas
             const tags: Record<string, string> = { building: 'yes' };
             if (!hill) tags['building:levels'] = String(cfg.levels[0] + Math.floor(rnd(salt, 3) * (cfg.levels[1] - cfg.levels[0] + 1)));
             buildings.push({ id: id++, outer: ring, holes: [], tags, part: false });
-            solid.add(x0, z0, x1, z1, ring);
+            solid.add(x0, z0, x1, z1, [ring, x0, z0, x1, z1]);
             made++;
           }
           s += w + (hill ? 0.6 : 0.02);

@@ -489,7 +489,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         if (fcode < 0.0) fcode += 256.0;
         vec3 tint = vAttr.rgb / 255.0;
         bh = hash12(floor(vAttr.rg * 0.7) + vAttr.b * 0.37 + cell * 7.1);
-        bool roofCell = abs(cell - ${CELL.telha}.0) < 0.5 || abs(cell - ${CELL.ardosia}.0) < 0.5 || abs(cell - ${CELL.terraco}.0) < 0.5;
+        bool roofCell = abs(cell - ${CELL.telha}.0) < 0.5 || abs(cell - ${CELL.ardosia}.0) < 0.5 || abs(cell - ${CELL.terraco}.0) < 0.5 || abs(cell - ${CELL.fibro}.0) < 0.5;
         bool wall = abs(n.y) < (roofCell ? 0.2 : 0.6);
         float cutHere = inCut(vWorld);
         if (cutHere > 0.5 && cutMode < 1.5) discard;
@@ -565,6 +565,20 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               }
             }
           }
+          // fibrocimento ondulado: as ondas descem a água (relevo), cinzento com manchas escuras e limo
+          if (abs(cell - ${CELL.fibro}.0) < 0.5 && n.y > 0.0) {
+            float wv = uv.x / 0.177 * 6.2832;
+            float pxr = length(fwidth(vWorld));
+            float fineR = 1.0 - smoothstep(0.02, 0.06, pxr);
+            vec2 down = length(n.xz) > 0.01 ? normalize(n.xz) : vec2(0.0, 1.0);
+            vec3 alongW = vec3(-down.y, 0.0, down.x);
+            nn = normalize(n + alongW * cos(wv) * 0.55 * fineR);
+            vec4 cc = photoNT(TEX_CONCRETE, uv / 2.0 + 0.7, nr);
+            float stain = smoothstep(0.35, 0.85, noise2(vWorld.xz * 0.4 + bh * 17.0));
+            albedo = mix(vec3(0.52, 0.52, 0.5), cc.rgb * 0.8, 0.35) * mix(1.0, 0.55, stain) * mix(vec3(1.0), vec3(0.75, 0.8, 0.65), moss * 2.0);
+            albedo *= mix(1.0, 0.85 + 0.15 * (0.5 + 0.5 * sin(wv)), fineR);
+            rr = 0.75;
+          }
           gl_FragColor = fogged(lit(albedo, nn, rr, 0.0, 1.0, em, n.y < 0.0 ? 0.0 : shadow));
           return;
         }
@@ -600,9 +614,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         float archR = (hi.x - lo.x) * 0.5;
         vec2 archC = vec2((lo.x + hi.x) * 0.5, hi.y - archR);
 
-        // materiais da parede
+        // materiais da parede (a tinta branca de verdade reflete uns 80%: o branco puro estourava ao sol)
         float wallLayer = TEX_PLASTER;
-        vec3 wallTint = tint;
+        vec3 wallTint = min(tint, vec3(0.84));
         float wallRough = -1.0;
         bool tiles = abs(cell - ${CELL.azulejo}.0) < 0.5;
         bool stone = abs(cell - ${CELL.granito}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.cornija}.0) < 0.5 || estacao;
@@ -697,8 +711,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               albedo = recol;
               rough = az.a;
               nn = normalize(mat3(T, B, n) * nts);
-            } else if (pastilha) {
-              // pastilha cerâmica de 2,5 cm (vidrada: brilha), com a laje de cada andar em betão pintado de branco
+            } else if (pastilha && !blank) {
+              // pastilha cerâmica de 2,5 cm (vidrada, mas em conjunto, com o rejunte e o pó, quase fosca), com a
+              // laje de cada andar em betão pintado de branco (as empenas cegas são de reboco pintado)
               vec2 tq = mw / 0.025;
               vec2 tf = fract(tq);
               float tv = hash12(floor(tq) + bh * 91.0);
@@ -707,7 +722,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               vec3 tile = tint * (0.82 + 0.3 * tv);
               vec3 avg = mix(tint, vec3(0.78), 0.1);
               albedo = mix(avg, mix(tile, vec3(0.8, 0.79, 0.76), grout), fineT);
-              rough = mix(0.45, mix(0.22, 0.8, grout), fineT);
+              rough = mix(0.62, mix(0.42, 0.85, grout), fineT);
               nn = n;
               // a laje de cada andar à vista (em metade dos prédios)
               if (p.y < 0.22 && fl >= 1.0 && fract(bh * 5.1) < 0.5) {
@@ -745,7 +760,11 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           vec3 gn;
           vec4 grime = photoNT(TEX_GRIME, mw / 1.6 + 3.1, gn);
           float streak = kind < 2.0 && p.x > lo.x && p.x < hi.x && p.y < lo.y ? (1.0 - smoothstep(0.0, 1.2, lo.y - p.y)) * (0.5 + 0.5 * noise2(vec2(p.x * 9.0, p.y * 0.8))) : 0.0;
-          float dirt = clamp(streak * 0.45 + (fl < 1.0 ? (1.0 - smoothstep(0.0, 1.0, p.y)) * 0.4 : 0.0) + smoothstep(0.45, 0.9, noise2(mw * 0.18)) * 0.3, 0.0, 0.8);
+          // e o desgaste geral: manchas grandes de humidade e escorridos verticais da chuva (mais nas paredes
+          // lisas e cegas, que não têm janelas a interromper)
+          float runs = smoothstep(0.55, 0.85, noise2(vec2(mw.x * 1.6 + bh * 31.0, mw.y * 0.05))) * (0.6 + 0.4 * noise2(mw * vec2(0.4, 0.9)));
+          float blotch = smoothstep(0.35, 0.85, noise2(mw * 0.06 + bh * 13.0));
+          float dirt = clamp(streak * 0.45 + (fl < 1.0 ? (1.0 - smoothstep(0.0, 1.0, p.y)) * 0.4 : 0.0) + smoothstep(0.45, 0.9, noise2(mw * 0.18)) * 0.3 + runs * (blank ? 0.55 : 0.35) + blotch * 0.3, 0.0, 0.85);
           albedo = mix(albedo, albedo * grime.rgb * 1.1, dirt * (tiles ? 0.35 : 1.0));
           occ = fl < 1.0 ? mix(0.6, 1.0, smoothstep(0.0, 1.2, p.y)) : 1.0;
           done = true;

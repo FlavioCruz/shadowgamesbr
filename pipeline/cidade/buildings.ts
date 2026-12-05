@@ -50,6 +50,7 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean): { h
     const [f0, f1] = city().informalFloors ?? [2, 4];
     h = (f0 + Math.floor(rnd(b.id, 5) * (f1 - f0 + 1))) * FLOOR * 0.92 + 0.4;
   }
+  if (!(h > 0) && (t.building === 'yes' || !t.building) && city().guessFloors) h = city().guessFloors!(area, rnd(b.id, 4)) * FLOOR + 1;
   if (!(h > 0)) {
     const kind = t.building || t['building:part'] || 'yes';
     const floors =
@@ -131,12 +132,14 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   const flatTag = shape === 'flat';
   const tileShare = city().tileRoofs;
   const tileRoof = !informal && !flatTag && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  // casas baixas: telhado de fibrocimento ondulado em parte das que não têm telha
+  const fibro = !tileRoof && !informal && !flatTag && h < 9 && area < 250 && (cell === CELL.reboco || cell === CELL.azulejo) && rnd(b.id, 17) < (city().fibroRoofs ?? 0);
   return {
     cell,
     color,
-    roof: tileRoof ? CELL.telha : CELL.terraco,
+    roof: tileRoof ? CELL.telha : fibro ? CELL.fibro : CELL.terraco,
     roofColor: tileRoof ? tint(0xffffff, 0.88 + rnd(b.id, 14) * 0.2) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
-    hip: tileRoof && area < 900,
+    hip: (tileRoof || fibro) && area < 900,
     spire,
     spireCell
   };
@@ -174,8 +177,10 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         informalGrid.get(k)!.push(a);
       }
   }
+  const zones = (city().informalZones ?? []).map(zn => ({ c: project(zn.lon, zn.lat), r: zn.r }));
   const inArea = (x: number, z: number): boolean =>
     (informalGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
+  const inZone = (x: number, z: number, area: number): boolean => area < 220 && zones.some(zn => Math.hypot(x - zn.c[0], z - zn.c[1]) < zn.r);
   // as favelas que o OSM não marca: casas pequenas, juntas e na encosta
   const auto = city().informalAuto;
   const NG = 20;
@@ -191,12 +196,13 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   const autoInformal = (x: number, z: number, area: number): boolean => {
     if (!auto || area > auto.maxArea) return false;
     const slope = Math.hypot(terrain.at(x + 6, z) - terrain.at(x - 6, z), terrain.at(x, z + 6) - terrain.at(x, z - 6)) / 12;
-    if (slope < auto.minSlope) return false;
+    const flat = slope < auto.minSlope;
+    if (flat && !auto.flatNeighbours) return false;
     let n = 0;
     const gx = Math.floor(x / NG),
       gz = Math.floor(z / NG);
     for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const [px, pz] of small.get(`${gx + dx},${gz + dz}`) ?? []) if (Math.hypot(px - x, pz - z) < 20) n++;
-    return n - 1 >= auto.minNeighbours;
+    return n - 1 >= (flat ? auto.flatNeighbours! : auto.minNeighbours);
   };
   // grelha das vias (para saber que paredes dão para a rua)
   const RG = 25;
@@ -256,7 +262,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const lm0 = city().landmarks.find(l => l.re.test(lmName));
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
-    const informal = inArea(cx, cz) || (!b.tags.name && autoInformal(cx, cz, area));
+    const informal = inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)));
     const hm = heightOf(b, hw, area, informal);
     const h = Math.max(hm.h, lm?.minH ?? 0),
       minH = hm.minH;

@@ -76,16 +76,29 @@ export interface CityDef {
    * Favelas que o OSM não marca como área: casas pequenas (até maxArea m²), muito juntas (pelo menos
    * minNeighbours outras a menos de 20 m) e na encosta (declive de pelo menos minSlope).
    */
-  informalAuto?: { maxArea: number; minNeighbours: number; minSlope: number };
+  informalAuto?: { maxArea: number; minNeighbours: number; minSlope: number; /** No plano: casas ainda mais juntas (favelas planas, como o Jacarezinho). */ flatNeighbours?: number };
+  /** Favelas conhecidas que o OSM não marca como área: círculos (lon, lat, raio em m); as casas pequenas lá dentro são informais. */
+  informalZones?: { name: string; lon: number; lat: number; r: number }[];
   /**
    * Preencher os quarteirões onde o OSM não tem prédios (pipeline/cidade/fill.ts): frente e fundo dos lotes
    * (m) e os andares.
    */
   fill?: { width: [number, number]; depth: [number, number]; levels: [number, number] };
+  /**
+   * O extrato do OpenStreetMap da Geofabrik de onde se recortam as escalas (em vez do Overpass): o caminho em
+   * download.geofabrik.de, por exemplo 'europe/portugal' (o ficheiro fica em pipeline/cache/osm/).
+   */
+  pbf?: string;
+  /** Juntar os prédios do Overture Maps que o OSM não tem (pipeline/cidade/overture.ts). */
+  overture?: boolean;
+  /** Andares dos prédios sem tags de altura (pela área da planta e um sorteio 0-1); sem isto, a regra comum. */
+  guessFloors?: (area: number, r: number) => number;
   /** O chão onde o OSM não diz nada: cidade (pavimento, o normal) ou mato (cidades tropicais, morros). */
   bareGround?: 'urban' | 'grass';
   /** A parte das casas e prédios baixos (comuns) com telhado de telha; o resto tem laje. Sem isto, como no Porto. */
   tileRoofs?: number;
+  /** A parte das casas baixas sem telha que tem telhado de fibrocimento ondulado (o resto: laje). */
+  fibroRoofs?: number;
   /** As cantarias em relevo (cunhais e cinta): de pedra (o granito do Porto) ou de reboco (mais claro). */
   trims?: 'stone' | 'paint';
   /** Lugares de partida e de viagem rápida. */

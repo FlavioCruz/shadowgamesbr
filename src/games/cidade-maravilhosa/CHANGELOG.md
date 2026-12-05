@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.0] — 2026-12-05
+
+A Zona Norte até o Méier e o Jacarezinho, com os prédios de verdade.
+
+### Novo
+- **Até o Méier e o Jacarezinho**: o mapa cresceu para a Zona Norte, de Vila Isabel, Grajaú e Andaraí até o
+  Méier, o Engenho Novo, Sampaio, Riachuelo, Rocha e o Jacarezinho. Novos lugares na viagem rápida: Méier,
+  Jacarezinho e Engenho Novo.
+- **Os prédios de verdade**: os que faltam no OpenStreetMap (três em cada quatro) agora vêm do Overture Maps,
+  com o contorno real visto nas imagens de satélite (Microsoft e Google). Acabaram os quarteirões de lotes
+  inventados.
+- **Favelas**: o Jacarezinho e os morros com casas de tijolo e laje, "puxadinhos" em cima da laje, ferros de
+  espera nos cantos e caixas d'água azuis.
+- **Telhados de fibrocimento** ondulado em muitas casas.
+- **Ônibus novo**, de cantos arredondados, com os montantes das janelas e as caixas de roda.
+
+### Mudado
+- Paredes com manchas de umidade e escorridos de chuva; o branco não estoura mais ao sol; a pastilha não
+  espelha o céu.
+- A mata ao longe ficou mais leve (mais quadros por segundo).
+
 ## [0.2.0] — 2026-12-05
 
 Gráficos: prédios com volume, gente na rua e o sol de fim de tarde.

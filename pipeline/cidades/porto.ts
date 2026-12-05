@@ -46,6 +46,8 @@ export const CITY: CityDef = {
             ? CELL.azulejo
             : CELL.moderno,
   trees: { street: 0.15, avenue: 0.7 },
+  // o OSM recortado do extrato de Portugal (Geofabrik)
+  pbf: 'europe/portugal',
   arches: [
     { key: 'luiz', re: /luiz|lu[íi]s i/i, iron: true },
     { key: 'mariapia', re: /maria pia/i, iron: true },

@@ -16,7 +16,7 @@ import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, person } from './render/props.ts';
-import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
@@ -123,7 +123,7 @@ export async function boot(city: City): Promise<void> {
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi()],
-    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard()],
+    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer()],
     propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
     signMat: Object.assign(adMaterial(0), { name: 'sign' }),
     adMat: Object.assign(adMaterial(1), { name: 'ad' }),
@@ -156,7 +156,11 @@ export async function boot(city: City): Promise<void> {
     shared.fogDensity.value = 0.00045;
     camera.far = edge + 200;
     camera.updateProjectionMatrix();
+    // as árvores de longe só até onde o ar fecha o mundo (para lá disso não se veem)
+    for (let k = 0; k < 3; k++) instancesRef?.layers.get(`tree${k}`)?.[2]?.setFar(edge);
+    instancesRef?.touch();
   };
+  let instancesRef: Instances | null = null;
   applyRange();
 
   // o jogador
@@ -540,13 +544,15 @@ export async function boot(city: City): Promise<void> {
     instances.define(`tree${k}`, nearGeo, kit.tree, { far: 170, depthMat: kit.treeDepth });
     // as de longe: até 420 m projetam sombra (só na cascata de longe); mais longe, não
     instances.define(`tree${k}`, farGeo, kit.tree, { near: 170, far: 420, depthMat: kit.treeDepth, cascades: 0b100 });
-    instances.define(`tree${k}`, farGeo, kit.tree, { near: 420, far: 4000, cast: false });
+    // ao longe, metade das árvores chega (a mata fecha-se na mesma, e o ar esbate-a)
+    instances.define(`tree${k}`, farGeo, kit.tree, { near: 420, far: (settings.range + 0.5) * CHUNK, cast: false, thin: [650, 0.5] });
   });
-  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650];
+  instancesRef = instances;
+  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500];
   kit.details.forEach((geo, k) => {
     const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning || k === DETAIL.tank ? kit.propTinted : kit.prop;
     // varandas, letreiros e toldos: sombra só nas duas cascatas de perto
-    const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna;
+    const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna || k === DETAIL.rebar;
     instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: k === DETAIL.awning || k === DETAIL.tank, cascades: nearOnly ? 0b011 : undefined });
   });
   const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250];

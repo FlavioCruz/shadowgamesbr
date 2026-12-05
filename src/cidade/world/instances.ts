@@ -29,6 +29,8 @@ interface LayerOpts {
   cast?: boolean;
   /** Em que cascatas de sombra entra (bits 0, 1, 2; por omissão todas). */
   cascades?: number;
+  /** Mais longe do que [0] m, só fica esta parte das instâncias ([1], sorteio estável): as matas ao longe. */
+  thin?: [number, number];
 }
 
 export class Layer {
@@ -70,6 +72,9 @@ export class Layer {
   rebuild(x: number, z: number): void {
     const near2 = (this.opts.near ?? 0) ** 2,
       far2 = this.opts.far ** 2;
+    const thin2 = this.opts.thin ? this.opts.thin[0] ** 2 : Infinity,
+      keep = this.opts.thin ? this.opts.thin[1] : 1;
+    const skip = (k: number, d2: number) => d2 > thin2 && ((Math.imul(k, 2654435761) >>> 0) % 1000) / 1000 >= keep;
     // conta primeiro (para saber se a malha chega)
     let need = 0;
     for (const s of this.sources.values())
@@ -78,7 +83,7 @@ export class Layer {
         const dx = s.pos[k * 2] - x,
           dz = s.pos[k * 2 + 1] - z;
         const d2 = dx * dx + dz * dz;
-        if (d2 >= near2 && d2 <= far2) need++;
+        if (d2 >= near2 && d2 <= far2 && !skip(k, d2)) need++;
       }
     if (need > this.capacity) {
       this.scene.remove(this.mesh);
@@ -94,7 +99,7 @@ export class Layer {
         const dx = s.pos[k * 2] - x,
           dz = s.pos[k * 2 + 1] - z;
         const d2 = dx * dx + dz * dz;
-        if (d2 < near2 || d2 > far2) continue;
+        if (d2 < near2 || d2 > far2 || skip(k, d2)) continue;
         dst.set(s.mats.subarray(k * 16, k * 16 + 16), n * 16);
         if (cdst && s.cols) cdst.set(s.cols.subarray(k * 3, k * 3 + 3), n * 3);
         n++;
@@ -103,6 +108,10 @@ export class Layer {
     this.mesh.visible = n > 0;
     this.mesh.instanceMatrix.needsUpdate = true;
     if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+  }
+  /** Muda o alcance (por exemplo, quando o mundo carregado cresce ou encolhe nas definições). */
+  setFar(far: number): void {
+    this.opts = { ...this.opts, far };
   }
   get triangles(): number {
     const g = this.geo;

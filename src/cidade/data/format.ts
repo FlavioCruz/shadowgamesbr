@@ -28,7 +28,7 @@ export const SECTION = {
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
-export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7 } as const;
+export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
 export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;

@@ -4,6 +4,7 @@
  * (como o carro). As riscas brancas puras levam a cor da instância (a pintura de cada um).
  */
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { merge } from './props.ts';
 
 type RGB = [number, number, number];
@@ -21,18 +22,23 @@ function wheelPair(parts: Parameters<typeof merge>[0], z: number, half: number, 
   }
 }
 
-/** Autocarro urbano de 12 m: base branca, janelas em banda, faixa da cor da instância, letreiro aceso. */
+/** Autocarro urbano de 12 m: carroçaria de cantos arredondados, janelas com os montantes, faixa da cor da
+ * instância, ar condicionado no tejadilho, letreiro aceso, cavas das rodas. */
 export function busGeometry(): THREE.BufferGeometry {
   const body: RGB = [0.92, 0.92, 0.9];
   const stripe: RGB = [1, 1, 1];
   const L = 12,
     W = 2.55;
+  const rb = (w: number, h: number, l: number, r: number) => new RoundedBoxGeometry(w, h, l, 3, r);
   const parts: Parameters<typeof merge>[0] = [
-    { geo: box(W, 1.0, L), color: body, surf: 1, m: at(0, 0.85, 0) },
-    { geo: box(W * 0.995, 1.35, L - 0.4), color: GLASS, surf: 2, m: at(0, 2.02, 0.1) },
-    { geo: box(W, 0.35, L), color: body, surf: 1, m: at(0, 2.85, 0) },
-    { geo: box(W * 0.96, 0.15, L - 1), color: [0.7, 0.7, 0.7], m: at(0, 3.08, 0.5) },
-    { geo: box(W * 1.002, 0.28, L * 0.999), color: stripe, surf: 1, m: at(0, 1.22, 0) },
+    { geo: rb(W, 1.3, L, 0.16), color: body, surf: 1, m: at(0, 0.95, 0), smooth: true },
+    { geo: box(W * 0.985, 1.28, L - 0.5), color: GLASS, surf: 2, m: at(0, 2.18, 0.1) },
+    { geo: rb(W, 0.5, L, 0.2), color: body, surf: 1, m: at(0, 3.0, 0), smooth: true },
+    { geo: rb(W * 0.7, 0.32, 3.2, 0.12), color: [0.78, 0.79, 0.8], m: at(0, 3.36, 1.5), smooth: true },
+    { geo: box(W * 1.004, 0.3, L * 0.97), color: stripe, surf: 1, m: at(0, 1.3, 0) },
+    // cavas das rodas
+    { geo: box(W * 1.01, 0.55, 1.35), color: BLACK, m: at(0, 0.55, -3.6) },
+    { geo: box(W * 1.01, 0.55, 1.35), color: BLACK, m: at(0, 0.55, 2.9) },
     // para-brisas grande e o letreiro de destino
     { geo: box(W * 0.9, 1.5, 0.05), color: GLASS, surf: 2, m: at(0, 1.95, -L / 2 - 0.01) },
     { geo: box(W * 0.8, 0.28, 0.05), color: [1, 0.62, 0.1], glow: 1.4, m: at(0, 2.85, -L / 2 - 0.02) },
@@ -45,6 +51,9 @@ export function busGeometry(): THREE.BufferGeometry {
     { geo: box(0.03, 2.2, 1.2), color: GLASS, surf: 2, m: at(W / 2 + 0.01, 1.4, -4.6) },
     { geo: box(0.03, 2.2, 1.2), color: GLASS, surf: 2, m: at(W / 2 + 0.01, 1.4, 0.4) }
   ];
+  // os montantes entre as janelas (dos dois lados)
+  for (let z = -L / 2 + 1.6; z < L / 2 - 0.5; z += 1.42)
+    for (const x of [-W / 2 + 0.005, W / 2 - 0.005]) parts.push({ geo: box(0.04, 1.28, 0.1), color: body, surf: 1, m: at(x, 2.18, z) });
   wheelPair(parts, -3.6, W / 2 - 0.12);
   wheelPair(parts, 2.9, W / 2 - 0.12);
   return merge(parts);

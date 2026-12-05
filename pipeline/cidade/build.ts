@@ -10,7 +10,8 @@ import { gzipSync } from 'node:zlib';
 import { ORIGIN, CHUNK, chunkRange, project } from '../../src/cidade/data/geo.ts';
 import type { Manifest } from '../../src/cidade/data/format.ts';
 import { useCity } from './city.ts';
-import { fetchOsm, fetchDem } from './fetch.ts';
+import { fetchOsm, fetchDem, fetchOverture } from './fetch.ts';
+import { overtureBuildings } from './overture.ts';
 import { readOsm } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
 import { ChunkSet, encodeAll } from './chunks.ts';
@@ -32,6 +33,11 @@ console.log(`${def.name}: gerando ${scale.name}`);
 const dem = await fetchDem(scale.id, scale.bbox);
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
+if (def.overture) {
+  const ov = overtureBuildings(await fetchOverture(scale.id, scale.bbox), osm.buildings, osm.roads, osm.areas);
+  osm.buildings.push(...ov.added);
+  lap(`Overture: ${ov.added.length} prédios que o OSM não tem (${ov.skipped} repetidos ou na rua)`);
+}
 
 const range = chunkRange(scale.bbox);
 const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads);
@@ -43,7 +49,9 @@ lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`
 for (const d of br.decks.filter(d => def.reportBridges?.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);
 lap(`ruas: ${rd.segments} troços, ${rd.props} objetos de rua`);
-const filled = fillLots(osm.buildings, osm.roads, osm.areas, terrain);
+// com os contornos do Overture, os vazios que sobram junto às ruas são reais (terrenos, muros, parques de
+// estacionamento): não se inventam prédios
+const filled = def.overture ? 0 : fillLots(osm.buildings, osm.roads, osm.areas, terrain);
 if (filled) lap(`${filled} lotes sem prédio no OSM preenchidos`);
 const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, osm.areas);
 lap(`${nb} prédios`);
@@ -92,7 +100,9 @@ const manifest: Manifest = {
   built: new Date().toISOString().slice(0, 10),
   areas: osm.places.filter(p => /^(suburb|quarter|neighbourhood|town|city|village)$/.test(p.tags.place || '')).map(p => ({ name: p.name, x: Math.round(p.x), z: Math.round(p.z) })),
   landmarks: br.luiz ? { luiz: br.luiz } : {},
-  attribution: '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA'
+  attribution:
+    '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA' +
+    (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '')
 };
 writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 1));
 lap(`${files.size} blocos gravados (${(bytes / 1048576).toFixed(1)} MB) em public/${def.game}/${scale.id}/`);

@@ -189,10 +189,25 @@ Notas técnicas da 0.10.0 (A Invicta) e 0.2.0 (Cidade Maravilhosa), a primeira p
   `fogged()`, nuvens maiores, hora de partida 16h-16h30.
 - **Capturas de comparação**: `tests/.cap.mjs <porto|rio> <saída> [hora]` (atrás do carro, a pé junto a uma
   loja, do alto, e os tempos da placa); apagar antes de commitar.
-- **Próximo** (pedido do dono, 05/12): usar os dados reais de prédios disponíveis em vez dos lotes inventados
-  do Rio: contornos do Overture Maps (OSM + Microsoft + Google Open Buildings) e alturas do Google Open
-  Buildings 2.5D onde houver. Downloads em curso: Grande Porto (`porto completo`) e a escala `grande` do Rio
-  (Grande Tijuca, Centro e Zona Sul).
+
+Fontes de dados (desde 05/12, depois da 0.10.0 / 0.2.0):
+- **OSM sem Overpass**: com `pbf` na definição da cidade, cada escala é recortada localmente do extrato da
+  Geofabrik (`pipeline/osm_extract.py`, com pyosmium; os extratos ficam em `pipeline/cache/osm/`: Portugal e o
+  Sudeste do Brasil). O Overpass andava sobrecarregado; sem `pbf`, as escalas novas usam ladrilhos fixos de
+  0,03°.
+- **Overture Maps** (`overture: true`, `pipeline/cidade/overture.ts`): os contornos de prédios da Microsoft e
+  do Google que o OSM não tem (no Rio, mais de 3/4 dos prédios). Não trazem altura: `guessFloors` na definição
+  da cidade dá os andares pela área. Dentro de praças e parques, um andar (quiosques, coretos).
+- **Street View**: o dono pediu para comparar com o Google Street View. Os termos do Google não deixam tirar
+  dados das imagens; a alternativa é o Mapillary (CC BY-SA), bairro a bairro (fotos com posição e direção, a
+  câmara do jogo no mesmo sítio, ajustar as regras do bairro). Falta o token do Mapillary (do dono), a guardar
+  em `pipeline/cache/` (fora do git).
+
+Roteiro das regiões (pedido do dono, 05/12), com push no fim de cada região:
+- **Porto**: o Grande Porto inteiro (escala `completo`, depois a área metropolitana).
+- **Rio**: Zona Norte até ao Méier com o Jacarezinho (escala `zona-norte`, substitui a `piloto`); depois o
+  Centro, a Zona Sul, Niterói, São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense,
+  cidade a cidade.
 
 Notas técnicas da 0.7.0 (interiores):
 - **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.

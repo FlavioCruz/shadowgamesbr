@@ -1,7 +1,8 @@
 /**
  * Baixa os dados de uma escala e guarda em pipeline/cache/<cidade>/ (fora do git):
- * - OpenStreetMap pelo Overpass, em ladrilhos de ~4 × 3 km (o servidor recusa pedidos grandes), com
- *   novas tentativas e servidores de reserva; os elementos repetidos entre ladrilhos são juntados pelo id.
+ * - OpenStreetMap pelo Overpass, em ladrilhos de ~3 × 3 km presos a uma grelha fixa (o servidor recusa
+ *   pedidos grandes; uma zona que cresce reaproveita os que já baixou), com novas tentativas e servidores de
+ *   reserva; os elementos repetidos entre ladrilhos são juntados pelo id.
  * - Relevo Copernicus GLO-30 (DSM de 1″, ~30 m), lido direto do GeoTIFF otimizado no espelho público da
  *   AWS, só a janela da bbox (pedidos por intervalo de bytes).
  */
@@ -11,7 +12,7 @@ import type { BBox } from '../../src/cidade/data/geo.ts';
 import { city } from './city.ts';
 
 /** pipeline/cache/<cidade>/ (fora do git). */
-const cacheDir = () => new URL(`../cache/${city().id}/`, import.meta.url);
+export const cacheDir = () => new URL(`../cache/${city().id}/`, import.meta.url);
 const UA = 'shadowgames-pipeline/1.0 (gerador de mapa offline)';
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 
@@ -125,12 +126,55 @@ function tiles(b: BBox): BBox[] {
   return out;
 }
 
+/** Ladrilhos fixos (0,03° de lado, presos à grelha): uma zona que cresce só baixa os que faltam. */
+const T = 0.03;
+function gridTiles(b: BBox): { key: string; bbox: BBox }[] {
+  const out: { key: string; bbox: BBox }[] = [];
+  for (let j = Math.floor(b[1] / T); j <= Math.floor((b[3] - 1e-9) / T); j++)
+    for (let i = Math.floor(b[0] / T); i <= Math.floor((b[2] - 1e-9) / T); i++) {
+      const r = (v: number) => Math.round(v * 1e6) / 1e6;
+      out.push({ key: `${i}_${j}`, bbox: [r(i * T), r(j * T), r((i + 1) * T), r((j + 1) * T)] });
+    }
+  return out;
+}
+
 /** OSM da bbox (do cache, se já baixou). */
 export async function fetchOsm(scale: string, b: BBox): Promise<OsmElement[]> {
   const CACHE = cacheDir();
   mkdirSync(CACHE, { recursive: true });
   const file = new URL(`osm-${scale}.json`, CACHE);
   if (existsSync(file)) return withExtras(scale, b, JSON.parse(readFileSync(file, 'utf8')) as OsmElement[]);
+  // com extrato da Geofabrik: recorta-se a escala localmente (pipeline/osm_extract.py), sem Overpass
+  if (city().pbf) {
+    const pbf = await fetchPbf(city().pbf!);
+    const { execFileSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    console.log(`  OSM: a recortar ${scale} do extrato ${city().pbf}…`);
+    execFileSync('python', [fileURLToPath(new URL('../osm_extract.py', import.meta.url)), fileURLToPath(pbf), b.join(','), fileURLToPath(file), fileURLToPath(new URL(`osm-${scale}-extra.json`, CACHE))], { stdio: 'inherit' });
+    return withExtras(scale, b, JSON.parse(readFileSync(file, 'utf8')) as OsmElement[]);
+  }
+  // as escalas novas (sem ladrilhos antigos já baixados) usam a grelha fixa
+  if (!existsSync(new URL(`osm-${scale}-0.json`, CACHE))) {
+    const byKey = new Map<string, OsmElement>();
+    const list = gridTiles(b);
+    for (const [n, t] of list.entries()) {
+      for (const [suffix, q, what] of [
+        ['', query(t.bbox), 'OSM'],
+        ['-x', queryExtras(t.bbox), 'mobiliário']
+      ] as const) {
+        const tf = new URL(`osm-t${t.key}${suffix}.json`, CACHE);
+        let els: OsmElement[];
+        if (existsSync(tf)) els = JSON.parse(readFileSync(tf, 'utf8')) as OsmElement[];
+        else {
+          els = await overpass(t.bbox, `${what} ${n + 1}/${list.length}`, q);
+          writeFileSync(tf, JSON.stringify(els));
+          console.log(`  ${what} ${n + 1}/${list.length} (${t.key}): ${els.length} elementos`);
+        }
+        for (const e of els) if (!byKey.has(`${e.type}${e.id}`)) byKey.set(`${e.type}${e.id}`, e);
+      }
+    }
+    return [...byKey.values()];
+  }
   const byKey = new Map<string, OsmElement>();
   const list = tiles(b);
   for (let i = 0; i < list.length; i++) {
@@ -218,4 +262,36 @@ export async function fetchDem(scale: string, b: BBox): Promise<Dem> {
   writeFileSync(metaFile, JSON.stringify({ ...dem, data: undefined }));
   writeFileSync(dataFile, Buffer.from(data.buffer));
   return dem;
+}
+
+/**
+ * Os prédios do Overture Maps da bbox (do cache, ou baixados com o programa oficial em Python:
+ * `python -m pip install overturemaps`).
+ */
+export async function fetchOverture(scale: string, b: BBox): Promise<URL> {
+  const file = new URL(`overture-${scale}.geojsonseq`, cacheDir());
+  if (existsSync(file)) return file;
+  mkdirSync(cacheDir(), { recursive: true });
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  console.log('  Overture: baixando os prédios…');
+  execFileSync('python', ['-m', 'overturemaps.cli', 'download', `--bbox=${b.join(',')}`, '-f', 'geojsonseq', '-t', 'building', '-o', fileURLToPath(file)], { stdio: 'inherit' });
+  return file;
+}
+
+/** O extrato da Geofabrik (baixado uma vez para pipeline/cache/osm/; o ficheiro de ontem chega). */
+export async function fetchPbf(path: string): Promise<URL> {
+  const dir = new URL('../cache/osm/', import.meta.url);
+  mkdirSync(dir, { recursive: true });
+  const name = path.split('/').pop()!;
+  const file = new URL(`${name}-latest.osm.pbf`, dir);
+  if (existsSync(file)) return file;
+  console.log(`  OSM: a baixar o extrato ${path} da Geofabrik…`);
+  const res = await fetch(`https://download.geofabrik.de/${path}-latest.osm.pbf`, { headers: { 'User-Agent': UA } });
+  if (!res.ok || !res.body) throw new Error(`Geofabrik: HTTP ${res.status}`);
+  const { createWriteStream } = await import('node:fs');
+  const { Readable } = await import('node:stream');
+  const { pipeline } = await import('node:stream/promises');
+  await pipeline(Readable.fromWeb(res.body as never), createWriteStream(file));
+  return file;
 }

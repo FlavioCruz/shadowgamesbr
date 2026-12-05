@@ -2,6 +2,19 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.10.1] — 2026-12-05
+
+Mais uma passada nos gráficos.
+
+### Novo
+- **Trapeiras** nos telhados de telha virados para a rua, por cima de cada vão (nas casas antigas).
+- **Autocarro novo**, de cantos arredondados, com os montantes das janelas e as cavas das rodas.
+
+### Mudado
+- Paredes com manchas de humidade e escorridos da chuva; o branco já não estoura ao sol.
+- As matas ao longe ficaram mais leves (mais quadros por segundo).
+- O mapa do Porto passa a ser recortado do extrato do OpenStreetMap da Geofabrik (já não depende do Overpass).
+
 ## [0.10.0] — 2026-12-05
 
 Gráficos: fachadas com volume de verdade, gente na rua e a luz de fim de tarde.

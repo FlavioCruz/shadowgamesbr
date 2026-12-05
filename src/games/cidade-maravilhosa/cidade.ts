@@ -1,5 +1,5 @@
 /**
- * O Rio de Janeiro para o motor das cidades (src/cidade/): a zona piloto de Vila Isabel, Grajaú e Andaraí, o
+ * O Rio de Janeiro para o motor das cidades (src/cidade/): a Zona Norte, de Vila Isabel, Grajaú e Andaraí ao Méier e ao Jacarezinho, o
  * sol de março, a partida na Praça Barão de Drummond, as marcas inventadas (com humor carioca), as placas do
  * Mercosul.
  */
@@ -9,7 +9,7 @@ import type { City } from '../../cidade/city.ts';
 export const RIO: City = {
   id: 'cidade-maravilhosa',
   settingsKey: 'cidadeMaravilhosa.v1',
-  data: 'cidade-maravilhosa/piloto',
+  data: 'cidade-maravilhosa/zona-norte',
   sun: { lat: -22.917, lon: -43.251, utc: -3, day: 60 },
   // no Boulevard 28 de Setembro, junto à praça, virado para leste (para o Maracanã)
   start: { id: 'drummond', name: 'Praça Barão de Drummond', x: 30, z: 5, y: 23, yaw: -Math.PI / 2 },

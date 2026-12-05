@@ -20,7 +20,8 @@ export const CELL = {
   cornija: 12, // cornija de pedra (sem janelas; não está no atlas: o shader desenha-a)
   estacao: 13, // a Estação de São Bento: cantaria, arcadas, janelões com frontão, pilastras (só no shader)
   tijolo: 14, // tijolo à vista com lajes e pilares de betão, ou reboco pintado (favelas; só no shader)
-  pastilha: 15 // pastilha cerâmica com varandas de betão (prédios de apartamentos do Rio; só no shader)
+  pastilha: 15, // pastilha cerâmica com varandas de betão (prédios de apartamentos do Rio; só no shader)
+  fibro: 16 // telhado de fibrocimento ondulado, cinzento (casas do Rio; só no shader)
 } as const;
 export const ATLAS_COLS = 4;
 export const ATLAS_ROWS = 3;

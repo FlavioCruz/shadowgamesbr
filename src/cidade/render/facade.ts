@@ -315,7 +315,7 @@ export function facadeMaterial(): THREE.ShaderMaterial {
         float fine = 1.0 - smoothstep(0.004, 0.012, px);
         if (m == ${MAT.trim}.0) {
           vec4 g = vStone > 0.5 ? photo(TEX_ASHLAR, uv / 2.1 + 0.37, nts) : photo(TEX_PLASTER, uv / 2.0 + 0.11, nts);
-          albedo = g.rgb * vCol * (vStone > 0.5 ? 1.05 : 1.0);
+          albedo = g.rgb * min(vCol, vec3(0.86)) * (vStone > 0.5 ? 1.05 : 1.0);
           rough = g.a;
           // o pó assenta nas faces de cima
           if (n.y > 0.5) albedo *= 0.82;
@@ -353,7 +353,7 @@ export function facadeMaterial(): THREE.ShaderMaterial {
           float grout = max(step(tf.x, 0.12), step(tf.y, 0.12));
           vec3 tile = vCol * (0.86 + 0.24 * tv);
           albedo = mix(mix(vCol, vec3(0.78), 0.22), mix(tile, vec3(0.8, 0.79, 0.76), grout), fine);
-          rough = mix(0.45, mix(0.22, 0.8, grout), fine);
+          rough = mix(0.62, mix(0.42, 0.85, grout), fine);
         }
         vec3 nn = normalize(mat3(T, Bv, n) * nts);
         gl_FragColor = fogged(lit(albedo, nn, rough, metal, occ, vec3(0.0), sh));
