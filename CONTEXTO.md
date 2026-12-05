@@ -131,6 +131,26 @@ O dono escolheu o caminho "GTA moderno" (gráficos gerados, não o Google 3D Til
   - à noite, os 24 candeeiros mais perto iluminam no shader (`lampPos`), e o carro tem faróis.
 - **Desempenho:** 60 q/s em 1080p na RTX 3060 do dono (qualidade Alta e Ultra).
 
+### Pedidos do dono (em ordem), depois da 0.5.0
+
+Referência visual pedida: https://gtalisbon.vercel.app ("Sete Colinas", um GTA de Lisboa em three.js).
+
+1. Cenário o mais realista possível e menos "quadradão", mantendo o ar de GTA (em curso: varandas,
+   telhados, beirais e pormenores já feitos).
+2. Trânsito e o sistema de transportes junto com ele: autocarros, metro e comboio.
+3. Interiores, e publicidade falsa de marcas que não existem em outdoors e afins (a publicidade já está
+   feita: `render/details.ts`).
+4. Completar os arredores (o Grande Porto inteiro), com técnicas de otimização para o mapa grande.
+
+Notas técnicas da 0.5.0:
+- `render/car.ts`: o carro, com os materiais por zona no shader.
+- `render/details.ts`: os pormenores e a publicidade.
+- A secção DETAIL dos blocos, gerada em `pipeline/porto/buildings.ts`.
+- O u das paredes começa num número que identifica a parede (`64 × k`, +32 se dá para a rua); a regra das
+  lojas é `shopBay`, a mesma no pipeline e no shader.
+- O three r128 não recompila o programa quando aparece a cor por instância: os objetos com cor por
+  instância precisam de material próprio (`propTinted`).
+
 ### Próximos passos
 
 1. **Muros de cais** de granito verticais ao longo do Douro. O relevo de 30 m arredonda as margens, e elas

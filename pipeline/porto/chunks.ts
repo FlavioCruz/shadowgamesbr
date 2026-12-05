@@ -16,6 +16,8 @@ export interface Parts {
   roads: MeshBuilder;
   trees: number[];
   lamps: number[];
+  /** x, y, z, rotação, tipo, tamanho (DETAIL). */
+  details: number[];
   solids: Solid[];
   decks: Deck[];
   graph: { ids: number[]; nodes: number[]; edges: number[]; info: number[]; index: Map<number, number> };
@@ -47,6 +49,7 @@ export class ChunkSet {
         roads: new MeshBuilder(ox, oz),
         trees: [],
         lamps: [],
+        details: [],
         solids: [],
         decks: [],
         graph: { ids: [], nodes: [], edges: [], info: [], index: new Map() },
@@ -110,6 +113,7 @@ export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Arr
         roads: p.roads.data(),
         trees: Float32Array.from(p.trees),
         lamps: Float32Array.from(p.lamps),
+        details: Float32Array.from(p.details),
         solids: p.solids,
         decks: p.decks,
         graph: { ids: Float64Array.from(p.graph.ids), nodes: Float32Array.from(p.graph.nodes), edges: Uint32Array.from(p.graph.edges), info: Uint8Array.from(p.graph.info) },

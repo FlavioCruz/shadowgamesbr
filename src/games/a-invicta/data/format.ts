@@ -20,8 +20,12 @@ export const SECTION = {
   solids: 7,
   decks: 8,
   graph: 9,
-  labels: 10
+  labels: 10,
+  details: 11
 } as const;
+
+/** Pormenores dos prédios (desenhados em instâncias, só de perto). */
+export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
 export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;
@@ -135,6 +139,8 @@ export interface ChunkData {
   trees: Float32Array;
   /** x, y, z, rotação por poste. */
   lamps: Float32Array;
+  /** x, y, z, rotação, tipo (DETAIL), tamanho (largura ou altura) por pormenor. */
+  details?: Float32Array;
   solids: Solid[];
   decks: Deck[];
   graph: Graph | null;
@@ -264,6 +270,13 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       w.u32(c.lamps.length / 4);
       w.array(c.lamps);
     });
+  if (c.details?.length) {
+    const d = c.details;
+    section(SECTION.details, () => {
+      w.u32(d.length / 6);
+      w.array(d);
+    });
+  }
   if (c.solids.length)
     section(SECTION.solids, () => {
       w.u32(c.solids.length);
@@ -350,6 +363,7 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
     roads: null,
     trees: new Float32Array(0),
     lamps: new Float32Array(0),
+    details: new Float32Array(0),
     solids: [],
     decks: [],
     graph: null,
@@ -387,6 +401,9 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         break;
       case SECTION.lamps:
         out.lamps = new Float32Array(buf, at + 4, view.getUint32(at, true) * 4);
+        break;
+      case SECTION.details:
+        out.details = new Float32Array(buf, at + 4, view.getUint32(at, true) * 6);
         break;
       case SECTION.solids: {
         const n = view.getUint32(at, true);

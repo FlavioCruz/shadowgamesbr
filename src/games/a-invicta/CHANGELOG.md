@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.5.0] — 2026-12-05
+
+Mais perto de um GTA moderno: começa-se ao volante, carro novo, prédios menos "caixote" e publicidade.
+
+### Novo
+- **Começa-se ao volante**, na via em frente à Estação de São Bento, com a câmara de perseguição baixa e
+  colada ao carro (volta sozinha para trás dele).
+- **Carro novo**: carroçaria lisa (capot, para-brisas, tejadilho e traseira arredondados, cavas das rodas),
+  pintura metalizada com verniz e reflexos, vidros escuros com pilares, barra de LED atrás, faróis, luzes de
+  travão, matrículas portuguesas, frisos das portas, espelhos e jantes de cinco raios.
+- **Varandas de verdade** nas fachadas que dão para a rua: laje de granito com mísulas e grade de ferro.
+- **Telhados**: todos os de telha ganham águas inclinadas e beiral saliente; chaminés; nos terraços,
+  aparelhos de ar condicionado, antenas e depósitos de água.
+- **Lojas**: letreiros com nomes inventados (acesos à noite) e toldos às riscas.
+- **Publicidade de marcas que não existem**, com humor do Porto: MUPIs nos passeios e outdoors nos
+  terraços, retroiluminados à noite.
+
+### Mudado
+- As lojas e as varandas são decididas pelo gerador e lidas pelo shader (as duas partes concordam vão a vão).
+- Formato dos blocos: secção nova de pormenores (desenhados em instâncias, só de perto).
+
 ## [0.4.0] — 2026-12-05
 
 A rua: mobiliário urbano, reflexos e o rio.

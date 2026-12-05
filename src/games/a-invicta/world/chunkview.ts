@@ -5,7 +5,7 @@
  */
 import * as THREE from 'three';
 import { CHUNK } from '../data/geo.ts';
-import { GROUND, ROAD, type ChunkData, type MeshData } from '../data/format.ts';
+import { GROUND, ROAD, DETAIL, type ChunkData, type MeshData } from '../data/format.ts';
 import { URBAN } from '../render/shaders.ts';
 import { CAST } from '../render/shadows.ts';
 
@@ -21,9 +21,17 @@ export interface Kit {
   trees: [THREE.BufferGeometry, THREE.BufferGeometry][];
   lamp: THREE.BufferGeometry;
   wallLamp: THREE.BufferGeometry;
-  /** Pilarete, papeleira, banco, semáforo, abrigo de autocarro (os códigos 2 a 6 dos candeeiros). */
+  /** Pilarete, papeleira, banco, semáforo, abrigo de autocarro, MUPI (os códigos 2 a 7 dos candeeiros). */
   street: THREE.BufferGeometry[];
+  /** Os pormenores dos prédios por tipo (DETAIL) e os materiais dos letreiros e dos cartazes. */
+  details: THREE.BufferGeometry[];
+  signMat: THREE.Material;
+  adMat: THREE.Material;
+  /** Material dos objetos com cor por instância (toldos). O three r128 não recompila o programa quando a
+   * cor por instância aparece: um material partilhado com objetos sem cor ficava sempre branco. */
+  propTinted: THREE.Material;
   car: THREE.BufferGeometry;
+  carMat: THREE.Material;
 }
 
 /** Carro estacionado: onde está e que cor tem (para o jogador poder levá-lo). */
@@ -43,6 +51,11 @@ export interface ChunkView {
   parkedMesh: THREE.InstancedMesh | null;
   /** As lanternas dos candeeiros (x, y, z do mundo), para a luz à noite. */
   lights: Float32Array;
+  /** Os pormenores (como no bloco: x, y, z locais, rotação, tipo, tamanho) e a origem do bloco. */
+  details: Float32Array;
+  origin: [number, number];
+  /** O grafo das vias do bloco (nós em coordenadas locais). */
+  graph: ChunkData['graph'];
   triangles: number;
   /** Troca as árvores de perto pelas de longe conforme a distância da câmara ao bloco. */
   lod(x: number, z: number): void;
@@ -222,6 +235,30 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
       (k ? far : near).push(im);
     });
   }
+  // os pormenores dos prédios (varandas, letreiros, toldos, chaminés, terraços): só de perto
+  const dt = c.details ?? new Float32Array(0);
+  const byKind: number[][] = Array.from({ length: 8 }, () => []);
+  for (let i = 0; i < dt.length / 6; i++) byKind[Math.min(7, dt[i * 6 + 4] | 0)].push(i);
+  const AWNING = [0x8a1c1c, 0x1f4a2a, 0x1c2a5a, 0x5a1a3a, 0xb89a5a, 0x2a2a2a];
+  byKind.forEach((list, kind) => {
+    const mat = kind === DETAIL.sign ? kit.signMat : kind === DETAIL.billboard ? kit.adMat : kind === DETAIL.awning ? kit.propTinted : kit.prop;
+    const im = instanced(kit.details[kind], mat, list.length, k => {
+      const i = list[k];
+      const size = dt[i * 6 + 5];
+      dummy.position.set(dt[i * 6], dt[i * 6 + 1], dt[i * 6 + 2]);
+      dummy.rotation.set(0, dt[i * 6 + 3], 0);
+      if (kind === DETAIL.chimney) dummy.scale.set(1, size, 1);
+      else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign) dummy.scale.set(size, 1, 1);
+      else dummy.scale.set(1, 1, 1);
+    });
+    if (!im) return;
+    if (kind === DETAIL.awning) {
+      const col = new THREE.Color();
+      for (let k = 0; k < list.length; k++) im.setColorAt(k, col.setHex(AWNING[(list[k] * 7) % AWNING.length]));
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    near.push(im);
+  });
   // as de perto contam nos triângulos só uma vez (as de longe ficam escondidas)
   for (const im of far) triangles -= ((im.geometry.index ? im.geometry.index.count : 0) / 3) * im.count;
   let nearOn = true;
@@ -235,11 +272,11 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 6): o
   // código vai nas centenas do ângulo
   const lp = c.lamps;
-  const groups: number[][] = Array.from({ length: 7 }, () => []);
-  for (let i = 0; i < lp.length / 4; i++) groups[Math.min(6, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
+  const groups: number[][] = Array.from({ length: 8 }, () => []);
+  for (let i = 0; i < lp.length / 4; i++) groups[Math.min(7, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
   const geoOf = [kit.lamp, kit.wallLamp, ...kit.street];
   groups.forEach((list, code) =>
-    instanced(geoOf[code], kit.prop, list.length, k => {
+    instanced(geoOf[code], code === 7 ? kit.adMat : kit.prop, list.length, k => {
       const i = list[k];
       dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
       dummy.rotation.set(0, lp[i * 4 + 3] - code * 100, 0);
@@ -259,7 +296,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   // carros estacionados
   const spots = parkingSpots(c, surface);
   const parked: Parked[] = spots.map((s, index) => ({ ...s, index, taken: false }));
-  const parkedMesh = instanced(kit.car, kit.prop, parked.length, i => {
+  const parkedMesh = instanced(kit.car, kit.carMat, parked.length, i => {
     const p = parked[i];
     dummy.position.set(p.x - c.cx * CHUNK, p.y, p.z - c.cz * CHUNK);
     dummy.rotation.set(0, p.yaw, 0);
@@ -274,6 +311,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     parked,
     parkedMesh,
     lights,
+    details: dt,
+    origin: [c.cx * CHUNK, c.cz * CHUNK],
+    graph: c.graph,
     triangles,
     lod(x: number, z: number) {
       const cx = (c.cx + 0.5) * CHUNK,

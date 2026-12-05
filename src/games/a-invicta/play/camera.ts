@@ -37,16 +37,16 @@ export class ChaseCamera {
     }
     this.idle += dt;
     const driving = heading !== null;
-    const want = driving ? (this.far ? 11 : 7.5) + Math.min(4, speed * 0.08) : this.far ? 7 : 4.2;
+    const want = driving ? (this.far ? 9 : 5.6) + Math.min(2.5, speed * 0.05) : this.far ? 7 : 4.2;
     this.dist += (want - this.dist) * Math.min(1, dt * 3);
     let yaw = this.yaw;
     if (driving) {
       // volta para trás do carro quando o rato fica parado e o carro anda
-      if (this.idle > 1.2 && Math.abs(speed) > 2) {
+      if (this.idle > 0.8 && Math.abs(speed) > 1) {
         let d = heading - this.yaw;
         d = Math.atan2(Math.sin(d), Math.cos(d));
-        this.yaw += d * Math.min(1, dt * 2.2);
-        this.pitch += (-0.2 - this.pitch) * Math.min(1, dt * 1.5);
+        this.yaw += d * Math.min(1, dt * 3.2);
+        this.pitch += (-0.13 - this.pitch) * Math.min(1, dt * 1.5);
       }
       yaw = this.yaw;
       if (input?.held(...KEY.lookBack)) yaw += Math.PI;

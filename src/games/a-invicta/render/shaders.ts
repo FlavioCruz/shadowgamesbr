@@ -229,6 +229,14 @@ precision highp sampler2DArray;
 uniform sampler2DArray texC;
 uniform sampler2DArray texN;
 ${TEX_DEFINES}
+/* com desvio de mipmap (os padrões finos ficam estáveis a meia distância) */
+vec4 photoB(float layer, vec2 uv, float bias, out vec3 nts) {
+  vec4 c = texture(texC, vec3(uv, layer), bias);
+  vec4 d = texture(texN, vec3(uv, layer), bias);
+  nts = vec3(d.rg * 2.0 - 1.0, 0.0);
+  nts.z = sqrt(max(1.0 - dot(nts.xy, nts.xy), 0.0));
+  return vec4(pow(c.rgb, vec3(2.2)), d.b);
+}
 vec4 photo(float layer, vec2 uv, out vec3 nts) {
   vec4 c = texture(texC, vec3(uv, layer));
   vec4 d = texture(texN, vec3(uv, layer));
@@ -346,13 +354,15 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         }
         if (fl < 1.0) {
           // rés-do-chão: lojas (com montra larga) ou portas de casa
-          if (rb > 0.42) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
+          // a mesma regra do pipeline (buildings.ts, shopBay): 2 em cada 5 vãos são lojas
+          if (mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
           else { float w = mix(1.15, 1.45, fract(bh * 5.7)); lo = vec2(BAYW * 0.5 - w * 0.5, 0.0); hi = vec2(BAYW * 0.5 + w * 0.5, 2.7); kind = 2.0; }
           return;
         }
         float w = mix(1.0, 1.28, fract(bh * 7.3));
         // portas-janelas com grade (varanda de sacada) nos primeiros andares, janelas de peitoril em cima
-        bool french = fract(bh * 11.3) > 0.3 && (fl < 2.5 || fract(bh * 2.9) > 0.45);
+        // portas-janelas: o pipeline marca-as no bit baixo do azul do prédio
+        bool french = mod(floor(vAttr.b + 0.5), 2.0) >= 1.0;
         if (french) { lo = vec2(BAYW * 0.5 - w * 0.5, 0.08); hi = vec2(BAYW * 0.5 + w * 0.5, 2.6); kind = 1.0; }
         else { lo = vec2(BAYW * 0.5 - w * 0.5, 0.88); hi = vec2(BAYW * 0.5 + w * 0.5, 2.55); kind = 0.0; }
       }
@@ -530,7 +540,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
 
         // 1. o que está à face da parede: grade da varanda (à frente do vão)
         bool inOpen = inRect(p, lo, hi) && (kind != 5.0 || p.y < archC.y || distance(p, archC) < archR);
-        if (inOpen && kind == 1.0 && p.y < lo.y + 1.0 && fine > 0.05) {
+        // nas paredes da rua a varanda é geometria (laje e grade): aqui só nas outras
+        bool streetWall = mod(floor(bay / 32.0), 2.0) >= 1.0;
+        if (inOpen && kind == 1.0 && !streetWall && p.y < lo.y + 1.0 && fine > 0.05) {
           float bx = fract((p.x - lo.x) / 0.11);
           float bars = step(abs(bx - 0.5), 0.09);
           float rails = step(abs(p.y - (lo.y + 0.98)), 0.025) + step(abs(p.y - (lo.y + 0.08)), 0.02) + step(abs(p.y - (lo.y + 0.55)), 0.012);
@@ -560,9 +572,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           if (shutter) {
             // portadas de madeira com lâminas
             float sl = fract(p.y / 0.07);
-            vec4 w = photo(TEX_WOOD, mw / 1.6, nts);
+            vec4 w = photoB(TEX_WOOD, mw / 1.6, 1.2, nts);
             albedo = joinery * (0.85 + (w.rgb - 0.7) * 0.35);
-            float fineS = 1.0 - smoothstep(0.008, 0.025, px);
+            float fineS = 1.0 - smoothstep(0.004, 0.012, px);
             nn = normalize(n + B * (sl - 0.5) * 0.9 * fineS);
             albedo *= mix(0.92, 1.0 - 0.18 * smoothstep(0.7, 1.0, sl), fineS);
             rough = 0.55;
@@ -589,7 +601,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           } else {
             if (tiles) {
               // azulejo de padrão (textura com mipmaps: não cintila ao longe); alguns prédios em verde ou amarelo
-              vec4 az = photo(TEX_AZULEJO, mw / 1.12, nts);
+              vec4 az = photoB(TEX_AZULEJO, mw / 1.12, 0.8, nts);
               float hueK = fract(bh * 5.3);
               vec3 recol = hueK < 0.7 ? az.rgb : (hueK < 0.85 ? az.rgb.gbr * vec3(0.8, 1.0, 0.8) : az.rgb * vec3(1.0, 0.92, 0.55));
               albedo = recol;
@@ -690,8 +702,8 @@ export function buildingMaterial(): THREE.ShaderMaterial {
                 // grafíti em alguns
                 float tag = step(0.7, hash12(vec2(bay, 9.0) + bh)) * smoothstep(0.62, 0.66, noise2(h.xy * vec2(2.5, 4.0) + bay));
                 albedo = mix(albedo, vec3(0.6, 0.12, 0.35) * (0.5 + hash12(vec2(bay, 2.0))), tag * 0.8);
-                nn = normalize(mat3(T, B, n) * normalize(mix(vec3(0.0, 0.0, 1.0), nts, 0.4 * (1.0 - smoothstep(0.01, 0.03, px)))));
-                rough = 0.72; metal = 0.3;
+                nn = normalize(mat3(T, B, n) * normalize(mix(vec3(0.0, 0.0, 1.0), nts, 0.3 * (1.0 - smoothstep(0.004, 0.015, px)))));
+                rough = 0.82; metal = 0.15;
                 glassMask = 0.0;
               } else {
                 float mull = step(abs(q.x - 0.5), 0.012) + step(q.x, 0.02) + step(1.0 - q.x, 0.02) + step(abs(q.y - 0.82), 0.012) + step(1.0 - q.y, 0.02);
@@ -738,7 +750,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               vec3 R = reflect(V, normalize(n + wob));
               vec3 refl = envSpec(R, 0.03) * mix(0.3, 1.0, smoothstep(-0.1, 0.12, R.y));
               vec3 dayIn = texture(irrMap, n).rgb * 0.12 * mix(1.0, 0.5, dz) + sunRadiance * 0.006 * sunIn;
-              vec3 lampC = shop ? vec3(1.0, 0.88, 0.7) * 1.3 : mix(vec3(1.0, 0.7, 0.4), vec3(0.75, 0.82, 1.0), step(0.85, hash12(cellId + 3.1))) * (0.5 + 0.6 * hash12(cellId + 5.7));
+              vec3 lampC = shop ? vec3(1.0, 0.88, 0.7) * 0.75 : mix(vec3(1.0, 0.7, 0.4), vec3(0.75, 0.82, 1.0), step(0.85, hash12(cellId + 3.1))) * (0.5 + 0.6 * hash12(cellId + 5.7));
               vec3 light = dayIn + lampC * lamp * mix(shop ? 0.16 : 0.0, 1.0, night);
               vec3 interior = inside * light;
               // cortinas de renda em muitas janelas de casa

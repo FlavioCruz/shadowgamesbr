@@ -8,7 +8,8 @@ import { ShapeUtils, Vector2 } from 'three';
 import { project } from '../../src/games/a-invicta/data/geo.ts';
 import { CELL, BAY, FLOOR, ESTACAO_BAY, ESTACAO_FLOOR } from '../../src/games/a-invicta/data/atlas.ts';
 import type { Terrain } from './terrain.ts';
-import type { Building, Ring, Wall } from './osm.ts';
+import type { Building, Ring, Wall, Road } from './osm.ts';
+import { ROAD, DETAIL } from '../../src/games/a-invicta/data/format.ts';
 import { ringArea, pointInRing } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { V3 } from './mesh.ts';
@@ -195,7 +196,60 @@ function simplify(r: Ring): Ring {
   return out;
 }
 
-export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain, chunks: ChunkSet): number {
+/** A regra das lojas no rés-do-chão (a mesma do shader das fachadas): 2 em cada 5 vãos. */
+export const shopBay = (bay: number): boolean => (bay * 7 + Math.floor(bay / 3)) % 5 < 2;
+
+/** Contorno deslocado d metros (para fora se d > 0), com os cantos em mitra. */
+function offsetRing(r: Ring, d: number): Ring {
+  const n = r.length;
+  const nrm = r.map((_, i) => {
+    const [ax, az] = r[i],
+      [bx, bz] = r[(i + 1) % n];
+    const l = Math.hypot(bx - ax, bz - az) || 1;
+    return [(bz - az) / l, -(bx - ax) / l]; // para fora (contorno positivo)
+  });
+  return r.map((p, i) => {
+    const a = nrm[(i + n - 1) % n],
+      b = nrm[i];
+    let mx = a[0] + b[0],
+      mz = a[1] + b[1];
+    const ml = Math.hypot(mx, mz) || 1;
+    mx /= ml;
+    mz /= ml;
+    const k = Math.min(2.5, 1 / Math.max(0.3, mx * b[0] + mz * b[1]));
+    return [p[0] + mx * d * k, p[1] + mz * d * k];
+  });
+}
+
+export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain, chunks: ChunkSet, roads: Road[] = []): number {
+  // grelha das vias (para saber que paredes dão para a rua)
+  const RG = 25;
+  const roadGrid = new Map<string, [number, number, number, number, number][]>();
+  for (const r of roads) {
+    if (r.cls > ROAD.pedestrian || r.tunnel || r.cls === ROAD.rail) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i],
+        [bx, bz] = r.pts[i + 1];
+      for (let gx = Math.floor(Math.min(ax, bx) / RG); gx <= Math.floor(Math.max(ax, bx) / RG); gx++)
+        for (let gz = Math.floor(Math.min(az, bz) / RG); gz <= Math.floor(Math.max(az, bz) / RG); gz++) {
+          const k = `${gx},${gz}`;
+          if (!roadGrid.has(k)) roadGrid.set(k, []);
+          roadGrid.get(k)!.push([ax, az, bx, bz, r.width / 2]);
+        }
+    }
+  }
+  const nearRoad = (x: number, z: number, extra: number): boolean => {
+    for (const s of roadGrid.get(`${Math.floor(x / RG)},${Math.floor(z / RG)}`) ?? []) {
+      const vx = s[2] - s[0],
+        vz = s[3] - s[1];
+      const l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((x - s[0]) * vx + (z - s[1]) * vz) / l2));
+      if (Math.hypot(s[0] + vx * t - x, s[1] + vz * t - z) < s[4] + extra) return true;
+    }
+    return false;
+  };
+  const detail = (parts: { ox: number; oz: number; details: number[] }, x: number, y: number, z: number, yaw: number, kind: number, size: number) =>
+    parts.details.push(x - parts.ox, y, z - parts.oz, yaw, kind, size);
   // partes de prédio (building:part) substituem o contorno onde existem
   const parts = list.filter(b => b.part);
   const covered = new Set<Building>();
@@ -247,10 +301,15 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const base = gmin + Math.min(gmax - gmin, 6) * 0.5; // o "chão" do prédio (rua de baixo + meia rampa)
     const top = base + h;
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
-    const wallA = [...st.color, st.cell] as const;
+    // portas-janelas com varanda (bit baixo do azul: o shader lê-o)
+    const facade = st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito;
+    const french = facade && rnd(b.id, 21) < 0.7;
+    const blue = (st.color[2] & ~1) | (french ? 1 : 0);
+    const wallA = [st.color[0], st.color[1], blue, st.cell] as const;
+    const floorsUp = Math.floor((top - gmin) / floorH);
     const m = parts.buildings;
     // paredes
-    for (const ring of [outer, ...holes]) {
+    for (const [ri, ring] of [outer, ...holes].entries()) {
       for (let i = 0; i < ring.length; i++) {
         const [ax, az] = ring[i],
           [bx, bz] = ring[(i + 1) % ring.length];
@@ -263,8 +322,33 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         // cada parede tem um número inteiro de vãos (as janelas ficam centradas e nunca dobram a esquina);
         // as paredes curtas ficam com u < 0,28: só parede, sem janela
         const bays = Math.round(len / bayW);
-        const u = 0,
-          u1 = bays >= 1 ? bays : Math.min(len / bayW, 0.28);
+        // o u começa num número que identifica a parede (o shader tira daí as lojas) e, se a parede dá para
+        // a rua, com +32 (lá as varandas são de verdade, com laje e grade)
+        const nl = Math.hypot(n[0], n[2]) || 1;
+        const nx = n[0] / nl,
+          nz = n[2] / nl;
+        const street = ri === 0 && nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3);
+        const base = 64 * ((b.id * 31 + i * 7 + ri * 13) % 200) + (street ? 32 : 0);
+        const u = base,
+          u1 = base + (bays >= 1 ? bays : Math.min(len / bayW, 0.28));
+        if (street && bays >= 1 && floorsUp >= 1 && !lm) {
+          const yaw = Math.atan2(nx, nz);
+          const bayLen = len / bays;
+          for (let k = 0; k < bays; k++) {
+            const t = (k + 0.5) / bays;
+            const x = ax + (bx - ax) * t,
+              z = az + (bz - az) * t;
+            // varandas de sacada nos andares de cima
+            if (french && st.cell !== CELL.vidro)
+              for (let fl = 1; fl < floorsUp; fl++) if (gmin + fl * floorH + 2.7 < top - 0.5) detail(parts, x, gmin + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
+            // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
+            if (shopBay(base + k) && facade) {
+              const r = rnd(b.id, 100 + i * 37 + k);
+              if (r < 0.65) detail(parts, x + nx * 0.02, gmin + 2.83, z + nz * 0.02, yaw, DETAIL.sign, bayLen * 0.78);
+              if (r > 0.55) detail(parts, x, gmin + 3.25, z, yaw, DETAIL.awning, bayLen * 0.82);
+            }
+          }
+        }
         m.quad(
           [
             [ax, bottom, az],
@@ -307,10 +391,74 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     }
     // telhado
     const roofA = [...st.roofColor, st.roof] as const;
+    const tiled = st.roof === CELL.telha;
+    // o beiral: o telhado de telha sai 30 cm da parede (e vê-se o lado de baixo)
+    const eave = tiled && !lm && !st.spire && !holes.length ? offsetRing(outer, 0.32) : outer;
+    if (eave !== outer)
+      for (let i = 0; i < outer.length; i++) {
+        const j = (i + 1) % outer.length;
+        m.quad(
+          [
+            [outer[i][0], top - 0.02, outer[i][1]],
+            [eave[i][0], top - 0.02, eave[i][1]],
+            [eave[j][0], top - 0.02, eave[j][1]],
+            [outer[j][0], top - 0.02, outer[j][1]]
+          ],
+          [0, -1, 0],
+          [[0, 0], [0.1, 0], [0.1, 1], [0, 1]],
+          [...tint(0xd8d0c0, 1), CELL.cornija] as const
+        );
+      }
+    let ridge = 0;
     if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
     else if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
-    else if (st.hip && !holes.length && outer.length === 4 && isConvex(outer)) roofHip(m, outer, top, roofA);
-    else roofFlat(m, outer, holes, top, roofA);
+    else if (st.hip && !holes.length && eave.length === 4 && isConvex(eave)) ridge = roofHip(m, eave, top, roofA);
+    else if (tiled && !holes.length) {
+      // plantas complicadas: águas de telha à volta e o topo plano (de baixo parece um telhado inteiro)
+      let per = 0;
+      for (let i = 0; i < eave.length; i++) per += Math.hypot(eave[(i + 1) % eave.length][0] - eave[i][0], eave[(i + 1) % eave.length][1] - eave[i][1]);
+      const inset = Math.min(2.4, Math.max(0.8, (0.45 * Math.abs(ringArea(eave))) / (per / 2)));
+      ridge = inset * 0.55;
+      roofMansard(m, eave, top, ridge, roofA, inset);
+    } else roofFlat(m, outer, holes, top, roofA);
+    if (!lm && !st.spire) {
+      if (tiled) {
+        // chaminés a sair do telhado
+        const nCh = area > 140 ? 2 : 1;
+        for (let k = 0; k < nCh; k++) {
+          const p = outer[Math.floor(rnd(b.id, 40 + k) * outer.length)];
+          const t = 0.35 + rnd(b.id, 50 + k) * 0.2;
+          const x = p[0] + (cx - p[0]) * t,
+            z = p[1] + (cz - p[1]) * t;
+          if (pointInRing(x, z, outer)) detail(parts, x, top, z, rnd(b.id, 60 + k) * Math.PI, DETAIL.chimney, ridge + 0.9 + rnd(b.id, 70 + k) * 0.6);
+        }
+      } else if (st.roof === CELL.terraco && area > 40) {
+        // um outdoor no terraço de alguns prédios baixos, virado para a rua
+        if (h < 24 && rnd(b.id, 130) < 0.1)
+          for (let i = 0; i < outer.length; i++) {
+            const [ax, az] = outer[i],
+              [bx, bz] = outer[(i + 1) % outer.length];
+            const len = Math.hypot(bx - ax, bz - az);
+            if (len < 5) continue;
+            const nx = (bz - az) / len,
+              nz = -(bx - ax) / len;
+            if (!nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) continue;
+            detail(parts, (ax + bx) / 2 - nx * 1.2, top, (az + bz) / 2 - nz * 1.2, Math.atan2(nx, nz), DETAIL.billboard, 1);
+            break;
+          }
+        // terraços: aparelhos de ar condicionado, antenas e depósitos
+        const n = Math.min(7, Math.floor(area / 70) + 1);
+        for (let k = 0; k < n; k++) {
+          const p = outer[Math.floor(rnd(b.id, 80 + k) * outer.length)];
+          const t = 0.2 + rnd(b.id, 90 + k) * 0.6;
+          const x = p[0] + (cx - p[0]) * t,
+            z = p[1] + (cz - p[1]) * t;
+          if (!pointInRing(x, z, outer)) continue;
+          const r = rnd(b.id, 110 + k);
+          detail(parts, x, top, z, rnd(b.id, 120 + k) * Math.PI * 2, r < 0.6 ? DETAIL.aircon : r < 0.8 ? DETAIL.antenna : DETAIL.tank, 1);
+        }
+      }
+    }
     parts.solids.push({ bottom, top: top + (st.spire || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
     made++;
   }
@@ -378,8 +526,7 @@ function roofFlat(m: MB, outer: Ring, holes: Ring[], y: number, a: readonly [num
 
 /** Quatro águas: cumeeira no eixo maior, inclinação de ~25°. */
 /** Mansarda: as águas íngremes de ardósia sobem das paredes até ao contorno recuado, e em cima é plano. */
-function roofMansard(m: MB, r: Ring, y: number, height: number, a: readonly [number, number, number, number]): void {
-  const inset = height * 0.42;
+function roofMansard(m: MB, r: Ring, y: number, height: number, a: readonly [number, number, number, number], inset = height * 0.42): void {
   const n = r.length;
   // o contorno recuado: cada lado desloca-se para dentro e os cantos ficam no cruzamento (mitra)
   const off = r.map((_, i) => {
@@ -417,7 +564,7 @@ function roofMansard(m: MB, r: Ring, y: number, height: number, a: readonly [num
   roofFlat(m, inner, [], y + height, a);
 }
 
-function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number, number]): void {
+function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number, number]): number {
   const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]),
     e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
   // q[0]-q[1] e q[2]-q[3] são os lados compridos
@@ -457,6 +604,7 @@ function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number,
     const ids = [p, s, t].map(v => m.vert(v, n, uvOf(v)[0], uvOf(v)[1], a));
     m.tri(ids[0], ids[1], ids[2], n);
   }
+  return rise;
 }
 
 /** Coruchéu (pirâmide) a partir do contorno. */

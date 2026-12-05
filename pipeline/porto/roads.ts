@@ -13,7 +13,7 @@ import { historicWeight } from './buildings.ts';
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
 /** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
-export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600 } as const;
+export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700 } as const;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64 } as const;
 
@@ -279,8 +279,9 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         const parts = chunks.at(x, z);
         if (!parts) continue;
         parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.2, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
-        // uma papeleira presa a cada terceiro candeeiro
+        // uma papeleira presa a cada terceiro candeeiro; MUPIs com publicidade de vez em quando
         if ((road.id + i) % 3 === 0) putProp(x + tx * 0.9, terrain.at(x, z) + 0.2, z + tz * 0.9, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0), PROP.bin);
+        else if ((road.id * 7 + i) % 5 === 0) putProp(x - tx * 2.5, terrain.at(x, z) + 0.2, z - tz * 2.5, Math.atan2(-tz, tx) + (off > 0 ? Math.PI / 2 : -Math.PI / 2), PROP.mupi);
       }
       // pilaretes de ferro na beira do passeio, na Baixa e no centro histórico
       if (road.cls >= ROAD.secondary && historicWeight(pts[0][0], pts[0][2]) > 0.35) {

@@ -13,7 +13,9 @@ import { leafTexture, leafUniform, planeTree, stonePine, treeMaterial, treeDepth
 import { Sky } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
-import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, parkedCar, carBody, wheel, person } from './render/props.ts';
+import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, person } from './render/props.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
@@ -30,13 +32,6 @@ const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getEleme
 
 type Mode = 'menu' | 'travel' | 'play' | 'map';
 
-/** Pinta a carroçaria (os vértices brancos) com a cor do carro. */
-function paintedBody(color: THREE.Color): THREE.BufferGeometry {
-  const geo = carBody();
-  const c = geo.getAttribute('color') as THREE.BufferAttribute;
-  for (let i = 0; i < c.count; i++) if (c.getX(i) > 0.99 && c.getY(i) > 0.99 && c.getZ(i) > 0.99) c.setXYZ(i, color.r, color.g, color.b);
-  return geo;
-}
 
 function toast(text: string): void {
   const box = $('toasts');
@@ -83,6 +78,9 @@ export async function boot(): Promise<void> {
   // materiais e peças partilhadas
   shared.atlas.value = createAtlas(renderer);
   leafUniform.value = leafTexture(renderer);
+  carShared.plates.value = plateTexture();
+  adShared.signs.value = signAtlas();
+  adShared.ads.value = adAtlas();
   // as texturas fotográficas (Poly Haven, CC0): 1024 px no alto e no ultra, 512 nos outros
   {
     const big = settings.quality === 'alto' || settings.quality === 'ultra';
@@ -91,6 +89,7 @@ export async function boot(): Promise<void> {
     shared.texN.value = photos.data;
   }
   const prop = propMaterial();
+  prop.name = 'prop';
   const dynamicProp = propMaterial({ dynamic: true });
   const kit: Kit = {
     building: buildingMaterial(),
@@ -106,8 +105,13 @@ export async function boot(): Promise<void> {
     ],
     lamp: streetLamp(),
     wallLamp: wallLantern(),
-    street: [bollard(), litterBin(), bench(), trafficLight(), busShelter()],
-    car: parkedCar()
+    street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi()],
+    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard()],
+    propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
+    signMat: Object.assign(adMaterial(0), { name: 'sign' }),
+    adMat: Object.assign(adMaterial(1), { name: 'ad' }),
+    car: carWholeGeometry(),
+    carMat: carMaterial({ instanced: true })
   };
   kit.building.name = 'building';
   kit.terrain.name = 'terrain';
@@ -156,18 +160,20 @@ export async function boot(): Promise<void> {
 
   /* ---------------------------------------------------------------- carros */
 
+  const playerCarMat = carMaterial({ dynamic: true });
+  const playerBody = carBodyGeometry(),
+    playerWheel = carWheelGeometry();
   const newCar = (color: THREE.Color): Car => {
-    const body = new THREE.Mesh(paintedBody(color), dynamicProp);
+    playerCarMat.uniforms.paint.value.copy(color);
+    const body = new THREE.Mesh(playerBody, playerCarMat);
     const wheels: THREE.Object3D[] = [];
-    for (const [x, z] of [
-      [-0.78, -1.3],
-      [0.78, -1.3],
-      [-0.78, 1.3],
-      [0.78, 1.3]
-    ]) {
+    for (const [x, z] of WHEEL_SPOTS) {
       const pivot = new THREE.Object3D();
-      pivot.position.set(x, 0.33, z);
-      pivot.add(new THREE.Mesh(wheel(), dynamicProp));
+      pivot.position.set(x, WHEEL_Y, z);
+      const w = new THREE.Mesh(playerWheel, playerCarMat);
+      // as rodas da esquerda ficam espelhadas (a jante para fora)
+      if (x < 0) w.scale.x = -1;
+      pivot.add(w);
       wheels.push(pivot);
     }
     const c = new Car(body, wheels, color);
@@ -176,10 +182,8 @@ export async function boot(): Promise<void> {
     return c;
   };
   const dropCar = (c: Car) => {
+    // a geometria do carro do jogador é partilhada: não se apaga
     scene.remove(c.group);
-    c.group.traverse(o => {
-      if (o instanceof THREE.Mesh) o.geometry.dispose();
-    });
   };
   /** O carro mais perto do jogador (estacionado ou o último que conduziu), até 3,5 m. */
   const nearestCar = (): { parked?: Parked; view?: ChunkView; own?: Car } | null => {
@@ -238,6 +242,42 @@ export async function boot(): Promise<void> {
     sound.horn(false);
   };
 
+  /** O ponto mais perto numa via de carros (do grafo dos blocos carregados) e a direção dela. */
+  const nearestRoad = (x: number, z: number, max: number): { x: number; z: number; dx: number; dz: number } | null => {
+    let best: { x: number; z: number; dx: number; dz: number } | null = null,
+      bd = max;
+    for (const slot of streamer.slots.values()) {
+      const v = slot.view;
+      const g = v?.graph;
+      if (!v || !g) continue;
+      const [ox, oz] = v.origin;
+      for (let e = 0; e < g.edges.length / 2; e++) {
+        const cls = g.info[e * 4];
+        if (cls > 6) continue;
+        const a = g.edges[e * 2],
+          b = g.edges[e * 2 + 1];
+        const ax = g.nodes[a * 3] + ox,
+          az = g.nodes[a * 3 + 2] + oz,
+          bx = g.nodes[b * 3] + ox,
+          bz = g.nodes[b * 3 + 2] + oz;
+        const vx = bx - ax,
+          vz = bz - az;
+        const l2 = vx * vx + vz * vz;
+        if (l2 < 1) continue;
+        const t = Math.max(0.1, Math.min(0.9, ((x - ax) * vx + (z - az) * vz) / l2));
+        const px = ax + vx * t,
+          pz = az + vz * t;
+        const d = Math.hypot(px - x, pz - z);
+        if (d < bd) {
+          const l = Math.sqrt(l2);
+          bd = d;
+          best = { x: px, z: pz, dx: vx / l, dz: vz / l };
+        }
+      }
+    }
+    return best;
+  };
+
   /* ---------------------------------------------------------------- viagens */
 
   const travel = (x: number, z: number, feet: number, name: string, yaw = 0, withCar = false) => {
@@ -266,11 +306,32 @@ export async function boot(): Promise<void> {
     if (tt.withCar) {
       if (car) dropCar(car);
       car = newCar(new THREE.Color(0x8a0f14));
-      const rx = Math.cos(tt.yaw),
-        rz = -Math.sin(tt.yaw);
-      const cx = tt.x + rx * 3,
-        cz = tt.z + rz * 3;
-      car.place(cx, ground.surface(cx, cz, (s?.y ?? 0) + 1)?.y ?? s?.y ?? 0, cz, tt.yaw);
+      // no meio da faixa da via de carros mais perto, virado no sentido dela que mais se parece com o pedido
+      const road = nearestRoad(tt.x, tt.z, 60);
+      let cx = tt.x,
+        cz = tt.z,
+        yaw = tt.yaw;
+      if (road) {
+        cx = road.x;
+        cz = road.z;
+        const a1 = Math.atan2(-road.dx, -road.dz),
+          a2 = Math.atan2(road.dx, road.dz);
+        const diff = (a: number) => Math.abs(Math.atan2(Math.sin(a - tt.yaw), Math.cos(a - tt.yaw)));
+        yaw = diff(a1) < diff(a2) ? a1 : a2;
+        // a faixa da direita
+        const fx = -Math.sin(yaw),
+          fz = -Math.cos(yaw);
+        cx += -fz * 1.6;
+        cz += fx * 1.6;
+        tt.yaw = yaw;
+      }
+      car.place(cx, ground.surface(cx, cz, (s?.y ?? 0) + 3)?.y ?? s?.y ?? 0, cz, yaw);
+      // como no GTA: começa-se ao volante
+      driving = true;
+      model.root.visible = false;
+      chase.yaw = tt.yaw;
+      chase.pitch = -0.13;
+      chase.snap();
     }
     $('travel').hidden = true;
     startPlay();
@@ -312,8 +373,8 @@ export async function boot(): Promise<void> {
 
   // a Estação de São Bento (a praça em frente), entre a Avenida e a Luiz I
   {
-    const [x, z] = project(-8.61095, 41.14487);
-    manifest.places.unshift({ id: 'sao-bento', name: 'Estação de São Bento', x, z, y: 70 });
+    // na rua em frente à estação, virado para norte (para a Avenida dos Aliados)
+    manifest.places.unshift({ id: 'sao-bento', name: 'Estação de São Bento', x: 16, z: -470, y: 70 });
   }
   const placeById = new Map(manifest.places.map(p => [p.id, p]));
   const startSel = $<HTMLSelectElement>('startAt');
@@ -341,7 +402,7 @@ export async function boot(): Promise<void> {
     if (started) return startPlay();
     started = true;
     const p = placeById.get(startSel.value) ?? manifest.places[0];
-    travel(p.x, p.z, p.y + 1, p.name, Math.PI * 0.15, true);
+    travel(p.x, p.z, p.y + 1, p.name, p.id === 'sao-bento' ? -0.14 : Math.PI * 0.15, p.id === 'sao-bento');
   });
   $('goHelp').addEventListener('click', () => ($('help').hidden = false));
   $('helpClose').addEventListener('click', () => ($('help').hidden = true));
@@ -549,6 +610,12 @@ export async function boot(): Promise<void> {
         shared.lampCount.value = n;
       }
     } else shared.lampCount.value = 0;
+    if (car) {
+      // farolins de travão e faróis do carro do jogador
+      const braking = driving && mode === 'play' && (input.held(...KEY.back) && car.forward > 0.5);
+      playerCarMat.uniforms.brake.value += ((braking ? 1 : 0) - playerCarMat.uniforms.brake.value) * Math.min(1, dt * 12);
+      playerCarMat.uniforms.lights.value = driving ? shared.night.value : 0;
+    }
     if (driving && car && shared.night.value > 0.1) {
       const fx = -Math.sin(car.yaw),
         fz = -Math.cos(car.yaw);
@@ -598,6 +665,36 @@ export async function boot(): Promise<void> {
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     places: manifest.places,
     project: (lon: number, lat: number) => project(lon, lat),
+    /** O pormenor de um tipo mais perto de (x, z): posição do mundo e rotação. */
+    nearestDetail: (kind: number, x: number, z: number) => {
+      let best: number[] | null = null,
+        bd = Infinity;
+      for (const slot of streamer.slots.values()) {
+        const v = slot.view;
+        if (!v) continue;
+        const d = v.details;
+        for (let i = 0; i < d.length; i += 6) {
+          if (d[i + 4] !== kind) continue;
+          const wx = d[i] + v.origin[0],
+            wz = d[i + 2] + v.origin[1];
+          const dd = Math.hypot(wx - x, wz - z);
+          if (dd < bd) (bd = dd), (best = [wx, d[i + 1], wz, d[i + 3], d[i + 5]]);
+        }
+      }
+      return best;
+    },
+    /** Quantas instâncias há de cada material (para os testes). */
+    instances: () => {
+      const out: Record<string, number> = {};
+      scene.traverse(o => {
+        const im = o as THREE.InstancedMesh;
+        if (!im.isInstancedMesh) return;
+        const k = (im.material as THREE.Material).name || 'sem-nome';
+        out[k] = (out[k] ?? 0) + im.count;
+        if (im.instanceColor) out[k + '+cor'] = (out[k + '+cor'] ?? 0) + im.count;
+      });
+      return out;
+    },
     lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
     chunk: CHUNK,
     travel: (x: number, z: number, feet = Infinity) => travel(x, z, feet, 'teste'),

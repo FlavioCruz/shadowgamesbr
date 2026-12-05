@@ -39,7 +39,7 @@ lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`
 for (const d of br.decks.filter(d => /luiz|infante|maria pia|arr[áa]bida|s[ãa]o jo[ãa]o|freixo/i.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);
 lap(`ruas: ${rd.segments} troços, ${rd.props} objetos de rua`);
-const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks);
+const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads);
 lap(`${nb} prédios`);
 const pr = buildProps(osm, profiled, terrain, chunks);
 lap(`${pr.trees} árvores`);
