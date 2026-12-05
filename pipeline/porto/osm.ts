@@ -74,6 +74,10 @@ export interface OsmData {
   lamps: PointFeature[];
   signals: PointFeature[];
   places: (PointFeature & { name: string })[];
+  /** Passadeiras (nós das vias com highway=crossing), pelo id do nó. */
+  crossings: Map<number, P2>;
+  /** Bancos, papeleiras, pilaretes e paragens de autocarro. */
+  furniture: (PointFeature & { kind: 'bench' | 'bin' | 'bollard' | 'bus' })[];
 }
 
 const ll = (g: { lat: number; lon: number }): P2 => project(g.lon, g.lat);
@@ -264,7 +268,7 @@ function areaKind(t: Record<string, string>): AreaKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], crossings: new Map(), furniture: [] };
   for (const e of elements) {
     const t = e.tags || {};
     if (e.type === 'node') {
@@ -272,7 +276,15 @@ export function readOsm(elements: OsmElement[]): OsmData {
       const [x, z] = project(n.lon, n.lat);
       if (t.natural === 'tree') out.trees.push({ x, z, tags: t });
       else if (t.highway === 'street_lamp') out.lamps.push({ x, z, tags: t });
-      else if (t.highway === 'traffic_signals') out.signals.push({ x, z, tags: t });
+      else if (t.highway === 'traffic_signals') {
+        out.signals.push({ x, z, tags: t });
+        // os semáforos de peões têm passadeira
+        if (t.crossing !== 'no') out.crossings.set(n.id, [x, z]);
+      } else if (t.highway === 'crossing' && t.crossing !== 'unmarked' && t.crossing !== 'no') out.crossings.set(n.id, [x, z]);
+      else if (t.highway === 'bus_stop') out.furniture.push({ x, z, tags: t, kind: 'bus' });
+      else if (t.amenity === 'bench') out.furniture.push({ x, z, tags: t, kind: 'bench' });
+      else if (t.amenity === 'waste_basket') out.furniture.push({ x, z, tags: t, kind: 'bin' });
+      else if (t.barrier === 'bollard') out.furniture.push({ x, z, tags: t, kind: 'bollard' });
       else if (t.place && t.name) out.places.push({ x, z, tags: t, name: t.name });
       continue;
     }

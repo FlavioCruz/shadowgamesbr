@@ -78,6 +78,9 @@ uniform vec3 headDir;
 uniform float headOn;
 varying vec3 vWorld;
 varying float vDepth;
+/* quanto do reflexo desta superfície é o do ambiente (o SSR troca-o pela cidade) e se é o rio */
+float gSSR = 0.0;
+bool gWater = false;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -193,7 +196,9 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
   float specOcc = clamp(pow(NoV + occ, exp2(-16.0 * rough - 1.0)) - 1.0 + occ, 0.0, 1.0);
   // reflexos que apontam para baixo veem a rua, não o céu
   specOcc *= mix(0.35, 1.0, smoothstep(-0.15, 0.1, R.y));
-  vec3 ambS = envSpec(R, rough) * envBRDFApprox(f0, rough, NoV) * specOcc;
+  vec3 brdf = envBRDFApprox(f0, rough, NoV) * specOcc;
+  vec3 ambS = envSpec(R, rough) * brdf;
+  if (rough < 0.4) gSSR = max(gSSR, dot(brdf, vec3(0.333)) * (1.0 - rough / 0.4));
   vec3 c = direct + ambD + ambS + emissive;
   float total = dot(c, vec3(0.3, 0.6, 0.1));
   return vec4(c, clamp(dot(ambD + ambS * 0.5, vec3(0.3, 0.6, 0.1)) / max(total, 1e-5), 0.0, 1.0));
@@ -210,7 +215,11 @@ vec4 fogged(vec4 c) {
   float od = fogDensity * exp(-k * max(cameraPosition.y, 0.0)) * dist * shape;
   float T = exp(-od) * (1.0 - smoothstep(worldFade.x, worldFade.y, dist));
   vec3 ins = textureLod(envMap, normalize(vec3(v.x, max(v.y, 0.0) * 0.6 + 0.04, v.z)), 3.0).rgb;
-  return vec4(c.rgb * T + ins * (1.0 - T), c.a * T + (c.a >= 1.5 ? 2.0 * (1.0 - T) : 0.0));
+  // o alfa leva: a fração de luz ambiente (0-1), +2 se é um objeto que se mexe, +4 × o nível de reflexo (0-14; 15 = rio)
+  float dyn = step(1.5, c.a);
+  float amb = clamp(c.a - 2.0 * dyn, 0.0, 1.0);
+  float lvl = gWater ? 15.0 : floor(clamp(gSSR * T, 0.0, 1.0) * 14.0 + 0.5);
+  return vec4(c.rgb * T + ins * (1.0 - T), amb * T * 0.98 + 2.0 * dyn + 4.0 * lvl);
 }
 `;
 
@@ -383,22 +392,6 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         return c;
       }
 
-      /* azulejo: padrão azul e branco de 14 cm, vidrado */
-      vec3 azulejo(vec2 m, out float grout) {
-        vec2 q = m / 0.14;
-        vec2 id = floor(q), f = fract(q) - 0.5;
-        float aa = fwidth(q.x) * 1.5 + 0.01;
-        grout = 1.0 - smoothstep(0.46 - aa, 0.46, max(abs(f.x), abs(f.y)));
-        // o motivo: um losango e um círculo, com a cor do prédio
-        vec2 g = abs(f);
-        float motif = smoothstep(0.3 + aa, 0.3 - aa, g.x + g.y) - smoothstep(0.2 + aa, 0.2 - aa, g.x + g.y) + smoothstep(0.1 + aa, 0.1 - aa, length(f));
-        float corner = smoothstep(0.16 + aa, 0.16 - aa, length(g - 0.5));
-        float k = clamp(motif + corner, 0.0, 1.0);
-        float fine = 1.0 - smoothstep(0.02, 0.07, fwidth(q.x));
-        grout *= fine;
-        return mix(vec3(0.86, 0.87, 0.85), vec3(0.12, 0.24, 0.55), k * fine * 0.9 + (1.0 - fine) * 0.22) * (0.96 + 0.08 * hash12(id));
-      }
-
       void main() {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
@@ -569,7 +562,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
             float sl = fract(p.y / 0.07);
             vec4 w = photo(TEX_WOOD, mw / 1.6, nts);
             albedo = joinery * (0.85 + (w.rgb - 0.7) * 0.35);
-            nn = normalize(n + B * (sl - 0.5) * 0.9 * fine);
+            float fineS = 1.0 - smoothstep(0.008, 0.025, px);
+            nn = normalize(n + B * (sl - 0.5) * 0.9 * fineS);
+            albedo *= mix(0.92, 1.0 - 0.18 * smoothstep(0.7, 1.0, sl), fineS);
             rough = 0.55;
             occ = 0.85;
           } else if (frame || sill || band || plinth || pilaster || pediment) {
@@ -593,10 +588,13 @@ export function buildingMaterial(): THREE.ShaderMaterial {
             }
           } else {
             if (tiles) {
-              float grout;
-              albedo = azulejo(mw, grout) * mix(vec3(1.0), tint * 1.2, 0.25);
-              rough = mix(0.12, 0.7, grout);
-              nn = normalize(n - (T * sign(fract(mw.x / 0.14) - 0.5) + B * sign(fract(mw.y / 0.14) - 0.5)) * grout * 0.25 * fine);
+              // azulejo de padrão (textura com mipmaps: não cintila ao longe); alguns prédios em verde ou amarelo
+              vec4 az = photo(TEX_AZULEJO, mw / 1.12, nts);
+              float hueK = fract(bh * 5.3);
+              vec3 recol = hueK < 0.7 ? az.rgb : (hueK < 0.85 ? az.rgb.gbr * vec3(0.8, 1.0, 0.8) : az.rgb * vec3(1.0, 0.92, 0.55));
+              albedo = recol;
+              rough = az.a;
+              nn = normalize(mat3(T, B, n) * nts);
             } else {
               vec4 w = photoNT(wallLayer, mw / (wallLayer == TEX_ASHLAR ? 2.1 : 2.0), nts);
               albedo = w.rgb * wallTint;
@@ -616,7 +614,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           vec4 grime = photoNT(TEX_GRIME, mw / 1.6 + 3.1, gn);
           float streak = kind < 2.0 && p.x > lo.x && p.x < hi.x && p.y < lo.y ? (1.0 - smoothstep(0.0, 1.2, lo.y - p.y)) * (0.5 + 0.5 * noise2(vec2(p.x * 9.0, p.y * 0.8))) : 0.0;
           float dirt = clamp(streak * 0.45 + (fl < 1.0 ? (1.0 - smoothstep(0.0, 1.0, p.y)) * 0.4 : 0.0) + smoothstep(0.45, 0.9, noise2(mw * 0.18)) * 0.3, 0.0, 0.8);
-          albedo = mix(albedo, albedo * grime.rgb * 1.1, dirt);
+          albedo = mix(albedo, albedo * grime.rgb * 1.1, dirt * (tiles ? 0.35 : 1.0));
           occ = fl < 1.0 ? mix(0.6, 1.0, smoothstep(0.0, 1.2, p.y)) : 1.0;
           done = true;
         }
@@ -692,7 +690,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
                 // grafíti em alguns
                 float tag = step(0.7, hash12(vec2(bay, 9.0) + bh)) * smoothstep(0.62, 0.66, noise2(h.xy * vec2(2.5, 4.0) + bay));
                 albedo = mix(albedo, vec3(0.6, 0.12, 0.35) * (0.5 + hash12(vec2(bay, 2.0))), tag * 0.8);
-                nn = normalize(mat3(T, B, n) * normalize(mix(vec3(0.0, 0.0, 1.0), nts, 0.4)));
+                nn = normalize(mat3(T, B, n) * normalize(mix(vec3(0.0, 0.0, 1.0), nts, 0.4 * (1.0 - smoothstep(0.01, 0.03, px)))));
                 rough = 0.72; metal = 0.3;
                 glassMask = 0.0;
               } else {
@@ -751,6 +749,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               vec3 sunSpec = sunRadiance * sh * pow(max(dot(R, sunDir), 0.0), 900.0) * 30.0;
               occ = mix(1.0, 0.7, dz);
               vec3 c = mix(interior, refl * occ, F) + refl * 0.03 + sunSpec * F;
+              gSSR = F * occ + 0.03;
               gl_FragColor = fogged(vec4(c, 0.15));
               return;
             }
@@ -804,7 +803,12 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         vec4 c = mix(slab, gr, clamp(grass + forest, 0.0, 1.0));
         vec3 nts = normalize(mix(nA, nB, clamp(grass + forest, 0.0, 1.0)));
         c.rgb *= mix(vec3(1.0), vec3(0.75, 0.85, 0.7), forest);
-        c = mix(c, vec4(vec3(0.62, 0.56, 0.43) * (0.8 + 0.3 * noise2(uv * 3.0)), 0.95), sand);
+        // areia: só longe do rio; nas margens do Douro é pedra e lodo
+        vec3 nS;
+        vec4 bank = photoNT(TEX_ROCK, uv / 3.0, nS);
+        vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)), 0.95), smoothstep(8.0, 14.0, vWorld.y));
+        c = mix(c, sandC, sand);
+        nts = normalize(mix(nts, nS, sand * (1.0 - smoothstep(8.0, 14.0, vWorld.y))));
         // fora das praças e jardins (terrenos baldios, taludes): terra
         float other = clamp(1.0 - urban - grass - forest - sand, 0.0, 1.0);
         vec3 nD;
@@ -820,7 +824,16 @@ export function terrainMaterial(): THREE.ShaderMaterial {
           vec4 rz = photoNT(TEX_ROCK, uvz / 3.0, nC2);
           vec4 r = mix(rz, rx, wx);
           vec3 rn = normalize(mix(nC2, nC, wx));
-          c = mix(c, vec4(r.rgb * 0.85, r.a), rock);
+          // junto ao rio as escarpas são muralha de cais (cantaria de granito); mais acima, rocha
+          float quay = 1.0 - smoothstep(9.0, 14.0, vWorld.y);
+          vec3 nQ, nQ2;
+          vec4 qx = photoNT(TEX_ASHLAR, uvx / 2.1, nQ), qz = photoNT(TEX_ASHLAR, uvz / 2.1, nQ2);
+          vec4 q = mix(qz, qx, wx);
+          r = mix(vec4(r.rgb * 0.62 * vec3(0.95, 0.93, 0.9), r.a), vec4(q.rgb * 0.75, q.a), quay);
+          rn = normalize(mix(rn, normalize(mix(nQ2, nQ, wx)), quay));
+          // a linha da maré: limo escuro e verde junto à água
+          r.rgb *= mix(vec3(1.0), vec3(0.35, 0.4, 0.3), smoothstep(2.2, 0.2, vWorld.y));
+          c = mix(c, r, rock);
           nts = normalize(mix(nts, rn, rock));
         }
         // variação grande (manchas) e o lodo abaixo da água
@@ -889,13 +902,29 @@ export function roadMaterial(): THREE.ShaderMaterial {
         vec4 m;
         float rough;
         vec3 albedo;
-        if (curb) {
+        if (cls == ${ROAD.crossing}.0) {
+          // passadeira: faixas brancas de 50 cm (só a tinta: o piso de baixo vê-se por entre elas)
+          float fx = fract(across / 1.0 + 0.25);
+          float aa = fwidth(across) * 1.5;
+          float st = smoothstep(0.5 - aa, 0.5 + aa, fx) * step(0.35, across) * step(across, width - 0.35);
+          float worn = smoothstep(0.25, 0.6, noise2(ruv * vec2(1.3, 2.7)) + noise2(ruv * 9.0) * 0.3);
+          if (st * (0.3 + 0.7 * worn) < 0.5) discard;
+          m = photo(TEX_ASPHALT, ruv / 3.0, nts);
+          albedo = vec3(0.8, 0.79, 0.75) * (0.85 + 0.15 * m.rgb / max(dot(m.rgb, vec3(0.33)), 0.01) * 0.3);
+          rough = 0.6;
+          nts = normalize(mix(nts, vec3(0.0, 0.0, 1.0), 0.7));
+        } else if (curb) {
           // lancis de granito
           m = photo(TEX_SLAB, vec2(along / 1.1, across * 0.6), nts);
           albedo = m.rgb * 1.05 * (0.92 + 0.16 * hash12(vec2(floor(along / 1.1), 3.0)));
           rough = m.a;
           float joint = line(fract(along / 1.1), 0.0, 0.03);
           albedo *= 1.0 - joint * 0.5;
+        } else if (cobble && !sidewalk && (cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0)) {
+          // caminhos de paralelos (o cais, as escadinhas da Ribeira)
+          m = photoNT(TEX_COBBLE, ruv / 2.4, nts);
+          albedo = m.rgb * 0.95;
+          rough = m.a;
         } else if (sidewalk || cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0 || cls == ${ROAD.steps}.0) {
           // calçada portuguesa: cubos de calcário, com as ondas de basalto
           vec2 q = sidewalk ? vec2(vUv.x * 2.0, along) : ruv;
@@ -996,15 +1025,19 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): 
       varying vec3 vColor;
       varying float vGlow;
       varying float vSurf;
+      varying float vPhase;
       void main() {
         vec3 p = position;
         vColor = color;
         vGlow = glow;
         vSurf = surf;
+        vPhase = 0.0;
         mat3 nm = mat3(modelMatrix);
         #ifdef USE_INSTANCING
           p = (instanceMatrix * vec4(p, 1.0)).xyz;
           nm = nm * mat3(instanceMatrix);
+          // fase do semáforo: os dois do mesmo cruzamento ficam em oposição
+          vPhase = fract(floor(instanceMatrix[3].x / 6.0) * 0.137 + floor(instanceMatrix[3].z / 6.0) * 0.291) + step(0.0, instanceMatrix[0].x) * 0.5;
           #ifdef USE_INSTANCING_COLOR
             // a cor da instância só pinta a carroçaria (os vértices brancos)
             if (color.r > 0.99 && color.g > 0.99 && color.b > 0.99) vColor = instanceColor;
@@ -1025,10 +1058,20 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): 
       varying vec3 vColor;
       varying float vGlow;
       varying float vSurf;
+      varying float vPhase;
       void main() {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
         float s = floor(vSurf + 0.5);
+        if (s == 5.0) {
+          // luzes do semáforo: ciclo de 40 s (verde, amarelo, vermelho), acesas de dia e de noite
+          float ph = fract(time / 40.0 + vPhase);
+          bool red = vColor.r > 0.9 && vColor.g < 0.3, amber = vColor.r > 0.9 && vColor.g > 0.3, green = vColor.g > 0.9;
+          float on = green ? step(ph, 0.45) : (amber ? step(0.45, ph) * step(ph, 0.52) : step(0.52, ph));
+          vec3 c = vColor * (0.03 + on * 9.0);
+          gl_FragColor = fogged(vec4(c, 0.0));
+          return;
+        }
         float rough = 0.7, metal = 0.0;
         vec3 albedo = vColor;
         if (s == 1.0) rough = 0.22;
@@ -1047,6 +1090,7 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): 
           vec3 V = normalize(cameraPosition - vWorld);
           float F = 0.04 + 0.96 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
           c.rgb += envSpec(reflect(-V, n), 0.02) * F * 0.8;
+          gSSR = max(gSSR, F * 0.8);
         }
         c.rgb += vColor * vGlow * night * 6.0;
         #ifdef DYNAMIC
@@ -1100,6 +1144,7 @@ export function waterMaterial(): THREE.ShaderMaterial {
         float a2 = 0.004;
         float d = pow(max(dot(n, H), 0.0), 2.0) * (a2 - 1.0) + 1.0;
         c += sunRadiance * sh * F * min(a2 / (PI * d * d), 300.0) * 0.25;
+        gWater = true;
         gl_FragColor = fogged(vec4(c, 0.0));
       }`
   });

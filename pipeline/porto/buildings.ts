@@ -326,8 +326,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       const parts = chunks.at(mx, mz);
       if (!parts) continue;
       const g = Math.min(terrain.at(ax, az), terrain.at(bx, bz), terrain.at(mx, mz));
-      const color = w.kind === 'city' ? tint(0xffffff, 0.9) : tint(0xe8e0d0, 1);
-      parts.buildings.box(mx, g - 1, mz, bx - ax, bz - az, len + w.thick * 0.5, w.thick, w.height + 1, [...color, w.kind === 'city' ? CELL.muralha : CELL.reboco] as const);
+      // muralhas e muros de suporte do Porto: granito (o reboco claro parecia neve nas margens do Douro)
+      const color = w.kind === 'city' ? tint(0xffffff, 0.9) : tint(0xc8c0b4, 1);
+      parts.buildings.box(mx, g - 1, mz, bx - ax, bz - az, len + w.thick * 0.5, w.thick, w.height + 1, [...color, CELL.muralha] as const);
       const sx = (-(bz - az) / len) * (w.thick / 2),
         sz = ((bx - ax) / len) * (w.thick / 2);
       parts.solids.push({

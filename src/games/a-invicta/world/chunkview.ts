@@ -21,6 +21,8 @@ export interface Kit {
   trees: [THREE.BufferGeometry, THREE.BufferGeometry][];
   lamp: THREE.BufferGeometry;
   wallLamp: THREE.BufferGeometry;
+  /** Pilarete, papeleira, banco, semáforo, abrigo de autocarro (os códigos 2 a 6 dos candeeiros). */
+  street: THREE.BufferGeometry[];
   car: THREE.BufferGeometry;
 }
 
@@ -230,30 +232,29 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     for (const im of far) im.visible = !on;
   };
   setLod(false);
-  // candeeiros de coluna e lanternas de parede (ângulo + 100)
+  // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 6): o
+  // código vai nas centenas do ângulo
   const lp = c.lamps;
-  const posts: number[] = [],
-    walls: number[] = [];
-  for (let i = 0; i < lp.length / 4; i++) (lp[i * 4 + 3] > 50 ? walls : posts).push(i);
-  for (const [list, geo] of [
-    [posts, kit.lamp],
-    [walls, kit.wallLamp]
-  ] as const)
-    instanced(geo, kit.prop, list.length, k => {
+  const groups: number[][] = Array.from({ length: 7 }, () => []);
+  for (let i = 0; i < lp.length / 4; i++) groups[Math.min(6, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
+  const geoOf = [kit.lamp, kit.wallLamp, ...kit.street];
+  groups.forEach((list, code) =>
+    instanced(geoOf[code], kit.prop, list.length, k => {
       const i = list[k];
       dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
-      dummy.rotation.set(0, lp[i * 4 + 3] > 50 ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3], 0);
+      dummy.rotation.set(0, lp[i * 4 + 3] - code * 100, 0);
       dummy.scale.set(1, 1, 1);
-    });
+    })
+  );
   // a lanterna de cada candeeiro (o braço aponta para +x local)
-  const lights = new Float32Array((lp.length / 4) * 3);
-  for (let i = 0; i < lp.length / 4; i++) {
+  const lights = new Float32Array((groups[0].length + groups[1].length) * 3);
+  for (const [j, i] of [...groups[0], ...groups[1]].entries()) {
     const wallType = lp[i * 4 + 3] > 50;
     const yaw = wallType ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3];
     const arm = wallType ? 0.42 : 1.0;
-    lights[i * 3] = c.cx * CHUNK + lp[i * 4] + Math.cos(yaw) * arm;
-    lights[i * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
-    lights[i * 3 + 2] = c.cz * CHUNK + lp[i * 4 + 2] - Math.sin(yaw) * arm;
+    lights[j * 3] = c.cx * CHUNK + lp[i * 4] + Math.cos(yaw) * arm;
+    lights[j * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
+    lights[j * 3 + 2] = c.cz * CHUNK + lp[i * 4 + 2] - Math.sin(yaw) * arm;
   }
   // carros estacionados
   const spots = parkingSpots(c, surface);

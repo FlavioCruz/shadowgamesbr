@@ -66,6 +66,77 @@ export function wallLantern(): THREE.BufferGeometry {
   ]);
 }
 
+/** Pilarete de ferro fundido (~0,95 m), preto, com a cabeça em bola. */
+export function bollard(): THREE.BufferGeometry {
+  const iron: RGB = [0.035, 0.035, 0.04];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.06, 0.075, 0.8, 8), color: iron, surf: 3, m: at(0, 0.4, 0) },
+    { geo: new THREE.CylinderGeometry(0.085, 0.085, 0.06, 8), color: iron, surf: 3, m: at(0, 0.62, 0) },
+    { geo: new THREE.SphereGeometry(0.075, 8, 6), color: iron, surf: 3, m: at(0, 0.86, 0) }
+  ]);
+}
+
+/** Papeleira cinzenta num poste curto. */
+export function litterBin(): THREE.BufferGeometry {
+  const grey: RGB = [0.2, 0.21, 0.22];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6), color: grey, surf: 3, m: at(0, 0.3, 0) },
+    { geo: new THREE.CylinderGeometry(0.22, 0.19, 0.6, 10, 1, true), color: grey, surf: 3, m: at(0.24, 0.85, 0) },
+    { geo: new THREE.CylinderGeometry(0.23, 0.23, 0.05, 10), color: grey, surf: 3, m: at(0.24, 1.16, 0) },
+    { geo: new THREE.CylinderGeometry(0.19, 0.19, 0.02, 10), color: [0.05, 0.05, 0.05], m: at(0.24, 0.56, 0) }
+  ]);
+}
+
+/** Banco de jardim: ripas de madeira e pés de ferro (1,8 m, virado para +z local). */
+export function bench(): THREE.BufferGeometry {
+  const wood: RGB = [0.36, 0.22, 0.12];
+  const iron: RGB = [0.05, 0.06, 0.05];
+  const parts: Parameters<typeof merge>[0] = [];
+  for (let i = 0; i < 4; i++) parts.push({ geo: new THREE.BoxGeometry(1.8, 0.035, 0.09), color: wood, m: at(0, 0.45, -0.05 + i * 0.11) });
+  for (let i = 0; i < 3; i++) parts.push({ geo: new THREE.BoxGeometry(1.8, 0.09, 0.035), color: wood, m: at(0, 0.62 + i * 0.12, -0.12, -0.2, 0, 0) });
+  for (const x of [-0.75, 0.75]) {
+    parts.push({ geo: new THREE.BoxGeometry(0.05, 0.45, 0.05), color: iron, surf: 3, m: at(x, 0.22, 0.25) });
+    parts.push({ geo: new THREE.BoxGeometry(0.05, 0.85, 0.05), color: iron, surf: 3, m: at(x, 0.42, -0.12, -0.2, 0, 0) });
+    parts.push({ geo: new THREE.BoxGeometry(0.05, 0.05, 0.45), color: iron, surf: 3, m: at(x, 0.43, 0.06) });
+  }
+  return merge(parts);
+}
+
+/** Semáforo: coluna cinzenta de 3,2 m e a caixa com as três luzes viradas para +x local (surf 5: acendem). */
+export function trafficLight(): THREE.BufferGeometry {
+  const grey: RGB = [0.18, 0.19, 0.2];
+  const black: RGB = [0.03, 0.03, 0.03];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.06, 0.07, 3.3, 8), color: grey, surf: 3, m: at(0, 1.65, 0) },
+    { geo: new THREE.BoxGeometry(0.24, 0.8, 0.3), color: black, m: at(0.05, 2.9, 0) },
+    { geo: new THREE.BoxGeometry(0.02, 0.84, 0.36), color: [0.9, 0.9, 0.88], m: at(-0.08, 2.9, 0) },
+    { geo: new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10), color: [1, 0.08, 0.04], surf: 5, m: at(0.18, 3.14, 0, 0, 0, Math.PI / 2) },
+    { geo: new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10), color: [1, 0.6, 0.02], surf: 5, m: at(0.18, 2.9, 0, 0, 0, Math.PI / 2) },
+    { geo: new THREE.CylinderGeometry(0.085, 0.085, 0.04, 10), color: [0.05, 1, 0.45], surf: 5, m: at(0.18, 2.66, 0, 0, 0, Math.PI / 2) },
+    // caixa do semáforo de peões, mais baixa
+    { geo: new THREE.BoxGeometry(0.2, 0.45, 0.24), color: black, m: at(0.05, 2.05, 0) },
+    { geo: new THREE.BoxGeometry(0.02, 0.15, 0.15), color: [1, 0.08, 0.04], surf: 5, m: at(0.16, 2.15, 0) },
+    { geo: new THREE.BoxGeometry(0.02, 0.15, 0.15), color: [0.05, 1, 0.45], surf: 5, m: at(0.16, 1.95, 0) }
+  ]);
+}
+
+/** Abrigo de paragem de autocarro: vidro, cobertura, banco e um anúncio iluminado (virado para +z local). */
+export function busShelter(): THREE.BufferGeometry {
+  const frame: RGB = [0.12, 0.13, 0.14];
+  const glass: RGB = [0.5, 0.55, 0.58];
+  return merge([
+    { geo: new THREE.BoxGeometry(3.2, 0.08, 1.5), color: frame, surf: 3, m: at(0, 2.45, 0) },
+    { geo: new THREE.BoxGeometry(3.2, 2.3, 0.02), color: glass, surf: 2, m: at(0, 1.25, -0.7) },
+    { geo: new THREE.BoxGeometry(0.02, 2.3, 1.4), color: glass, surf: 2, m: at(-1.6, 1.25, 0) },
+    { geo: new THREE.BoxGeometry(0.06, 1.8, 1.1), color: [0.9, 0.9, 0.85], glow: 0.8, m: at(1.6, 1.15, -0.05) },
+    { geo: new THREE.BoxGeometry(0.08, 2.45, 0.08), color: frame, surf: 3, m: at(-1.6, 1.22, -0.7) },
+    { geo: new THREE.BoxGeometry(0.08, 2.45, 0.08), color: frame, surf: 3, m: at(1.6, 1.22, -0.7) },
+    { geo: new THREE.BoxGeometry(0.08, 2.45, 0.08), color: frame, surf: 3, m: at(-1.6, 1.22, 0.7) },
+    { geo: new THREE.BoxGeometry(0.08, 2.45, 0.08), color: frame, surf: 3, m: at(1.6, 1.22, 0.7) },
+    { geo: new THREE.BoxGeometry(1.8, 0.05, 0.35), color: frame, surf: 3, m: at(0, 0.48, -0.5) }
+  ]);
+}
+
 /** Extrusão de um perfil lateral (u = comprimento do carro, v = altura) com a largura `w`, centrada em x. */
 function sideProfile(pts: [number, number][], w: number, bevel: number): THREE.BufferGeometry {
   const shape = new THREE.Shape(pts.map(([u, v]) => new THREE.Vector2(u, v)));

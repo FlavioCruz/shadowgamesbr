@@ -71,7 +71,19 @@ function query(b: BBox): string {
 out body geom;`;
 }
 
-async function overpass(b: BBox, label: string): Promise<OsmElement[]> {
+/** O mobiliário urbano (pedido à parte, para não ter de voltar a baixar tudo). */
+function queryExtras(b: BBox): string {
+  const bb = `(${b[1]},${b[0]},${b[3]},${b[2]})`;
+  return `[out:json][timeout:180];
+(
+  node["highway"~"^(crossing|bus_stop)$"]${bb};
+  node["amenity"~"^(bench|waste_basket)$"]${bb};
+  node["barrier"="bollard"]${bb};
+);
+out body;`;
+}
+
+async function overpass(b: BBox, label: string, q = query(b)): Promise<OsmElement[]> {
   let wait = 4000;
   for (let attempt = 0; attempt < 12; attempt++) {
     const url = OVERPASS[attempt % OVERPASS.length];
@@ -79,7 +91,7 @@ async function overpass(b: BBox, label: string): Promise<OsmElement[]> {
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'User-Agent': UA, 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'data=' + encodeURIComponent(query(b))
+        body: 'data=' + encodeURIComponent(q)
       });
       const text = await res.text();
       if (!res.ok || !text.trimStart().startsWith('{')) throw new Error(`HTTP ${res.status}: ${text.slice(0, 120).replace(/\s+/g, ' ')}`);
@@ -115,7 +127,7 @@ function tiles(b: BBox): BBox[] {
 export async function fetchOsm(scale: string, b: BBox): Promise<OsmElement[]> {
   mkdirSync(CACHE, { recursive: true });
   const file = new URL(`osm-${scale}.json`, CACHE);
-  if (existsSync(file)) return JSON.parse(readFileSync(file, 'utf8')) as OsmElement[];
+  if (existsSync(file)) return withExtras(scale, b, JSON.parse(readFileSync(file, 'utf8')) as OsmElement[]);
   const byKey = new Map<string, OsmElement>();
   const list = tiles(b);
   for (let i = 0; i < list.length; i++) {
@@ -133,7 +145,22 @@ export async function fetchOsm(scale: string, b: BBox): Promise<OsmElement[]> {
   }
   const all = [...byKey.values()];
   writeFileSync(file, JSON.stringify(all));
-  return all;
+  return withExtras(scale, b, all);
+}
+
+/** Junta o mobiliário urbano (passadeiras, bancos, papeleiras, pilaretes, paragens), do cache ou do Overpass. */
+async function withExtras(scale: string, b: BBox, els: OsmElement[]): Promise<OsmElement[]> {
+  const file = new URL(`osm-${scale}-extra.json`, CACHE);
+  let extra: OsmElement[];
+  if (existsSync(file)) extra = JSON.parse(readFileSync(file, 'utf8')) as OsmElement[];
+  else {
+    extra = [];
+    const list = tiles(b);
+    for (let i = 0; i < list.length; i++) extra.push(...(await overpass(list[i], `mobiliário ${i + 1}/${list.length}`, queryExtras(list[i]))));
+    writeFileSync(file, JSON.stringify(extra));
+  }
+  const seen = new Set(els.map(e => `${e.type}${e.id}`));
+  return [...els, ...extra.filter(e => !seen.has(`${e.type}${e.id}`))];
 }
 
 export interface Dem {

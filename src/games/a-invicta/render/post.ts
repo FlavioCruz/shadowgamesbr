@@ -14,13 +14,15 @@ export interface Quality {
   shadowFar: number;
   ao: boolean;
   bloom: boolean;
+  /** Reflexos no ecrã (SSR): os vidros, o rio e o chão molhado refletem a cidade. */
+  ssr: boolean;
 }
 
 export const QUALITIES: Record<Quality['id'], Quality> = {
-  baixo: { id: 'baixo', shadows: 0, shadowSize: 1024, shadowFar: 0, ao: false, bloom: true },
-  medio: { id: 'medio', shadows: 2, shadowSize: 1536, shadowFar: 220, ao: true, bloom: true },
-  alto: { id: 'alto', shadows: 3, shadowSize: 2048, shadowFar: 420, ao: true, bloom: true },
-  ultra: { id: 'ultra', shadows: 3, shadowSize: 3072, shadowFar: 650, ao: true, bloom: true }
+  baixo: { id: 'baixo', shadows: 0, shadowSize: 1024, shadowFar: 0, ao: false, bloom: true, ssr: false },
+  medio: { id: 'medio', shadows: 2, shadowSize: 1536, shadowFar: 220, ao: true, bloom: true, ssr: true },
+  alto: { id: 'alto', shadows: 3, shadowSize: 2048, shadowFar: 420, ao: true, bloom: true, ssr: true },
+  ultra: { id: 'ultra', shadows: 3, shadowSize: 3072, shadowFar: 650, ao: true, bloom: true, ssr: true }
 };
 
 const VERT = /* glsl */ `
@@ -55,6 +57,7 @@ export class Post {
   private main!: THREE.WebGLRenderTarget;
   private aoRT!: THREE.WebGLRenderTarget;
   private aoBlur!: THREE.WebGLRenderTarget;
+  private ssrRT!: THREE.WebGLRenderTarget;
   private hist: THREE.WebGLRenderTarget[] = [];
   private bloomRT: THREE.WebGLRenderTarget[] = [];
   private bloomUp: THREE.WebGLRenderTarget[] = [];
@@ -130,6 +133,117 @@ export class Post {
       }`,
       { depthTex: { value: null }, invProj: { value: new THREE.Matrix4() }, texel: { value: new THREE.Vector2() }, radius: { value: 1.6 }, frame: shared.frame, projScale: { value: 1 } }
     );
+    m.ssr = pass(
+      /* glsl */ `
+      uniform sampler2D colorTex;
+      uniform sampler2D depthTex;
+      uniform samplerCube envMap;
+      uniform float envMaxMip;
+      uniform mat4 proj;
+      uniform mat4 invProj;
+      uniform mat4 camWorld;
+      uniform vec2 texel;
+      uniform float frame;
+      uniform float time;
+      varying vec2 vUv;
+      vec3 viewPos(vec2 uv, float d) {
+        vec4 p = invProj * vec4(uv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0);
+        return p.xyz / p.w;
+      }
+      float viewZ(float d) {
+        vec4 p = invProj * vec4(0.0, 0.0, d * 2.0 - 1.0, 1.0);
+        return p.z / p.w;
+      }
+      float ign(vec2 p) { p += frame * 5.588238; return fract(52.9829189 * fract(dot(p, vec2(0.06711056, 0.00583715)))); }
+      float h12(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+      float vn(vec2 p) { vec2 i = floor(p), f = fract(p); vec2 u = f * f * (3.0 - 2.0 * f); return mix(mix(h12(i), h12(i + vec2(1, 0)), u.x), mix(h12(i + vec2(0, 1)), h12(i + vec2(1, 1)), u.x), u.y); }
+      void main() {
+        vec4 c = texture(colorTex, vUv);
+        float lvl = floor(c.a / 4.0 + 0.001);
+        float d = texture(depthTex, vUv).r;
+        if (lvl < 0.5 || d >= 1.0) { gl_FragColor = vec4(0.0); return; }
+        bool water = lvl > 14.5;
+        vec3 P = viewPos(vUv, d);
+        // a normal: do depth (as faces planas) ou, no rio, a vertical com ondulação
+        mat3 toView = transpose(mat3(camWorld));
+        vec3 N;
+        if (water) {
+          vec3 Pw = (camWorld * vec4(P, 1.0)).xyz;
+          vec2 q = Pw.xz * 0.35 + vec2(time * 0.25, time * 0.18);
+          vec2 g = vec2(vn(q) - vn(q + vec2(0.7, 0.0)), vn(q) - vn(q + vec2(0.0, 0.7))) * 0.06;
+          g += vec2(sin(Pw.x * 0.21 + time * 1.3), cos(Pw.z * 0.37 + time * 1.9)) * 0.012;
+          N = normalize(toView * normalize(vec3(g.x, 1.0, g.y)));
+        } else {
+          vec2 t = texel;
+          vec3 pr = viewPos(vUv + vec2(t.x, 0.0), texture(depthTex, vUv + vec2(t.x, 0.0)).r);
+          vec3 pl = viewPos(vUv - vec2(t.x, 0.0), texture(depthTex, vUv - vec2(t.x, 0.0)).r);
+          vec3 pu = viewPos(vUv + vec2(0.0, t.y), texture(depthTex, vUv + vec2(0.0, t.y)).r);
+          vec3 pd = viewPos(vUv - vec2(0.0, t.y), texture(depthTex, vUv - vec2(0.0, t.y)).r);
+          vec3 dx = abs(pr.z - P.z) < abs(P.z - pl.z) ? pr - P : P - pl;
+          vec3 dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
+          N = normalize(cross(dx, dy));
+          if (dot(N, -P) < 0.0) N = -N;
+        }
+        vec3 V = normalize(P);
+        vec3 R = reflect(V, N);
+        // no rio, só os raios que sobem (os outros voltavam a bater na água)
+        if (water && (mat3(camWorld) * R).y < 0.01) { gl_FragColor = vec4(0.0); return; }
+        float NoV = clamp(dot(N, -V), 0.0, 1.0);
+        float w = water ? 0.02 + 0.98 * pow(1.0 - NoV, 5.0) : lvl / 14.0;
+        // a marcha: passos que crescem (perto fino, longe largo), com início aleatório (o TAA alisa)
+        float stepLen = 0.08 + 0.012 * -P.z;
+        vec3 pos = P + N * 0.02 * -P.z * 0.01 + R * stepLen * ign(gl_FragCoord.xy);
+        vec2 hitUv = vec2(-1.0);
+        float prevLen = 0.0;
+        for (int i = 0; i < 48; i++) {
+          pos += R * stepLen;
+          prevLen = stepLen;
+          stepLen *= 1.1;
+          vec4 cl = proj * vec4(pos, 1.0);
+          if (cl.w <= 0.0) break;
+          vec2 uv = cl.xy / cl.w * 0.5 + 0.5;
+          if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+          float sd = texture(depthTex, uv).r;
+          if (sd >= 1.0) continue;
+          float diff = viewZ(sd) - pos.z;
+          if (diff > 0.0 && diff < prevLen * 3.0 + 0.4) {
+            // refinamento binário
+            vec3 a = pos - R * prevLen, b = pos;
+            for (int k = 0; k < 5; k++) {
+              vec3 m = (a + b) * 0.5;
+              vec4 cm = proj * vec4(m, 1.0);
+              vec2 um = cm.xy / cm.w * 0.5 + 0.5;
+              if (viewZ(texture(depthTex, um).r) - m.z > 0.0) b = m; else a = m;
+            }
+            vec4 cb = proj * vec4(b, 1.0);
+            hitUv = cb.xy / cb.w * 0.5 + 0.5;
+            break;
+          }
+        }
+        if (hitUv.x < 0.0) { gl_FragColor = vec4(0.0); return; }
+        vec4 hit = textureLod(colorTex, hitUv, 0.0);
+        // bater noutro sítio do rio não conta
+        if (floor(hit.a / 4.0 + 0.001) > 14.5) { gl_FragColor = vec4(0.0); return; }
+        vec3 hc = hit.rgb;
+        vec2 e = smoothstep(0.0, 0.08, hitUv) * smoothstep(1.0, 0.92, hitUv);
+        float fade = e.x * e.y * smoothstep(0.0, 0.15, -R.z + 0.15);
+        vec3 Rw = mat3(camWorld) * R;
+        vec3 env = textureLod(envMap, Rw, sqrt(water ? 0.06 : 0.03) * envMaxMip).rgb;
+        gl_FragColor = vec4((hc - env) * w * fade, 1.0);
+      }`,
+      {
+        colorTex: { value: null },
+        depthTex: { value: null },
+        envMap: shared.envMap,
+        envMaxMip: shared.envMaxMip,
+        proj: { value: new THREE.Matrix4() },
+        invProj: { value: new THREE.Matrix4() },
+        camWorld: { value: new THREE.Matrix4() },
+        texel: { value: new THREE.Vector2() },
+        frame: shared.frame,
+        time: shared.time
+      }
+    );
     m.aoBlur = pass(
       /* glsl */ `
       uniform sampler2D aoTex;
@@ -160,6 +274,8 @@ export class Post {
       uniform sampler2D hist;
       uniform sampler2D depthTex;
       uniform sampler2D aoTex;
+      uniform sampler2D ssrTex;
+      uniform float useSSR;
       uniform mat4 invVP;
       uniform mat4 prevVP;
       uniform vec2 texel;
@@ -172,10 +288,14 @@ export class Post {
       vec3 itm(vec3 c) { return c / max(1.0 - max(max(c.r, c.g), c.b), 1e-3); }
       vec4 sampleCur(vec2 uv, out float dyn) {
         vec4 c = texture(cur, uv);
-        dyn = step(1.5, c.a);
-        float amb = c.a - 2.0 * dyn;
+        float lvl = floor(c.a / 4.0 + 0.001);
+        float rest = c.a - 4.0 * lvl;
+        dyn = step(1.5, rest);
+        float amb = rest - 2.0 * dyn;
         float ao = useAO > 0.5 ? texture(aoTex, uv).r : 1.0;
-        return vec4(tm(max(c.rgb, 0.0) * mix(1.0, ao, clamp(amb, 0.0, 1.0))), c.a);
+        vec3 col = max(c.rgb, 0.0) * mix(1.0, ao, clamp(amb, 0.0, 1.0));
+        if (useSSR > 0.5 && lvl > 0.5) col = max(col + texture(ssrTex, uv).rgb, 0.0);
+        return vec4(tm(col), c.a);
       }
       vec3 histCR(vec2 uv) {
         // Catmull-Rom com 5 leituras (fica nítido)
@@ -249,6 +369,8 @@ export class Post {
         prevVP: { value: new THREE.Matrix4() },
         texel: { value: new THREE.Vector2() },
         useAO: { value: 1 },
+        ssrTex: { value: null },
+        useSSR: { value: 0 },
         histValid: { value: 0 }
       }
     );
@@ -386,11 +508,13 @@ export class Post {
     this.main?.dispose();
     this.aoRT?.dispose();
     this.aoBlur?.dispose();
+    this.ssrRT?.dispose();
     for (const t of [...this.hist, ...this.bloomRT, ...this.bloomUp]) t.dispose();
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
     this.aoRT = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.UnsignedByteType);
     this.aoBlur = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.UnsignedByteType);
+    this.ssrRT = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.HalfFloatType);
     this.hist = [target(w, h), target(w, h)];
     this.bloomRT = [];
     this.bloomUp = [];
@@ -450,6 +574,16 @@ export class Post {
       m.aoBlur.uniforms.far.value = camera.far;
       this.draw(m.aoBlur, this.aoBlur);
     }
+    // reflexos no ecrã
+    if (this.quality.ssr) {
+      m.ssr.uniforms.colorTex.value = this.main.texture;
+      m.ssr.uniforms.depthTex.value = depth;
+      m.ssr.uniforms.proj.value.copy(camera.projectionMatrix);
+      m.ssr.uniforms.invProj.value.copy(camera.projectionMatrixInverse);
+      m.ssr.uniforms.camWorld.value.copy(camera.matrixWorld);
+      m.ssr.uniforms.texel.value.copy(texel);
+      this.draw(m.ssr, this.ssrRT);
+    }
     // TAA
     const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const unj = camera.projectionMatrix.clone();
@@ -463,6 +597,8 @@ export class Post {
     m.taa.uniforms.depthTex.value = depth;
     m.taa.uniforms.aoTex.value = this.aoBlur.texture;
     m.taa.uniforms.useAO.value = this.quality.ao ? 1 : 0;
+    m.taa.uniforms.ssrTex.value = this.ssrRT.texture;
+    m.taa.uniforms.useSSR.value = this.quality.ssr ? 1 : 0;
     m.taa.uniforms.invVP.value.copy(vp).invert();
     m.taa.uniforms.prevVP.value.copy(this.prevVP);
     m.taa.uniforms.texel.value.copy(texel);

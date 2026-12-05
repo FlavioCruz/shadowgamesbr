@@ -2,6 +2,25 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.4.0] — 2026-12-05
+
+A rua: mobiliário urbano, reflexos e o rio.
+
+### Novo
+- **Passadeiras** zebradas (dos nós de passadeira e dos semáforos do OSM), **semáforos** que mudam de
+  vermelho para verde, **abrigos de paragem** com anúncio iluminado, **bancos**, **papeleiras** e
+  **pilaretes** de ferro na beira dos passeios da Baixa (baixados à parte do OSM: highway=crossing,
+  bus_stop, amenity=bench, waste_basket, barrier=bollard).
+- **Reflexos no ecrã (SSR)**: o Douro reflete as margens, a ponte e, à noite, as luzes da cidade; os vidros,
+  os azulejos e a pintura dos carros refletem o que está à frente (não só o céu).
+- **Azulejo de padrão** pintado numa textura com mipmaps (já não cintila ao longe); alguns prédios em verde ou
+  amarelo.
+
+### Mudado
+- Asfalto mais escuro, lajes de granito mais escuras, caminhos de paralelos à beira-rio em granito (eram
+  calçada branca), muros de suporte em cantaria de granito, a linha de água com limo nas escarpas.
+- As lâminas das portadas e os estores deixam de cintilar ao longe.
+
 ## [0.3.0] — 2026-12-05
 
 O trecho entre a Estação de São Bento e a Ponte Luiz I em busca do visual de um jogo moderno (continua).

@@ -24,10 +24,10 @@ SIZE = 1024
 # nome no jogo, id no Poly Haven, saturação mantida (0 = cinzento), brilho médio (0-1, sRGB; None = como está),
 # tamanho real (m) se o Poly Haven não disser
 MATERIALS = [
-    ('asphalt', 'asphalt_02', 0.6, 0.30, None),
+    ('asphalt', 'asphalt_02', 0.5, 0.24, None),
     ('cobble', 'cobblestone_floor_001', 0.35, 0.40, None),
     ('calcada', 'cobblestone_floor_08', 0.25, 0.72, None),
-    ('slab', 'granite_tile_04', 0.35, 0.52, None),
+    ('slab', 'granite_tile_04', 0.3, 0.44, None),
     ('grass', 'leafy_grass', 1.0, None, None),
     ('rock', 'rock_face', 0.3, 0.42, None),
     ('plaster', 'painted_plaster_wall', 0.0, 0.80, None),

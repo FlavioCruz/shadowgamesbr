@@ -13,7 +13,7 @@ import { leafTexture, leafUniform, planeTree, stonePine, treeMaterial, treeDepth
 import { Sky } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
-import { streetLamp, wallLantern, parkedCar, carBody, wheel, person } from './render/props.ts';
+import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, parkedCar, carBody, wheel, person } from './render/props.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
@@ -106,6 +106,7 @@ export async function boot(): Promise<void> {
     ],
     lamp: streetLamp(),
     wallLamp: wallLantern(),
+    street: [bollard(), litterBin(), bench(), trafficLight(), busShelter()],
     car: parkedCar()
   };
   kit.building.name = 'building';
@@ -627,7 +628,7 @@ export async function boot(): Promise<void> {
     pick: (nx: number, ny: number) => {
       const rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2(nx, ny), camera);
-      const hits = rc.intersectObjects(scene.children, true).slice(0, 4);
+      const hits = rc.intersectObjects(scene.children, true).filter(h => h.object !== sky.sky && h.object !== sky.water).slice(0, 4);
       return hits.map(h => {
         const m = h.object as THREE.Mesh;
         const g = m.geometry as THREE.BufferGeometry;

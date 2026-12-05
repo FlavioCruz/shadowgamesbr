@@ -5,13 +5,15 @@
  */
 import { ROAD } from '../../src/games/a-invicta/data/format.ts';
 import type { Terrain, Profiled } from './terrain.ts';
-import type { Road } from './osm.ts';
+import type { Road, OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { V3 } from './mesh.ts';
 import { historicWeight } from './buildings.ts';
 
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
+/** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
+export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600 } as const;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64 } as const;
 
@@ -193,7 +195,14 @@ export function sideWall(
   }
 }
 
-export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain, chunks: ChunkSet): { segments: number } {
+export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain, chunks: ChunkSet, osm: Pick<OsmData, 'crossings' | 'furniture' | 'signals'>): { segments: number; props: number } {
+  let props = 0;
+  const putProp = (x: number, y: number, z: number, yaw: number, code: number) => {
+    const parts = chunks.at(x, z);
+    if (!parts) return;
+    parts.lamps.push(x - parts.ox, y, z - parts.oz, yaw + code);
+    props++;
+  };
   // cruzamentos: nós do OSM usados por mais de uma via (ou mais de uma vez)
   const use = new Map<number, number>();
   const widest = new Map<number, number>();
@@ -270,6 +279,30 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         const parts = chunks.at(x, z);
         if (!parts) continue;
         parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.2, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+        // uma papeleira presa a cada terceiro candeeiro
+        if ((road.id + i) % 3 === 0) putProp(x + tx * 0.9, terrain.at(x, z) + 0.2, z + tz * 0.9, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0), PROP.bin);
+      }
+      // pilaretes de ferro na beira do passeio, na Baixa e no centro histórico
+      if (road.cls >= ROAD.secondary && historicWeight(pts[0][0], pts[0][2]) > 0.35) {
+        let run = road.id % 3;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const p = pts[i],
+            q = pts[i + 1];
+          const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+          if (len < 0.01) continue;
+          const tx = (q[0] - p[0]) / len,
+            tz = (q[2] - p[2]) / len;
+          for (; run < len; run += 2.6) {
+            const cx = p[0] + tx * run,
+              cz = p[2] + tz * run;
+            if (nearJunction(cx, cz, 2)) continue;
+            for (const sgn of [-1, 1]) {
+              const off = sgn * (half + 0.32);
+              putProp(cx - tz * off, terrain.at(cx, cz) + 0.2, cz + tx * off, Math.atan2(-tz, tx), PROP.bollard);
+            }
+          }
+          run -= len;
+        }
       }
     }
     // ruas estreitas do centro histórico (sem passeio): lanternas de ferro presas às fachadas
@@ -305,12 +338,80 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         parts.labels.push({ name: road.name, x: mid[0] - parts.ox, z: mid[2] - parts.oz, angle: Math.atan2(nxt[2] - mid[2], nxt[0] - mid[0]), kind: 0 });
     }
   }
+  // passadeiras: zebras de 3,4 m por cima da via, nos nós com passadeira
+  let zebras = 0;
+  for (const { road, pts } of profiled) {
+    if (road.cls > ROAD.service || road.bridge || road.tunnel || road.cls === ROAD.rail || road.cls === ROAD.tram) continue;
+    road.nodes.forEach((id, k) => {
+      if (!osm.crossings.has(id)) return;
+      const [x, z] = road.pts[k];
+      const [ax, az] = road.pts[Math.max(0, k - 1)],
+        [bx, bz] = road.pts[Math.min(road.pts.length - 1, k + 1)];
+      const l = Math.hypot(bx - ax, bz - az);
+      if (l < 0.5) return;
+      const tx = (bx - ax) / l,
+        tz = (bz - az) / l;
+      const lift = liftOf(road.cls, road.id) + 0.012;
+      const y = (px: number, pz: number) => terrain.at(px, pz) + lift;
+      const half = road.width / 2;
+      const seg: V3[] = [
+        [x - tx * 1.7, 0, z - tz * 1.7],
+        [x + tx * 1.7, 0, z + tz * 1.7]
+      ];
+      ribbon(chunks, 'roads', seg, -half, half, (px, pz) => y(px, pz), [ROAD.crossing, 0, road.lanes, Math.min(255, Math.round(road.width * 4))] as const);
+      zebras++;
+    });
+    void pts;
+  }
+  // semáforos: um poste em cada berma, virado para quem chega
+  const near = (x: number, z: number): { tx: number; tz: number; half: number } | null => {
+    let best = Infinity,
+      out: { tx: number; tz: number; half: number } | null = null;
+    for (const r of roads) {
+      if (r.cls > ROAD.residential || r.bridge || r.tunnel) continue;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const [ax, az] = r.pts[i],
+          [bx, bz] = r.pts[i + 1];
+        if (Math.min(ax, bx) > x + 12 || Math.max(ax, bx) < x - 12 || Math.min(az, bz) > z + 12 || Math.max(az, bz) < z - 12) continue;
+        const vx = bx - ax,
+          vz = bz - az;
+        const l2 = vx * vx + vz * vz || 1;
+        const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / l2));
+        const d = Math.hypot(ax + vx * t - x, az + vz * t - z);
+        if (d < best) {
+          best = d;
+          const l = Math.sqrt(l2);
+          out = { tx: vx / l, tz: vz / l, half: r.width / 2 };
+        }
+      }
+    }
+    return best < 6 ? out : null;
+  };
+  for (const s of osm.signals) {
+    const r = near(s.x, s.z);
+    if (!r) continue;
+    for (const sgn of [-1, 1]) {
+      const off = sgn * (r.half + 0.9);
+      const x = s.x - r.tz * off,
+        z = s.z + r.tx * off;
+      // o poste à direita de quem chega, antes do cruzamento, com as luzes viradas para ele
+      const yaw = Math.atan2(-r.tz, r.tx) + (sgn < 0 ? Math.PI : 0);
+      putProp(x + r.tx * sgn * 1.5, terrain.at(x, z) + 0.2, z + r.tz * sgn * 1.5, yaw, PROP.signal);
+    }
+  }
+  // bancos, papeleiras, pilaretes e paragens do OSM
+  for (const f of osm.furniture) {
+    const r = f.kind === 'bus' || f.kind === 'bench' ? near(f.x, f.z) : null;
+    const yaw = r ? Math.atan2(-r.tz, r.tx) : 0;
+    putProp(f.x, terrain.at(f.x, f.z) + 0.2, f.z, yaw, PROP[f.kind === 'bus' ? 'bus' : f.kind]);
+  }
+  void zebras;
   // grafo das vias em terra (os tabuleiros entram em bridges.ts)
   for (const road of roads) {
     if (!drivable(road) || road.bridge || road.tunnel) continue;
     addGraph(chunks, road, road.pts.map(([x, z]) => terrain.at(x, z)));
   }
-  return { segments };
+  return { segments, props };
 }
 
 /** Arestas de uma via no grafo (cada aresta no bloco do primeiro nó). */

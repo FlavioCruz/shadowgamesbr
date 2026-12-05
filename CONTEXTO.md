@@ -98,25 +98,49 @@ Só para computador, em TypeScript. O pedido original do dono:
 - **Testes**: `tests/a-invicta.mjs` (formato e dados da zona piloto, com os dois tabuleiros da Luiz I) e a
   parte d'A Invicta em `tests/smoke.mjs`.
 
-### Próximos passos (o plano do realismo, em ordem)
+### Estado em 05/12/2026 (versão 0.4.0)
 
-1. **Texturas fotográficas CC0** (ambientCG, Poly Haven), em vez das cores procedurais: asfalto, granito,
-   calçada, reboco, azulejo, telha, betão. Com normal maps e um texture array. Também telhados inclinados de
-   verdade no pipeline e relevo nas fachadas (janelas recuadas, cornijas: parallax ou geometria).
-2. **Luz das ruas à noite**: as manchas de luz dos candeeiros no chão e os faróis do carro (luzes projetadas
-   em tela).
-3. **Douro com reflexo da cidade** (reflexo planar ou SSR), cais e muros, barcos rabelos.
-4. **Árvores melhores** (folhas em cartões com textura) e relva.
-5. **Carros melhores**, trânsito no grafo do OSM e peões.
-6. **LOD de longe**: a cidade inteira no horizonte, em vez do nevoeiro onde o mundo carregado acaba.
-7. **Chuva** com ruas molhadas, motion blur, monumentos (Clérigos, Sé, São Bento, Ribeira), física (Rapier
-   num worker), rádio satírica (Q/N) e o Grande Porto inteiro.
+O dono escolheu o caminho "GTA moderno" (gráficos gerados, não o Google 3D Tiles) e pediu foco no trecho
+**Estação de São Bento → Avenida Vimara Peres → Ponte Luiz I**. Feito até agora:
 
-Problemas conhecidos:
-- Ao longe, a borda do mundo carregado aparece como uma faixa de nevoeiro.
-- As cores dos prédios ainda são as do atlas procedural.
-- O boneco é feito de caixas.
-- Os vidros refletem só o céu, não os prédios em frente.
+- **Renderização** (`render/post.ts`, `render/shadows.ts`, `render/sky.ts`):
+  - HDR, TAA e SSAO;
+  - SSR (reflexos no ecrã), bloom, exposição automática e ACES;
+  - sombras em 3 cascatas;
+  - céu físico com nuvens e ambiente em cubo.
+- **Alfa da cena:** leva a fração de luz ambiente (0 a 1), +2 se o objeto se mexe e +4 × o nível de reflexo
+  (0 a 14; 15 = rio). O TAA e o SSR leem isto.
+- **Texturas fotográficas** do Poly Haven (CC0), preparadas por `pipeline/texturas.py` (Python + Pillow) para
+  `public/a-invicta/tex/`.
+  - O jogo carrega-as em duas texturas em camadas (`render/textures.ts`, constantes TEX).
+  - O azulejo é pintado no código.
+- **Fachadas:** construídas no shader (`buildingMaterial` em `render/shaders.ts`), vão a vão.
+  - Janelas recuadas em relevo, com o interior do quarto atrás do vidro.
+  - Molduras de granito, grades, portadas, montras e estores.
+  - Estilo próprio da Estação de São Bento (`CELL.estacao`): arcadas, frontões e mansardas com trapeiras.
+  - O pipeline dá a cada parede um número inteiro de vãos, faz cornijas e as mansardas
+    (`pipeline/porto/buildings.ts`, tabela LANDMARKS).
+- **Ponte Luiz I:** modelo próprio em `world/luiz.ts`, a partir de `manifest.landmarks.luiz`, que vem do
+  pipeline. O pipeline deixou de desenhar a estrutura dela; ficam só o piso e a colisão.
+- **Árvores:** procedurais em `render/trees.ts` (plátano e pinheiro-manso), com versão de perto e de longe.
+- **Rua:**
+  - candeeiros, lanternas de parede, pilaretes, papeleiras, bancos, semáforos e abrigos vão na lista
+    `lamps` de cada bloco, com um código nas centenas do ângulo (+100, +200…), separados em
+    `world/chunkview.ts`;
+  - as passadeiras são faixas da classe `ROAD.crossing`;
+  - à noite, os 24 candeeiros mais perto iluminam no shader (`lampPos`), e o carro tem faróis.
+- **Desempenho:** 60 q/s em 1080p na RTX 3060 do dono (qualidade Alta e Ultra).
+
+### Próximos passos
+
+1. **Muros de cais** de granito verticais ao longo do Douro. O relevo de 30 m arredonda as margens, e elas
+   parecem morros claros.
+2. **Rua molhada / chuva**, aproveitando o SSR (poças e o reflexo das luzes à noite).
+3. **Passeios:** mais objetos (sinais de trânsito, parquímetros, floreiras), letreiros nas lojas e
+   toldos.
+4. **Carros e peões:** carros melhores, trânsito no grafo do OSM e peões. O boneco ainda é de caixas.
+5. **LOD de longe** (a cidade inteira no horizonte), outros monumentos (Clérigos, Sé, Ribeira),
+   barcos rabelos, física (Rapier), rádio (Q/N) e o Grande Porto inteiro.
 
 ## Onde fica o histórico da conversa com o Claude Code
 

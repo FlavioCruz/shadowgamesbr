@@ -41,7 +41,9 @@ export const ROAD = {
   tram: 10,
   rail: 11,
   cycleway: 12,
-  track: 13
+  track: 13,
+  /** Passadeira (zebra) pintada por cima da via. */
+  crossing: 14
 } as const;
 export type RoadClass = (typeof ROAD)[keyof typeof ROAD];
 
