@@ -68,7 +68,18 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'Feito': ['Done', 'Hecho', 'Terminé', 'Fatto'],
   'Viagem rápida': ['Fast travel', 'Viaje rápido', 'Voyage rapide', 'Viaggio rapido'],
   'Clique num sítio do mapa ou escolha um lugar.': ['Click anywhere on the map or pick a place.', 'Haz clic en un punto del mapa o elige un lugar.', 'Cliquez n’importe où sur la carte ou choisissez un lieu.', 'Fai clic in un punto della mappa o scegli un luogo.'],
-  'Fechar (M)': ['Close (M)', 'Cerrar (M)', 'Fermer (M)', 'Chiudi (M)']
+  'Fechar (M)': ['Close (M)', 'Cerrar (M)', 'Fermer (M)', 'Chiudi (M)'],
+  /* a legenda do mapa */
+  'Transportes': ['Transport', 'Transporte', 'Transports', 'Trasporti'],
+  'Compras': ['Shopping', 'Compras', 'Shopping', 'Shopping'],
+  'Cultura e lazer': ['Culture and leisure', 'Cultura y ocio', 'Culture et loisirs', 'Cultura e svago'],
+  'Desporto': ['Sport', 'Deporte', 'Sport', 'Sport'],
+  'Saúde': ['Health', 'Salud', 'Santé', 'Salute'],
+  'Ensino': ['Education', 'Educación', 'Enseignement', 'Istruzione'],
+  'Parques e miradouros': ['Parks and viewpoints', 'Parques y miradores', 'Parcs et belvédères', 'Parchi e belvedere'],
+  'Igrejas': ['Churches', 'Iglesias', 'Églises', 'Chiese'],
+  'Serviços públicos': ['Public services', 'Servicios públicos', 'Services publics', 'Servizi pubblici'],
+  'Monumentos': ['Monuments', 'Monumentos', 'Monuments', 'Monumenti']
 };
 
 /** O que muda no português do Brasil. */
@@ -86,7 +97,9 @@ export const BRASIL: Record<string, string> = {
     '<b>M</b> abre o mapa: arraste para mover, a rodinha aproxima e um clique em qualquer ponto (ou em um lugar da lista) faz a viagem rápida. <b>T</b> adianta o relógio uma hora: à noite as janelas e os postes se acendem.',
   'Percebido': 'Entendi',
   'Sensibilidade do rato': 'Sensibilidade do mouse',
-  'Clique num sítio do mapa ou escolha um lugar.': 'Clique em um ponto do mapa ou escolha um lugar.'
+  'Clique num sítio do mapa ou escolha um lugar.': 'Clique em um ponto do mapa ou escolha um lugar.',
+  'Desporto': 'Esporte',
+  'Parques e miradouros': 'Parques e mirantes'
 };
 
 addTranslations(ENTRIES, {}, BRASIL);

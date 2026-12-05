@@ -39,7 +39,7 @@ interface Style {
   spireCell: number;
 }
 
-function heightOf(b: Building, hw: number, area: number, informal: boolean): { h: number; minH: number } {
+function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 0, z = 0): { h: number; minH: number } {
   const t = b.tags;
   let h = num(t.height);
   const lv = num(t['building:levels']),
@@ -50,7 +50,7 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean): { h
     const [f0, f1] = city().informalFloors ?? [2, 4];
     h = (f0 + Math.floor(rnd(b.id, 5) * (f1 - f0 + 1))) * FLOOR * 0.92 + 0.4;
   }
-  if (!(h > 0) && (t.building === 'yes' || !t.building) && city().guessFloors) h = city().guessFloors!(area, rnd(b.id, 4)) * FLOOR + 1;
+  if (!(h > 0) && (t.building === 'yes' || !t.building) && city().guessFloors) h = city().guessFloors!(area, rnd(b.id, 4), x, z) * FLOOR + 1;
   if (!(h > 0)) {
     const kind = t.building || t['building:part'] || 'yes';
     const floors =
@@ -109,6 +109,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   let cell: number;
   if (/stone|granite|masonry/.test(mat) || /church|cathedral|chapel|monastery|basilica|palace|castle/.test(kind) || t.historic) cell = CELL.granito;
   else if (/glass/.test(mat)) cell = CELL.vidro;
+  else if (kind === 'stadium' || kind === 'grandstand') cell = CELL.betao;
   else if (/metal|steel|brick/.test(mat) || kind === 'industrial' || kind === 'warehouse' || kind === 'garage' || kind === 'garages' || kind === 'shed') cell = CELL.industrial;
   else cell = city().facade(r, hw, h, { kind, area, informal, x, z });
   let spire = 0,
@@ -178,6 +179,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       }
   }
   const zones = (city().informalZones ?? []).map(zn => ({ c: project(zn.lon, zn.lat), r: zn.r }));
+  // as áreas com regra própria (condomínios): os polígonos do OSM com o nome
+  const ruled = (city().zones ?? []).flatMap(zr => areas.filter(a => zr.area.test(a.name)).map(a => ({ rule: zr, a })));
+  const ruleAt = (x: number, z: number) => ruled.find(({ a }) => pointInRing(x, z, a.outer))?.rule;
   const inArea = (x: number, z: number): boolean =>
     (informalGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
   const inZone = (x: number, z: number, area: number): boolean => area < 220 && zones.some(zn => Math.hypot(x - zn.c[0], z - zn.c[1]) < zn.r);
@@ -254,12 +258,18 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     for (const [x, z] of b.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
     const near: { p: Building; c: [number, number]; a: number }[] = [];
     for (let gx = Math.floor(x0 / PG); gx <= Math.floor(x1 / PG); gx++) for (let gz = Math.floor(z0 / PG); gz <= Math.floor(z1 / PG); gz++) near.push(...(partGrid.get(`${gx},${gz}`) ?? []));
+    // o contorno só dá lugar às partes se elas o cobrirem quase todo (há prédios com uma ou duas partes
+    // mapeadas, como as torres de um estádio: sem isto o prédio desaparecia)
+    let partArea = 0;
+    const seenP = new Set<Building>();
     for (const { p, c, a } of near) {
-      if (!pointInRing(c[0], c[1], b.outer) || a >= area * 1.01) continue;
-      covered.add(b);
+      if (seenP.has(p) || !pointInRing(c[0], c[1], b.outer) || a >= area * 1.01) continue;
+      seenP.add(p);
+      partArea += a;
       const cur = parent.get(p);
       if (!cur || Math.abs(ringArea(cur.outer)) > area) parent.set(p, b);
     }
+    if (partArea >= area * 0.5) covered.add(b);
   }
   let made = 0;
   for (const b of list) {
@@ -279,11 +289,15 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
     const informal = inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)));
-    const hm = heightOf(b, hw, area, informal);
-    const h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity),
-      minH = hm.minH;
+    const hm = heightOf(b, hw, area, informal, cx, cz);
+    let h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
+    const minH = hm.minH;
+    const rule = !lm && !b.tags.height && !b.tags['building:levels'] ? ruleAt(cx, cz) : undefined;
+    const ruleBlock = rule && area >= rule.minArea && area <= (rule.maxArea ?? Infinity);
+    if (rule) h = ruleBlock ? rule.floors * FLOOR + 1 : area > (rule.maxArea ?? Infinity) ? 2 * FLOOR + 1 : FLOOR + 0.6;
     const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
+    if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
     let gmin = Infinity,
       gmax = -Infinity;
     for (const [x, z] of outer) {
@@ -319,7 +333,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       top: Math.fround(top),
       bottom: Math.fround(bottom),
       st: { ...st, spire: Math.fround(st.spire) },
-      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0) } : null,
+      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0), bowl: Math.fround(lm.bowl ?? 0) } : null,
       street,
       // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas)
       trim:

@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.4.0] — 2026-12-05
+
+A Zona Norte inteira e o Centro.
+
+### Novo
+- **A Zona Norte inteira e o Centro**: da Tijuca, do Maracanã e de São Cristóvão ao Centro, à Lapa, a Santa
+  Teresa e à Zona Portuária; e do Méier a Madureira, à Penha, à Pavuna e à Ilha do Governador. Novos lugares na
+  viagem rápida: Praça Saens Peña, Feira de São Cristóvão, São Januário, Engenhão, Madureira, Igreja da Penha,
+  Ilha do Fundão, Galeão, Ilha do Governador, Pavuna, Praça XV, Arcos da Lapa, Central do Brasil, Praça Mauá,
+  Santa Teresa e Quinta da Boa Vista.
+- **O mapa com os bairros e os pontos de interesse**: estações, shoppings, estádios, hospitais, universidades,
+  museus e teatros, igrejas, parques e monumentos, cada tipo com a sua cor, e a legenda.
+- **Modelos mais fiéis**: o Maracanã com o anel do telhado e a arquibancada aberta sobre o gramado (São Januário
+  e o Engenhão também); o Condomínio do Tijolinho, da Rua Mendes Tavares até em frente ao Boulevard Rio Shopping,
+  com os blocos de tijolinho aparente em volta da praça; os shoppings com as paredes cegas de concreto; a
+  Catedral Metropolitana em cone; as torres de escritórios do Centro.
+- **O VLT do Centro**, branco e articulado; o Metrô e os trens com as cores do Rio.
+
+### Mudado
+- As ruas, as calçadas e o meio-fio são montados no navegador (os mapas ficaram bem menores).
+
 ## [0.3.0] — 2026-12-05
 
 A Zona Norte até o Méier e o Jacarezinho, com os prédios de verdade.

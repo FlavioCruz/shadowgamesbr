@@ -203,18 +203,18 @@ Fontes de dados (desde 05/12, depois da 0.10.0 / 0.2.0):
   câmara do jogo no mesmo sítio, ajustar as regras do bairro). Falta o token do Mapillary (do dono), a guardar
   em `pipeline/cache/` (fora do git).
 
-Tamanho dos mapas (o GitHub Pages aceita até 1 GB no site): a Zona Norte do Rio tem 64 MB, e ~3/4 dos bytes são
-as malhas das ruas (as plantas dos prédios são ~10%). Antes de Niterói e da Baixada, as ruas têm de passar a ser
-montadas no navegador, como os prédios (polilinhas quantizadas; o terreno do bloco precisa de margem para os
-cantos das faixas que saem do bloco). `scripts/publicar-mapas.mjs` só publica a escala que cada jogo usa (o
+Tamanho dos mapas (o GitHub Pages aceita até 1 GB no site): desde a 0.12.0 / 0.4.0 as ruas também vão em
+polilinhas (`SECTION.roadPlans`, montadas por `src/cidade/gen/roads.ts`, com a altura do terreno nos cantos de
+cada faixa guardada no bloco); a zona piloto do Porto passou de 12,6 para 6,8 MB. `scripts/publicar-mapas.mjs` só publica a escala que cada jogo usa (o
 campo `data` de `src/games/<jogo>/cidade.ts`).
 
 Roteiro das regiões (pedido do dono, 05/12), com push no fim de cada região:
 - **Porto**: o Grande Porto (escala `completo`, 271 MB, publicado na 0.11.0); depois a área metropolitana.
   Gerar o completo precisa de `node --max-old-space-size=14000` (o padrão de 4 GB não chega).
-- **Rio**: Zona Norte até ao Méier com o Jacarezinho (escala `zona-norte`, substitui a `piloto`); depois o
-  Centro, a Zona Sul, Niterói, São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense,
-  cidade a cidade.
+- **Rio**: a Zona Norte inteira e o Centro (escala `norte`, pedido de 05/12, com os pontos de interesse no mapa
+  e modelos fiéis: o Maracanã, o Condomínio do Tijolinho em `zones`, os shoppings); depois a Zona Sul, Niterói,
+  São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense, cidade a cidade. Gerar escalas
+  grandes precisa de `node --max-old-space-size=16000`.
 
 Notas técnicas da 0.7.0 (interiores):
 - **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.

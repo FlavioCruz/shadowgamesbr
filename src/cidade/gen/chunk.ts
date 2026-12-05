@@ -8,6 +8,7 @@ import type { ChunkData, MeshData, BuildingPlan } from '../data/format.ts';
 import { MeshBuilder } from './mesh.ts';
 import { genBuilding, type BuildingSink } from './buildings.ts';
 import { pointInRing } from './geom.ts';
+import { genRoad, genCrossing } from './roads.ts';
 
 /** Junta duas malhas (as posições já estão no mesmo referencial, o canto do bloco). */
 export function mergeMesh(a: MeshData | null, b: MeshData | null): MeshData | null {
@@ -74,12 +75,19 @@ export function markParty(plans: BuildingPlan[]): void {
   }
 }
 
-/** Monta os prédios das plantas no próprio bloco (e tira as plantas). */
+/** Monta as vias e os prédios das plantas no próprio bloco (e tira as plantas). */
 export function generateChunk(data: ChunkData): ChunkData {
-  const plans = data.plans;
-  if (!plans?.length) return data;
   const ox = data.cx * CHUNK,
     oz = data.cz * CHUNK;
+  if (data.roadPlans) {
+    const m = new MeshBuilder(ox, oz);
+    for (const p of data.roadPlans.plans) genRoad(p, m);
+    for (const c of data.roadPlans.crossings) genCrossing(c, m);
+    data.roads = mergeMesh(data.roads, m.data());
+    data.roadPlans = undefined;
+  }
+  const plans = data.plans;
+  if (!plans?.length) return data;
   markParty(plans);
   const sink: BuildingSink = { ox, oz, buildings: new MeshBuilder(ox, oz), details: [], facade: [], solids: [] };
   for (const p of plans) genBuilding(p, sink);

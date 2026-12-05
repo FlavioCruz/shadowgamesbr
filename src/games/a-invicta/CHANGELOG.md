@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.12.0] — 2026-12-05
+
+O mapa com os bairros e os pontos de interesse.
+
+### Novo
+- **O mapa (M) com os bairros e os pontos de interesse**: estações, centros comerciais, estádios, hospitais,
+  universidades, museus e teatros, igrejas, jardins e miradouros e monumentos, cada tipo com a sua cor, e a
+  legenda.
+- **Os estádios em betão**, com o relvado à vista; o Estádio do Dragão voltou a aparecer inteiro (os prédios
+  com só algumas partes mapeadas no OpenStreetMap desapareciam).
+
+### Mudado
+- As ruas, os passeios e os lancis são montados no navegador: o mapa do Grande Porto ficou com uma fração do
+  tamanho.
+
 ## [0.11.0] — 2026-12-05
 
 O Grande Porto.

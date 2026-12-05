@@ -409,7 +409,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           else { lo = vec2(x0, 1.0); hi = vec2(x0 + w, 2.15); }
           return;
         }
-        if (style == ${CELL.pastilha}.0) {
+        if (style == ${CELL.pastilha}.0 || style == ${CELL.tijolinho}.0) {
           // prédio de apartamentos: janelas de alumínio com persiana; varandas (portas de correr) num padrão
           depth = 0.12;
           if (fl < 1.0) {
@@ -627,7 +627,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         bool brick = abs(cell - ${CELL.tijolo}.0) < 0.5;
         bool painted = brick && fract(bh * 11.3) < 0.4;
         if (brick && !painted) { wallLayer = TEX_BRICK; wallTint = vec3(1.0); }
-        bool pastilha = abs(cell - ${CELL.pastilha}.0) < 0.5;
+        // tijolinho aparente: os vãos e as varandas da pastilha, a parede de tijolo
+        bool tijolinho = abs(cell - ${CELL.tijolinho}.0) < 0.5;
+        bool pastilha = abs(cell - ${CELL.pastilha}.0) < 0.5 || tijolinho;
         vec3 frameTint = stone ? tint * 0.92 : (pastilha ? vec3(0.86, 0.86, 0.84) : vec3(0.78, 0.76, 0.71));
         // a cor dos caixilhos e das portadas: branco, verde-garrafa, castanho ou vermelho-sangue de boi (do código)
         float jc = (mod(floor(fcode / 32.0), 4.0) + 0.5) / 4.0;
@@ -711,6 +713,17 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               albedo = recol;
               rough = az.a;
               nn = normalize(mat3(T, B, n) * nts);
+            } else if (tijolinho) {
+              vec4 w = photoNT(TEX_BRICK, mw / 1.0, nts);
+              albedo = w.rgb * mix(vec3(1.0), tint * 1.3, 0.25);
+              rough = w.a;
+              nn = normalize(mat3(T, B, n) * nts);
+              if (p.y < 0.22 && fl >= 1.0) {
+                vec4 cc = photoNT(TEX_CONCRETE, mw / 2.0 + 1.7, nts);
+                albedo = cc.rgb * vec3(0.9, 0.89, 0.86);
+                rough = cc.a;
+                nn = normalize(mat3(T, B, n) * nts);
+              }
             } else if (pastilha && !blank) {
               // pastilha cerâmica de 2,5 cm (vidrada, mas em conjunto, com o rejunte e o pó, quase fosca), com a
               // laje de cada andar em betão pintado de branco (as empenas cegas são de reboco pintado)

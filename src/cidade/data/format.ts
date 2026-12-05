@@ -9,9 +9,10 @@
  */
 
 import { ringArea, centroid } from '../gen/geom.ts';
+import type { RoadPlan, Crossing } from '../gen/roads.ts';
 
 export const MAGIC = 0x43564e49; // 'INVC'
-export const FORMAT_VERSION = 2;
+export const FORMAT_VERSION = 3;
 
 export const SECTION = {
   terrain: 1,
@@ -24,7 +25,8 @@ export const SECTION = {
   graph: 9,
   labels: 10,
   details: 11,
-  plans: 12 // plantas dos prédios: o jogo monta-os (src/cidade/gen/) num worker
+  plans: 12, // plantas dos prédios: o jogo monta-os (src/cidade/gen/) num worker
+  roadPlans: 13 // as vias em polilinhas (faixa, passeios, lancis, passadeiras): o jogo monta-as no worker
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
@@ -154,8 +156,9 @@ export interface BuildingPlan {
   top: number;
   bottom: number;
   st: { cell: number; color: [number, number, number]; roof: number; roofColor: [number, number, number]; hip: boolean; spire: number; spireCell: number };
-  /** Marco (estação, igreja…): mansarda, vão e pé-direito (0 = os normais). */
-  lm: { mansard: number; bay: number; floor: number } | null;
+  /** Marco (estação, igreja, estádio…): mansarda, vão e pé-direito (0 = os normais) e, nos estádios abertos, a
+   * largura da bancada (do muro de fora ao relvado). */
+  lm: { mansard: number; bay: number; floor: number; bowl: number } | null;
   /** Um bit por lado do contorno: o lado dá para a rua. */
   street: Uint8Array;
   /** Cantarias em relevo: bits 0-1 cunhais nas esquinas e a cinta do primeiro andar (0 nenhuma, 1 pedra,
@@ -175,9 +178,118 @@ export function quantRing(r: readonly P2[], cx: number, cz: number): P2[] {
 }
 
 /** Escreve as plantas num bloco de bytes (sem alinhamento: lido com DataView). */
+/** Passo dos pontos das vias (m): 5 cm chega e um int16 cobre ±1,6 km do centro do bloco. */
+const QR = 0.05;
+
+export interface RoadPlans {
+  plans: RoadPlan[];
+  crossings: Crossing[];
+}
+
+function encodeRoads(r: RoadPlans, cx: number, cz: number): Uint8Array {
+  let size = 8;
+  for (const p of r.plans) {
+    const n = p.pts.length / 2;
+    size += 4 + 1 + 1 + 2 + 1 + 2 + 4 + 4 + n * 4 + n * 2 * (p.sw ? 4 : 2) + p.skip.length;
+  }
+  size += r.crossings.length * 38;
+  const out = new Uint8Array(size);
+  const v = new DataView(out.buffer);
+  let o = 0;
+  const mx = (cx + 0.5) * 500,
+    mz = (cz + 0.5) * 500;
+  const i16 = (x: number) => Math.max(-32767, Math.min(32767, Math.round(x)));
+  v.setUint32(o, r.plans.length, true);
+  o += 4;
+  for (const p of r.plans) {
+    const n = p.pts.length / 2;
+    out.set(p.attr, o);
+    o += 4;
+    out[o++] = (p.ctxPrev ? 1 : 0) | (p.ctxNext ? 2 : 0) | (p.sw ? 4 : 0);
+    out[o++] = Math.min(255, Math.round(p.lift * 1000));
+    v.setUint16(o, Math.round(p.half * 100), true);
+    o += 2;
+    out[o++] = Math.round(p.sw * 10);
+    v.setUint16(o, n, true);
+    o += 2;
+    v.setFloat32(o, p.dist0, true);
+    o += 4;
+    const base = p.hL[0];
+    v.setFloat32(o, base, true);
+    o += 4;
+    for (let k = 0; k < n; k++, o += 4) {
+      v.setInt16(o, i16((p.pts[k * 2] - mx) / QR), true);
+      v.setInt16(o + 2, i16((p.pts[k * 2 + 1] - mz) / QR), true);
+    }
+    for (const h of p.sw ? [p.hL, p.hR, p.oL!, p.oR!] : [p.hL, p.hR]) for (let k = 0; k < n; k++, o += 2) v.setInt16(o, i16((h[k] - base) * 100), true);
+    out.set(p.skip, o);
+    o += p.skip.length;
+  }
+  v.setUint32(o, r.crossings.length, true);
+  o += 4;
+  for (const c of r.crossings) {
+    for (const f of [c.x, c.z, c.tx, c.tz, c.half, ...c.y]) {
+      v.setFloat32(o, f, true);
+      o += 4;
+    }
+    out[o++] = c.lanes;
+    out[o++] = c.width4;
+  }
+  return out.subarray(0, o);
+}
+
+function decodeRoads(bytes: Uint8Array, cx: number, cz: number): RoadPlans {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let o = 0;
+  const mx = (cx + 0.5) * 500,
+    mz = (cz + 0.5) * 500;
+  const np = v.getUint32(o, true);
+  o += 4;
+  const plans: RoadPlan[] = [];
+  for (let i = 0; i < np; i++) {
+    const attr = [bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]] as [number, number, number, number];
+    o += 4;
+    const fl = bytes[o++];
+    const lift = bytes[o++] / 1000;
+    const half = v.getUint16(o, true) / 100;
+    o += 2;
+    const sw = bytes[o++] / 10;
+    const n = v.getUint16(o, true);
+    o += 2;
+    const dist0 = v.getFloat32(o, true);
+    o += 4;
+    const base = v.getFloat32(o, true);
+    o += 4;
+    const pts = new Float32Array(n * 2);
+    for (let k = 0; k < n; k++, o += 4) {
+      pts[k * 2] = v.getInt16(o, true) * QR + mx;
+      pts[k * 2 + 1] = v.getInt16(o + 2, true) * QR + mz;
+    }
+    const hs = (fl & 4 ? [0, 1, 2, 3] : [0, 1]).map(() => {
+      const h = new Float32Array(n);
+      for (let k = 0; k < n; k++, o += 2) h[k] = base + v.getInt16(o, true) / 100;
+      return h;
+    });
+    const segs = n - 1 - (fl & 1 ? 1 : 0) - (fl & 2 ? 1 : 0);
+    const skip = bytes.slice(o, o + Math.ceil(Math.max(0, segs) / 8));
+    o += skip.length;
+    plans.push({ attr, half, lift, sw, dist0, ctxPrev: (fl & 1) !== 0, ctxNext: (fl & 2) !== 0, pts, hL: hs[0], hR: hs[1], oL: hs[2] ?? null, oR: hs[3] ?? null, skip });
+  }
+  const nc = v.getUint32(o, true);
+  o += 4;
+  const crossings: Crossing[] = [];
+  for (let i = 0; i < nc; i++) {
+    const f: number[] = [];
+    for (let k = 0; k < 9; k++, o += 4) f.push(v.getFloat32(o, true));
+    crossings.push({ x: f[0], z: f[1], tx: f[2], tz: f[3], half: f[4], y: [f[5], f[6], f[7], f[8]], lanes: bytes[o], width4: bytes[o + 1] });
+    o += 2;
+  }
+  return { plans, crossings };
+}
+
 function encodePlans(list: BuildingPlan[], cx: number, cz: number): Uint8Array {
   let size = 4;
-  for (const b of list) size += 8 + 4 * 8 + 13 + [b.outer, ...b.holes].reduce((s, r) => s + 2 + r.length * 4, 0) + b.street.length;
+  for (const b of list) size += 8 + 4 * 9 + 13 + [b.outer, ...b.holes].reduce((s, r) => s + 2 + r.length * 4, 0) + b.street.length;
   const out = new Uint8Array(size);
   const v = new DataView(out.buffer);
   let o = 0;
@@ -188,7 +300,7 @@ function encodePlans(list: BuildingPlan[], cx: number, cz: number): Uint8Array {
   for (const b of list) {
     v.setFloat64(o, b.id, true);
     o += 8;
-    for (const f of [b.h, b.gmin, b.top, b.bottom, b.st.spire, b.lm?.mansard ?? 0, b.lm?.bay ?? 0, b.lm?.floor ?? 0]) {
+    for (const f of [b.h, b.gmin, b.top, b.bottom, b.st.spire, b.lm?.mansard ?? 0, b.lm?.bay ?? 0, b.lm?.floor ?? 0, b.lm?.bowl ?? 0]) {
       v.setFloat32(o, f, true);
       o += 4;
     }
@@ -220,7 +332,7 @@ function decodePlans(bytes: Uint8Array, cx: number, cz: number): BuildingPlan[] 
     const id = v.getFloat64(o, true);
     o += 8;
     const f: number[] = [];
-    for (let k = 0; k < 8; k++, o += 4) f.push(v.getFloat32(o, true));
+    for (let k = 0; k < 9; k++, o += 4) f.push(v.getFloat32(o, true));
     const u = bytes.subarray(o, o + 13);
     o += 13;
     const rings: P2[][] = [];
@@ -247,7 +359,7 @@ function decodePlans(bytes: Uint8Array, cx: number, cz: number): BuildingPlan[] 
       top: f[2],
       bottom: f[3],
       st: { cell: u[0], color: [u[1], u[2], u[3]], roof: u[4], roofColor: [u[5], u[6], u[7]], hip: u[8] === 1, spire: f[4], spireCell: u[9] },
-      lm: u[10] ? { mansard: f[5], bay: f[6], floor: f[7] } : null,
+      lm: u[10] ? { mansard: f[5], bay: f[6], floor: f[7], bowl: f[8] } : null,
       street,
       trim: u[12]
     });
@@ -271,6 +383,8 @@ export interface ChunkData {
   plans?: BuildingPlan[];
   /** As peças das fachadas em relevo, montadas com os prédios (gen/facade.ts, PIECE números cada). */
   facade?: Float32Array;
+  /** As vias por montar (o worker monta-as e junta-as a roads). */
+  roadPlans?: RoadPlans;
   solids: Solid[];
   decks: Deck[];
   graph: Graph | null;
@@ -411,6 +525,10 @@ export function encodeChunk(c: ChunkData): Uint8Array {
     const bytes = encodePlans(c.plans, c.cx, c.cz);
     section(SECTION.plans, () => w.array(bytes));
   }
+  if (c.roadPlans && (c.roadPlans.plans.length || c.roadPlans.crossings.length)) {
+    const bytes = encodeRoads(c.roadPlans, c.cx, c.cz);
+    section(SECTION.roadPlans, () => w.array(bytes));
+  }
   if (c.solids.length)
     section(SECTION.solids, () => {
       w.u32(c.solids.length);
@@ -542,6 +660,9 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
       case SECTION.plans:
         out.plans = decodePlans(new Uint8Array(buf, at, size), out.cx, out.cz);
         break;
+      case SECTION.roadPlans:
+        out.roadPlans = decodeRoads(new Uint8Array(buf, at, size), out.cx, out.cz);
+        break;
       case SECTION.solids: {
         const n = view.getUint32(at, true);
         let q = at + 4;
@@ -620,6 +741,8 @@ export interface Manifest {
   attribution: string;
   /** Nomes dos bairros para o mapa (x, z do mundo). */
   areas: { name: string; x: number; z: number }[];
+  /** Pontos de interesse com nome (estações, shoppings, estádios, hospitais, museus...), para o mapa. */
+  pois?: { name: string; x: number; z: number; kind: string }[];
   /** Monumentos com modelo próprio no jogo. */
   landmarks?: { luiz?: LuizData };
 }

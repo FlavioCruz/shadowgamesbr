@@ -57,8 +57,11 @@ export const pastilhaBalcony = (code: number, bay: number): boolean => {
 };
 
 /** As regras dos vãos, iguais às do shader (render/shaders.ts, opening()). */
+/** Os estilos de prédio de apartamentos (pastilha e tijolinho): as mesmas janelas e varandas. */
+export const apartmentCell = (cell: number) => cell === CELL.pastilha || cell === CELL.tijolinho;
+
 export function openingOf(cell: number, fl: number, bay: number, code: number, french: boolean): Opening | null {
-  if (cell === CELL.pastilha) {
+  if (apartmentCell(cell)) {
     if (fl < 1) {
       if (shopBay(bay)) return { lo: [0.32, 0], hi: [BAY - 0.32, 2.75], kind: 3 };
       const w = 1.6;
@@ -126,7 +129,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
     out.push(w.ax + w.dx * t - ox, y, w.az + w.dz * t - oz, yaw, ww, h, sx, parts | (joinery << 12) | (stone ? 1 << 14 : 0) | (kit << 15), color);
   };
   const P = FPART.surround;
-  if (b.cell === CELL.pastilha) {
+  if (apartmentCell(b.cell)) {
     // prédios de apartamentos: varandas de betão (com parapeito cheio, de vidro ou grade), lojas em baixo
     const kindBal = r(1) < 0.45 ? FPART.balcony.wall : r(1) < 0.75 ? FPART.balcony.glass : -1;
     const fins = r(2) < 0.5;

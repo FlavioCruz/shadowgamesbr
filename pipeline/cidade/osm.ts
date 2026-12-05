@@ -78,6 +78,8 @@ export interface OsmData {
   lamps: PointFeature[];
   signals: PointFeature[];
   places: (PointFeature & { name: string })[];
+  /** Pontos de interesse com nome (para o mapa): estações, shoppings, estádios, hospitais, museus... */
+  pois: { name: string; x: number; z: number; kind: PoiKind }[];
   /** Passadeiras (nós das vias com highway=crossing), pelo id do nó. */
   crossings: Map<number, P2>;
   /** Bancos, papeleiras, pilaretes e paragens de autocarro. */
@@ -274,10 +276,45 @@ function areaKind(t: Record<string, string>): AreaKind | null {
   return null;
 }
 
+export type PoiKind = 'transport' | 'shopping' | 'culture' | 'sport' | 'health' | 'education' | 'park' | 'religion' | 'civic' | 'monument';
+
+/** O tipo de ponto de interesse (ou null): os mesmos critérios de want_poi em pipeline/osm_extract.py. */
+export function poiKind(t: Record<string, string>): PoiKind | null {
+  if (!t.name) return null;
+  // árvores notáveis e ruas marcadas como atração não são pontos no mapa (as pontes ficam)
+  if (t.natural === 'tree' || (t.highway && t.bridge !== 'yes' && t.man_made !== 'bridge')) return null;
+  const a = t.amenity,
+    l = t.leisure,
+    tr = t.tourism;
+  if (t.railway === 'station' || t.railway === 'halt' || t.public_transport === 'station' || a === 'bus_station' || a === 'ferry_terminal' || t.aeroway === 'aerodrome' || t.aeroway === 'terminal' || t.building === 'train_station') return 'transport';
+  if (t.shop === 'mall' || t.shop === 'department_store' || a === 'marketplace') return 'shopping';
+  if (l === 'stadium' || a === 'stadium' || t.building === 'stadium' || l === 'sports_centre') return 'sport';
+  if (a === 'hospital') return 'health';
+  if (a === 'university' || a === 'college') return 'education';
+  if (a === 'theatre' || a === 'cinema' || a === 'arts_centre' || tr === 'museum' || tr === 'gallery' || tr === 'attraction' || tr === 'theme_park' || tr === 'aquarium' || tr === 'zoo') return 'culture';
+  if (l === 'park' || l === 'water_park' || l === 'nature_reserve' || tr === 'viewpoint' || t.natural === 'peak') return 'park';
+  if (a === 'place_of_worship' || t.building === 'cathedral' || t.historic === 'church') return 'religion';
+  if (a === 'townhall' || a === 'library' || a === 'courthouse') return 'civic';
+  if (t.historic === 'monument' || t.historic === 'castle' || t.historic === 'fort' || t.historic === 'palace' || t.historic === 'building' || t.historic === 'aqueduct' || t.man_made === 'lighthouse') return 'monument';
+  return null;
+}
+
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], crossings: new Map(), furniture: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [] };
+  const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
+    const k = poiKind(t);
+    if (!k || !pts.length) return;
+    let lat = 0,
+      lon = 0;
+    for (const p of pts) (lat += p.lat), (lon += p.lon);
+    const [x, z] = project(lon / pts.length, lat / pts.length);
+    out.pois.push({ name: t.name, x, z, kind: k });
+  };
   for (const e of elements) {
     const t = e.tags || {};
+    if (e.type === 'node') poiAt(t, [e as OsmNode]);
+    else if (e.type === 'way') poiAt(t, (e as OsmWay).geometry ?? []);
+    else poiAt(t, (e as OsmRelation).members.filter(m => m.role === 'outer' || m.role === '').flatMap(m => m.geometry ?? []));
     if (e.type === 'node') {
       const n = e as OsmNode;
       const [x, z] = project(n.lon, n.lat);

@@ -35,7 +35,7 @@ const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
 if (def.overture) {
   const ov = overtureBuildings(await fetchOverture(scale.id, scale.bbox), osm.buildings, osm.roads, osm.areas);
-  osm.buildings.push(...ov.added);
+  for (const b of ov.added) osm.buildings.push(b);
   lap(`Overture: ${ov.added.length} prédios que o OSM não tem (${ov.skipped} repetidos ou na rua)`);
 }
 
@@ -100,6 +100,22 @@ const manifest: Manifest = {
   built: new Date().toISOString().slice(0, 10),
   areas: osm.places.filter(p => /^(suburb|quarter|neighbourhood|town|city|village)$/.test(p.tags.place || '')).map(p => ({ name: p.name, x: Math.round(p.x), z: Math.round(p.z) })),
   landmarks: br.luiz ? { luiz: br.luiz } : {},
+  pois: (() => {
+    // um por nome (a estação e as plataformas, o parque e o portão: o primeiro chega), dentro do mapa
+    const out: { name: string; x: number; z: number; kind: string }[] = [];
+    const seen = new Map<string, [number, number][]>();
+    const [bx0, bz0] = project(scale.bbox[0], scale.bbox[3]),
+      [bx1, bz1] = project(scale.bbox[2], scale.bbox[1]);
+    for (const p of osm.pois) {
+      if (p.x < bx0 || p.x > bx1 || p.z < bz0 || p.z > bz1) continue;
+      const near = seen.get(p.name) ?? [];
+      if (near.some(([x, z]) => Math.hypot(x - p.x, z - p.z) < 500)) continue;
+      near.push([p.x, p.z]);
+      seen.set(p.name, near);
+      out.push({ name: p.name, x: Math.round(p.x), z: Math.round(p.z), kind: p.kind });
+    }
+    return out;
+  })(),
   attribution:
     '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA' +
     (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '')

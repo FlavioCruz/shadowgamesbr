@@ -4,6 +4,23 @@
  * lugar da lista faz a viagem rápida.
  */
 import { MAP_KIND, type Manifest, type Overview } from '../data/format.ts';
+import { t } from '../i18n.ts';
+
+/** As cores e os nomes dos tipos de ponto de interesse (os de pipeline/cidade/osm.ts, poiKind). */
+const POI_STYLE: Record<string, [string, string]> = {
+  transport: ['#3b8fe8', 'Transportes'],
+  shopping: ['#e14fa8', 'Compras'],
+  culture: ['#9a63e8', 'Cultura e lazer'],
+  sport: ['#3cc46a', 'Desporto'],
+  health: ['#e8453b', 'Saúde'],
+  education: ['#f0902e', 'Ensino'],
+  park: ['#2e9a52', 'Parques e miradouros'],
+  religion: ['#b58a5a', 'Igrejas'],
+  civic: ['#9aa3ad', 'Serviços públicos'],
+  monument: ['#e8c23b', 'Monumentos']
+};
+/** Os que aparecem já com pouco zoom (os maiores marcos); os outros só de perto. */
+const POI_EARLY = new Set(['transport', 'shopping', 'sport', 'monument']);
 
 const COLORS: Record<number, [number, number, number]> = {
   [MAP_KIND.land]: [44, 46, 50],
@@ -198,12 +215,80 @@ export class BigMap {
       sz = (z: number) => h / 2 + (z - this.cz) * this.scale;
     ctx.imageSmoothingEnabled = this.scale * o.step < 2;
     ctx.drawImage(this.img, sx(o.x0), sz(o.z0), o.w * o.step * this.scale, o.h * o.step * this.scale);
-    // bairros
+    // os nomes não se atropelam: cada rótulo ocupa um retângulo e os seguintes que o cruzem ficam de fora
+    const taken: [number, number, number, number][] = [];
+    const free = (x: number, y: number, w2: number, h2: number) => {
+      if (x + w2 < 0 || x - w2 > w || y + h2 < 0 || y - h2 > h) return false;
+      if (taken.some(([a, b, c, d]) => x - w2 < c && x + w2 > a && y - h2 < d && y + h2 > b)) return false;
+      taken.push([x - w2, y - h2, x + w2, y + h2]);
+      return true;
+    };
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = `700 ${this.scale > 0.6 ? 14 : 12}px Nunito, sans-serif`;
-    ctx.fillStyle = 'rgba(255,255,255,0.55)';
-    if (this.scale > 0.15) for (const a of this.manifest.areas) ctx.fillText(a.name.toUpperCase(), sx(a.x), sz(a.z));
+    // a legenda (os tipos que este mapa tem), no canto: o sítio dela fica reservado
+    const kinds = Object.keys(POI_STYLE).filter(k => (this.manifest.pois ?? []).some(p => p.kind === k));
+    ctx.font = '700 12px Nunito, sans-serif';
+    const lw = Math.max(...kinds.map(k => ctx.measureText(t(POI_STYLE[k][1])).width), 0) + 34;
+    const lh = kinds.length * 18 + 12;
+    if (kinds.length) taken.push([w - lw - 12, h - lh - 12, w, h]);
+    // lugares da viagem rápida primeiro (ocupam o seu sítio), depois bairros e pontos de interesse
+    ctx.font = '700 13px Nunito, sans-serif';
+    for (const p of this.manifest.places) free(sx(p.x), sz(p.z) - 13, ctx.measureText(p.name).width / 2 + 4, 9);
+    // bairros
+    ctx.font = `800 ${this.scale > 0.6 ? 14 : 12}px Nunito, sans-serif`;
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = 'rgba(0,0,0,0.35)';
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    if (this.scale > 0.1)
+      for (const a of this.manifest.areas) {
+        const name = a.name.toUpperCase();
+        const x = sx(a.x),
+          y = sz(a.z);
+        if (!free(x, y, ctx.measureText(name).width / 2 + 3, 9)) continue;
+        ctx.strokeText(name, x, y);
+        ctx.fillText(name, x, y);
+      }
+    // pontos de interesse: um ponto da cor do tipo e o nome (de perto)
+    ctx.font = '700 11px Nunito, sans-serif';
+    for (const p of this.manifest.pois ?? []) {
+      const st = POI_STYLE[p.kind];
+      if (!st || (this.scale < 0.35 && !POI_EARLY.has(p.kind)) || this.scale < 0.15) continue;
+      const x = sx(p.x),
+        y = sz(p.z);
+      if (x < -20 || x > w + 20 || y < -20 || y > h + 20) continue;
+      ctx.fillStyle = st[0];
+      ctx.beginPath();
+      ctx.arc(x, y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      if (this.scale < 0.6 && !POI_EARLY.has(p.kind)) continue;
+      const tw = ctx.measureText(p.name).width;
+      if (!free(x, y + 12, tw / 2 + 3, 7)) continue;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = 'rgba(0,0,0,0.65)';
+      ctx.strokeText(p.name, x, y + 12);
+      ctx.fillStyle = '#fff';
+      ctx.fillText(p.name, x, y + 12);
+    }
+    // a legenda
+    if (kinds.length) {
+      ctx.font = '700 12px Nunito, sans-serif';
+      ctx.textAlign = 'left';
+      ctx.fillStyle = 'rgba(15,18,24,0.72)';
+      ctx.fillRect(w - lw - 12, h - lh - 12, lw, lh);
+      kinds.forEach((k, i) => {
+        const y = h - lh - 12 + 15 + i * 18;
+        ctx.fillStyle = POI_STYLE[k][0];
+        ctx.beginPath();
+        ctx.arc(w - lw - 12 + 14, y, 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#e8eaee';
+        ctx.fillText(t(POI_STYLE[k][1]), w - lw - 12 + 26, y + 1);
+      });
+      ctx.textAlign = 'center';
+    }
     // lugares
     ctx.font = '700 13px Nunito, sans-serif';
     for (const p of this.manifest.places) {

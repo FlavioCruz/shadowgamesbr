@@ -11,7 +11,7 @@ import { DETAIL, type Solid, type BuildingPlan } from '../data/format.ts';
 export type { BuildingPlan };
 import { MeshBuilder, type V3 } from './mesh.ts';
 import { type Ring, ringArea, pointInRing, centroid, rnd, tint, shopBay } from './geom.ts';
-import { facadeCode, facadeWall, floorsWithWindows, openingOf, type FacadeBuilding } from './facade.ts';
+import { facadeCode, facadeWall, floorsWithWindows, openingOf, apartmentCell, type FacadeBuilding } from './facade.ts';
 
 type MB = MeshBuilder;
 
@@ -41,14 +41,14 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const blankA = [st.color[0], st.color[1], blue, st.cell + 128] as const;
     const code = facadeCode(id);
     // os andares com janela inteira; acima, até ao topo, a parede é lisa (sem meias janelas debaixo do beiral)
-    const winTop = st.cell === CELL.tijolo ? 2.2 : st.cell === CELL.pastilha ? 2.5 : 2.7;
+    const winTop = st.cell === CELL.tijolo ? 2.2 : apartmentCell(st.cell) ? 2.5 : 2.7;
     const floorsW = floorsWithWindows(gmin, top, floorH, winTop);
     const yWin = Math.min(top, gmin + floorsW * floorH);
     const floorsUp = Math.floor((top - gmin) / floorH);
     const surround = (plan.trim >> 2) & 3;
     const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin, floorH, floors: floorsW, surround, color: st.color };
-    const kits = !lm && (surround > 0 || st.cell === CELL.pastilha || st.cell === CELL.vidro || st.cell === CELL.moderno);
-    const shopSign = facade || st.cell === CELL.pastilha;
+    const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
+    const shopSign = facade || apartmentCell(st.cell);
     const m = parts.buildings;
     // paredes
     for (const [ri, ring] of [outer, ...holes].entries()) {
@@ -128,12 +128,12 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const dx = (bx - ax) / len,
             dz = (bz - az) / len;
           facadeWall(kitB, { ax, az, dx, dz, nx, nz, bays, bayLen: len / bays, base, street }, parts.facade, parts.ox, parts.oz);
-          if (street && (facade || st.cell === CELL.pastilha) && bottom < gmin + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
+          if (street && (facade || apartmentCell(st.cell)) && bottom < gmin + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
         }
       }
     }
     // cornija de pedra por baixo do beiral, em três degraus (faz linhas de sombra no alto da fachada)
-    if (h > 6 && st.cell !== CELL.vidro && st.cell !== CELL.moderno && st.cell !== CELL.tijolo && st.cell !== CELL.pastilha && !st.spire) {
+    if (h > 6 && st.cell !== CELL.vidro && st.cell !== CELL.moderno && st.cell !== CELL.tijolo && !apartmentCell(st.cell) && !st.spire) {
       const cA = [...tint(0xd8d2c4, 1), CELL.cornija] as const;
       const steps: [number, number, number][] = [
         [0.06, top - 0.46, top - 0.3],
@@ -240,7 +240,9 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         );
       }
     let ridge = 0;
-    if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
+    // a cobertura dos estádios é de membrana branca
+    if (lm?.bowl) stadiumBowl(m, outer, top, gmin, lm.bowl, [240, 240, 236, CELL.terraco] as const, [...st.color, CELL.betao] as const);
+    else if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
     else if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
     else if (st.hip && !holes.length && eave.length === 4 && isConvex(eave)) {
       ridge = roofHip(m, eave, top, roofA, fibro ? 0.2 : 0.47);
@@ -280,7 +282,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
       // platibanda à volta do terraço (nas favelas, às vezes só o começo de uma parede)
       if (!lm && !st.spire && st.roof === CELL.terraco) {
         const ph =
-          st.cell === CELL.tijolo ? (rnd(id, 160) < 0.45 ? 0 : 0.25 + rnd(id, 161) * 0.7) : st.cell === CELL.industrial ? 0.6 : st.cell === CELL.pastilha || st.cell === CELL.moderno || st.cell === CELL.vidro ? 1.1 : 0.9;
+          st.cell === CELL.tijolo ? (rnd(id, 160) < 0.45 ? 0 : 0.25 + rnd(id, 161) * 0.7) : st.cell === CELL.industrial ? 0.6 : apartmentCell(st.cell) || st.cell === CELL.moderno || st.cell === CELL.vidro ? 1.1 : 0.9;
         if (ph > 0) parapet(m, outer, top, ph, blankA, [...tint(0xcfcac0, 1), CELL.cornija] as const, partyEdge);
         // casa das máquinas do elevador (e, no Rio, a caixa d'água por cima) nos prédios altos
         if (h > 15 && area > 120 && !holes.length && pointInRing(cx, cz, outer)) {
@@ -297,7 +299,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const ok = [-1, 1].every(a => [-1, 1].every(b => pointInRing(cx + (dir[0] / best) * a * L * 0.6 - (dir[1] / best) * b * W * 0.6, cz + (dir[1] / best) * a * L * 0.6 + (dir[0] / best) * b * W * 0.6, outer)));
           if (ok) {
             m.box(cx, top, cz, dir[0], dir[1], L, W, H, blankA);
-            if (st.cell === CELL.pastilha || rnd(id, 173) < 0.4) m.box(cx + (dir[0] / best) * L * 0.18, top + H, cz + (dir[1] / best) * L * 0.18, dir[0], dir[1], L * 0.55, W * 0.9, 1.6, blankA);
+            if (apartmentCell(st.cell) || rnd(id, 173) < 0.4) m.box(cx + (dir[0] / best) * L * 0.18, top + H, cz + (dir[1] / best) * L * 0.18, dir[0], dir[1], L * 0.55, W * 0.9, 1.6, blankA);
           }
         }
       }
@@ -579,5 +581,40 @@ function plinth(m: MB, b: FacadeBuilding, ax: number, az: number, dx: number, dz
       seg(t, t + o0.lo[0] * s - (o0.kind === 3 ? 0.3 : 0.17));
       seg(t + o0.hi[0] * s + (o0.kind === 3 ? 0.3 : 0.17), t + bayLen);
     }
+  }
+}
+
+/**
+ * Estádio aberto: o anel do telhado (do muro de fora até perto do relvado, como a cobertura do Maracanã), a
+ * borda de dentro do anel e a bancada, que desce de debaixo do telhado até ao relvado; no meio fica o chão
+ * (o relvado do OSM).
+ */
+function stadiumBowl(m: MB, outer: Ring, top: number, gmin: number, bowl: number, roofA: readonly [number, number, number, number], seatA: readonly [number, number, number, number]): void {
+  const roofIn = offsetRing(outer, -bowl * 0.82);
+  const pitch = offsetRing(outer, -bowl);
+  roofFlat(m, outer, [roofIn.slice().reverse()], top, roofA);
+  const n = outer.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    // a borda de dentro do anel (1,2 m) e o lado de baixo do telhado
+    const a = roofIn[i],
+      b = roofIn[j];
+    const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (len < 0.05) continue;
+    const nx = -(b[1] - a[1]) / len,
+      nz = (b[0] - a[0]) / len; // para dentro do estádio
+    m.quad([[a[0], top - 1.2, a[1]], [b[0], top - 1.2, b[1]], [b[0], top, b[1]], [a[0], top, a[1]]], [nx, 0, nz], [[0, 0], [len / 4, 0], [len / 4, 0.3], [0, 0.3]], roofA);
+    m.quad([[outer[i][0], top - 1.2, outer[i][1]], [outer[j][0], top - 1.2, outer[j][1]], [b[0], top - 1.2, b[1]], [a[0], top - 1.2, a[1]]], [0, -1, 0], [[0, 0], [len / 4, 0], [len / 4, 1], [0, 1]], roofA);
+    // a bancada: de junto ao muro (debaixo do telhado) até ao relvado
+    const p = pitch[i],
+      q = pitch[j];
+    const y0 = top - 5,
+      y1 = gmin + 1.2;
+    const run = Math.hypot(outer[i][0] - p[0], outer[i][1] - p[1]) || 1;
+    const k = (y0 - y1) / run;
+    const nl = Math.hypot(k, 1);
+    m.quad([[outer[i][0], y0, outer[i][1]], [outer[j][0], y0, outer[j][1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], [(nx * k) / nl, 1 / nl, (nz * k) / nl], [[0, 0], [len / 3, 0], [len / 3, run / 3], [0, run / 3]], seatA);
+    // o muro baixo à volta do relvado
+    m.quad([[p[0], gmin - 0.5, p[1]], [q[0], gmin - 0.5, q[1]], [q[0], y1, q[1]], [p[0], y1, p[1]]], [nx, 0, nz], [[0, 0], [len / 3, 0], [len / 3, 0.5], [0, 0.5]], seatA);
   }
 }

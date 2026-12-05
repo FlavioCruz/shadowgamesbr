@@ -70,6 +70,28 @@ def want_extra(t):
     )
 
 
+# pontos de interesse com nome (para o mapa): os mesmos critérios de poiKind em pipeline/cidade/osm.ts
+POI = {
+    'amenity': {'hospital', 'university', 'college', 'theatre', 'cinema', 'marketplace', 'townhall', 'library', 'bus_station', 'ferry_terminal', 'arts_centre', 'place_of_worship', 'courthouse', 'stadium'},
+    'shop': {'mall', 'department_store'},
+    'tourism': {'attraction', 'museum', 'viewpoint', 'gallery', 'zoo', 'theme_park', 'aquarium'},
+    'leisure': {'stadium', 'park', 'water_park', 'sports_centre', 'nature_reserve'},
+    'railway': {'station', 'halt'},
+    'public_transport': {'station'},
+    'aeroway': {'aerodrome', 'terminal'},
+    'historic': {'monument', 'castle', 'fort', 'church', 'building', 'palace', 'aqueduct'},
+    'natural': {'peak'},
+    'man_made': {'lighthouse'},
+    'building': {'stadium', 'cathedral', 'train_station'},
+}
+
+
+def want_poi(t):
+    if 'name' not in t:
+        return False
+    return any(t.get(k) in v for k, v in POI.items())
+
+
 def tags(o):
     return {k: v for k, v in o.tags}
 
@@ -79,7 +101,7 @@ members = set()
 rels = 0
 for r in osmium.FileProcessor(pbf, osmium.osm.RELATION):
     t = tags(r)
-    if not want_rel(t):
+    if not want_rel(t) and not want_poi(t):
         continue
     rels += 1
     for m in r.members:
@@ -105,7 +127,7 @@ for o in fp:
         if not inside(o.location.lat, o.location.lon):
             continue
         t = tags(o)
-        if want_node(t):
+        if want_node(t) or want_poi(t):
             main.append({'type': 'node', 'id': o.id, 'lat': o.location.lat, 'lon': o.location.lon, 'tags': t})
         elif want_extra(t):
             extra.append({'type': 'node', 'id': o.id, 'lat': o.location.lat, 'lon': o.location.lon, 'tags': t})
@@ -119,11 +141,11 @@ for o in fp:
         if o.id in members:
             member_geom[o.id] = geom
         t = tags(o)
-        if want_way(t):
+        if want_way(t) or want_poi(t):
             main.append({'type': 'way', 'id': o.id, 'nodes': [n.ref for n in o.nodes], 'geometry': geom, 'tags': t})
     elif o.is_relation():
         t = tags(o)
-        if not want_rel(t):
+        if not want_rel(t) and not want_poi(t):
             continue
         ms = []
         hit = False

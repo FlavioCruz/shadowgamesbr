@@ -5,6 +5,7 @@
 import { CHUNK, TERRAIN_N, chunkKey } from '../../src/cidade/data/geo.ts';
 import { encodeChunk, type ChunkData, type Deck, type Label, type Solid, type BuildingPlan } from '../../src/cidade/data/format.ts';
 import { MeshBuilder } from '../../src/cidade/gen/mesh.ts';
+import type { RoadPlan, Crossing } from '../../src/cidade/gen/roads.ts';
 import type { Terrain } from './terrain.ts';
 
 export interface Parts {
@@ -20,6 +21,9 @@ export interface Parts {
   details: number[];
   /** Prédios (o jogo monta-os). */
   plans: BuildingPlan[];
+  /** Vias e passadeiras (o jogo monta-as). */
+  roadPlans: RoadPlan[];
+  crossings: Crossing[];
   solids: Solid[];
   decks: Deck[];
   graph: { ids: number[]; nodes: number[]; edges: number[]; info: number[]; index: Map<number, number> };
@@ -53,6 +57,8 @@ export class ChunkSet {
         lamps: [],
         details: [],
         plans: [],
+        roadPlans: [],
+        crossings: [],
         solids: [],
         decks: [],
         graph: { ids: [], nodes: [], edges: [], info: [], index: new Map() },
@@ -118,6 +124,7 @@ export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Arr
         lamps: Float32Array.from(p.lamps),
         details: Float32Array.from(p.details),
         plans: p.plans,
+        roadPlans: { plans: p.roadPlans, crossings: p.crossings },
         solids: p.solids,
         decks: p.decks,
         graph: { ids: Float64Array.from(p.graph.ids), nodes: Float32Array.from(p.graph.nodes), edges: Uint32Array.from(p.graph.edges), info: Uint8Array.from(p.graph.info) },

@@ -9,6 +9,7 @@ import type { Road, OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { V3 } from '../../src/cidade/gen/mesh.ts';
 import { historicWeight } from './buildings.ts';
+import { sideVectors } from '../../src/cidade/gen/roads.ts';
 
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
@@ -197,6 +198,62 @@ export function sideWall(
   }
 }
 
+/**
+ * As vias em polilinhas por bloco (o jogo monta a faixa, os passeios e os lancis, src/cidade/gen/roads.ts):
+ * cada segmento fica no bloco do seu ponto do meio (como as faixas faziam), com um ponto de contexto em cada
+ * ponta para a direção dos cantos sair igual, e a altura do terreno nos cantos.
+ */
+function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, number, number], half: number, lift: number, sw: number, terrainAt: (x: number, z: number) => number, skip: (i: number) => boolean): void {
+  const n = pts.length;
+  if (n < 2) return;
+  const flat = new Float32Array(n * 2);
+  pts.forEach((p, i) => ((flat[i * 2] = p[0]), (flat[i * 2 + 1] = p[2])));
+  const side = sideVectors(flat);
+  const at = (k: number, off: number) => terrainAt(flat[k * 2] - side[k][0] * off, flat[k * 2 + 1] - side[k][1] * off);
+  let dist = 0;
+  let i = 0;
+  while (i < n - 1) {
+    const mid = (k: number) => chunks.at((flat[k * 2] + flat[k * 2 + 2]) / 2, (flat[k * 2 + 1] + flat[k * 2 + 3]) / 2);
+    const segLen = (k: number) => Math.hypot(flat[k * 2 + 2] - flat[k * 2], flat[k * 2 + 3] - flat[k * 2 + 1]);
+    const parts = mid(i);
+    if (!parts) {
+      dist += segLen(i);
+      i++;
+      continue;
+    }
+    // os segmentos seguidos que caem no mesmo bloco
+    let j = i;
+    while (j + 1 < n - 1 && mid(j + 1) === parts) j++;
+    const k0 = Math.max(0, i - 1),
+      k1 = Math.min(n - 1, j + 2);
+    const ctxPrev = k0 < i,
+      ctxNext = k1 > j + 1;
+    const idx: number[] = [];
+    for (let k = k0; k <= k1; k++) idx.push(k);
+    const take = (f: (k: number) => number) => Float32Array.from(idx, f);
+    const segs = j - i + 1;
+    const skipBits = new Uint8Array(Math.ceil(segs / 8));
+    for (let s = 0; s < segs; s++) if (skip(i + s)) skipBits[s >> 3] |= 1 << (s & 7);
+    parts.roadPlans.push({
+      attr: [attr[0], attr[1], attr[2], attr[3]],
+      half,
+      lift,
+      sw,
+      dist0: dist,
+      ctxPrev,
+      ctxNext,
+      pts: Float32Array.from(idx.flatMap(k => [flat[k * 2], flat[k * 2 + 1]])),
+      hL: take(k => at(k, -half)),
+      hR: take(k => at(k, half)),
+      oL: sw ? take(k => at(k, -(half + sw))) : null,
+      oR: sw ? take(k => at(k, half + sw)) : null,
+      skip: skipBits
+    });
+    for (let s = i; s <= j; s++) dist += segLen(s);
+    i = j + 1;
+  }
+}
+
 export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain, chunks: ChunkSet, osm: Pick<OsmData, 'crossings' | 'furniture' | 'signals'>): { segments: number; props: number } {
   let props = 0;
   const putProp = (x: number, y: number, z: number, yaw: number, code: number) => {
@@ -241,27 +298,20 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
     const half = road.width / 2;
     const ground = (x: number, z: number) => terrain.at(x, z) + lift;
     const attr = [road.cls, flagsOf(road), Math.min(8, road.lanes), Math.min(255, Math.round(road.width * 4))] as const;
-    // asfalto, paralelepípedo ou via-férrea (os carris e as marcas são desenhados no shader pela classe)
-    ribbon(chunks, 'roads', pts, -half, half, ground, attr);
+    // asfalto, paralelepípedo ou via-férrea (os carris e as marcas são desenhados no shader pela classe), com
+    // os passeios e o lancil nas ruas da cidade: tudo em polilinhas que o jogo monta (gen/roads.ts)
+    const street = urbanStreet(road);
+    const SW = road.cls <= ROAD.secondary ? 3 : 2.2;
+    const skip = (i: number) => {
+      const p = pts[i],
+        q = pts[i + 1];
+      return nearJunction((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0);
+    };
+    roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip);
+    void ground;
     segments += pts.length - 1;
     // passeios com lancil
-    if (urbanStreet(road)) {
-      const skip = (i: number) => {
-        const p = pts[i],
-          q = pts[i + 1];
-        return nearJunction((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0);
-      };
-      const walkAttr = [ROAD.footway, FLAG.sidewalk, 0, 0] as const;
-      const curbAttr = [ROAD.footway, FLAG.curb, 0, 0] as const;
-      const SW = road.cls <= ROAD.secondary ? 3 : 2.2;
-      // o passeio 15 cm acima da faixa (o lancil vê-se)
-      const top = (x: number, z: number) => terrain.at(x, z) + 0.25;
-      for (const sgn of [-1, 1]) {
-        const a = sgn * half,
-          b = sgn * (half + SW);
-        ribbon(chunks, 'roads', pts, Math.min(a, b), Math.max(a, b), top, walkAttr, skip, false);
-        sideWall(chunks, 'roads', pts, sgn * half, ground, top, curbAttr, skip);
-      }
+    if (street) {
       // candeeiros
       let acc = 14 + (road.id % 11);
       let sideSign = 1;
@@ -358,11 +408,13 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
       const lift = liftOf(road.cls, road.id) + 0.012;
       const y = (px: number, pz: number) => terrain.at(px, pz) + lift;
       const half = road.width / 2;
-      const seg: V3[] = [
-        [x - tx * 1.7, 0, z - tz * 1.7],
-        [x + tx * 1.7, 0, z + tz * 1.7]
-      ];
-      ribbon(chunks, 'roads', seg, -half, half, (px, pz) => y(px, pz), [ROAD.crossing, 0, road.lanes, Math.min(255, Math.round(road.width * 4))] as const);
+      const parts = chunks.at(x, z);
+      if (!parts) return;
+      // os quatro cantos (o mesmo desenho de genCrossing): -esq, -dir, +dir, +esq
+      const sx = -tz,
+        sz = tx;
+      const c = (s: number, off: number) => y(x + tx * 1.7 * s - sx * off, z + tz * 1.7 * s - sz * off);
+      parts.crossings.push({ x, z, tx, tz, half, lanes: Math.min(255, road.lanes), width4: Math.min(255, Math.round(road.width * 4)), y: [c(-1, -half), c(-1, half), c(1, half), c(1, -half)] });
       zebras++;
     });
     void pts;

@@ -21,6 +21,8 @@ export interface Landmark {
   minH?: number;
   /** Altura máxima das paredes (o resto da altura é do coruchéu: a Catedral do Rio é quase só cone). */
   maxH?: number;
+  /** Estádio aberto: a largura da bancada (do muro de fora ao relvado), coberta em boa parte pelo anel do telhado. */
+  bowl?: number;
   spire?: number;
   spireCell?: number;
   mansard?: number;
@@ -94,10 +96,17 @@ export interface CityDef {
    * download.geofabrik.de, por exemplo 'europe/portugal' (o ficheiro fica em pipeline/cache/osm/).
    */
   pbf?: string;
+  /**
+   * Áreas com regra própria (pelo nome da área no OSM, por exemplo um condomínio): os prédios sem altura nas tags
+   * com `minArea` a `maxArea` m² ganham este estilo e estes andares; os maiores (clubes, garagens) dois andares e os
+   * pequenos (guaritas, quiosques) um.
+   */
+  zones?: { area: RegExp; cell: number; floors: number; minArea: number; maxArea?: number }[];
   /** Juntar os prédios do Overture Maps que o OSM não tem (pipeline/cidade/overture.ts). */
   overture?: boolean;
-  /** Andares dos prédios sem tags de altura (pela área da planta e um sorteio 0-1); sem isto, a regra comum. */
-  guessFloors?: (area: number, r: number) => number;
+  /** Andares dos prédios sem tags de altura (pela área da planta, um sorteio 0-1 e o sítio x, z); sem isto, a
+   * regra comum. */
+  guessFloors?: (area: number, r: number, x: number, z: number) => number;
   /** O chão onde o OSM não diz nada: cidade (pavimento, o normal) ou mato (cidades tropicais, morros). */
   bareGround?: 'urban' | 'grass';
   /** A parte das casas e prédios baixos (comuns) com telhado de telha; o resto tem laje. Sem isto, como no Porto. */

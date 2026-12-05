@@ -5,6 +5,21 @@
 import { CELL } from '../../src/cidade/data/atlas.ts';
 import { project } from '../../src/cidade/data/geo.ts';
 
+/** Onde há prédios altos (a Grande Tijuca, o Méier, o Centro): 1 no meio, 0 fora; nos subúrbios o casario é baixo. */
+let tallAt: [number, number, number][] | null = null;
+const tallness = (x: number, z: number): number => {
+  tallAt ??= [
+    [-43.238, -22.922, 2300], // Tijuca, Vila Isabel, Maracanã
+    [-43.262, -22.921, 1600], // Grajaú e Andaraí
+    [-43.279, -22.902, 1300], // Méier e Cachambi
+    [-43.181, -22.905, 1900], // o Centro
+    [-43.2, -22.915, 900] // Estácio, Cidade Nova e Rio Comprido
+  ].map(([lon, lat, r]) => [...project(lon, lat), r] as [number, number, number]);
+  let t = 0;
+  for (const [cx, cz, r] of tallAt) t = Math.max(t, 1 - Math.hypot(x - cx, z - cz) / r);
+  return Math.max(0, Math.min(1, t * 1.6));
+};
+
 /** O Centro de negócios (Av. Rio Branco, Presidente Vargas, Praça Mauá): torres de escritórios de vidro e betão. */
 let centro: [number, number] | null = null;
 const inCentro = (x: number, z: number): boolean => {
@@ -24,6 +39,8 @@ export const CITY: CityDef = {
     { id: 'zona-norte', name: 'Zona Norte: de Vila Isabel ao Méier e ao Jacarezinho', bbox: [-43.3, -22.945, -43.226, -22.872], mapRes: 2 },
     // mais São Cristóvão, o Centro, a Lapa, Santa Teresa, a Zona Portuária e o Rio Comprido
     { id: 'centro', name: 'Zona Norte e Centro', bbox: [-43.3, -22.945, -43.165, -22.872], mapRes: 2 },
+    // a Zona Norte inteira (da Tijuca e do Centro a Madureira, Deodoro, Pavuna, Penha e Ilha do Governador)
+    { id: 'norte', name: 'Zona Norte e Centro', bbox: [-43.42, -22.955, -43.15, -22.775], mapRes: 3 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -36,7 +53,12 @@ export const CITY: CityDef = {
     { lon: -43.188, lat: -22.919, r: 600 }
   ],
   landmarks: [
-    { re: /m[áa]rio filho|maracan[ãa]$/i, cell: CELL.betao, minH: 32 },
+    // o Maracanã: o anel do telhado sobre a bancada, aberto por cima do relvado
+    { re: /m[áa]rio filho|maracan[ãa]$/i, cell: CELL.betao, minH: 32, bowl: 78 },
+    // os estádios dos clubes
+    { re: /s[ãa]o janu[áa]rio|engenh[ãa]o|nilton santos|est[áa]dio (ol[íi]mpico )?jo[ãa]o havelange/i, cell: CELL.betao, minH: 24, bowl: 45 },
+    // os shoppings: paredes cegas de betão (as lojas são por dentro)
+    { re: /shopping|norte shopping|nova am[ée]rica/i, cell: CELL.betao, minH: 14 },
     { re: /gilberto cardoso|maracan[ãa]zinho/i, cell: CELL.betao, minH: 28 },
     { re: /j[úu]lio delamare/i, cell: CELL.betao, minH: 14 },
     // a Catedral Metropolitana: um cone de betão de 75 m
@@ -68,17 +90,21 @@ export const CITY: CityDef = {
   pbf: 'south-america/brazil/sudeste',
   overture: true,
   // sem altura nas tags: casas de 1-3 andares nas plantas pequenas, prédios de 6 a 12 nas grandes
-  guessFloors: (area, r) =>
-    area < 50
-      ? 1 + (r < 0.5 ? 1 : 0)
-      : area < 140
-        ? 2 + (r < 0.3 ? 1 : 0)
-        : area < 350
-          ? r < 0.7 ? 2 + Math.floor((r / 0.7) * 3) : 6 + Math.floor(((r - 0.7) / 0.3) * 7)
-          : r < 0.6 ? 7 + Math.floor((r / 0.6) * 6) : 3 + Math.floor(((r - 0.6) / 0.4) * 3),
+  // (só na Grande Tijuca, no Méier e no Centro; nos subúrbios, as plantas grandes são galpões e lojas baixas)
+  guessFloors: (area, r, x, z) => {
+    const t = tallness(x, z);
+    if (area < 50) return 1 + (r < 0.5 ? 1 : 0);
+    if (area < 140) return 2 + (r < 0.3 ? 1 : 0);
+    if (area < 350) return r < 1 - 0.3 * t - 0.04 ? 2 + Math.floor(r * 3) : 6 + Math.floor((r * 37) % 7);
+    return r < 0.6 * t + 0.06 ? 7 + Math.floor((r * 53) % 6) : 2 + Math.floor((r * 29) % 3);
+  },
   trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9 },
   informalFloors: [1, 4],
   informalAuto: { maxArea: 110, minNeighbours: 10, minSlope: 0.1, flatNeighbours: 17 },
+  // condomínios com regra própria: o Tijolinho (Vila Isabel/Andaraí, da Rua Mendes Tavares 121 até em frente ao
+  // Boulevard Rio Shopping, com a ASBAC numa ponta e as ruas Via Láctea, Vega e Sideral): blocos de apartamentos
+  // revestidos de tijolinho à volta da Praça Professor Darcy Pereira
+  zones: [{ area: /^tijolinho$/i, cell: CELL.tijolinho, floors: 12, minArea: 200, maxArea: 1200 }],
   // favelas planas que o OSM só marca pelo nome do bairro
   informalZones: [{ name: 'Jacarezinho', lon: -43.2575, lat: -22.8878, r: 430 }],
   fibroRoofs: 0.45,
@@ -97,6 +123,16 @@ export const CITY: CityDef = {
     ['central', 'Central do Brasil', -43.1915, -22.9035],
     ['maua', 'Praça Mauá', -43.1806, -22.8966],
     ['santa-teresa', 'Santa Teresa', -43.1885, -22.9205],
-    ['quinta', 'Quinta da Boa Vista', -43.2242, -22.9058]
+    ['quinta', 'Quinta da Boa Vista', -43.2242, -22.9058],
+    ['saens-pena', 'Praça Saens Peña (Tijuca)', -43.2326, -22.9244],
+    ['feira', 'Feira de São Cristóvão', -43.2215, -22.8975],
+    ['sao-januario', 'Estádio de São Januário', -43.2285, -22.891],
+    ['engenhao', 'Estádio Nilton Santos (Engenhão)', -43.2922, -22.8932],
+    ['madureira', 'Madureira', -43.3389, -22.8723],
+    ['penha', 'Igreja da Penha', -43.284, -22.8418],
+    ['fundao', 'Ilha do Fundão (UFRJ)', -43.231, -22.859],
+    ['galeao', 'Aeroporto do Galeão', -43.2436, -22.81],
+    ['ilha', 'Ilha do Governador (Cocotá)', -43.183, -22.803],
+    ['pavuna', 'Pavuna', -43.361, -22.809]
   ]
 };

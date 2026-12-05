@@ -56,7 +56,7 @@ export const categories = [
 export const games = [
   {
     slug: 'a-invicta',
-    version: '0.11.0',
+    version: '0.12.0',
     category: 'mundo-aberto',
     title: 'A Invicta',
     badge: '3D',
@@ -67,12 +67,12 @@ export const games = [
   },
   {
     slug: 'cidade-maravilhosa',
-    version: '0.3.0',
+    version: '0.4.0',
     category: 'mundo-aberto',
     title: 'Cidade Maravilhosa',
-    badge: 'Novo',
+    badge: '3D',
     description:
-      'O Rio de Janeiro em 3D, rua a rua, feito a partir do OpenStreetMap: Vila Isabel, o Boulevard 28 de Setembro, o Grajaú ao pé da serra, o Andaraí, os morros e o Maracanã. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.',
+      'O Rio de Janeiro em 3D, rua a rua, feito a partir dos mapas abertos: a Zona Norte inteira e o Centro, da Tijuca e do Maracanã ao Méier, a Madureira, a Penha e a Ilha do Governador, com as favelas, os estádios e o casario antigo. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.',
     controls: 'Teclado e mouse',
     image: 'img/cidade-maravilhosa.jpg',
   },
