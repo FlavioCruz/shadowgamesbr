@@ -12,16 +12,52 @@ import type { GpuProfiler } from './gpuprof.ts';
 /** Só a profundidade, com a mesma ordem de contas dos materiais (modelo → vista → projeção) e um pouco para
  * trás: a passagem principal desenha por cima (≤) e o que está tapado nem chega ao shader pesado. */
 const prepassMaterial = new THREE.ShaderMaterial({
+  uniforms: {
+    cutCenter: shared.cutCenter,
+    cutAxis: shared.cutAxis,
+    cutSize: shared.cutSize,
+    cutMode: shared.cutMode,
+    roomCenter: shared.roomCenter,
+    roomAxis: shared.roomAxis,
+    roomSize: shared.roomSize,
+    roomOn: shared.roomOn
+  },
   vertexShader: /* glsl */ `
+    varying vec3 vW;
     void main() {
       vec3 p = position;
       #ifdef USE_INSTANCING
         p = (instanceMatrix * vec4(p, 1.0)).xyz;
       #endif
       vec4 wp = modelMatrix * vec4(p, 1.0);
+      vW = wp.xyz;
       gl_Position = projectionMatrix * (viewMatrix * wp);
     }`,
-  fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+  fragmentShader: /* glsl */ `
+    uniform vec3 cutCenter;
+    uniform vec2 cutAxis;
+    uniform vec3 cutSize;
+    uniform float cutMode;
+    uniform vec3 roomCenter;
+    uniform vec2 roomAxis;
+    uniform vec3 roomSize;
+    uniform float roomOn;
+    varying vec3 vW;
+    void main() {
+      // a sala do interior aberto também não (o terreno da encosta por baixo do prédio)
+      if (roomOn > 0.5) {
+        vec2 e = vW.xz - roomCenter.xz;
+        float rx = dot(e, vec2(roomAxis.y, -roomAxis.x)), rz = dot(e, roomAxis), ry = vW.y - roomCenter.y;
+        if (abs(rx) < roomSize.x + 0.2 && rz < 0.05 && rz > -roomSize.y - 0.2 && ry > -0.25 && ry < roomSize.z) discard;
+      }
+      // a caixa do interior aberto não entra na profundidade (a fachada abre-se aí)
+      if (cutMode > 0.5) {
+        vec2 d = vW.xz - cutCenter.xz;
+        float lx = dot(d, vec2(cutAxis.y, -cutAxis.x)), lz = dot(d, cutAxis), ly = vW.y - cutCenter.y;
+        if (abs(lx) < cutSize.x && abs(lz) < cutSize.y + 0.3 && ly > -0.5 && ly < cutSize.z + 0.3) discard;
+      }
+      gl_FragColor = vec4(0.0);
+    }`,
   colorWrite: false,
   polygonOffset: true,
   polygonOffsetFactor: 1,

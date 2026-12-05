@@ -21,6 +21,8 @@ import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
+import { Interiors } from './world/interiors.ts';
+import { panelMaterial } from './render/interiors.ts';
 import { busGeometry, metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { takeParked, type Kit, type Parked, type ChunkView } from './world/chunkview.ts';
@@ -542,6 +544,8 @@ export async function boot(): Promise<void> {
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
   );
   instances.define('parked', kit.car, kit.carMat, { far: 350, colored: true, cascades: 0b011 });
+  // interiores: as lojas com letreiro e o átrio da estação abrem-se quando se chega perto a pé
+  const interiors = new Interiors(scene, ground, propMaterial({ indoor: true }), panelMaterial());
   let debugCam: number[] | null = null;
   let luizMesh: THREE.Mesh | null = null;
   const lampPick: [number, number, number, number][] = [];
@@ -657,8 +661,14 @@ export async function boot(): Promise<void> {
         scene.add(luizMesh);
       }
     }
-    // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro
-    if (shared.night.value > 0.02) {
+    // o interior aberto (perto, a pé)
+    {
+      const me = driving && car ? car.pos : walker.pos;
+      interiors.update(me.x, me.y, me.z, !driving && mode !== 'menu', views);
+    }
+    // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro; as luzes do
+    // interior aberto estão sempre acesas
+    if (shared.night.value > 0.02 || interiors.lights.length) {
       if (frames % 4 === 0) {
         const cx = camera.position.x,
           cz = camera.position.z;
@@ -672,9 +682,11 @@ export async function boot(): Promise<void> {
           }
         }
         lampPick.sort((a, b) => a[0] - b[0]);
-        const n = Math.min(24, lampPick.length);
+        const inside = interiors.lights;
+        const n = Math.min(24 - inside.length, shared.night.value > 0.02 ? lampPick.length : 0);
         for (let i = 0; i < n; i++) shared.lampPos.value[i].set(lampPick[i][1], lampPick[i][2], lampPick[i][3], 90 * shared.night.value);
-        shared.lampCount.value = n;
+        inside.forEach((l, k) => shared.lampPos.value[n + k].copy(l));
+        shared.lampCount.value = n + inside.length;
       }
     } else shared.lampCount.value = 0;
     if (car) {

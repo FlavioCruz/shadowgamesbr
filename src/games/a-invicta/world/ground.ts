@@ -159,6 +159,11 @@ export class Ground {
   private cell(x: number, z: number): Bucket | undefined {
     return this.grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   }
+  /** Interiores abertos (lojas, o átrio da estação): ver world/interiors.ts. */
+  rooms: {
+    contain(x: number, z: number, r: number, y0: number, y1: number): { x: number; z: number; nx: number; nz: number } | null | undefined;
+    floorAt?(x: number, z: number): number | null;
+  }[] = [];
   has(x: number, z: number): boolean {
     return this.chunks.has(this.key(x, z));
   }
@@ -173,6 +178,11 @@ export class Ground {
    * feet + `climb` (degraus, lancis). Sem nenhuma por baixo, a mais baixa (caiu de uma ponte para o rio…).
    */
   surface(x: number, z: number, feet = Infinity, climb = 0.6): Surface | null {
+    // o soalho de um interior aberto
+    for (const room of this.rooms) {
+      const f = room.floorAt?.(x, z);
+      if (f !== undefined && f !== null && f <= feet + climb + 0.5) return { y: f, deck: true };
+    }
     const c = this.at(x, z);
     if (!c) return null;
     let best = -Infinity,
@@ -208,6 +218,11 @@ export class Ground {
    * [y0, y1]. Devolve a correção e a normal da última parede tocada (ou null sem contacto).
    */
   push(x: number, z: number, r: number, y0: number, y1: number): { x: number; z: number; nx: number; nz: number } | null {
+    // dentro de um interior aberto: as paredes são as da sala (e o vão da porta deixa passar)
+    for (const room of this.rooms) {
+      const res = room.contain(x, z, r, y0, y1);
+      if (res !== undefined) return res;
+    }
     let px = x,
       pz = z,
       hit = false,

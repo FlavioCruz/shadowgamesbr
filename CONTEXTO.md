@@ -142,6 +142,13 @@ Referência visual pedida: https://gtalisbon.vercel.app ("Sete Colinas", um GTA 
    feita: `render/details.ts`).
 4. Completar os arredores (o Grande Porto inteiro), com técnicas de otimização para o mapa grande.
 
+Notas técnicas da 0.7.0 (interiores):
+- **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.
+- **Geometria:** `render/interiors.ts` (lojas pelo letreiro, átrio de São Bento com painéis de azulejo).
+- **A fachada abre-se:** uniformes `cut*` (a porta da loja ou os arcos da estação); a pré-passagem também
+  corta.
+- **O terreno e as vias não se desenham dentro da sala:** uniformes `room*`.
+
 Notas técnicas da 0.6.0:
 - **Trânsito e transportes:** `world/traffic.ts`. O grafo dos blocos é juntado pelos ids do OSM; as linhas de
   carril entram no grafo, com o tipo (RAIL) no campo das faixas.

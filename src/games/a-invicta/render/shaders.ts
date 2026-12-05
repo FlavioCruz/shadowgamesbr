@@ -46,6 +46,16 @@ export const shared = {
   headPos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
   headDir: { value: new THREE.Vector3(0, 0, -1) },
   headOn: { value: 0 },
+  /** Interior aberto: a fachada abre-se numa caixa (centro x, chão, z; normal; meia largura, espessura, altura). */
+  cutCenter: { value: new THREE.Vector3() },
+  cutAxis: { value: new THREE.Vector2(0, 1) },
+  cutSize: { value: new THREE.Vector3() },
+  cutMode: { value: 0 },
+  /** A sala do interior aberto (centro x, chão, z; normal para fora; meia largura, fundo, altura). */
+  roomCenter: { value: new THREE.Vector3() },
+  roomAxis: { value: new THREE.Vector2(0, 1) },
+  roomSize: { value: new THREE.Vector3() },
+  roomOn: { value: 0 },
   texN: { value: null as THREE.Texture | null }
 };
 
@@ -76,6 +86,28 @@ uniform float lampCount;
 uniform vec3 headPos[2];
 uniform vec3 headDir;
 uniform float headOn;
+uniform vec3 cutCenter;
+uniform vec2 cutAxis;
+uniform vec3 cutSize;
+uniform float cutMode;
+uniform vec3 roomCenter;
+uniform vec2 roomAxis;
+uniform vec3 roomSize;
+uniform float roomOn;
+/* 1 dentro da sala do interior aberto (acima do soalho) */
+float inRoom(vec3 w) {
+  if (roomOn < 0.5) return 0.0;
+  vec2 d = w.xz - roomCenter.xz;
+  float lx = dot(d, vec2(roomAxis.y, -roomAxis.x)), lz = dot(d, roomAxis), ly = w.y - roomCenter.y;
+  return step(abs(lx), roomSize.x + 0.2) * step(lz, 0.05) * step(-roomSize.y - 0.2, lz) * step(-0.25, ly) * step(ly, roomSize.z);
+}
+/* 1 dentro da caixa do interior aberto (a fachada não se desenha aí: porta da loja ou arcos da estação) */
+float inCut(vec3 w) {
+  if (cutMode < 0.5) return 0.0;
+  vec2 d = w.xz - cutCenter.xz;
+  float lx = dot(d, vec2(cutAxis.y, -cutAxis.x)), lz = dot(d, cutAxis), ly = w.y - cutCenter.y;
+  return step(abs(lx), cutSize.x) * step(abs(lz), cutSize.y) * step(-0.4, ly) * step(ly, cutSize.z);
+}
 varying vec3 vWorld;
 varying float vDepth;
 /* quanto do reflexo desta superfície é o do ambiente (o SSR troca-o pela cidade) e se é o rio */
@@ -416,6 +448,8 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         bh = hash12(floor(vAttr.rg * 0.7) + vAttr.b * 0.37 + cell * 7.1);
         bool roofCell = abs(cell - ${CELL.telha}.0) < 0.5 || abs(cell - ${CELL.ardosia}.0) < 0.5 || abs(cell - ${CELL.terraco}.0) < 0.5;
         bool wall = abs(n.y) < (roofCell ? 0.2 : 0.6);
+        float cutHere = inCut(vWorld);
+        if (cutHere > 0.5 && cutMode < 1.5) discard;
         float shadow = sunShadow(vWorld, n);
         vec3 V = normalize(vWorld - cameraPosition);
         bool ferro = abs(cell - ${CELL.ferro}.0) < 0.5;
@@ -546,6 +580,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
 
         // 1. o que está à face da parede: grade da varanda (à frente do vão)
         bool inOpen = inRect(p, lo, hi) && (kind != 5.0 || p.y < archC.y || distance(p, archC) < archR);
+        if (cutHere > 0.5 && inOpen && kind == 5.0) discard;
         // nas paredes da rua a varanda é geometria (laje e grade): aqui só nas outras
         bool streetWall = mod(floor(bay / 32.0), 2.0) >= 1.0;
         if (inOpen && kind == 1.0 && !streetWall && p.y < lo.y + 1.0 && fine > 0.05) {
@@ -805,6 +840,7 @@ export function terrainMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormal;
       varying vec3 vColor;
       void main() {
+        if (inRoom(vWorld) > 0.5) discard;
         vec3 n = normalize(vNormal);
         vec2 uv = vec2(vWorld.x, -vWorld.z);
         mat3 tbn = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), n);
@@ -905,6 +941,7 @@ export function roadMaterial(): THREE.ShaderMaterial {
         return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, abs(x - c));
       }
       void main() {
+        if (inRoom(vWorld) > 0.5) discard;
         vec3 n = normalize(vNormal);
         vec4 at = floor(vAttr + 0.5);
         float cls = at.x, flags = at.y, lanes = max(1.0, at.z), width = max(1.0, at.w / 4.0);
@@ -1026,8 +1063,9 @@ export function roadMaterial(): THREE.ShaderMaterial {
  * Árvores, candeeiros, carros e o boneco: cor por vértice, com ou sem instâncias; `glow` acende à noite e
  * `surf` diz que superfície é (0 baço, 1 pintura de carro, 2 vidro, 3 metal cromado, 4 folhagem).
  */
-export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): THREE.ShaderMaterial {
+export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?: boolean } = {}): THREE.ShaderMaterial {
   const defines: Record<string, number> = {};
+  if (opts.indoor) defines.INDOOR = 1;
   if (opts.sway) defines.SWAY = 1;
   if (opts.dynamic) defines.DYNAMIC = 1;
   return new THREE.ShaderMaterial({
@@ -1101,7 +1139,12 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): 
           rough = 0.75;
         }
         float sh = sunShadow(vWorld, n);
-        vec4 c = lit(albedo, n, rough, metal, 1.0, vec3(0.0), sh);
+        #ifdef INDOOR
+          // lá dentro: o céu entra pouco (só pela montra) e as luzes estão sempre acesas
+          vec4 c = lit(albedo, n, rough, metal, 0.35, vec3(0.0), sh);
+        #else
+          vec4 c = lit(albedo, n, rough, metal, 1.0, vec3(0.0), sh);
+        #endif
         if (s == 4.0) c.rgb += albedo * sunRadiance * sh * 0.12 * max(dot(-n, sunDir) + 0.4, 0.0);
         // tinta de carro: verniz por cima (segundo lóbulo)
         if (s == 1.0) {
@@ -1110,7 +1153,11 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean } = {}): 
           c.rgb += envSpec(reflect(-V, n), 0.02) * F * 0.8;
           gSSR = max(gSSR, F * 0.8);
         }
-        c.rgb += vColor * vGlow * night * 6.0;
+        #ifdef INDOOR
+          c.rgb += vColor * vGlow * 4.0;
+        #else
+          c.rgb += vColor * vGlow * night * 6.0;
+        #endif
         #ifdef DYNAMIC
           c.a += 2.0;
         #endif

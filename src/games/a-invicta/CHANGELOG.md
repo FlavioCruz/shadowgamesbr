@@ -2,6 +2,18 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.7.0] — 2026-12-05
+
+Interiores.
+
+### Novo
+- **Lojas por dentro**: as lojas com letreiro abrem-se quando se chega perto a pé. A montra da porta desaparece
+  e lá dentro há um café (balcão, vitrina de bolos, máquina de café, garrafas, mesas), uma mercearia
+  (prateleiras com mercadoria, frigorífico, caixa), uma barbearia ou uma loja, conforme o letreiro, com luz
+  própria e paredes de verdade.
+- **O átrio da Estação de São Bento**: as arcadas da fachada abrem-se e entra-se no átrio, com painéis de
+  azulejo azul e branco, friso, teto de vigas de madeira, candeeiros suspensos, bilheteiras, bancos e o relógio.
+
 ## [0.6.0] — 2026-12-05
 
 Trânsito, transportes e desempenho.
