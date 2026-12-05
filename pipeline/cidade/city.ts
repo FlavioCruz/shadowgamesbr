@@ -26,6 +26,15 @@ export interface Landmark {
   floor?: number;
 }
 
+/** O que se sabe de um prédio para escolher a fachada. */
+export interface FacadeContext {
+  /** O tipo do OSM (building=*). */
+  kind: string;
+  area: number;
+  /** Num bairro informal (favela). */
+  informal: boolean;
+}
+
 export interface CityDef {
   /** Pasta do cache (pipeline/cache/<id>/). */
   id: string;
@@ -44,13 +53,36 @@ export interface CityDef {
    * A fachada de um prédio comum (sem material no OSM): r em [0, 1) sorteado por prédio, hw o peso histórico do
    * sítio, h a altura. Devolve a célula do atlas (CELL.*).
    */
-  facade: (r: number, hw: number, h: number) => number;
+  facade: (r: number, hw: number, h: number, ctx: FacadeContext) => number;
   /** Pontes de arco (o arco por baixo do tabuleiro) e quais são de ferro. */
   arches: { key: string; re: RegExp; iron?: boolean }[];
   /** Ponte com modelo próprio no jogo (só o piso, a colisão e o grafo saem daqui). */
   customBridge?: string;
   /** Pontes a mostrar no relatório do gerador. */
   reportBridges?: RegExp;
+  /**
+   * As árvores: a parte de palmeiras nas árvores do OSM sem espécie e nos parques, e a de pinheiros nas matas
+   * (as do OSM com espécie seguem a espécie).
+   */
+  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number };
+  /** Quantos andares têm as casas dos bairros informais (favelas) sem altura no OSM: mínimo e máximo. */
+  informalFloors?: [number, number];
+  /**
+   * Favelas que o OSM não marca como área: casas pequenas (até maxArea m²), muito juntas (pelo menos
+   * minNeighbours outras a menos de 20 m) e na encosta (declive de pelo menos minSlope).
+   */
+  informalAuto?: { maxArea: number; minNeighbours: number; minSlope: number };
+  /**
+   * Preencher os quarteirões onde o OSM não tem prédios (pipeline/cidade/fill.ts): frente e fundo dos lotes
+   * (m) e os andares.
+   */
+  fill?: { width: [number, number]; depth: [number, number]; levels: [number, number] };
+  /** O chão onde o OSM não diz nada: cidade (pavimento, o normal) ou mato (cidades tropicais, morros). */
+  bareGround?: 'urban' | 'grass';
+  /** A parte das casas e prédios baixos (comuns) com telhado de telha; o resto tem laje. Sem isto, como no Porto. */
+  tileRoofs?: number;
+  /** As cantarias em relevo (cunhais e cinta): de pedra (o granito do Porto) ou de reboco (mais claro). */
+  trims?: 'stone' | 'paint';
   /** Lugares de partida e de viagem rápida. */
   places: [id: string, name: string, lon: number, lat: number][];
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */

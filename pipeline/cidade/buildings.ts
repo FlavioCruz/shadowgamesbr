@@ -8,7 +8,7 @@ import { project } from '../../src/cidade/data/geo.ts';
 import { city } from './city.ts';
 import { CELL, FLOOR } from '../../src/cidade/data/atlas.ts';
 import type { Terrain } from './terrain.ts';
-import type { Building, Ring, Wall, Road } from './osm.ts';
+import type { Building, Ring, Wall, Road, Area } from './osm.ts';
 import { ROAD, quantRing } from '../../src/cidade/data/format.ts';
 import { rnd, rgb, tint, centroid } from '../../src/cidade/gen/geom.ts';
 import { ringArea, pointInRing } from './osm.ts';
@@ -39,12 +39,17 @@ interface Style {
   spireCell: number;
 }
 
-function heightOf(b: Building, hw: number, area: number): { h: number; minH: number } {
+function heightOf(b: Building, hw: number, area: number, informal: boolean): { h: number; minH: number } {
   const t = b.tags;
   let h = num(t.height);
   const lv = num(t['building:levels']),
     rl = num(t['roof:levels']);
   if (!(h > 0)) h = lv > 0 ? lv * FLOOR + (rl > 0 ? rl * 2.5 : 1) : NaN;
+  if (!(h > 0) && informal && (t.building === 'yes' || t.building === 'house' || t.building === 'residential' || !t.building)) {
+    // casas das favelas: de 1 a 4 lajes, com o último andar às vezes por acabar
+    const [f0, f1] = city().informalFloors ?? [2, 4];
+    h = (f0 + Math.floor(rnd(b.id, 5) * (f1 - f0 + 1))) * FLOOR * 0.92 + 0.4;
+  }
   if (!(h > 0)) {
     const kind = t.building || t['building:part'] || 'yes';
     const floors =
@@ -91,7 +96,7 @@ function heightOf(b: Building, hw: number, area: number): { h: number; minH: num
   return { h: Math.min(200, Math.max(2.5, h)), minH: Math.max(0, Math.min(minH, h - 1)) };
 }
 
-function styleOf(b: Building, hw: number, h: number, area: number): Style {
+function styleOf(b: Building, hw: number, h: number, area: number, informal: boolean): Style {
   const t = b.tags;
   const kind = t.building || t['building:part'] || 'yes';
   const name = t.name || '';
@@ -101,7 +106,7 @@ function styleOf(b: Building, hw: number, h: number, area: number): Style {
   if (/stone|granite|masonry/.test(mat) || /church|cathedral|chapel|monastery|basilica|palace|castle/.test(kind) || t.historic) cell = CELL.granito;
   else if (/glass/.test(mat)) cell = CELL.vidro;
   else if (/metal|steel|brick/.test(mat) || kind === 'industrial' || kind === 'warehouse' || kind === 'garage' || kind === 'garages' || kind === 'shed') cell = CELL.industrial;
-  else cell = city().facade(r, hw, h);
+  else cell = city().facade(r, hw, h, { kind, area, informal });
   let spire = 0,
     spireCell: number = CELL.ardosia;
   for (const lm of city().landmarks)
@@ -114,13 +119,14 @@ function styleOf(b: Building, hw: number, h: number, area: number): Style {
   let color: [number, number, number];
   const colour = t['building:colour'];
   if (colour && /^#?[0-9a-f]{6}$/i.test(colour)) color = rgb(parseInt(colour.replace('#', ''), 16));
-  else if (cell === CELL.reboco) color = tint(city().palette[Math.floor(rnd(b.id, 9) * city().palette.length)], 0.92 + rnd(b.id, 10) * 0.12);
+  else if (cell === CELL.reboco || cell === CELL.tijolo) color = tint(city().palette[Math.floor(rnd(b.id, 9) * city().palette.length)], 0.92 + rnd(b.id, 10) * 0.12);
   else if (cell === CELL.granito) color = tint(0xffffff, 0.82 + rnd(b.id, 11) * 0.2);
   else if (cell === CELL.vidro) color = tint(0xc8dcec, 0.9 + rnd(b.id, 12) * 0.15);
   else color = tint(0xffffff, 0.86 + rnd(b.id, 13) * 0.16);
   const shape = t['roof:shape'];
   const flatTag = shape === 'flat';
-  const tileRoof = !flatTag && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  const tileShare = city().tileRoofs;
+  const tileRoof = !informal && !flatTag && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
   return {
     cell,
     color,
@@ -149,7 +155,45 @@ function simplify(r: Ring): Ring {
 }
 
 
-export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain, chunks: ChunkSet, roads: Road[] = []): number {
+export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain, chunks: ChunkSet, roads: Road[] = [], areas: Area[] = []): number {
+  // os bairros informais (favelas), numa grelha de 100 m para achar depressa
+  const IG = 100;
+  const informalGrid = new Map<string, Area[]>();
+  for (const a of areas) {
+    if (a.kind !== 'informal') continue;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of a.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    for (let gx = Math.floor(x0 / IG); gx <= Math.floor(x1 / IG); gx++)
+      for (let gz = Math.floor(z0 / IG); gz <= Math.floor(z1 / IG); gz++) {
+        const k = `${gx},${gz}`;
+        if (!informalGrid.has(k)) informalGrid.set(k, []);
+        informalGrid.get(k)!.push(a);
+      }
+  }
+  const inArea = (x: number, z: number): boolean =>
+    (informalGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
+  // as favelas que o OSM não marca: casas pequenas, juntas e na encosta
+  const auto = city().informalAuto;
+  const NG = 20;
+  const small = new Map<string, [number, number][]>();
+  if (auto)
+    for (const b of list) {
+      if (b.part || Math.abs(ringArea(b.outer)) > auto.maxArea) continue;
+      const [x, z] = centroid(b.outer);
+      const k = `${Math.floor(x / NG)},${Math.floor(z / NG)}`;
+      if (!small.has(k)) small.set(k, []);
+      small.get(k)!.push([x, z]);
+    }
+  const autoInformal = (x: number, z: number, area: number): boolean => {
+    if (!auto || area > auto.maxArea) return false;
+    const slope = Math.hypot(terrain.at(x + 6, z) - terrain.at(x - 6, z), terrain.at(x, z + 6) - terrain.at(x, z - 6)) / 12;
+    if (slope < auto.minSlope) return false;
+    let n = 0;
+    const gx = Math.floor(x / NG),
+      gz = Math.floor(z / NG);
+    for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const [px, pz] of small.get(`${gx + dx},${gz + dz}`) ?? []) if (Math.hypot(px - x, pz - z) < 20) n++;
+    return n - 1 >= auto.minNeighbours;
+  };
   // grelha das vias (para saber que paredes dão para a rua)
   const RG = 25;
   const roadGrid = new Map<string, [number, number, number, number, number][]>();
@@ -208,10 +252,11 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const lm0 = city().landmarks.find(l => l.re.test(lmName));
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
-    const hm = heightOf(b, hw, area);
+    const informal = inArea(cx, cz) || (!b.tags.name && autoInformal(cx, cz, area));
+    const hm = heightOf(b, hw, area, informal);
     const h = Math.max(hm.h, lm?.minH ?? 0),
       minH = hm.minH;
-    const st = styleOf(b, hw, h, area);
+    const st = styleOf(b, hw, h, area, informal);
     if (lm) st.cell = lm.cell;
     let gmin = Infinity,
       gmax = -Infinity;
@@ -249,7 +294,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       bottom: Math.fround(bottom),
       st: { ...st, spire: Math.fround(st.spire) },
       lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0) } : null,
-      street
+      street,
+      trim:
+        (st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0
     });
     made++;
   }

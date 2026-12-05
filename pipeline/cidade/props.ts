@@ -6,6 +6,8 @@ import type { Terrain, Profiled } from './terrain.ts';
 import { rasterPolygon, segDist } from './terrain.ts';
 import type { OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
+import { city } from './city.ts';
+import { GROUND } from '../../src/cidade/data/format.ts';
 
 function hash(i: number, j: number, s: number): number {
   let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0;
@@ -37,11 +39,15 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     parts.trees.push(x - parts.ox, terrain.at(x, z), z - parts.oz, scale, rot, kind);
     trees++;
   };
+  const cfg = city().trees ?? {};
+  const PALM = /arecaceae|palm|palmeira|roystonea|syagrus|cocos|phoenix|washingtonia|archontophoenix|livistona|dypsis|euterpe|butia/i;
   for (const t of osm.trees) {
-    const needle = /needle/.test(t.tags.leaf_type || '') || /pinus|cupressus|cedrus/i.test(t.tags.genus || t.tags.species || '');
+    const taxon = `${t.tags.genus || ''} ${t.tags.species || ''} ${t.tags.taxon || ''} ${t.tags['species:pt'] || ''}`;
+    const needle = /needle/.test(t.tags.leaf_type || '') || /pinus|cupressus|cedrus/i.test(taxon);
+    const palm = PALM.test(taxon) || (!taxon.trim() && !needle && hash(Math.round(t.x), Math.round(t.z), 5) < (cfg.palms ?? 0));
     const h = parseFloat(t.tags.height || '');
     const sc = h > 2 && h < 40 ? h / 9 : 0.8 + hash(Math.round(t.x), Math.round(t.z), 3) * 0.5;
-    plant(t.x, t.z, sc, needle ? 1 : 0, hash(Math.round(t.x), Math.round(t.z), 4) * 6.283);
+    plant(t.x, t.z, sc, palm ? 2 : needle ? 1 : 0, hash(Math.round(t.x), Math.round(t.z), 4) * 6.283);
   }
   // parques e matas: uma árvore a cada ~2-3 células livres, com sorteio estável
   for (const a of osm.areas) {
@@ -53,8 +59,25 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       if (r > (forest ? 0.32 : 0.13)) return;
       const x = x0 + (i + hash(i, j, 8) - 0.5) * step,
         z = z0 + (j + hash(i, j, 9) - 0.5) * step;
-      plant(x, z, 0.75 + hash(i, j, 10) * 0.6, forest && hash(i, j, 11) < 0.45 ? 1 : 0, hash(i, j, 12) * 6.283);
+      const k = forest ? (hash(i, j, 11) < (cfg.forestNeedles ?? 0.45) ? 1 : 0) : hash(i, j, 11) < (cfg.parkPalms ?? 0) ? 2 : 0;
+      plant(x, z, 0.75 + hash(i, j, 10) * 0.6, k, hash(i, j, 12) * 6.283);
     });
+  }
+  // as encostas por mapear (cidades com mato onde o OSM não diz nada): mata fechada a partir de um declive
+  if (cfg.hillForest !== undefined) {
+    const h = terrain.h;
+    for (let j = 1; j < nz - 1; j++)
+      for (let i = 1; i < nx - 1; i++) {
+        const k = i + nx * j;
+        if (busy[k] || terrain.ground[k] !== GROUND.grass) continue;
+        const slope = Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
+        if (slope < cfg.hillForest) continue;
+        terrain.ground[k] = GROUND.forest;
+        if (hash(i, j, 21) > 0.3) continue;
+        const x = x0 + (i + hash(i, j, 22) - 0.5) * step,
+          z = z0 + (j + hash(i, j, 23) - 0.5) * step;
+        plant(x, z, 0.75 + hash(i, j, 24) * 0.6, hash(i, j, 25) < (cfg.forestNeedles ?? 0.45) ? 1 : 0, hash(i, j, 26) * 6.283);
+      }
   }
   // bairros
   for (const p of osm.places) {

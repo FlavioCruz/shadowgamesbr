@@ -116,6 +116,56 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         m.quad([[ax, top - hgt, az], [bx, top - hgt, bz], pb, pa], [0, -1, 0], [uv(0, 0), uv(len, 0), uv(len, out), uv(0, out)], cA);
       }
     }
+    // cantarias em relevo: cunhais nas esquinas que dão para a rua e a cinta por cima do rés-do-chão
+    if (plan.trim) {
+      const tA = (plan.trim === 1 ? [...tint(0xd2cdc2, 1), CELL.cornija] : [...st.color.map(c => Math.min(255, Math.round(c * 1.12 + 18))), CELL.cornija]) as unknown as readonly [number, number, number, number];
+      const n = outer.length;
+      const yTop = h > 6 ? top - 0.42 : top;
+      const corner = (ax: number, az: number, dx: number, dz: number, ox: number, oz: number) => {
+        // uma pilastra de 45 cm ao longo da parede (dx, dz), saliente 6 cm para fora (ox, oz)
+        const w = 0.45,
+          o = 0.06;
+        const p0: V3 = [ax + ox * o, bottom, az + oz * o],
+          p1: V3 = [ax + dx * w + ox * o, bottom, az + dz * w + oz * o];
+        const uv = (l: number, v: number): [number, number] => [l / 2, v / 2];
+        m.quad([p0, p1, [p1[0], yTop, p1[2]], [p0[0], yTop, p0[2]]], [ox, 0, oz], [uv(0, 0), uv(w, 0), uv(w, yTop - bottom), uv(0, yTop - bottom)], tA);
+        // a face lateral (do lado de dentro da parede, onde a pilastra acaba)
+        const q0: V3 = [ax + dx * w, bottom, az + dz * w];
+        m.quad([q0, p1, [p1[0], yTop, p1[2]], [q0[0], yTop, q0[2]]], [dx, 0, dz], [uv(0, 0), uv(o, 0), uv(o, yTop - bottom), uv(0, yTop - bottom)], tA);
+      };
+      for (let i = 0; i < n; i++) {
+        if (!streetEdge(i)) continue;
+        const [ax, az] = outer[i],
+          [bx, bz] = outer[(i + 1) % n];
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 2.5) continue;
+        const dx = (bx - ax) / len,
+          dz = (bz - az) / len;
+        const ox = dz,
+          oz = -dx;
+        // cunhais nas duas pontas (se a esquina for saliente)
+        const convex = (k: number) => {
+          const [px, pz] = outer[(k + n - 1) % n],
+            [cx0, cz0] = outer[k],
+            [qx, qz] = outer[(k + 1) % n];
+          return (cx0 - px) * (qz - cz0) - (cz0 - pz) * (qx - cx0) > 0;
+        };
+        if (convex(i)) corner(ax, az, dx, dz, ox, oz);
+        if (convex((i + 1) % n)) corner(bx, bz, -dx, -dz, ox, oz);
+        // a cinta: 22 cm de altura, saliente 8 cm, com o topo à vista (apanha a luz)
+        if (floorsUp >= 2) {
+          const y0 = gmin + floorH - 0.02,
+            y1 = y0 + 0.22,
+            o = 0.08;
+          const pa: V3 = [ax + ox * o, y0, az + oz * o],
+            pb: V3 = [bx + ox * o, y0, bz + oz * o];
+          const uv = (l: number, v: number): [number, number] => [l / 2, v / 2];
+          m.quad([pa, pb, [pb[0], y1, pb[2]], [pa[0], y1, pa[2]]], [ox, 0, oz], [uv(0, 0), uv(len, 0), uv(len, 0.22), uv(0, 0.22)], tA);
+          m.quad([[pa[0], y1, pa[2]], [pb[0], y1, pb[2]], [bx, y1, bz], [ax, y1, az]], [0, 1, 0], [uv(0, 0), uv(len, 0), uv(len, o), uv(0, o)], tA);
+          m.quad([[ax, y0, az], [bx, y0, bz], pb, pa], [0, -1, 0], [uv(0, 0), uv(len, 0), uv(len, o), uv(0, o)], tA);
+        }
+      }
+    }
     // telhado
     const roofA = [...st.roofColor, st.roof] as const;
     const tiled = st.roof === CELL.telha;
@@ -158,6 +208,15 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const x = p[0] + (cx - p[0]) * t,
             z = p[1] + (cz - p[1]) * t;
           if (pointInRing(x, z, outer)) detail(parts, x, top, z, rnd(id, 60 + k) * Math.PI, DETAIL.chimney, ridge + 0.9 + rnd(id, 70 + k) * 0.6);
+        }
+      } else if (st.cell === CELL.tijolo) {
+        // casas das favelas: a caixa d'água azul na laje (tamanho 2 = a azul)
+        if (rnd(id, 140) < 0.85) {
+          const p = outer[Math.floor(rnd(id, 141) * outer.length)];
+          const t = 0.35 + rnd(id, 142) * 0.3;
+          const x = p[0] + (cx - p[0]) * t,
+            z = p[1] + (cz - p[1]) * t;
+          if (pointInRing(x, z, outer)) detail(parts, x, top, z, 0, DETAIL.tank, 2);
         }
       } else if (st.roof === CELL.terraco && area > 40) {
         // um outdoor no terraço de alguns prédios baixos, virado para a rua

@@ -12,6 +12,7 @@ Os originais ficam em pipeline/cache/tex/ (fora do git).
 """
 import json
 import os
+import sys
 import urllib.request
 from PIL import Image, ImageOps, ImageStat
 
@@ -40,6 +41,7 @@ MATERIALS = [
     ('concrete', 'concrete_wall_008', 0.3, 0.60, None),
     ('shutter', 'painted_metal_shutter', 0.0, 0.62, None),
     ('bark', 'bark_platanus', 0.8, None, None),
+    ('brick', 'red_brick_03', 0.85, 0.42, None),
 ]
 
 
@@ -79,7 +81,13 @@ def main():
     os.makedirs(CACHE, exist_ok=True)
     os.makedirs(OUT, exist_ok=True)
     index = []
+    # com nomes na linha de comando, só refaz esses (os outros ficam como estão, sem mexer nos JPG)
+    only = set(sys.argv[1:])
     for name, asset, keep, mean, size_m in MATERIALS:
+        if only and name not in only:
+            dims = info(asset).get('dimensions') or [2000, 2000]
+            index.append({'name': name, 'asset': asset, 'meters': size_m or round(dims[0] / 1000, 3)})
+            continue
         f = files(asset)
         urls = {k: f[k]['1k']['jpg']['url'] for k in ('Diffuse', 'nor_gl', 'arm')}
         paths = {k: get(u, os.path.join(CACHE, os.path.basename(u))) for k, u in urls.items()}

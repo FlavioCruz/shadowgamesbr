@@ -12,3 +12,4 @@ playwright-report/
 pipeline/cache/
 # mapas gerados das cidades: vivem no ramo "mapa" (scripts/publicar-mapas.mjs)
 public/a-invicta/
+public/cidade-maravilhosa/

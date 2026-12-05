@@ -53,6 +53,8 @@ export interface City {
   halls: Hall[];
   /** Textos já traduzidos (o dicionário do jogo carrega antes do motor). */
   text: { back: string; swimming: string; sunk: string };
+  /** A cor da relva (multiplica a foto; 1 = como está). */
+  grassTint?: [number, number, number];
   /** Horas do relógio no arranque. */
   hour?: number;
 }

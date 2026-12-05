@@ -117,6 +117,7 @@ jogo). Para gerar um mapa (com o Node 22.18 ou mais novo, que roda o TypeScript 
 ```bash
 npm run mapa:piloto                                  # o Porto, zona piloto (Baixa, Ribeira, Sé e Gaia)
 node pipeline/cidade/build.ts porto completo         # o Grande Porto inteiro
+node pipeline/cidade/build.ts rio piloto             # o Rio: Vila Isabel, Grajaú e Andaraí
 node pipeline/cidade/download.ts porto completo      # só baixa os dados (OSM pelo Overpass e o relevo Copernicus GLO-30)
 node scripts/publicar-mapas.mjs --push               # publica os mapas gerados no ramo "mapa"
 ```

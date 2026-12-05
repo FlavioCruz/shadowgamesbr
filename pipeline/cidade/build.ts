@@ -15,6 +15,7 @@ import { readOsm } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
 import { ChunkSet, encodeAll } from './chunks.ts';
 import { buildBuildings } from './buildings.ts';
+import { fillLots } from './fill.ts';
 import { buildRoads } from './roads.ts';
 import { buildBridges } from './bridges.ts';
 import { buildProps } from './props.ts';
@@ -42,7 +43,9 @@ lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`
 for (const d of br.decks.filter(d => def.reportBridges?.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);
 lap(`ruas: ${rd.segments} troços, ${rd.props} objetos de rua`);
-const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads);
+const filled = fillLots(osm.buildings, osm.roads, osm.areas, terrain);
+if (filled) lap(`${filled} lotes sem prédio no OSM preenchidos`);
+const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, osm.areas);
 lap(`${nb} prédios`);
 const pr = buildProps(osm, profiled, terrain, chunks);
 lap(`${pr.trees} árvores`);

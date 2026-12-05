@@ -16,6 +16,8 @@ import { TEX_DEFINES } from './textures.ts';
 export const URBAN = [0.47, 0.46, 0.44];
 
 export const shared = {
+  /** A cor da relva e da mata da cidade (multiplica a foto: o Rio é mais verde que o Porto). */
+  grassTint: { value: new THREE.Vector3(1, 1, 1) },
   sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() },
   /** Irradiância do sol (ou da lua) que chega ao chão, já filtrada pela atmosfera. */
   sunRadiance: { value: new THREE.Vector3(10, 9.5, 9) },
@@ -79,6 +81,7 @@ uniform float fogDensity;
 uniform float fogFalloff;
 uniform vec2 worldFade;
 uniform float night;
+uniform vec3 grassTint;
 uniform float time;
 uniform float frame;
 uniform vec4 lampPos[24];
@@ -385,6 +388,19 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           if (fl < 1.0) { lo = vec2(0.25, 0.0); hi = vec2(BAYW - 0.25, 2.8); kind = 3.0; }
           return;
         }
+        if (style == ${CELL.tijolo}.0) {
+          // casa de favela: janelas pequenas (umas por abrir), porta ou portão de enrolar no rés-do-chão
+          float w = mix(0.8, 1.25, rb);
+          float x0 = mix(0.35, BAYW - 0.35 - w, fract(rb * 7.1));
+          depth = 0.12;
+          if (fl < 1.0) {
+            if (rb < 0.3) { lo = vec2(x0, 0.0); hi = vec2(x0 + 0.9, 2.1); kind = 2.0; }
+            else if (rb < 0.55) { lo = vec2(0.3, 0.0); hi = vec2(BAYW - 0.3, 2.5); kind = 3.0; }
+            else { lo = vec2(x0, 1.1); hi = vec2(x0 + w, 2.1); }
+          } else if (rb < 0.25) kind = 4.0;
+          else { lo = vec2(x0, 1.0); hi = vec2(x0 + w, 2.15); }
+          return;
+        }
         if (style == ${CELL.industrial}.0) {
           lo = vec2(0.6, 1.1); hi = vec2(BAYW - 0.6, 2.6); depth = 0.2;
           if (fl < 1.0) { lo = vec2(0.3, 0.0); hi = vec2(BAYW - 0.3, 2.9); kind = 3.0; }
@@ -566,11 +582,15 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         if (stone) { wallLayer = TEX_ASHLAR; wallTint = tint * vec3(1.0, 0.98, 0.94); }
         else if (abs(cell - ${CELL.betao}.0) < 0.5 || abs(cell - ${CELL.moderno}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint; }
         else if (abs(cell - ${CELL.industrial}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint * 0.9; }
+        // favelas: tijolo à vista, ou reboco pintado em 40% das casas
+        bool brick = abs(cell - ${CELL.tijolo}.0) < 0.5;
+        bool painted = brick && fract(bh * 11.3) < 0.4;
+        if (brick && !painted) { wallLayer = TEX_BRICK; wallTint = vec3(1.0); }
         vec3 frameTint = stone ? tint * 0.92 : vec3(0.78, 0.76, 0.71);
         // a cor dos caixilhos e das portadas: branco, verde-garrafa, castanho ou vermelho-sangue de boi
         float jc = fract(bh * 17.9);
         vec3 joinery = jc < 0.35 ? vec3(0.82, 0.82, 0.78) : (jc < 0.6 ? vec3(0.08, 0.2, 0.13) : (jc < 0.85 ? vec3(0.22, 0.13, 0.08) : vec3(0.35, 0.06, 0.05)));
-        bool shutters = fract(bh * 23.1) > 0.55 && !stone && cell != ${CELL.moderno}.0 && cell != ${CELL.vidro}.0 && cell != ${CELL.industrial}.0;
+        bool shutters = fract(bh * 23.1) > 0.55 && !stone && !brick && cell != ${CELL.moderno}.0 && cell != ${CELL.vidro}.0 && cell != ${CELL.industrial}.0;
 
         vec3 albedo, nn;
         float rough, metal = 0.0, occ = 1.0, sh = shadow;
@@ -600,9 +620,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           // 2. parede, moldura, peitoril, faixa e portadas (tudo à face)
           float dEdge = rectDist(p, lo, hi);
           if (kind == 5.0 && p.y > archC.y) dEdge = distance(p, archC) - archR;
-          bool frame = (kind < 4.0 || kind == 5.0) && dEdge < (estacao ? 0.32 : 0.17) && dEdge > 0.0;
-          bool sill = kind < 2.0 && p.y < lo.y && p.y > lo.y - 0.12 && p.x > lo.x - 0.24 && p.x < hi.x + 0.24;
-          bool band = (fl == 1.0 || (estacao && fl >= 1.0)) && p.y < (estacao ? 0.45 : 0.3) && cell != ${CELL.vidro}.0 && cell != ${CELL.moderno}.0;
+          bool frame = !brick && (kind < 4.0 || kind == 5.0) && dEdge < (estacao ? 0.32 : 0.17) && dEdge > 0.0;
+          bool sill = !brick && kind < 2.0 && p.y < lo.y && p.y > lo.y - 0.12 && p.x > lo.x - 0.24 && p.x < hi.x + 0.24;
+          bool band = !brick && (fl == 1.0 || (estacao && fl >= 1.0)) && p.y < (estacao ? 0.45 : 0.3) && cell != ${CELL.vidro}.0 && cell != ${CELL.moderno}.0;
           // São Bento: pilastras entre os vãos e frontões triangulares por cima dos janelões
           bool pilaster = estacao && (p.x < 0.32 || p.x > cellM.x - 0.32);
           float ped = (hi.x - lo.x) * 0.5 + 0.4;
@@ -649,10 +669,21 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               rough = az.a;
               nn = normalize(mat3(T, B, n) * nts);
             } else {
-              vec4 w = photoNT(wallLayer, mw / (wallLayer == TEX_ASHLAR ? 2.1 : 2.0), nts);
+              vec4 w = photoNT(wallLayer, mw / (wallLayer == TEX_ASHLAR ? 2.1 : wallLayer == TEX_BRICK ? 1.0 : 2.0), nts);
               albedo = w.rgb * wallTint;
               rough = w.a;
               nn = normalize(mat3(T, B, n) * nts);
+              if (brick) {
+                // a estrutura de betão: a laje de cada andar e um pilar a cada dois vãos
+                bool slab = p.y < 0.24 || p.y > FLH - 0.05;
+                bool column = mod(bay, 2.0) < 1.0 && fract(vUv.x) < 0.07;
+                if (slab || column) {
+                  vec4 cc = photoNT(TEX_CONCRETE, mw / 2.0 + 1.7, nts);
+                  albedo = cc.rgb * (painted ? wallTint * 0.95 : vec3(0.82));
+                  rough = cc.a;
+                  nn = normalize(mat3(T, B, n) * nts + B * (slab ? smoothstep(0.17, 0.24, p.y) * 0.4 : 0.0));
+                }
+              }
               if (estacao && fl < 1.0) {
                 // cantaria rusticada: juntas fundas a cada 45 cm
                 float j = fract(p.y / 0.45);
@@ -857,6 +888,7 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         vec4 c = mix(slab, gr, clamp(grass + forest, 0.0, 1.0));
         vec3 nts = normalize(mix(nA, nB, clamp(grass + forest, 0.0, 1.0)));
         c.rgb *= mix(vec3(1.0), vec3(0.75, 0.85, 0.7), forest);
+        c.rgb *= mix(vec3(1.0), grassTint, clamp(grass + forest, 0.0, 1.0));
         // areia: só longe do rio; nas margens do Douro é pedra e lodo
         vec3 nS;
         vec4 bank = photoNT(TEX_ROCK, uv / 3.0, nS);

@@ -109,6 +109,13 @@ export const ENTRIES = {
     'Una città vera da esplorare come vuoi: a piedi, in auto, di giorno o di notte.'
   ],
   'A Invicta': ['A Invicta', 'A Invicta', 'A Invicta', 'A Invicta'],
+  'Cidade Maravilhosa': ['Cidade Maravilhosa', 'Cidade Maravilhosa', 'Cidade Maravilhosa', 'Cidade Maravilhosa'],
+  'O Rio de Janeiro em 3D, rua a rua, feito a partir do OpenStreetMap: Vila Isabel, o Boulevard 28 de Setembro, o Grajaú ao pé da serra, o Andaraí, os morros e o Maracanã. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.': [
+    'Rio de Janeiro in 3D, street by street, built from OpenStreetMap: Vila Isabel, the Boulevard 28 de Setembro, Grajaú at the foot of the hills, Andaraí, the favelas on the slopes and the Maracanã. Walk around, grab a car and drive the real streets, by day and by night.',
+    'Río de Janeiro en 3D, calle a calle, hecho a partir de OpenStreetMap: Vila Isabel, el Boulevard 28 de Setembro, Grajaú al pie de la sierra, Andaraí, los morros y el Maracaná. Pasea a pie, coge un coche y conduce por las calles de verdad, de día y de noche.',
+    'Rio de Janeiro en 3D, rue par rue, construit à partir d’OpenStreetMap : Vila Isabel, le Boulevard 28 de Setembro, Grajaú au pied de la montagne, Andaraí, les morros et le Maracanã. Promenez-vous à pied, prenez une voiture et roulez dans les vraies rues, de jour comme de nuit.',
+    'Rio de Janeiro in 3D, strada per strada, costruita da OpenStreetMap: Vila Isabel, il Boulevard 28 de Setembro, Grajaú ai piedi della montagna, Andaraí, i morros e il Maracanã. Gira a piedi, prendi un’auto e guida per le strade vere, di giorno e di notte.'
+  ],
   'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.': [
     'Porto in 3D, street by street, built from OpenStreetMap: the Ribeira, the Clérigos tower, the Cathedral and both decks of the Luiz I Bridge. Walk around, grab a parked car and drive up the steep cobbled streets, by day and by night.',
     'Oporto en 3D, calle a calle, hecho a partir de OpenStreetMap: la Ribeira, los Clérigos, la Catedral y los dos tableros del Puente Luiz I. Pasea a pie, coge un coche aparcado y conduce por las cuestas adoquinadas, de día y de noche.',
@@ -230,6 +237,8 @@ export const ENTRIES = {
 export const PORTUGAL = {
   'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.':
     'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue num carro estacionado e conduza pelas calçadas íngremes, de dia e de noite.',
+  'O Rio de Janeiro em 3D, rua a rua, feito a partir do OpenStreetMap: Vila Isabel, o Boulevard 28 de Setembro, o Grajaú ao pé da serra, o Andaraí, os morros e o Maracanã. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.':
+    'O Rio de Janeiro em 3D, rua a rua, feito a partir do OpenStreetMap: Vila Isabel, o Boulevard 28 de Setembro, o Grajaú ao pé da serra, o Andaraí, os morros e o Maracanã. Ande a pé, pegue num carro e conduza pelas ruas a sério, de dia e de noite.',
   'Teclado e mouse': 'Teclado e rato',
   'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, trilha sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': 'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, banda sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
   'Mouse ou toque': 'Rato ou toque',

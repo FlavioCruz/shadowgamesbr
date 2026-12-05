@@ -81,6 +81,11 @@
    "name": "bark",
    "asset": "bark_platanus",
    "meters": 1.5
+  },
+  {
+   "name": "brick",
+   "asset": "red_brick_03",
+   "meters": 1.0
   }
  ]
 }

@@ -72,7 +72,9 @@ export function antenna(): THREE.BufferGeometry {
 /** Depósito de água num estrado. */
 export function tank(): THREE.BufferGeometry {
   return merge([
-    { geo: new THREE.CylinderGeometry(0.55, 0.55, 1.2, 16), color: [0.85, 0.85, 0.82], m: at(0, 0.85, 0) },
+    // o corpo branco puro leva a cor da instância (cinzento, ou o azul das caixas d'água de fibra do Rio)
+    { geo: new THREE.CylinderGeometry(0.62, 0.5, 1.2, 16), color: [1, 1, 1], m: at(0, 0.85, 0) },
+    { geo: new THREE.CylinderGeometry(0.66, 0.66, 0.08, 16), color: [1, 1, 1], m: at(0, 1.48, 0) },
     { geo: new THREE.BoxGeometry(1.2, 0.25, 1.2), color: [0.35, 0.34, 0.33], m: at(0, 0.12, 0) }
   ]);
 }

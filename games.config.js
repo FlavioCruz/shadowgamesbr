@@ -56,7 +56,7 @@ export const categories = [
 export const games = [
   {
     slug: 'a-invicta',
-    version: '0.8.0',
+    version: '0.9.0',
     category: 'mundo-aberto',
     title: 'A Invicta',
     badge: '3D',
@@ -64,6 +64,17 @@ export const games = [
       'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.',
     controls: 'Teclado e mouse',
     image: 'img/a-invicta.jpg',
+  },
+  {
+    slug: 'cidade-maravilhosa',
+    version: '0.1.0',
+    category: 'mundo-aberto',
+    title: 'Cidade Maravilhosa',
+    badge: 'Novo',
+    description:
+      'O Rio de Janeiro em 3D, rua a rua, feito a partir do OpenStreetMap: Vila Isabel, o Boulevard 28 de Setembro, o Grajaú ao pé da serra, o Andaraí, os morros e o Maracanã. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.',
+    controls: 'Teclado e mouse',
+    image: 'img/cidade-maravilhosa.jpg',
   },
   {
     slug: 'continente-nevado',

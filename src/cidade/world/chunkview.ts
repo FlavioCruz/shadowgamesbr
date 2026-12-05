@@ -220,9 +220,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     sources[name] = s;
     return s;
   };
-  // árvores (duas espécies; as camadas de perto e de longe usam a mesma lista)
+  // árvores (plátano, pinheiro e palmeira; as camadas de perto e de longe usam a mesma lista)
   const tr = c.trees;
-  for (const kind of [0, 1]) {
+  for (const kind of [0, 1, 2]) {
     const list: number[] = [];
     for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 5] === kind) list.push(i);
     source(`tree${kind}`, list.length, j => {
@@ -252,7 +252,11 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign) dummy.scale.set(size, 1, 1);
         else dummy.scale.set(1, 1, 1);
       },
-      kind === DETAIL.awning ? k => col.setHex(AWNING[(list[k] * 7) % AWNING.length]) : undefined
+      kind === DETAIL.awning
+        ? k => col.setHex(AWNING[(list[k] * 7) % AWNING.length])
+        : kind === DETAIL.tank
+          ? k => col.setHex(dt[list[k] * 6 + 5] >= 2 ? 0x2d64a8 : 0xd6d6d0)
+          : undefined
     )
   );
   // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 7): o

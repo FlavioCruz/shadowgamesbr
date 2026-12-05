@@ -10,7 +10,7 @@ import { CHUNK, project, setOrigin } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
 import { loadPhotoTextures } from './render/textures.ts';
-import { leafTexture, leafUniform, planeTree, stonePine, treeMaterial, treeDepthMaterial } from './render/trees.ts';
+import { leafTexture, leafUniform, planeTree, stonePine, palmTree, treeMaterial, treeDepthMaterial } from './render/trees.ts';
 import { Sky, setSunPlace } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
@@ -53,6 +53,7 @@ function toast(text: string): void {
 export async function boot(city: City): Promise<void> {
   settingsFor(city.settingsKey, city.start.id);
   setSunPlace(city.sun.lat, city.sun.lon, city.sun.utc, city.sun.day);
+  if (city.grassTint) shared.grassTint.value.set(...city.grassTint);
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -112,7 +113,8 @@ export async function boot(city: City): Promise<void> {
     treeDepth: treeDepthMaterial(),
     trees: [
       [planeTree('near'), planeTree('far')],
-      [stonePine('near'), stonePine('far')]
+      [stonePine('near'), stonePine('far')],
+      [palmTree('near'), palmTree('far')]
     ],
     lamp: streetLamp(),
     wallLamp: wallLantern(),
@@ -538,10 +540,10 @@ export async function boot(city: City): Promise<void> {
   });
   const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650];
   kit.details.forEach((geo, k) => {
-    const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning ? kit.propTinted : kit.prop;
+    const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning || k === DETAIL.tank ? kit.propTinted : kit.prop;
     // varandas, letreiros e toldos: sombra só nas duas cascatas de perto
     const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna;
-    instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: k === DETAIL.awning, cascades: nearOnly ? 0b011 : undefined });
+    instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: k === DETAIL.awning || k === DETAIL.tank, cascades: nearOnly ? 0b011 : undefined });
   });
   const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250];
   [kit.lamp, kit.wallLamp, ...kit.street].forEach((geo, k) =>

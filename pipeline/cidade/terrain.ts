@@ -9,6 +9,7 @@
  *    no terreno.
  */
 import { unproject, TERRAIN_STEP, CHUNK, WATER_LEVEL } from '../../src/cidade/data/geo.ts';
+import { city } from './city.ts';
 import { GROUND, ROAD } from '../../src/cidade/data/format.ts';
 import type { Dem } from './fetch.ts';
 import type { Area, Road, Ring, P2 } from './osm.ts';
@@ -144,11 +145,12 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       h[i + nx * j] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
     }
   // 2. chão (tipo) e água
-  const gnd = new Uint8Array(nx * nz); // urbano
+  // onde o OSM não diz nada: cidade (pavimento) ou mato, conforme a cidade
+  const gnd = new Uint8Array(nx * nz).fill(city().bareGround === 'grass' ? GROUND.grass : GROUND.urban);
   const water = new Uint8Array(nx * nz);
-  const PRIORITY: Record<string, number> = { urban: 0, plaza: 0, grass: 1, park: 1, pitch: 1, forest: 2, sand: 3, rock: 4, water: 9 };
+  const PRIORITY: Record<string, number> = { urban: 0, informal: 0, plaza: 0, grass: 1, park: 1, pitch: 1, forest: 2, sand: 3, rock: 4, water: 9 };
   const prio = new Uint8Array(nx * nz);
-  const GKIND: Record<string, number> = { urban: GROUND.urban, plaza: GROUND.urban, grass: GROUND.grass, park: GROUND.grass, pitch: GROUND.grass, forest: GROUND.forest, sand: GROUND.sand, rock: GROUND.rock, water: GROUND.water };
+  const GKIND: Record<string, number> = { urban: GROUND.urban, informal: GROUND.urban, plaza: GROUND.urban, grass: GROUND.grass, park: GROUND.grass, pitch: GROUND.grass, forest: GROUND.forest, sand: GROUND.sand, rock: GROUND.rock, water: GROUND.water };
   for (const a of areas) {
     const p = PRIORITY[a.kind];
     rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => {

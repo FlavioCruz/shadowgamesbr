@@ -11,7 +11,7 @@
 import { ringArea, centroid } from '../gen/geom.ts';
 
 export const MAGIC = 0x43564e49; // 'INVC'
-export const FORMAT_VERSION = 1;
+export const FORMAT_VERSION = 2;
 
 export const SECTION = {
   terrain: 1,
@@ -157,6 +157,8 @@ export interface BuildingPlan {
   lm: { mansard: number; bay: number; floor: number } | null;
   /** Um bit por lado do contorno: o lado dá para a rua. */
   street: Uint8Array;
+  /** Cantarias em relevo (cunhais nas esquinas e a cinta do primeiro andar): 0 nenhuma, 1 pedra, 2 reboco. */
+  trim: number;
 }
 
 /** Passo da quantização dos contornos (m) e o centro do bloco de onde se mede (cabe num int16). */
@@ -171,7 +173,7 @@ export function quantRing(r: readonly P2[], cx: number, cz: number): P2[] {
 /** Escreve as plantas num bloco de bytes (sem alinhamento: lido com DataView). */
 function encodePlans(list: BuildingPlan[], cx: number, cz: number): Uint8Array {
   let size = 4;
-  for (const b of list) size += 8 + 4 * 8 + 12 + [b.outer, ...b.holes].reduce((s, r) => s + 2 + r.length * 4, 0) + b.street.length;
+  for (const b of list) size += 8 + 4 * 8 + 13 + [b.outer, ...b.holes].reduce((s, r) => s + 2 + r.length * 4, 0) + b.street.length;
   const out = new Uint8Array(size);
   const v = new DataView(out.buffer);
   let o = 0;
@@ -186,7 +188,7 @@ function encodePlans(list: BuildingPlan[], cx: number, cz: number): Uint8Array {
       v.setFloat32(o, f, true);
       o += 4;
     }
-    for (const u of [b.st.cell, ...b.st.color, b.st.roof, ...b.st.roofColor, b.st.hip ? 1 : 0, b.st.spireCell, b.lm ? 1 : 0, 1 + b.holes.length]) out[o++] = u;
+    for (const u of [b.st.cell, ...b.st.color, b.st.roof, ...b.st.roofColor, b.st.hip ? 1 : 0, b.st.spireCell, b.lm ? 1 : 0, 1 + b.holes.length, b.trim]) out[o++] = u;
     for (const r of [b.outer, ...b.holes]) {
       v.setUint16(o, r.length, true);
       o += 2;
@@ -215,8 +217,8 @@ function decodePlans(bytes: Uint8Array, cx: number, cz: number): BuildingPlan[] 
     o += 8;
     const f: number[] = [];
     for (let k = 0; k < 8; k++, o += 4) f.push(v.getFloat32(o, true));
-    const u = bytes.subarray(o, o + 12);
-    o += 12;
+    const u = bytes.subarray(o, o + 13);
+    o += 13;
     const rings: P2[][] = [];
     for (let r = 0; r < u[11]; r++) {
       const len = v.getUint16(o, true);
@@ -242,7 +244,8 @@ function decodePlans(bytes: Uint8Array, cx: number, cz: number): BuildingPlan[] 
       bottom: f[3],
       st: { cell: u[0], color: [u[1], u[2], u[3]], roof: u[4], roofColor: [u[5], u[6], u[7]], hip: u[8] === 1, spire: f[4], spireCell: u[9] },
       lm: u[10] ? { mansard: f[5], bay: f[6], floor: f[7] } : null,
-      street
+      street,
+      trim: u[12]
     });
   }
   return out;

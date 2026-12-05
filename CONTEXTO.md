@@ -91,6 +91,13 @@ Isabel, Grajaú e Andaraí, depois outras zonas) e a seguir **Bruxelas**. Cada c
   - `play/`, `ui/`, `audio.ts`, `settings.ts` (chave por cidade).
   - Ganchos de teste em `window.__invicta`: `travel`, `look(x, y, z, tx, ty, tz)`, `setHour`, `quality`,
     `nearestCar`, `stats`, `gpu`, `timing` e outros.
+- **`src/games/cidade-maravilhosa/`**: o jogo do Rio de Janeiro (Cidade Maravilhosa, desde 05/12/2026,
+  versão 0.1.0): zona piloto de Vila Isabel, Grajaú e Andaraí (até ao Maracanã), escrito em pt-BR (com
+  PORTUGAL), placas do Mercosul, marcas inventadas com humor carioca. O gerador é `pipeline/cidades/rio.ts`:
+  favelas (área `residential=informal|irregular_settlement` ou casas pequenas, juntas e na encosta →
+  fachada `CELL.tijolo` com laje e caixa d'água azul), lotes preenchidos onde o OSM não tem prédios
+  (`pipeline/cidade/fill.ts`), mato nas encostas por mapear (`trees.hillForest`), palmeiras, chão de mato
+  (`bareGround`), telhados de telha só em parte (`tileRoofs`). Próximas zonas do Rio a seguir; depois Bruxelas.
 - **`src/games/a-invicta/`**: o jogo do Porto. `cidade.ts` (o `City` do Porto), `game.ts` (arranca o motor
   com ele), `i18n.ts`, `main.ts`, `style.css`.
 - **`pipeline/cidade/`**: o gerador dos mapas, em Node 22.18+ (roda TypeScript direto).
@@ -107,6 +114,8 @@ Isabel, Grajaú e Andaraí, depois outras zonas) e a seguir **Bruxelas**. Cada c
   --push` põe todos os mapas gerados no ramo **`mapa`** (um commit só, substituído a cada vez) e o deploy
   copia esse ramo para `public/` antes do build.
 - **Texturas fotográficas** (partilhadas pelas cidades): `public/cidade/tex/`, feitas por `pipeline/texturas.py`.
+- **Os textos comuns das cidades** (menu, ajuda, definições, mapa) estão no dicionário do motor
+  (`src/cidade/i18n.ts`, chaves em pt-PT com BRASIL); cada jogo só tem os seus. O CSS é `src/cidade/ui/style.css`.
 - **Testes**: `tests/a-invicta.mjs` (formato e dados da zona piloto, monta os prédios com `generateChunk`) e a
   parte d'A Invicta em `tests/smoke.mjs`.
 

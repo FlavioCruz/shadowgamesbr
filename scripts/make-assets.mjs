@@ -87,6 +87,12 @@ const THEMES = {
     accent: '#f2c06a',
     decor: '<div class="hill douro"></div><div class="tiles"></div>',
   },
+  rio: {
+    font: "'Alegreya SC'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#ffb35a 0,transparent 60%),linear-gradient(#1f6a7a,#0f2a2a)',
+    accent: '#ffd34a',
+    decor: '<div class="hill green b"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -129,7 +135,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
 </style></head><body>
   ${Array.from({ length: 46 }, (_, i) => {
     const s = 3 + ((i * 37) % 9), x = (i * 263) % 1200, y = (i * 151) % 470;
-    if (theme === 'forest' || theme === 'porto' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
+    if (theme === 'forest' || theme === 'porto' || theme === 'rio' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
     const star = theme === 'space' || theme === 'moon' ? Math.max(2, s / 3) : s;
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${star}px;height:${star}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
@@ -324,6 +330,30 @@ const luizBridge = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg
   <rect x="92" y="164" width="30" height="12" rx="3" fill="#f2c06a" ${OUTLINE}/>
 </svg>`;
 
+/** O morro com as casas de tijolo e as caixas d'água azuis, uma palmeira e o Maracanã ao fundo (SVG 280 × 280). */
+const rioMorro = (() => {
+  const houses = [];
+  const colors = ['#b5583a', '#c96a44', '#e8c46a', '#9a4a32', '#f2efe2', '#6fa8c8', '#b5583a', '#e07a5a'];
+  let k = 0;
+  for (let row = 0; row < 5; row++)
+    for (let i = 0; i < 6 - row; i++) {
+      const x = 40 + row * 18 + i * 34 + (row % 2) * 8,
+        y = 214 - row * 30;
+      const c = colors[k++ % colors.length];
+      houses.push(`<rect x="${x}" y="${y - 26}" width="30" height="26" fill="${c}" ${OUTLINE}/><rect x="${x + 6}" y="${y - 18}" width="7" height="8" fill="#2a2a2e"/><rect x="${x + 18}" y="${y - 18}" width="7" height="8" fill="#2a2a2e"/>`);
+      if (k % 2) houses.push(`<rect x="${x + 18}" y="${y - 36}" width="10" height="10" rx="2" fill="#2d64a8" ${OUTLINE}/>`);
+    }
+  return `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <ellipse cx="236" cy="208" rx="46" ry="14" fill="#d8d8d0" ${OUTLINE}/><path d="M190 208 Q236 186 282 208" fill="none" stroke="#9aa4a8" stroke-width="5"/>
+  <path d="M0 280 L0 214 Q70 60 150 70 Q220 80 280 214 L280 280 Z" fill="#2f6a3a"/>
+  ${houses.join('')}
+  <rect x="0" y="214" width="280" height="66" fill="#3a3a40"/>
+  <g stroke="#f2f2e8" stroke-width="3" stroke-dasharray="16 12"><path d="M0 248 H280"/></g>
+  <path d="M30 214 Q34 150 26 104" fill="none" stroke="#7a5a3a" stroke-width="7"/>
+  <g fill="#3f8a3a" ${OUTLINE}><path d="M26 104 Q-4 96 -10 122 Q10 104 26 104 Z"/><path d="M26 104 Q56 92 66 116 Q46 102 26 104 Z"/><path d="M26 104 Q14 72 -6 70 Q16 82 26 104 Z"/><path d="M26 104 Q40 70 62 72 Q40 84 26 104 Z"/></g>
+</svg>`;
+})();
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -332,6 +362,7 @@ const DOWN = Math.PI;
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
+  { file: 'cidade-maravilhosa', theme: 'rio', title: 'Cidade', accent: 'Maravilhosa', tag: '3D', size: 76, art: rioMorro, subtitle: 'O Rio de Janeiro em 3D, rua a rua: Vila Isabel, Grajaú e Andaraí. A pé ou de carro, de dia ou de noite.' },
   { file: 'a-invicta', theme: 'porto', title: 'A', accent: 'Invicta', tag: '3D', size: 104, art: luizBridge, subtitle: 'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap. A pé ou de carro, de dia ou de noite.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
@@ -362,6 +393,23 @@ const OG = [
 /* miniaturas: o que fazer em cada jogo antes da foto */
 const SAVE_DEMO_CN = { s: { px: 0, pz: 150, yaw: 0, pitch: -0.06, started: true, day: 0.4 } };
 const THUMBS = [
+  {
+    file: 'cidade-maravilhosa',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('cidadeMaravilhosa.v1', JSON.stringify({ v: 1, volume: 0, range: 2, scale: 1, sens: 1, fps: false, start: 'drummond' }))),
+    play: async (p) => {
+      // Vila Isabel vista do ar, com a serra do Grajaú atrás, ao fim da tarde
+      await p.waitForFunction(() => window.__invicta?.mode === 'menu', null, { timeout: 180000 });
+      await p.click('#goPlay');
+      await p.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 180000 });
+      await p.evaluate(() => {
+        const I = window.__invicta;
+        I.setHour(16.5);
+        I.look(260, 120, 380, -300, 40, -150);
+        document.getElementById('hud').style.visibility = 'hidden';
+      });
+      await p.waitForTimeout(9000);
+    },
+  },
   {
     file: 'a-invicta',
     prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('aInvicta.v1', JSON.stringify({ v: 1, volume: 0, range: 2, scale: 1, sens: 1, fps: false, start: 'ribeira' }))),

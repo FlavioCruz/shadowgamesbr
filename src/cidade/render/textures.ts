@@ -23,7 +23,8 @@ export const TEX = {
   shutter: 14,
   bark: 15,
   /** Azulejo de padrão (pintado no código, 8 × 8 azulejos de 14 cm = 1,12 m). */
-  azulejo: 16
+  azulejo: 16,
+  brick: 17
 } as const;
 const COUNT = Object.keys(TEX).length;
 /** As camadas que são pintadas no código (não vêm do index.json). */

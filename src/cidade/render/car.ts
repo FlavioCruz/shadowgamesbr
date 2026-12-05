@@ -489,7 +489,7 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
           if (pq.x >= 0.0) {
             float id = floor(mix(vSeed * 16.0, plateId, step(0.0, -vSeed + 0.0) * step(vSeed, 0.0)));
             vec2 cell = vec2(mod(id, 4.0), floor(id / 4.0));
-            vec3 t = texture(plates, (cell + vec2(pq.x, 1.0 - pq.y)) / 4.0).rgb;
+            vec3 t = texture(plates, (cell + vec2(pq.x, pq.y)) / 4.0).rgb;
             albedo = pow(t, vec3(2.2)) * 0.85; rough = 0.5; coat = false; glass = false;
           }
           // frisos das portas e puxadores

@@ -2,6 +2,17 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.9.0] — 2026-12-05
+
+Fachadas com mais relevo.
+
+### Novo
+- **Cunhais e cintas**: muitas casas de reboco e azulejo ganham cunhais de granito em relevo nas esquinas
+  que dão para a rua e uma cinta de pedra por cima do rés-do-chão, como no Porto antigo (menos "caixote").
+
+### Corrigido
+- As matrículas apareciam de pernas para o ar.
+
 ## [0.8.0] — 2026-12-05
 
 Um motor para várias cidades e mapas mais leves.

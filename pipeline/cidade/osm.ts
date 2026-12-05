@@ -46,7 +46,7 @@ export interface Building {
   part: boolean;
 }
 
-export type AreaKind = 'water' | 'park' | 'grass' | 'forest' | 'sand' | 'rock' | 'pitch' | 'urban' | 'plaza';
+export type AreaKind = 'water' | 'park' | 'grass' | 'forest' | 'sand' | 'rock' | 'pitch' | 'urban' | 'plaza' | 'informal';
 export interface Area {
   id: number;
   kind: AreaKind;
@@ -267,6 +267,8 @@ function areaKind(t: Record<string, string>): AreaKind | null {
   if (t.landuse === 'grass' || t.landuse === 'meadow' || t.landuse === 'recreation_ground' || t.landuse === 'village_green' || t.landuse === 'cemetery' || t.landuse === 'allotments' || t.landuse === 'farmland' || t.landuse === 'orchard' || t.landuse === 'vineyard')
     return 'grass';
   if (t.highway === 'pedestrian' || t.amenity === 'marketplace' || t.place === 'square') return 'plaza';
+  // bairros informais (favelas): casas de tijolo e laje
+  if (t.landuse === 'residential' && (t.residential === 'informal' || t.residential === 'irregular_settlement')) return 'informal';
   if (t.landuse === 'residential' || t.landuse === 'commercial' || t.landuse === 'retail' || t.landuse === 'industrial' || t.landuse === 'railway' || t.amenity === 'parking' || t.landuse === 'construction' || t.landuse === 'port')
     return 'urban';
   return null;

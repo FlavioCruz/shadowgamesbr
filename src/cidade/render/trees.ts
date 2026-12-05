@@ -2,7 +2,8 @@
  * Árvores feitas no código: tronco e ramos (cones com a casca fotográfica do plátano) e a copa em cartões de
  * folhas com transparência (a textura das folhas é pintada num canvas). As normais das folhas apontam para
  * fora da copa (a copa ilumina-se como um volume) e a luz atravessa as folhas do lado da sombra.
- * Duas espécies: o plátano (folha larga, nas avenidas e praças) e o pinheiro-manso (copa em guarda-chuva).
+ * Três espécies: o plátano (folha larga, nas avenidas e praças), o pinheiro-manso (copa em guarda-chuva) e a
+ * palmeira (tronco anelado e coroa de folhas pendentes, para as cidades tropicais).
  * Cada uma tem uma versão de perto (muitos cartões) e uma de longe (poucos e maiores).
  */
 import * as THREE from 'three';
@@ -10,7 +11,10 @@ import { shared, COMMON, PHOTO } from './shaders.ts';
 
 /* ------------------------------------------------------------------ a textura das folhas */
 
-/** 2 × 2 cachos de folhas (plátano em cima, agulhas de pinheiro em baixo), cor em RGB e recorte no alfa. */
+/**
+ * 2 × 2 células, cor em RGB e recorte no alfa: em cima um cacho de plátano e uma folha de palmeira (a nervura
+ * de baixo para cima, com os folíolos pendentes), em baixo dois tufos de agulhas de pinheiro.
+ */
 export function leafTexture(renderer: THREE.WebGLRenderer): THREE.CanvasTexture {
   const S = 512;
   const cv = document.createElement('canvas');
@@ -35,6 +39,30 @@ export function leafTexture(renderer: THREE.WebGLRenderer): THREE.CanvasTexture 
   };
   for (let v = 0; v < 2; v++) {
     const ox = v * S;
+    if (v === 1) {
+      // a folha da palmeira: nervura ao meio (de baixo para cima) e folíolos para os dois lados, a descair
+      const n = 46;
+      for (let i = 0; i < n; i++) {
+        const t = i / n;
+        const y = S * 0.97 - t * S * 0.94;
+        const len = S * 0.46 * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) * (0.85 + rnd() * 0.2);
+        const g = Math.round(85 + rnd() * 45);
+        for (const side of [-1, 1]) {
+          c.strokeStyle = `rgb(${Math.round(45 + rnd() * 25)},${g},${Math.round(30 + rnd() * 15)})`;
+          c.lineWidth = S * 0.014;
+          c.beginPath();
+          c.moveTo(ox + S / 2, y);
+          c.quadraticCurveTo(ox + S / 2 + side * len * 0.55, y - S * 0.035, ox + S / 2 + side * len, y + S * (0.03 + rnd() * 0.05));
+          c.stroke();
+        }
+      }
+      c.strokeStyle = 'rgb(120,118,70)';
+      c.lineWidth = S * 0.018;
+      c.beginPath();
+      c.moveTo(ox + S / 2, S);
+      c.lineTo(ox + S / 2, S * 0.02);
+      c.stroke();
+    } else
     // plátano: cacho de ~45 folhas, mais escuras no meio
     for (let i = 0; i < 46; i++) {
       const a = rnd() * Math.PI * 2,
@@ -135,6 +163,21 @@ class Builder {
     ];
     this.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
+  /**
+   * Folha de palmeira: tira de quadriláteros ao longo de `pts` (da base à ponta), largura `w` em cada ponto,
+   * plana no plano que contém `side`; a textura é a célula (cu, cv) de baixo para cima.
+   */
+  strip(pts: THREE.Vector3[], w: number[], side: THREE.Vector3, ln: THREE.Vector3, cell: [number, number], ao: number): void {
+    const [cu, cv] = cell;
+    let prev: [number, number] | null = null;
+    pts.forEach((p, i) => {
+      const t = i / (pts.length - 1);
+      const a = this.v(p.clone().addScaledVector(side, -w[i] / 2), ln, cu, cv + t * 0.5, 1, ao);
+      const b = this.v(p.clone().addScaledVector(side, w[i] / 2), ln, cu + 0.5, cv + t * 0.5, 1, ao);
+      if (prev) this.idx.push(prev[0], prev[1], b, prev[0], b, a);
+      prev = [a, b];
+    });
+  }
   build(): THREE.BufferGeometry {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
@@ -183,7 +226,8 @@ export function planeTree(detail: 'near' | 'far', seed = 3): THREE.BufferGeometr
       const ln = out.clone().normalize();
       const facing = ln.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.6)).normalize();
       const dist = c.distanceTo(center) / 4.5;
-      b.card(c, near ? 1.5 + r() * 0.8 : 3.4 + r(), facing, ln, [r() < 0.5 ? 0 : 0.5, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.45 + dist * 0.55, 0.4, 1));
+      r();
+      b.card(c, near ? 1.5 + r() * 0.8 : 3.4 + r(), facing, ln, [0, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.45 + dist * 0.55, 0.4, 1));
     }
   }
   return b.build();
@@ -215,6 +259,44 @@ export function stonePine(detail: 'near' | 'far', seed = 5): THREE.BufferGeometr
       const facing = new THREE.Vector3((r() - 0.5) * 0.6, 1, (r() - 0.5) * 0.6).normalize();
       b.card(c, near ? 1.6 + r() * 0.6 : 3.6, facing, ln, [r() < 0.5 ? 0 : 0.5, 0], r() * 6.28, 0.5 + r() * 0.5);
     }
+  return b.build();
+}
+
+/** Palmeira (~10 m): tronco anelado um pouco curvo e a coroa de folhas compridas e pendentes. */
+export function palmTree(detail: 'near' | 'far', seed = 9): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const H = 9.5;
+  const lean = new THREE.Vector3(r() - 0.5, 0, r() - 0.5).normalize().multiplyScalar(0.9);
+  const seg = near ? 6 : 3;
+  let prev = new THREE.Vector3(0, -0.3, 0);
+  for (let i = 1; i <= seg; i++) {
+    const t = i / seg;
+    const p = new THREE.Vector3(lean.x * t * t, -0.3 + (H + 0.3) * t, lean.z * t * t);
+    b.limb(prev, p, 0.24 - 0.06 * (t - 1 / seg), 0.24 - 0.06 * t, near ? 8 : 5, (i - 1) * 2.2);
+    prev = p;
+  }
+  const top = prev.clone();
+  const fronds = near ? 16 : 10;
+  const steps = near ? 6 : 3;
+  for (let k = 0; k < fronds; k++) {
+    const a = (k / fronds) * Math.PI * 2 + r() * 0.3;
+    const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const rise = k % 3 === 0 ? 0.9 : k % 3 === 1 ? 0.35 : -0.1; // umas para cima, outras já a descair
+    const len = 3.6 + r() * 1.0;
+    const pts: THREE.Vector3[] = [];
+    const ws: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      // arco: sai a subir e descai na ponta
+      pts.push(top.clone().addScaledVector(dir, len * t).add(new THREE.Vector3(0, len * (rise * t - 0.75 * t * t), 0)));
+      ws.push(0.25 + 1.5 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.9)));
+    }
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const ln = dir.clone().add(new THREE.Vector3(0, 0.8, 0)).normalize();
+    b.strip(pts, ws, side, ln, [0.5, 0.5], 0.75 + r() * 0.25);
+  }
   return b.build();
 }
 

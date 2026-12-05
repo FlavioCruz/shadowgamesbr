@@ -1,7 +1,7 @@
 /* Ponto de entrada da página: traduz a página, liga a telemetria, confere se há WebGL 2 e abre o jogo. Sem
    WebGL 2, mostra um aviso com link de volta para o início. */
 import './i18n.ts'; // primeiro: traduz a página antes de montar a interface
-import './style.css';
+import '../../cidade/ui/style.css';
 import { startTelemetry, log, reportError } from '../../shared/telemetry.js';
 
 startTelemetry({ game: 'a-invicta' });

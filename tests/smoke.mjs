@@ -1113,7 +1113,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'bota-abaixo/', 'a-invicta/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'bota-abaixo/', 'a-invicta/', 'cidade-maravilhosa/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -1191,7 +1191,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('[data-level="l1"]');
       await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
       await page.waitForTimeout(800);
-    } else if (path.startsWith('a-invicta')) {
+    } else if (path.startsWith('a-invicta') || path.startsWith('cidade-maravilhosa')) {
       await page.click('#goHelp');
       await page.click('#helpClose');
       await page.click('#goSettings');
