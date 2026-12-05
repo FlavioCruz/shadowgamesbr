@@ -9,7 +9,7 @@ import type { City } from '../../cidade/city.ts';
 export const RIO: City = {
   id: 'cidade-maravilhosa',
   settingsKey: 'cidadeMaravilhosa.v1',
-  data: 'cidade-maravilhosa/norte',
+  data: 'cidade-maravilhosa/sul',
   sun: { lat: -22.917, lon: -43.251, utc: -3, day: 60 },
   // no Boulevard 28 de Setembro, junto à praça, virado para leste (para o Maracanã)
   start: { id: 'drummond', name: 'Praça Barão de Drummond', x: 30, z: 5, y: 23, yaw: -Math.PI / 2 },
@@ -49,5 +49,6 @@ export const RIO: City = {
   // o Metrô (prateado com laranja), os trens da SuperVia e o VLT do Centro (branco, articulado)
   rail: { metro: 0xe86a1c, train: 0xf0b400, tram: 0xf4f6f8, modernTram: true },
   // o verde tropical (a foto da relva é de um prado europeu, mais seco)
-  grassTint: [0.66, 0.92, 0.6]
+  grassTint: [0.66, 0.92, 0.6],
+  seaBeaches: true
 };

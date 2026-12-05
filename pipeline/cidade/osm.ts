@@ -84,6 +84,10 @@ export interface OsmData {
   crossings: Map<number, P2>;
   /** Bancos, papeleiras, pilaretes e paragens de autocarro. */
   furniture: (PointFeature & { kind: 'bench' | 'bin' | 'bollard' | 'bus' })[];
+  /** Cumes com altitude (natural=peak com ele): corrigem o relevo do satélite, que corta os morros a pique. */
+  peaks: { x: number; z: number; ele: number; name: string }[];
+  /** A linha da costa (natural=coastline): o mar fica à direita do sentido da linha. */
+  coastlines: P2[][];
 }
 
 const ll = (g: { lat: number; lon: number }): P2 => project(g.lon, g.lat);
@@ -270,7 +274,7 @@ function areaKind(t: Record<string, string>): AreaKind | null {
     return 'grass';
   if (t.highway === 'pedestrian' || t.amenity === 'marketplace' || t.place === 'square') return 'plaza';
   // bairros informais (favelas): casas de tijolo e laje
-  if (t.landuse === 'residential' && (t.residential === 'informal' || t.residential === 'irregular_settlement')) return 'informal';
+  if (t.landuse === 'residential' && (t.residential === 'informal' || t.residential === 'irregular_settlement' || t.residential === 'favela')) return 'informal';
   if (t.landuse === 'residential' || t.landuse === 'commercial' || t.landuse === 'retail' || t.landuse === 'industrial' || t.landuse === 'railway' || t.amenity === 'parking' || t.landuse === 'construction' || t.landuse === 'port')
     return 'urban';
   return null;
@@ -300,7 +304,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], coastlines: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -330,11 +334,16 @@ export function readOsm(elements: OsmElement[]): OsmData {
       else if (t.amenity === 'waste_basket') out.furniture.push({ x, z, tags: t, kind: 'bin' });
       else if (t.barrier === 'bollard') out.furniture.push({ x, z, tags: t, kind: 'bollard' });
       else if (t.place && t.name) out.places.push({ x, z, tags: t, name: t.name });
+      if (t.natural === 'peak' && t.ele && Number.isFinite(parseFloat(t.ele))) out.peaks.push({ x, z, ele: parseFloat(t.ele), name: t.name ?? '' });
       continue;
     }
     if (e.type === 'way') {
       const w = e as OsmWay;
       if (!w.geometry) continue;
+      if (t.natural === 'coastline') {
+        out.coastlines.push(w.geometry.map(ll));
+        continue;
+      }
       if (t.building || t['building:part']) {
         if (t.building === 'no' || t['building:part'] === 'no') continue;
         // debaixo do chão (estações de metro, garagens): o telhado ficaria no plano do terreno

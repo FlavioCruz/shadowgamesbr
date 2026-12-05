@@ -231,7 +231,7 @@ function demUrl(lon: number, lat: number): string {
   return `https://copernicus-dem-30m.s3.amazonaws.com/${name}/${name}.tif`;
 }
 
-/** Relevo da bbox (com 0,01° de margem), do cache se já baixou. */
+/** Relevo da bbox (com 0,01° de margem, de um ou mais ladrilhos), do cache se já baixou. */
 export async function fetchDem(scale: string, b: BBox): Promise<Dem> {
   const CACHE = cacheDir();
   mkdirSync(CACHE, { recursive: true });
@@ -247,18 +247,51 @@ export async function fetchDem(scale: string, b: BBox): Promise<Dem> {
     s = b[1] - m,
     e = b[2] + m,
     n = b[3] + m;
-  if (Math.floor(w) !== Math.floor(e) || Math.floor(s) !== Math.floor(n)) throw new Error('a bbox atravessa dois ladrilhos do Copernicus (não suportado)');
-  const tiff = await fromUrl(demUrl(w, s), { headers: { 'User-Agent': UA } } as never);
-  const img = await tiff.getImage();
-  const [ox, oy] = img.getOrigin();
-  const [rx, ry] = img.getResolution(); // ry negativo
-  const x0 = Math.floor((w - ox) / rx),
-    x1 = Math.ceil((e - ox) / rx),
-    y0 = Math.floor((n - oy) / ry),
-    y1 = Math.ceil((s - oy) / ry);
-  const rasters = await img.readRasters({ window: [x0, y0, x1, y1], interleave: true });
-  const data = Float32Array.from(rasters as unknown as ArrayLike<number>);
-  const dem: Dem = { west: ox + x0 * rx, north: oy + y0 * ry, dLon: rx, dLat: -ry, width: x1 - x0, height: y1 - y0, data };
+  // os ladrilhos de 1° × 1° que a bbox toca, colados na mesma grelha (a do ladrilho do canto noroeste); o mar
+  // não tem ladrilho (fica a 0)
+  const open = async (lo: number, la: number) => {
+    try {
+      const tiff = await fromUrl(demUrl(lo + 0.5, la + 0.5), { headers: { 'User-Agent': UA } } as never);
+      return await tiff.getImage();
+    } catch (err) {
+      console.warn(`  relevo: sem o ladrilho ${lo},${la} (${(err as Error).message.slice(0, 60)}), fica mar`);
+      return null;
+    }
+  };
+  type Img = NonNullable<Awaited<ReturnType<typeof open>>>;
+  const tiles: { img: Img; ox: number; oy: number; rx: number; ry: number }[] = [];
+  for (let la = Math.floor(s); la <= Math.floor(n); la++)
+    for (let lo = Math.floor(w); lo <= Math.floor(e); lo++) {
+      const img = await open(lo, la);
+      if (!img) continue;
+      const [ox, oy] = img.getOrigin();
+      const [rx, ry] = img.getResolution(); // ry negativo
+      tiles.push({ img, ox, oy, rx, ry });
+    }
+  if (!tiles.length) throw new Error('nenhum ladrilho do Copernicus na bbox');
+  const { ox: ax, oy: ay, rx, ry } = tiles[0];
+  for (const t of tiles) if (Math.abs(t.rx - rx) > 1e-12 || Math.abs(t.ry - ry) > 1e-12) throw new Error('ladrilhos do Copernicus com resoluções diferentes (acima de 50° de latitude): não suportado');
+  const west = ax + Math.floor((w - ax) / rx) * rx,
+    north = ay + Math.floor((n - ay) / ry) * ry;
+  const width = Math.ceil((e - west) / rx),
+    height = Math.ceil((s - north) / ry);
+  const data = new Float32Array(width * height);
+  for (const t of tiles) {
+    // o ladrilho na grelha de saída
+    const c = Math.round((t.ox - west) / rx),
+      r = Math.round((t.oy - north) / ry);
+    const tw = t.img.getWidth(),
+      th = t.img.getHeight();
+    const x0 = Math.max(0, -c),
+      x1 = Math.min(tw, width - c),
+      y0 = Math.max(0, -r),
+      y1 = Math.min(th, height - r);
+    if (x1 <= x0 || y1 <= y0) continue;
+    const rasters = (await t.img.readRasters({ window: [x0, y0, x1, y1], interleave: true })) as unknown as ArrayLike<number>;
+    const ww = x1 - x0;
+    for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) data[(y + r) * width + (x + c)] = rasters[(y - y0) * ww + (x - x0)];
+  }
+  const dem: Dem = { west, north, dLon: rx, dLat: -ry, width, height, data };
   writeFileSync(metaFile, JSON.stringify({ ...dem, data: undefined }));
   writeFileSync(dataFile, Buffer.from(data.buffer));
   return dem;

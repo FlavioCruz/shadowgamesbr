@@ -186,6 +186,7 @@ export class People {
     }
     // os que ficaram longe saem; entram novos (no máximo alguns por quadro)
     this.walkers = this.walkers.filter(w => Math.hypot(w.x - cam.x, w.z - cam.z) < this.radius + 30);
+    if (this.walkers.length > this.max) this.walkers.length = this.max;
     for (let k = 0; k < 6 && this.walkers.length < this.max; k++) {
       const w = this.spawn(cam);
       if (w) this.walkers.push(w);

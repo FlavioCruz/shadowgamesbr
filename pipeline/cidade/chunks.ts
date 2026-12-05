@@ -86,12 +86,12 @@ function terrainSlice(t: Terrain, cx: number, cz: number) {
   const n = TERRAIN_N;
   const i0 = Math.round((cx * CHUNK - t.x0) / t.step),
     j0 = Math.round((cz * CHUNK - t.z0) / t.step);
-  const heights = new Int16Array(n * n),
+  const heights = new Float32Array(n * n),
     ground = new Uint8Array(n * n);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = Math.min(t.nx - 1, i0 + i) + t.nx * Math.min(t.nz - 1, j0 + j);
-      heights[i + n * j] = Math.max(-32000, Math.min(32000, Math.round(t.h[k] * 100)));
+      heights[i + n * j] = t.h[k];
       ground[i + n * j] = t.ground[k];
     }
   const cells = (n - 1) * (n - 1);

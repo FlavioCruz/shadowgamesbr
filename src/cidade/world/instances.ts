@@ -113,6 +113,10 @@ export class Layer {
   setFar(far: number): void {
     this.opts = { ...this.opts, far };
   }
+  /** Muda os dois alcances (a qualidade gráfica encurta as árvores de perto). */
+  setRange(near: number, far: number): void {
+    this.opts = { ...this.opts, near, far };
+  }
   get triangles(): number {
     const g = this.geo;
     return ((g.index ? g.index.count : g.getAttribute('position').count) / 3) * this.mesh.count;

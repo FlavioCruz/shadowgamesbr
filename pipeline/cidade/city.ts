@@ -119,6 +119,10 @@ export interface CityDef {
   places: [id: string, name: string, lon: number, lat: number][];
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */
   deckPlaces?: [id: string, name: string, re: RegExp, layer: number][];
+  /** Monumentos com modelo próprio (src/cidade/render/monuments.ts): o tipo, onde e para onde olham (graus, 0 = norte). */
+  statues?: { kind: string; lon: number; lat: number; heading: number }[];
+  /** Teleféricos: as duas estações (lon, lat); os cabos saem 9 m acima do chão. */
+  cables?: { name: string; a: [number, number]; b: [number, number] }[];
 }
 
 let current: CityDef | null = null;

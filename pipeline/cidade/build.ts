@@ -21,6 +21,8 @@ import { buildRoads } from './roads.ts';
 import { buildBridges } from './bridges.ts';
 import { buildProps } from './props.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
+import { buildFar } from './far.ts';
+import { encodeFar, FAR_BOX } from '../../src/cidade/data/far.ts';
 
 const def = await useCity(process.argv[2] || 'porto');
 const id = process.argv[3] || def.scales[0].id;
@@ -40,7 +42,7 @@ if (def.overture) {
 }
 
 const range = chunkRange(scale.bbox);
-const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads);
+const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer));
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
 const chunks = new ChunkSet(range);
@@ -77,6 +79,13 @@ writeFileSync(new URL('map.bin', dir), ovBytes);
 bytes += ovBytes.length;
 lap(`mapa ${ov.w} × ${ov.h} (${(ovBytes.length / 1024).toFixed(0)} KB)`);
 
+// o horizonte (o mapa inteiro em pouca resolução, para lá dos blocos carregados)
+const far = buildFar(terrain, chunks);
+const farBytes = gzipSync(encodeFar(far), { level: 9 });
+writeFileSync(new URL('far.bin', dir), farBytes);
+bytes += farBytes.length;
+lap(`horizonte ${far.w} × ${far.h}, ${far.boxes.length / FAR_BOX} caixas (${(farBytes.length / 1024).toFixed(0)} KB)`);
+
 // lugares para começar e para a viagem rápida
 const deckAt = (re: RegExp, layer: number) => br.decks.filter(d => re.test(d.name) && d.layer === layer).sort((a, b) => b.maxY - a.maxY)[0];
 const place = (pid: string, name: string, lon: number, lat: number) => {
@@ -99,7 +108,29 @@ const manifest: Manifest = {
   places,
   built: new Date().toISOString().slice(0, 10),
   areas: osm.places.filter(p => /^(suburb|quarter|neighbourhood|town|city|village)$/.test(p.tags.place || '')).map(p => ({ name: p.name, x: Math.round(p.x), z: Math.round(p.z) })),
-  landmarks: br.luiz ? { luiz: br.luiz } : {},
+  landmarks: {
+    ...(br.luiz ? { luiz: br.luiz } : {}),
+    ...(def.statues?.length
+      ? {
+          statues: def.statues.map(s => {
+            const [x, z] = project(s.lon, s.lat);
+            return { kind: s.kind, x: Math.round(x * 10) / 10, y: Math.round(terrain.at(x, z) * 10) / 10, z: Math.round(z * 10) / 10, heading: s.heading };
+          })
+        }
+      : {}),
+    ...(def.cables?.length
+      ? {
+          cables: def.cables.map(c => {
+            const end = ([lon, lat]: [number, number]): [number, number, number] => {
+              const [x, z] = project(lon, lat);
+              return [Math.round(x * 10) / 10, Math.round((terrain.at(x, z) + 9) * 10) / 10, Math.round(z * 10) / 10];
+            };
+            return { a: end(c.a), b: end(c.b) };
+          })
+        }
+      : {})
+  },
+  far: true,
   pois: (() => {
     // um por nome (a estação e as plataformas, o parque e o portão: o primeiro chega), dentro do mapa
     const out: { name: string; x: number; z: number; kind: string }[] = [];

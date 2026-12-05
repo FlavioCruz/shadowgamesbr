@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.13.0] — 2026-12-05
+
+O horizonte.
+
+### Novo
+- **Vê-se a cidade até ao horizonte**: para lá dos blocos carregados, o mapa inteiro em menos pormenor (o
+  relevo, a mata, o casario como um tapete de telhados e os prédios altos com as janelas, acesas à noite), em
+  vez da parede de neblina a pouco mais de um quilómetro. Do alto da Serra do Pilar ou dos Clérigos vê-se o
+  Porto e Gaia inteiros, e a foz e o mar ao fundo.
+- **O mar e o rio até ao horizonte**, com as ondas e os reflexos.
+
+### Corrigido
+- **O chão debaixo dos quarteirões**: o relevo do satélite mede o topo das coisas, e os quarteirões grandes de
+  prédios ficavam como lombas de vários metros; agora o chão é tirado pelos contornos dos prédios.
+- **O mar pela linha da costa**: o mar da Foz e de Matosinhos vem da linha da costa do OpenStreetMap.
+
+### Mudado
+- A água do Douro já não faz um xadrez ao longe: as ondas são irregulares e acalmam com a distância.
+- Na qualidade baixa, menos peso: as árvores, os carros estacionados, as varandas e as fachadas em relevo só
+  mais perto, menos peões e sem o brilho do sol na lente.
+
 ## [0.12.0] — 2026-12-05
 
 O mapa com os bairros e os pontos de interesse.

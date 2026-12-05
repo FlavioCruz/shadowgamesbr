@@ -34,7 +34,7 @@ class ChunkPhys {
   readonly oz: number;
   readonly n: number;
   readonly step: number;
-  readonly heights: Int16Array;
+  readonly heights: Float32Array;
   readonly holes: Uint8Array;
   readonly decks: DeckSeg[] = [];
   readonly solids: SolidPoly[] = [];
@@ -97,7 +97,7 @@ class ChunkPhys {
       b = h[i + 1 + n * j],
       c = h[i + n * (j + 1)],
       d = h[i + 1 + n * (j + 1)];
-    return ((a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz) / 100;
+    return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
   }
 }
 

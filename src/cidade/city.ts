@@ -55,6 +55,8 @@ export interface City {
   text: { back: string; swimming: string; sunk: string };
   /** A cor da relva (multiplica a foto; 1 = como está). */
   grassTint?: [number, number, number];
+  /** Areia clara mesmo à beira da água (as praias de mar); sem isto, a areia baixa é pedra e lodo (as margens do Douro). */
+  seaBeaches?: boolean;
   /** Horas do relógio no arranque. */
   hour?: number;
   /** As cores dos transportes sobre carris (0xRRGGBB) e se os elétricos são modernos e articulados (o VLT). */

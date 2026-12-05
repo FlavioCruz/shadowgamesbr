@@ -6,13 +6,36 @@
  * Entram só os que não vêm do OSM (esses já cá estão), que não caem em cima de um prédio do OSM nem de uma
  * rua. Não trazem altura: a altura sai das mesmas regras dos prédios sem tags.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readSync } from 'node:fs';
 import { project } from '../../src/cidade/data/geo.ts';
 import { ROAD } from '../../src/cidade/data/format.ts';
 import type { Building, Road, Ring, Area } from './osm.ts';
 import { pointInRing, ringArea } from './osm.ts';
 
 const G = 25;
+
+/** As linhas de um ficheiro, lido aos bocados (o da Zona Sul do Rio passa dos 512 MB que cabem numa string). */
+function* lines(file: URL): Generator<string> {
+  const fd = openSync(file, 'r');
+  const buf = Buffer.alloc(1 << 24);
+  let rest = Buffer.alloc(0);
+  try {
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (!n) break;
+      const chunk = rest.length ? Buffer.concat([rest, buf.subarray(0, n)]) : buf.subarray(0, n);
+      let start = 0;
+      for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, start)) {
+        yield chunk.toString('utf8', start, i);
+        start = i + 1;
+      }
+      rest = Buffer.from(chunk.subarray(start));
+    }
+    if (rest.length) yield rest.toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
+}
 
 export function overtureBuildings(file: URL, osm: Building[], roads: Road[], areas: Area[] = []): { added: Building[]; skipped: number } {
   if (!existsSync(file)) return { added: [], skipped: 0 };
@@ -70,7 +93,7 @@ export function overtureBuildings(file: URL, osm: Building[], roads: Road[], are
   const added: Building[] = [];
   let skipped = 0;
   let id = 7e12;
-  for (const line of readFileSync(file, 'utf8').split('\n')) {
+  for (const line of lines(file)) {
     if (!line.trim()) continue;
     const f = JSON.parse(line) as {
       geometry: { type: string; coordinates: number[][][] | number[][][][] };

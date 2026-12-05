@@ -12,7 +12,7 @@ import { ringArea, centroid } from '../gen/geom.ts';
 import type { RoadPlan, Crossing } from '../gen/roads.ts';
 
 export const MAGIC = 0x43564e49; // 'INVC'
-export const FORMAT_VERSION = 3;
+export const FORMAT_VERSION = 4;
 
 export const SECTION = {
   terrain: 1,
@@ -93,8 +93,10 @@ export interface MeshData {
 export interface TerrainData {
   n: number;
   step: number;
-  /** Altura em centímetros, n × n (linha a linha, de norte para sul). */
-  heights: Int16Array;
+  /** Altura em metros, n × n (linha a linha, de norte para sul). No bloco vai como a altura mínima, o passo e um
+   * inteiro de 16 bits por ponto (o passo é de 1 cm, ou mais se o bloco tiver mais de 655 m de desnível: os
+   * morros do Rio passam dos 327 m que cabiam em centímetros com sinal). */
+  heights: Float32Array;
   ground: Uint8Array;
   /** Um bit por célula ((n-1)²): 1 = sem terreno (boca de túnel). */
   holes: Uint8Array;
@@ -488,7 +490,16 @@ export function encodeChunk(c: ChunkData): Uint8Array {
     section(SECTION.terrain, () => {
       w.u32(t.n);
       w.f32(t.step);
-      w.array(t.heights);
+      let lo = Infinity,
+        hi = -Infinity;
+      for (const v of t.heights) {
+        lo = Math.min(lo, v);
+        hi = Math.max(hi, v);
+      }
+      const unit = Math.max(0.01, (hi - lo) / 65535);
+      w.f32(lo);
+      w.f32(unit);
+      w.array(Uint16Array.from(t.heights, v => Math.max(0, Math.min(65535, Math.round((v - lo) / unit)))));
       w.align(4);
       w.array(t.ground);
       w.align(4);
@@ -632,8 +643,12 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
       case SECTION.terrain: {
         const n = view.getUint32(at, true);
         const step = view.getFloat32(at + 4, true);
-        let q = at + 8;
-        const heights = new Int16Array(buf, q, n * n);
+        const lo = view.getFloat32(at + 8, true),
+          unit = view.getFloat32(at + 12, true);
+        let q = at + 16;
+        const raw = new Uint16Array(buf, q, n * n);
+        const heights = new Float32Array(n * n);
+        for (let i = 0; i < n * n; i++) heights[i] = lo + raw[i] * unit;
         q = (q + n * n * 2 + 3) & ~3;
         const ground = new Uint8Array(buf, q, n * n);
         q = (q + n * n + 3) & ~3;
@@ -744,7 +759,9 @@ export interface Manifest {
   /** Pontos de interesse com nome (estações, shoppings, estádios, hospitais, museus...), para o mapa. */
   pois?: { name: string; x: number; z: number; kind: string }[];
   /** Monumentos com modelo próprio no jogo. */
-  landmarks?: { luiz?: LuizData };
+  landmarks?: { luiz?: LuizData; statues?: { kind: string; x: number; y: number; z: number; heading: number }[]; cables?: { a: [number, number, number]; b: [number, number, number] }[] };
+  /** Há far.bin (o horizonte: src/cidade/data/far.ts). */
+  far?: boolean;
 }
 
 /** A Ponte Luiz I: o arco (arranques a e b, altura dos arranques e do fecho) e os perfis dos tabuleiros. */

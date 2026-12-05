@@ -211,10 +211,28 @@ campo `data` de `src/games/<jogo>/cidade.ts`).
 Roteiro das regiões (pedido do dono, 05/12), com push no fim de cada região:
 - **Porto**: o Grande Porto (escala `completo`, 271 MB, publicado na 0.11.0); depois a área metropolitana.
   Gerar o completo precisa de `node --max-old-space-size=14000` (o padrão de 4 GB não chega).
-- **Rio**: a Zona Norte inteira e o Centro (escala `norte`, pedido de 05/12, com os pontos de interesse no mapa
-  e modelos fiéis: o Maracanã, o Condomínio do Tijolinho em `zones`, os shoppings); depois a Zona Sul, Niterói,
-  São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense, cidade a cidade. Gerar escalas
-  grandes precisa de `node --max-old-space-size=16000`.
+- **Rio**: a Zona Norte inteira e o Centro (escala `norte`, 0.4.0, com os pontos de interesse no mapa e modelos
+  fiéis: o Maracanã, o Condomínio do Tijolinho em `zones`, os shoppings); a Zona Sul (escala `sul`, 224 MB,
+  0.5.0); depois Niterói, São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense, cidade a
+  cidade. Gerar escalas grandes precisa de `node --max-old-space-size=16000`. Atenção ao limite de 1 GB do
+  GitHub Pages: com Niterói, São Gonçalo e a Baixada o Rio passa dele; vai ser preciso outro alojamento para os
+  blocos (ou cortar a bbox por zonas).
+
+Notas técnicas da 0.13.0 (A Invicta) e 0.5.0 (Cidade Maravilhosa):
+- **Horizonte** (`far.bin`; `src/cidade/data/far.ts`, `pipeline/cidade/far.ts`, `src/cidade/render/far.ts`):
+  o mapa inteiro em pouca resolução para lá dos blocos carregados: o relevo numa grelha de 50 m com o tipo de
+  chão e o casario baixo (fração coberta, altura e cor dos telhados), e os prédios com 10 m ou mais (ou
+  600 m² ou mais) como caixas orientadas com janelas no shader (acesas à noite). Ladrilhos de 2,5 km; uma
+  máscara por bloco (textura) esconde o horizonte onde o bloco já está carregado. Com horizonte, o mundo não
+  se desfaz na neblina a 1,25 km (`worldFade` desligado, neblina mais rala, `camera.far` 26 km) e o plano de
+  água do céu cresce até lá. `node pipeline/cidade/far-from-map.ts <jogo>/<escala>` gera só o far.bin de um
+  mapa já gerado (a partir dos blocos).
+- **Monumentos** (`render/monuments.ts`, `statues` na definição da cidade → `manifest.landmarks.statues`): o
+  Cristo Redentor, sempre na cena.
+- **Relevo**: o Copernicus vem em ladrilhos de 1° (vários colados em `fetchDem`); os cumes que o radar corta
+  sobem até ao `ele` dos `natural=peak` do OSM (`liftPeaks` em terrain.ts).
+- `residential=favela` conta como bairro informal; o Overture lê-se linha a linha (o da Zona Sul tem 575 MB).
+- Em `look()` de depuração os blocos carregam à volta do **alvo** da câmara, não da câmara.
 
 Notas técnicas da 0.7.0 (interiores):
 - **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.

@@ -2,6 +2,40 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.5.0] — 2026-12-05
+
+A Zona Sul e o horizonte.
+
+### Novo
+- **A Zona Sul**: o Flamengo, o Catete, Laranjeiras, Botafogo, a Urca e o Pão de Açúcar, Copacabana, Ipanema,
+  o Leblon, a Lagoa, o Jardim Botânico, a Gávea, a Rocinha, o Vidigal e São Conrado. Novos lugares na viagem
+  rápida: Copacabana, Arpoador, Ipanema, Leblon, Lagoa, Jardim Botânico, Gávea, Rocinha, Vidigal, São Conrado,
+  Praia de Botafogo, Urca, Aterro do Flamengo, Laranjeiras e o Cristo Redentor.
+- **O Cristo Redentor** no alto do Corcovado: a estátua de braços abertos sobre o pedestal, de frente para a
+  baía, iluminada à noite e visível de longe.
+- **O bondinho do Pão de Açúcar**: os cabos da Praia Vermelha ao Morro da Urca e daí ao Pão de Açúcar, com as
+  cabines de vidro subindo e descendo.
+- **Vê-se a cidade até ao horizonte**: para lá dos blocos carregados, o mapa inteiro em menos detalhe (os
+  morros com a Mata Atlântica, o casario como um tapete de telhados e os prédios altos com as janelas, acesas
+  à noite), em vez da parede de neblina a pouco mais de um quilômetro. Da Penha vê-se a Zona Norte inteira e a
+  baía; da Zona Sul, o Corcovado e o Pão de Açúcar.
+- **O mar e a Baía de Guanabara até o horizonte**, com as ondas e os reflexos.
+- As favelas marcadas como tais no OpenStreetMap (a Rocinha, o Vidigal) ficam com as casas de tijolo e laje.
+
+### Corrigido
+- **Os morros com a altura toda**: tudo o que passava de 327 m (a serra da Tijuca, o Sumaré, os altos do
+  Grajaú e do Andaraí) ficava achatado nessa altura, com as casas das encostas a flutuar. E os cumes a pique que
+  o satélite corta (o Pão de Açúcar, o Corcovado, a Pedra da Gávea, os Dois Irmãos) sobem até a altitude do
+  OpenStreetMap.
+- **O chão de Copacabana e dos bairros de prédios**: o relevo do satélite mede o topo das coisas, e os
+  quarteirões inteiros de prédios viravam lombas de 20 a 35 m (Copacabana subia da areia em rampa). Agora o chão
+  é tirado pelos contornos dos prédios, e as planícies ficam planas.
+- **O mar**: vem da linha da costa do OpenStreetMap (a Zona Sul e a enseada de Botafogo eram um gramado).
+- As praias com areia clara até a água.
+
+### Mudado
+- A água já não faz um xadrez ao longe: as ondas são irregulares e acalmam com a distância.
+
 ## [0.4.0] — 2026-12-05
 
 A Zona Norte inteira e o Centro.

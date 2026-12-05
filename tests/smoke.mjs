@@ -405,11 +405,14 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
   /* A Invicta (3D, mundo aberto, só computador): menu, ajuda, entra no Porto, anda, mapa, conduz. */
   if (name === 'desktop') {
     await ctx.addInitScript(() => {
-      if (!localStorage.getItem('aInvicta.v1')) localStorage.setItem('aInvicta.v1', JSON.stringify({ v: 1, volume: 0, range: 1, scale: 0.67, sens: 1, fps: false, start: 'aliados' }));
+      // qualidade baixa: o teste corre o 3D por software (SwiftShader), e aqui interessa que tudo funcione
+      if (!localStorage.getItem('aInvicta.v1')) localStorage.setItem('aInvicta.v1', JSON.stringify({ v: 1, volume: 0, range: 1, scale: 0.67, sens: 1, fps: false, start: 'aliados', quality: 'baixo' }));
     });
     const { page, errors, status } = await openPage(ctx, 'a-invicta/');
     ok(status === 200, `A Invicta carrega (HTTP ${status})`);
     ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('a-invicta'), `menu com a versão do jogo (v${gameVersion('a-invicta')})`);
+    // a lista enche quando o mapa da cidade chega
+    await page.waitForFunction(() => document.querySelectorAll('#startAt option').length >= 8, null, { timeout: 120000 }).catch(() => {});
     ok((await page.locator('#startAt option').count()) >= 8, 'lista de lugares para começar');
     await page.click('#goHelp');
     ok(await page.locator('#help').isVisible(), 'como jogar');
@@ -418,8 +421,9 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     const started = await page.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 240000 }).then(() => true, () => false);
     const start = started ? await page.evaluate(() => window.__invicta.player()) : null;
     ok(started && start && Number.isFinite(start.y) && start.y > 20, `chega aos Aliados, de pé no chão (y = ${start?.y?.toFixed(1)} m)`);
+    // (por software o 3D anda a 1-2 quadros por segundo: segura-se a tecla até andar, com limite de tempo)
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(1500);
+    if (start) await page.waitForFunction(s => { const p = window.__invicta.player(); return Math.hypot(p.x - s.x, p.z - s.z) > 0.5; }, start, { timeout: 20000, polling: 250 }).catch(() => {});
     await page.keyboard.up('KeyW');
     const moved = await page.evaluate(() => window.__invicta.player());
     ok(start && Math.hypot(moved.x - start.x, moved.z - start.z) > 0.5, 'W anda');
@@ -428,7 +432,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.click('#mapClose');
     ok(await page.evaluate(() => window.__invicta.nearestCar()), 'F num carro estacionado: conduz');
     await page.keyboard.down('KeyW');
-    await page.waitForTimeout(2000);
+    await page.waitForFunction(() => window.__invicta.speed() > 2, null, { timeout: 30000, polling: 250 }).catch(() => {});
     const speed = await page.evaluate(() => window.__invicta.speed());
     await page.keyboard.up('KeyW');
     ok(speed > 2, `o carro anda (${(speed * 3.6).toFixed(0)} km/h)`);

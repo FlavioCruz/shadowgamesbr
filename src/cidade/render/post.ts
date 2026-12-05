@@ -803,7 +803,8 @@ export class Post {
       u.aspect.value = this.w / this.h;
       const up = THREE.MathUtils.smoothstep(sd.y, -0.02, 0.06) * (1 - shared.night.value);
       const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y));
-      u.sunOn.value = front > 0 ? up * THREE.MathUtils.smoothstep(1.6 - edge, 0, 0.5) : 0;
+      // (na qualidade mais leve, sem o brilho na lente)
+      u.sunOn.value = front > 0 && this.quality.id !== 'baixo' ? up * THREE.MathUtils.smoothstep(1.6 - edge, 0, 0.5) : 0;
       // a cor do sol (a luz que chega, normalizada): branca ao meio-dia, laranja ao fim da tarde
       const r = shared.sunRadiance.value;
       const mx = Math.max(r.x, r.y, r.z, 1e-4);

@@ -30,6 +30,9 @@ import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
 import { busGeometry, metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
+import { FarLayer } from './render/far.ts';
+import { monumentGeometry, CableCar } from './render/monuments.ts';
+import { decodeFar } from './data/far.ts';
 import { takeParked, type Kit, type Parked, type ChunkView } from './world/chunkview.ts';
 import { Input, KEY } from './play/input.ts';
 import { Walker } from './play/walker.ts';
@@ -58,6 +61,7 @@ export async function boot(city: City): Promise<void> {
   settingsFor(city.settingsKey, city.start.id);
   setSunPlace(city.sun.lat, city.sun.lon, city.sun.utc, city.sun.day);
   if (city.grassTint) shared.grassTint.value.set(...city.grassTint);
+  if (city.seaBeaches) shared.seaBeaches.value = 1;
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -67,11 +71,36 @@ export async function boot(city: City): Promise<void> {
   const shadows = new Shadows();
   const prof = new GpuProfiler(renderer);
   post.prof = prof;
+  // (as camadas que a qualidade ajusta; existem mais abaixo)
+  let instancesRef: Instances | null = null;
   const applyQuality = () => {
     const q = QUALITIES[settings.quality];
     post.quality = q;
     shadows.configure(q.shadows, q.shadowSize, q.shadowFar);
+    // nas qualidades mais leves, as fachadas em relevo só bem perto e menos peões
+    const light = q.id === 'baixo' ? 0 : q.id === 'medio' ? 1 : 2;
+    if (facadesRef) facadesRef.reach = [100, 170, 240][light];
+    if (peopleRef) peopleRef.max = [50, 110, 160][light];
+    // as árvores com folhas de perto até 60 / 120 / 170 m, as simples até 300 / 380 / 420 m
+    const nearT = [60, 120, 170][light],
+      midT = [300, 380, 420][light];
+    for (let k = 0; k < 3; k++) {
+      const ls = instancesRef?.layers.get(`tree${k}`);
+      if (!ls) continue;
+      ls[0].setRange(0, nearT);
+      ls[1].setRange(nearT, midT);
+      ls[2].setRange(midT, (settings.range + 0.5) * CHUNK);
+    }
+    // carros estacionados e varandas (os mais pesados em instâncias)
+    instancesRef?.layers.get('parked')?.[0]?.setRange(0, [110, 250, 350][light]);
+    instancesRef?.layers.get('detail0')?.[0]?.setRange(0, [90, 160, 220][light]);
+    instancesRef?.touch();
+    // o horizonte: os prédios ao longe até 3,5 / 6 / 9 km
+    if (farRef) farRef.boxReach = [3500, 6000, 9000][light];
   };
+  let farRef: FarLayer | null = null;
+  let facadesRef: FacadeLayer | null = null;
+  let peopleRef: People | null = null;
   applyQuality();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
@@ -146,21 +175,36 @@ export async function boot(city: City): Promise<void> {
   const overview = decodeOverview(await fetchBinary(`${base}map.bin`));
   const mapImg = paintOverview(overview);
   const ground = new Ground();
+  // o horizonte (o mapa inteiro em pouca resolução, para lá dos blocos carregados)
+  const far = manifest.far ? new FarLayer(decodeFar(await fetchBinary(`${base}far.bin`)), manifest.range) : null;
+  if (far) {
+    scene.add(far.group);
+    farRef = far;
+    applyQuality();
+  }
   const streamer = new Streamer(base, manifest, scene, kit, ground);
   streamer.radius = settings.range;
   const applyRange = () => {
     streamer.radius = settings.range;
-    // o mundo carregado acaba a (raio + ½) blocos: o ar fecha antes disso
+    // o mundo carregado acaba a (raio + ½) blocos: sem o horizonte, o ar fecha antes disso; com ele, vê-se
+    // até à borda do mapa (com a neblina da distância, que rareia com a altura: os morros recortam-se no céu)
     const edge = (settings.range + 0.5) * CHUNK;
-    shared.worldFade.value.set(edge * 0.62, edge * 0.97);
-    shared.fogDensity.value = 0.00045;
-    camera.far = edge + 200;
+    if (far) {
+      shared.worldFade.value.set(1e7, 2e7);
+      shared.fogDensity.value = 0.00016;
+      camera.far = 26000;
+      // o plano de água até ao horizonte (o mar e a baía para lá dos blocos)
+      sky.water.scale.set(52000 / 9000, 1, 52000 / 9000);
+    } else {
+      shared.worldFade.value.set(edge * 0.62, edge * 0.97);
+      shared.fogDensity.value = 0.00045;
+      camera.far = edge + 200;
+    }
     camera.updateProjectionMatrix();
     // as árvores de longe só até onde o ar fecha o mundo (para lá disso não se veem)
     for (let k = 0; k < 3; k++) instancesRef?.layers.get(`tree${k}`)?.[2]?.setFar(edge);
     instancesRef?.touch();
   };
-  let instancesRef: Instances | null = null;
   applyRange();
 
   // o jogador
@@ -551,6 +595,7 @@ export async function boot(city: City): Promise<void> {
     instances.define(`tree${k}`, farGeo, kit.tree, { near: 420, far: (settings.range + 0.5) * CHUNK, cast: false, thin: [650, 0.5] });
   });
   instancesRef = instances;
+  applyQuality();
   const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500];
   kit.details.forEach((geo, k) => {
     const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning || k === DETAIL.tank ? kit.propTinted : kit.prop;
@@ -567,8 +612,33 @@ export async function boot(city: City): Promise<void> {
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
   // as fachadas em relevo (molduras, peitoris, lojas, varandas): perto da câmara
   const facades = new FacadeLayer(scene, facadeKits(), Object.assign(facadeMaterial(), { name: 'facade' }), facadeDepthMaterial());
+  facadesRef = facades;
+  peopleRef = people;
+  applyQuality();
   // interiores: as lojas com letreiro e o átrio da estação abrem-se quando se chega perto a pé
   const interiors = new Interiors(scene, ground, propMaterial({ indoor: true }), panelMaterial(), city);
+  // os monumentos com modelo próprio (o Cristo Redentor): sempre na cena, veem-se de longe
+  for (const s of manifest.landmarks?.statues ?? []) {
+    const geo = monumentGeometry(s.kind);
+    if (!geo) continue;
+    const mesh = new THREE.Mesh(geo, kit.prop);
+    mesh.name = s.kind;
+    mesh.position.set(s.x, s.y, s.z);
+    // o modelo olha para +z; o rumo é da bússola (0 = norte = -z, 90 = leste = +x)
+    mesh.rotation.y = Math.PI - (s.heading * Math.PI) / 180;
+    mesh.frustumCulled = false;
+    mesh.layers.enable(CAST);
+    mesh.updateMatrix();
+    mesh.matrixAutoUpdate = false;
+    scene.add(mesh);
+  }
+  // os teleféricos (o bondinho do Pão de Açúcar)
+  const cables = (manifest.landmarks?.cables ?? []).map(c => {
+    const cc = new CableCar(c.a, c.b, kit.prop, dynamicProp);
+    cc.group.traverse(o => o.layers.enable(CAST));
+    scene.add(cc.group);
+    return cc;
+  });
   let debugCam: number[] | null = null;
   let luizMesh: THREE.Mesh | null = null;
   const lampPick: [number, number, number, number][] = [];
@@ -585,7 +655,8 @@ export async function boot(city: City): Promise<void> {
   const frame = (now: number) => {
     let t0 = performance.now();
     requestAnimationFrame(frame);
-    const dt = Math.min(0.05, (now - last) / 1000);
+    // até 0,1 s por quadro (abaixo de 10 q/s o jogo abranda); a física anda em passos de 25 ms no máximo
+    const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     clock += dt;
     if (mode !== 'menu') sky.hour = (sky.hour + dt / 60) % 24; // um minuto do jogo por segundo
@@ -617,7 +688,7 @@ export async function boot(city: City): Promise<void> {
         if (driving && car && Math.abs(car.forward) < 4) leaveCar();
         else if (!driving) enterCar();
       }
-      const steps = dt > 0.02 ? 2 : 1;
+      const steps = Math.max(1, Math.ceil(dt / 0.025));
       for (let i = 0; i < steps; i++) {
         if (driving && car) car.update(dt / steps, mode === 'play' ? input : null, ground);
         else walker.update(dt / steps, mode === 'play' ? input : null, chase.facing, ground);
@@ -673,6 +744,13 @@ export async function boot(city: City): Promise<void> {
     for (const slot of streamer.slots.values()) if (slot.view) views.push(slot.view);
     traffic.sync(views);
     traffic.update(dt, camera.position, driving && car ? car : null, clock);
+    for (const c of cables) c.update(shared.time.value);
+    if (far) {
+      far.setLoaded((function* () {
+        for (const slot of streamer.slots.values()) if (slot.view) yield [slot.cx, slot.cz] as [number, number];
+      })());
+      far.update(camera);
+    }
     people.sync(views);
     people.update(dt, camera.position);
     // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados

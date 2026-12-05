@@ -95,12 +95,12 @@ function terrainGeometry(c: ChunkData): THREE.BufferGeometry {
   const pos = new Float32Array(n * n * 3),
     nor = new Float32Array(n * n * 3),
     col = new Float32Array(n * n * 3);
-  const H = (i: number, j: number) => t.heights[Math.max(0, Math.min(n - 1, i)) + n * Math.max(0, Math.min(n - 1, j))] / 100;
+  const H = (i: number, j: number) => t.heights[Math.max(0, Math.min(n - 1, i)) + n * Math.max(0, Math.min(n - 1, j))];
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = i + n * j;
       pos[k * 3] = i * step;
-      pos[k * 3 + 1] = t.heights[k] / 100;
+      pos[k * 3 + 1] = t.heights[k];
       pos[k * 3 + 2] = j * step;
       const dx = H(i + 1, j) - H(i - 1, j),
         dz = H(i, j + 1) - H(i, j - 1);

@@ -18,6 +18,8 @@ export const URBAN = [0.47, 0.46, 0.44];
 export const shared = {
   /** A cor da relva e da mata da cidade (multiplica a foto: o Rio é mais verde que o Porto). */
   grassTint: { value: new THREE.Vector3(1, 1, 1) },
+  /** 1: areia clara até à água (praias de mar); 0: a areia baixa é pedra e lodo (o Douro). */
+  seaBeaches: { value: 0 },
   sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() },
   /** Irradiância do sol (ou da lua) que chega ao chão, já filtrada pela atmosfera. */
   sunRadiance: { value: new THREE.Vector3(10, 9.5, 9) },
@@ -82,6 +84,7 @@ uniform float fogFalloff;
 uniform vec2 worldFade;
 uniform float night;
 uniform vec3 grassTint;
+uniform float seaBeaches;
 uniform float time;
 uniform float frame;
 uniform vec4 lampPos[24];
@@ -983,9 +986,12 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         // areia: só longe do rio; nas margens do Douro é pedra e lodo
         vec3 nS;
         vec4 bank = photoNT(TEX_ROCK, uv / 3.0, nS);
-        vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)), 0.95), smoothstep(8.0, 14.0, vWorld.y));
+        float dry = max(smoothstep(8.0, 14.0, vWorld.y), seaBeaches);
+        // a areia molhada (escura) só na beira da água
+        vec3 sandCol = vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)) * mix(0.62, 1.0, smoothstep(0.6, 1.6, vWorld.y) * seaBeaches + (1.0 - seaBeaches));
+        vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(sandCol, 0.95), dry);
         c = mix(c, sandC, sand);
-        nts = normalize(mix(nts, nS, sand * (1.0 - smoothstep(8.0, 14.0, vWorld.y))));
+        nts = normalize(mix(nts, nS, sand * (1.0 - dry)));
         // fora das praças e jardins (terrenos baldios, taludes): terra
         float other = clamp(1.0 - urban - grass - forest - sand, 0.0, 1.0);
         vec3 nD;
@@ -1307,12 +1313,17 @@ export function waterMaterial(): THREE.ShaderMaterial {
         return dir * cos(ph) * freq * amp;
       }
       void main() {
-        vec2 p = vWorld.xz;
         float dist = length(vWorld - cameraPosition);
-        // as ondas pequenas somem ao longe (senão cintilam)
+        // as cristas torcidas por ruído (duas ondas regulares cruzadas fazem um xadrez ao longe)
+        vec2 p = vWorld.xz + (vec2(noise2(vWorld.xz * 0.02), noise2(vWorld.xz * 0.02 + 17.0)) - 0.5) * 14.0;
+        // as ondas pequenas somem ao longe (senão cintilam); as grandes também, mais longe, e a superfície fica
+        // mais áspera no lugar delas (a média das ondas que já não cabem num pixel)
         float fine = 1.0 - smoothstep(60.0, 400.0, dist);
-        vec2 g = wave(p, normalize(vec2(1.0, 0.3)), 0.21, 1.3, 0.25)
-               + wave(p, normalize(vec2(-0.4, 1.0)), 0.37, 1.9, 0.14)
+        float big = 1.0 - smoothstep(150.0, 700.0, dist);
+        vec2 g = (wave(p, normalize(vec2(1.0, 0.3)), 0.21, 1.3, 0.25)
+               + wave(p, normalize(vec2(-0.4, 1.0)), 0.37, 1.9, 0.14)) * big
+               + ((vec2(noise2(vWorld.xz * 0.035 + time * 0.05), noise2(vWorld.xz * 0.035 + 31.0 - time * 0.04)) - 0.5) * 0.09
+                  + (vec2(noise2(vWorld.xz * 0.009 + 5.0), noise2(vWorld.xz * 0.009 + 47.0)) - 0.5) * 0.05) * (1.0 - big)
                + (wave(p, normalize(vec2(0.7, -0.8)), 0.93, 2.7, 0.05)
                + wave(p, normalize(vec2(-1.0, -0.2)), 2.1, 3.6, 0.02)
                + wave(p, normalize(vec2(0.3, 1.0)), 4.7, 5.1, 0.008)) * fine;
@@ -1323,13 +1334,13 @@ export function waterMaterial(): THREE.ShaderMaterial {
         float F = 0.02 + 0.98 * pow(1.0 - NoV, 5.0);
         vec3 R = reflect(-V, n);
         R.y = abs(R.y);
-        vec3 refl = envSpec(R, 0.06);
+        vec3 refl = envSpec(R, mix(0.06, 0.14, 1.0 - big));
         // o Douro: verde-escuro, com a luz do céu a entrar
         vec3 deep = vec3(0.012, 0.035, 0.032) * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05);
         vec3 c = mix(deep, refl, F);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
         vec3 H = normalize(V + sunDir);
-        float a2 = 0.004;
+        float a2 = mix(0.004, 0.02, 1.0 - big);
         float d = pow(max(dot(n, H), 0.0), 2.0) * (a2 - 1.0) + 1.0;
         c += sunRadiance * sh * F * min(a2 / (PI * d * d), 300.0) * 0.25;
         gWater = true;

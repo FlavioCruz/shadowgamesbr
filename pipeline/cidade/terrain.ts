@@ -13,6 +13,7 @@ import { city } from './city.ts';
 import { GROUND, ROAD } from '../../src/cidade/data/format.ts';
 import type { Dem } from './fetch.ts';
 import type { Area, Road, Ring, P2 } from './osm.ts';
+import { ringArea } from './osm.ts';
 
 export const BED = -5; // leito do rio (m)
 const LAND_MIN = 0.8;
@@ -31,10 +32,144 @@ export interface Terrain {
   at(x: number, z: number): number;
 }
 
+/**
+ * Tira os prédios do DSM pelos contornos: os pixels (30 m) com mais de 30% de área construída saem e são
+ * preenchidos a partir do chão à volta (ruas, praia, mata). A abertura de 3 × 3 só tira o que tem menos de ~60 m;
+ * os quarteirões inteiros de prédios de Copacabana, do Centro ou da Tijuca ficavam como lombas de 20 a 35 m.
+ */
+function withoutBuildings(dem: Dem, built: Ring[]): Float32Array {
+  const { width: W, height: H, data } = dem;
+  const out = Float32Array.from(data);
+  if (!built.length) return out;
+  const cover = new Float32Array(W * H);
+  const midLat = dem.north - (H * dem.dLat) / 2;
+  const pxArea = dem.dLon * 111320 * Math.cos((midLat * Math.PI) / 180) * dem.dLat * 110540;
+  for (const ring of built) {
+    let x0 = Infinity,
+      x1 = -Infinity,
+      z0 = Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of ring) {
+      x0 = Math.min(x0, x);
+      x1 = Math.max(x1, x);
+      z0 = Math.min(z0, z);
+      z1 = Math.max(z1, z);
+    }
+    const area = Math.abs(ringArea(ring));
+    if (area < 20) continue;
+    const [lonA, latA] = unproject(x0, z0),
+      [lonB, latB] = unproject(x1, z1);
+    const fx0 = (Math.min(lonA, lonB) - dem.west) / dem.dLon,
+      fx1 = (Math.max(lonA, lonB) - dem.west) / dem.dLon,
+      fy0 = (dem.north - Math.max(latA, latB)) / dem.dLat,
+      fy1 = (dem.north - Math.min(latA, latB)) / dem.dLat;
+    // a área repartida pelos pixels que a caixa do prédio toca (na proporção da sobreposição)
+    const bw = Math.max(fx1 - fx0, 1e-6),
+      bh = Math.max(fy1 - fy0, 1e-6);
+    for (let y = Math.max(0, Math.floor(fy0)); y <= Math.min(H - 1, Math.floor(fy1)); y++)
+      for (let x = Math.max(0, Math.floor(fx0)); x <= Math.min(W - 1, Math.floor(fx1)); x++) {
+        const ox = Math.min(fx1, x + 1) - Math.max(fx0, x),
+          oy = Math.min(fy1, y + 1) - Math.max(fy0, y);
+        if (ox > 0 && oy > 0) cover[x + W * y] += (area * (ox / bw) * (oy / bh)) / pxArea;
+      }
+  }
+  const hole = new Uint8Array(W * H);
+  let n = 0;
+  for (let k = 0; k < W * H; k++) if (cover[k] > 0.3) (hole[k] = 1), n++;
+  if (!n) return out;
+  // primeiro, de fora para dentro: cada pixel tirado fica com a média dos vizinhos já conhecidos
+  let front: number[] = [];
+  for (let k = 0; k < W * H; k++) if (hole[k]) front.push(k);
+  const known = new Uint8Array(W * H);
+  for (let k = 0; k < W * H; k++) known[k] = hole[k] ? 0 : 1;
+  for (let round = 0; front.length && round < 400; round++) {
+    const next: number[] = [],
+      done: [number, number][] = [];
+    for (const k of front) {
+      const x = k % W,
+        y = (k - x) / W;
+      let s = 0,
+        c = 0;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+        const xx = x + dx,
+          yy = y + dy;
+        if (xx < 0 || yy < 0 || xx >= W || yy >= H) continue;
+        const q = xx + W * yy;
+        if (known[q]) (s += out[q]), c++;
+      }
+      if (c) done.push([k, s / c]);
+      else next.push(k);
+    }
+    for (const [k, v] of done) {
+      out[k] = v;
+      known[k] = 1;
+    }
+    front = next;
+  }
+  // depois, alisa por dentro (o chão por baixo do casario não tem os degraus do preenchimento)
+  const idx: number[] = [];
+  for (let k = 0; k < W * H; k++) if (hole[k]) idx.push(k);
+  for (let it = 0; it < 80; it++)
+    for (const k of idx) {
+      const x = k % W,
+        y = (k - x) / W;
+      out[k] = (out[Math.max(0, x - 1) + W * y] + out[Math.min(W - 1, x + 1) + W * y] + out[x + W * Math.max(0, y - 1)] + out[x + W * Math.min(H - 1, y + 1)]) / 4;
+    }
+  // nas planícies (o preenchimento com menos de 10% de inclinação), o chão debaixo dos quarteirões não sobe mais de
+  // 1% a partir do chão conhecido mais perto: entre a praia e o morro, a média fazia uma rampa (Copacabana subia
+  // da areia a 13 m em 400 m, e é plana); nas encostas (as favelas nos morros) fica o preenchimento
+  {
+    const pxM = Math.sqrt(pxArea);
+    const env = new Float32Array(W * H);
+    // só chão firme (o mar, a 0 m, puxava a beira-mar para baixo da água)
+    for (let k = 0; k < W * H; k++) env[k] = hole[k] || data[k] < 0.8 ? Infinity : data[k];
+    const c1 = 0.01 * pxM,
+      c2 = c1 * Math.SQRT2;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const k = x + W * y;
+        let v = env[k];
+        if (x > 0) v = Math.min(v, env[k - 1] + c1);
+        if (y > 0) {
+          v = Math.min(v, env[k - W] + c1);
+          if (x > 0) v = Math.min(v, env[k - W - 1] + c2);
+          if (x < W - 1) v = Math.min(v, env[k - W + 1] + c2);
+        }
+        env[k] = v;
+      }
+    for (let y = H - 1; y >= 0; y--)
+      for (let x = W - 1; x >= 0; x--) {
+        const k = x + W * y;
+        let v = env[k];
+        if (x < W - 1) v = Math.min(v, env[k + 1] + c1);
+        if (y < H - 1) {
+          v = Math.min(v, env[k + W] + c1);
+          if (x < W - 1) v = Math.min(v, env[k + W + 1] + c2);
+          if (x > 0) v = Math.min(v, env[k + W - 1] + c2);
+        }
+        env[k] = v;
+      }
+    const at = (x: number, y: number) => out[Math.min(W - 1, Math.max(0, x)) + W * Math.min(H - 1, Math.max(0, y))];
+    const low: [number, number][] = [];
+    for (const k of idx) {
+      const x = k % W,
+        y = (k - x) / W;
+      const slope = Math.hypot(at(x + 2, y) - at(x - 2, y), at(x, y + 2) - at(x, y - 2)) / (4 * pxM);
+      if (slope < 0.1 && env[k] < out[k]) low.push([k, env[k]]);
+    }
+    for (const [k, v] of low) out[k] = v;
+  }
+  // nunca acima do DSM (que tem os prédios por cima do chão)
+  for (const k of idx) out[k] = Math.min(out[k], data[k]);
+  console.log(`  prédios tirados do relevo: ${n} pixels de 30 m (${((n * pxArea) / 1e6).toFixed(1)} km²)`);
+  return out;
+}
+
 /** Abertura morfológica (mínimo e depois máximo, 3×3) e desfoque no raster do relevo: tira prédios e árvores
  * do DSM sem baixar o topo das escarpas, que a abertura devolve ao sítio. */
-function demToGround(dem: Dem): Float32Array {
-  const { width: W, height: H, data } = dem;
+function demToGround(dem: Dem, built: Ring[] = []): Float32Array {
+  const { width: W, height: H } = dem;
+  const data = withoutBuildings(dem, built);
   const pass = (src: Float32Array, pick: (a: number, b: number) => number, init: number) => {
     const dst = new Float32Array(W * H);
     for (let y = 0; y < H; y++)
@@ -120,13 +255,117 @@ export function densify(pts: P2[], max: number): P2[] {
   return out;
 }
 
-export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[]): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number> } {
+/**
+ * Os cumes que o satélite corta: o radar não vê bem os morros a pique (o Pão de Açúcar sai com 330 m em vez de
+ * 396, o Corcovado com 630 em vez de 710). Onde o OSM dá a altitude do cume e o relevo fica abaixo dela, sobe-se
+ * o morro com uma lomba suave até lá.
+ */
+function liftPeaks(h: Float32Array, nx: number, nz: number, x0: number, z0: number, step: number, peaks: { x: number; z: number; ele: number; name: string }[]): string[] {
+  const done: string[] = [];
+  for (const p of peaks) {
+    const ci = Math.round((p.x - x0) / step),
+      cj = Math.round((p.z - z0) / step);
+    if (ci < 0 || cj < 0 || ci >= nx || cj >= nz) continue;
+    // o mais alto do relevo a menos de 120 m do cume (o radar também o desloca um pouco)
+    const r0 = Math.ceil(120 / step);
+    let top = -Infinity;
+    for (let j = Math.max(0, cj - r0); j <= Math.min(nz - 1, cj + r0); j++)
+      for (let i = Math.max(0, ci - r0); i <= Math.min(nx - 1, ci + r0); i++) if (Math.hypot(i - ci, j - cj) <= r0) top = Math.max(top, h[i + nx * j]);
+    // o relevo já chega lá perto: nada a fazer; senão, a lomba leva o próprio cume (onde o OSM o põe) à altitude
+    if (!(p.ele - top > 8)) continue;
+    const d = p.ele - h[ci + nx * cj];
+    if (!(d > 8 && d < 300)) continue;
+    const R = Math.max(150, Math.min(450, d * 4));
+    const rr = Math.ceil(R / step);
+    for (let j = Math.max(0, cj - rr); j <= Math.min(nz - 1, cj + rr); j++)
+      for (let i = Math.max(0, ci - rr); i <= Math.min(nx - 1, ci + rr); i++) {
+        const q = Math.hypot(i - ci, j - cj) * step / R;
+        // sem passar da altitude do cume (o cume do radar, deslocado, ficava mais alto que o verdadeiro)
+        if (q < 1) h[i + nx * j] = Math.min(h[i + nx * j] + d * (1 - q * q) ** 2, Math.max(h[i + nx * j], p.ele));
+      }
+    done.push(`${p.name || '?'} +${d.toFixed(0)} m`);
+  }
+  return done;
+}
+
+/**
+ * O mar a partir da linha da costa (o OSM não tem o mar em polígonos: só a linha, com a água à direita do
+ * sentido): a linha é uma barreira na grelha, as células logo à direita dela são sementes, e o mar enche a
+ * partir delas sem a atravessar e só pelo que está baixo (menos de 3 m; uma falha na linha não alaga a cidade).
+ */
+function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0: number, z0: number, step: number): Uint8Array {
+  const N = nx * nz;
+  const sea = new Uint8Array(N);
+  if (!coast.length) return sea;
+  const barrier = new Uint8Array(N);
+  const cell = (x: number, z: number) => {
+    const i = Math.round((x - x0) / step),
+      j = Math.round((z - z0) / step);
+    return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : i + nx * j;
+  };
+  for (const line of coast)
+    for (let s = 0; s + 1 < line.length; s++) {
+      const [ax, az] = line[s],
+        [bx, bz] = line[s + 1];
+      const n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / (step * 0.4)));
+      for (let k = 0; k <= n; k++) {
+        const c = cell(ax + ((bx - ax) * k) / n, az + ((bz - az) * k) / n);
+        if (c >= 0) barrier[c] = 1;
+      }
+    }
+  const queue = new Int32Array(N);
+  let qn = 0;
+  const LOW = 3;
+  for (const line of coast)
+    for (let s = 0; s + 1 < line.length; s++) {
+      const [ax, az] = line[s],
+        [bx, bz] = line[s + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.1) continue;
+      // à direita (com x para leste e z para sul): (-dz, dx)
+      const rx = -(bz - az) / len,
+        rz = (bx - ax) / len;
+      const n = Math.max(1, Math.ceil(len / step));
+      for (let k = 0; k < n; k++) {
+        const t = (k + 0.5) / n;
+        const c = cell(ax + (bx - ax) * t + rx * step * 1.6, az + (bz - az) * t + rz * step * 1.6);
+        if (c >= 0 && !barrier[c] && !sea[c] && h[c] < LOW) {
+          sea[c] = 1;
+          queue[qn++] = c;
+        }
+      }
+    }
+  for (let q = 0; q < qn; q++) {
+    const c = queue[q];
+    const i = c % nx,
+      j = (c - i) / nx;
+    const visit = (d: number) => {
+      if (!barrier[d] && !sea[d] && h[d] < LOW) {
+        sea[d] = 1;
+        queue[qn++] = d;
+      }
+    };
+    if (i > 0) visit(c - 1);
+    if (i < nx - 1) visit(c + 1);
+    if (j > 0) visit(c - nx);
+    if (j < nz - 1) visit(c + nx);
+  }
+  // a própria linha: água se tem mar dos dois lados ou de um lado e está baixa
+  for (let c = 0; c < N; c++) {
+    if (!barrier[c] || h[c] >= 1.5) continue;
+    const i = c % nx;
+    if ((i > 0 && sea[c - 1]) || (i < nx - 1 && sea[c + 1]) || (c >= nx && sea[c - nx]) || (c + nx < N && sea[c + nx])) sea[c] = 2;
+  }
+  return sea;
+}
+
+export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[], peaks: { x: number; z: number; ele: number; name: string }[] = [], coast: P2[][] = [], built: Ring[] = []): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number> } {
   const step = TERRAIN_STEP;
   const x0 = range.x0 * CHUNK,
     z0 = range.z0 * CHUNK;
   const nx = (range.x1 - range.x0 + 1) * (CHUNK / step) + 1,
     nz = (range.z1 - range.z0 + 1) * (CHUNK / step) + 1;
-  const ground = demToGround(dem);
+  const ground = demToGround(dem, built);
   const h = new Float32Array(nx * nz);
   // 1. relevo
   for (let j = 0; j < nz; j++)
@@ -144,6 +383,8 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         d = ground[ix + 1 + dem.width * (iy + 1)];
       h[i + nx * j] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
     }
+  const lifted = liftPeaks(h, nx, nz, x0, z0, step, peaks);
+  if (lifted.length) console.log(`  cumes corrigidos: ${lifted.join(', ')}`);
   // 2. chão (tipo) e água
   // onde o OSM não diz nada: cidade (pavimento) ou mato, conforme a cidade
   const gnd = new Uint8Array(nx * nz).fill(city().bareGround === 'grass' ? GROUND.grass : GROUND.urban);
@@ -161,6 +402,18 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         gnd[k] = GKIND[a.kind];
       }
     });
+  }
+  // o mar, da linha da costa
+  {
+    const sea = seaFromCoast(coast, h, nx, nz, x0, z0, step);
+    let n = 0;
+    for (let k = 0; k < nx * nz; k++)
+      if (sea[k] && !water[k]) {
+        water[k] = 1;
+        gnd[k] = GROUND.water;
+        n++;
+      }
+    if (n) console.log(`  mar pela linha da costa: ${((n * step * step) / 1e6).toFixed(1)} km²`);
   }
   // distância (em células) até a margem, para o leito descer aos poucos
   const shore = new Float32Array(nx * nz).fill(0);

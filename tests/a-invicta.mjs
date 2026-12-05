@@ -10,6 +10,7 @@ import { generateChunk } from '../src/cidade/gen/chunk.ts';
 import { PIECE, FKIT } from '../src/cidade/gen/facade.ts';
 import { encodeChunk, decodeChunk, decodeOverview, MAP_KIND, SECTION } from '../src/cidade/data/format.ts';
 import { Ground } from '../src/cidade/world/ground.ts';
+import { encodeFar, decodeFar, FAR_BOX, rgb565 } from '../src/cidade/data/far.ts';
 
 let failed = 0;
 const ok = (cond, msg) => {
@@ -32,10 +33,39 @@ console.log('Geografia');
   ok((r.x1 - r.x0 + 1) * (r.z1 - r.z0 + 1) === 48, `zona piloto: ${r.x1 - r.x0 + 1} × ${r.z1 - r.z0 + 1} blocos`);
 }
 
+console.log('Horizonte (far.bin)');
+{
+  const w = 7,
+    h = 5,
+    n = w * h;
+  const box = [1234.5, -987.5, 11.2, 6.4, 1.2, 37.25, 42.3, rgb565(200, 120, 60), 15, 4, -300, 400, 3, 2, 0.3, -1.5, 9.9, rgb565(10, 20, 30), 4, 8];
+  const far = {
+    x0: -2000,
+    z0: -1500,
+    step: 50,
+    w,
+    h,
+    height: Float32Array.from({ length: n }, (_, i) => i * 3.25 - 20),
+    ground: Uint8Array.from({ length: n }, (_, i) => i % 6),
+    cover: Uint8Array.from({ length: n }, (_, i) => (i * 37) % 256),
+    lowH: Uint8Array.from({ length: n }, (_, i) => (i * 11) % 256),
+    roof: Uint16Array.from({ length: n }, (_, i) => (i * 997) % 65536),
+    boxes: Float32Array.from(box)
+  };
+  const bytes = encodeFar(far);
+  const back = decodeFar(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
+  ok(back.w === w && back.h === h && back.x0 === -2000 && back.step === 50, 'cabeçalho do horizonte');
+  ok(back.height.every((v, i) => near(v, far.height[i], 0.125)) && back.ground.every((v, i) => v === far.ground[i]), 'relevo (a 25 cm) e tipo de chão');
+  ok(back.cover.every((v, i) => v === far.cover[i]) && back.lowH.every((v, i) => v === far.lowH[i]) && back.roof.every((v, i) => v === far.roof[i]), 'casario baixo e cor dos telhados');
+  const tol = [0.5, 0.5, 0.05, 0.05, 0.007, 0.125, 0.05, 0, 0, 0];
+  ok(back.boxes.length === 2 * FAR_BOX && box.every((v, i) => near(back.boxes[i], v, tol[i % FAR_BOX])), 'caixas dos prédios (posição, tamanho, ângulo, altura, cor, fachada e bloco)');
+}
+
 console.log('Formato dos blocos');
 {
   const n = TERRAIN_N;
-  const heights = new Int16Array(n * n).map((_, i) => (i % 97) * 10 - 300);
+  // alturas de -3 m a 1 km (os morros do Rio passam dos 327 m que cabiam em centímetros)
+  const heights = new Float32Array(n * n).map((_, i) => (i % 97) * 10.37 - 3);
   const chunk = {
     cx: -2,
     cz: 3,
@@ -52,7 +82,7 @@ console.log('Formato dos blocos');
   const bytes = encodeChunk(chunk);
   const back = decodeChunk(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength));
   ok(back.cx === -2 && back.cz === 3, 'cabeçalho: o bloco (-2, 3)');
-  ok(back.terrain.heights.every((h, i) => h === heights[i]) && back.terrain.holes[0] === 0b1010, 'terreno: alturas e buracos iguais');
+  ok(back.terrain.heights.every((h, i) => near(h, heights[i], 0.01)) && back.terrain.holes[0] === 0b1010, 'terreno: alturas (até 1 km, a 1,5 cm) e buracos iguais');
   ok(back.buildings.attr[3] === 6 && back.buildings.idx[2] === 2 && back.buildings.nor[2] === 127, 'malha dos prédios igual');
   ok(back.roads === null, 'secção ausente continua ausente');
   ok(back.trees[5] === 1 && back.lamps[3] === Math.fround(0.3), 'árvores e candeeiros');

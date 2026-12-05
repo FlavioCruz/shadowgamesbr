@@ -13,7 +13,18 @@ const tallness = (x: number, z: number): number => {
     [-43.262, -22.921, 1600], // Grajaú e Andaraí
     [-43.279, -22.902, 1300], // Méier e Cachambi
     [-43.181, -22.905, 1900], // o Centro
-    [-43.2, -22.915, 900] // Estácio, Cidade Nova e Rio Comprido
+    [-43.2, -22.915, 900], // Estácio, Cidade Nova e Rio Comprido
+    // a Zona Sul: o Flamengo, Laranjeiras e Botafogo; Copacabana; Ipanema e o Leblon; a Lagoa e a Gávea
+    [-43.177, -22.934, 1300],
+    [-43.186, -22.95, 1100],
+    [-43.178, -22.966, 1300],
+    [-43.19, -22.978, 1200],
+    [-43.205, -22.984, 1300],
+    [-43.222, -22.984, 1200],
+    [-43.207, -22.966, 900],
+    [-43.228, -22.975, 700],
+    // a Barra da Tijuca (as torres na borda do mapa)
+    [-43.345, -23.0, 1600]
   ].map(([lon, lat, r]) => [...project(lon, lat), r] as [number, number, number]);
   let t = 0;
   for (const [cx, cz, r] of tallAt) t = Math.max(t, 1 - Math.hypot(x - cx, z - cz) / r);
@@ -41,6 +52,8 @@ export const CITY: CityDef = {
     { id: 'centro', name: 'Zona Norte e Centro', bbox: [-43.3, -22.945, -43.165, -22.872], mapRes: 2 },
     // a Zona Norte inteira (da Tijuca e do Centro a Madureira, Deodoro, Pavuna, Penha e Ilha do Governador)
     { id: 'norte', name: 'Zona Norte e Centro', bbox: [-43.42, -22.955, -43.15, -22.775], mapRes: 3 },
+    // mais a Zona Sul (do Flamengo e da Urca ao Leblon, à Rocinha e a São Conrado, com a Lagoa e o Corcovado)
+    { id: 'sul', name: 'Zona Norte, Centro e Zona Sul', bbox: [-43.42, -23.005, -43.15, -22.775], mapRes: 3 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -133,6 +146,29 @@ export const CITY: CityDef = {
     ['fundao', 'Ilha do Fundão (UFRJ)', -43.231, -22.859],
     ['galeao', 'Aeroporto do Galeão', -43.2436, -22.81],
     ['ilha', 'Ilha do Governador (Cocotá)', -43.183, -22.803],
-    ['pavuna', 'Pavuna', -43.361, -22.809]
+    ['pavuna', 'Pavuna', -43.361, -22.809],
+    // a Zona Sul
+    ['copacabana', 'Copacabana (Copacabana Palace)', -43.1779, -22.9679],
+    ['arpoador', 'Arpoador', -43.1915, -22.9885],
+    ['ipanema', 'Ipanema (Praça Nossa Senhora da Paz)', -43.2069, -22.9845],
+    ['leblon', 'Leblon', -43.2236, -22.9846],
+    ['lagoa', 'Lagoa (Corte do Cantagalo)', -43.1985, -22.9745],
+    ['jardim-botanico', 'Jardim Botânico', -43.2236, -22.9668],
+    ['gavea', 'Gávea (PUC)', -43.2346, -22.9785],
+    ['rocinha', 'Rocinha', -43.2481, -22.9881],
+    ['vidigal', 'Vidigal', -43.2345, -22.9925],
+    ['sao-conrado', 'São Conrado', -43.2675, -22.9995],
+    ['botafogo', 'Praia de Botafogo', -43.1798, -22.9465],
+    ['urca', 'Urca (Praia Vermelha)', -43.1652, -22.9551],
+    ['flamengo', 'Aterro do Flamengo', -43.1735, -22.9305],
+    ['laranjeiras', 'Laranjeiras (Palácio Guanabara)', -43.1876, -22.9327],
+    ['cristo', 'Cristo Redentor (Corcovado)', -43.2103, -22.9522]
+  ],
+  // o Cristo Redentor, de frente para a baía e de braços abertos para a Zona Norte e a Zona Sul
+  statues: [{ kind: 'cristo', lon: -43.2104585, lat: -22.9519173, heading: 90 }],
+  // o bondinho do Pão de Açúcar: da Praia Vermelha ao Morro da Urca, e daí ao Pão de Açúcar
+  cables: [
+    { name: 'Praia Vermelha – Morro da Urca', a: [-43.1669426, -22.955699], b: [-43.1650846, -22.9517031] },
+    { name: 'Morro da Urca – Pão de Açúcar', a: [-43.1635786, -22.951118], b: [-43.1565972, -22.9495298] }
   ]
 };
