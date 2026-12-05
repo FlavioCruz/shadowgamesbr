@@ -49,6 +49,61 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     const sc = h > 2 && h < 40 ? h / 9 : 0.8 + hash(Math.round(t.x), Math.round(t.z), 3) * 0.5;
     plant(t.x, t.z, sc, palm ? 2 : needle ? 1 : 0, hash(Math.round(t.x), Math.round(t.z), 4) * 6.283);
   }
+  // árvores de alinhamento nos passeios das ruas da cidade (uma a cada ~11 m, fora dos cruzamentos e longe
+  // dos prédios)
+  if (cfg.street || cfg.avenue) {
+    const bld = new Uint8Array(nx * nz);
+    for (const b of osm.buildings) rasterPolygon([b.outer], x0, z0, step, nx, nz, (i, j) => (bld[i + nx * j] = 1));
+    const use = new Map<number, number>();
+    for (const { road } of profiled) for (const id of road.nodes) use.set(id, (use.get(id) || 0) + 1);
+    const ends: [number, number][] = [];
+    for (const { road } of profiled) road.nodes.forEach((id, k) => (use.get(id) || 0) > 1 && ends.push(road.pts[k]));
+    const JG = 20;
+    const jgrid = new Map<string, [number, number][]>();
+    for (const e of ends) {
+      const k = `${Math.floor(e[0] / JG)},${Math.floor(e[1] / JG)}`;
+      if (!jgrid.has(k)) jgrid.set(k, []);
+      jgrid.get(k)!.push(e);
+    }
+    const nearJ = (x: number, z: number, r: number) => {
+      for (let dx = -1; dx <= 1; dx++)
+        for (let dz = -1; dz <= 1; dz++) for (const [jx, jz] of jgrid.get(`${Math.floor(x / JG) + dx},${Math.floor(z / JG) + dz}`) ?? []) if (Math.hypot(jx - x, jz - z) < r) return true;
+      return false;
+    };
+    for (const { road, pts } of profiled) {
+      if (road.cls < 2 || road.cls > 5 || road.cobble || road.tunnel || road.bridge) continue;
+      const share = road.cls <= 3 ? (cfg.avenue ?? 0) : (cfg.street ?? 0);
+      if (hash(road.id % 100000, 1, 31) >= share) continue;
+      const SW = road.cls <= 3 ? 3 : 2.2;
+      const off = road.width / 2 + SW * 0.62;
+      for (const side of [-1, 1]) {
+        let acc = 5 + hash(road.id % 100000, side, 32) * 6;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const [ax, , az] = pts[i],
+            [bx, , bz] = pts[i + 1];
+          const len = Math.hypot(bx - ax, bz - az);
+          if (len < 0.01) continue;
+          const tx = (bx - ax) / len,
+            tz = (bz - az) / len;
+          for (; acc < len; acc += 9.5 + hash(Math.round(ax), Math.round(acc), 33) * 3) {
+            const x = ax + tx * acc - tz * off * side,
+              z = az + tz * acc + tx * off * side;
+            const ci = Math.round((x - x0) / step),
+              cj = Math.round((z - z0) / step);
+            if (ci < 1 || cj < 1 || ci >= nx - 1 || cj >= nz - 1 || bld[ci + nx * cj] || nearJ(x, z, road.width / 2 + 7)) continue;
+            if (hash(Math.round(x), Math.round(z), 34) < 0.12) continue; // falhas (uma árvore que caiu, uma garagem)
+            // com a fachada colada ao passeio, a copa é mais pequena (não entra pelas janelas)
+            const bx2 = Math.round((x - tz * side * 3 - x0) / step),
+              bz2 = Math.round((z + tx * side * 3 - z0) / step);
+            const tight = bx2 >= 0 && bz2 >= 0 && bx2 < nx && bz2 < nz && bld[bx2 + nx * bz2] === 1;
+            const sc = (tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35;
+            plant(x, z, sc, 0, hash(Math.round(x), Math.round(z), 36) * 6.283);
+          }
+          acc -= len;
+        }
+      }
+    }
+  }
   // parques e matas: uma árvore a cada ~2-3 células livres, com sorteio estável
   for (const a of osm.areas) {
     if (a.kind !== 'park' && a.kind !== 'forest') continue;

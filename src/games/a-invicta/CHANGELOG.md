@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.10.0] — 2026-12-05
+
+Gráficos: fachadas com volume de verdade, gente na rua e a luz de fim de tarde.
+
+### Novo
+- **Fachadas em relevo**: as janelas e portas ganham moldura de granito com filete, peitoril saliente, cornija
+  ou frontão por cima, fecho, almofada e portadas abertas de madeira; as lojas ganham pilastras, friso com o
+  letreiro e soco. Tudo é geometria (com sombra), desenhada perto da câmara; ao longe fica o desenho do
+  shader, no mesmo sítio.
+- **Prédios menos "caixote"**: cornija em três degraus, soco de pedra ao longo do passeio, platibanda nos
+  terraços, casa das máquinas nos prédios altos, empenas cegas onde o prédio encosta no vizinho e o topo das
+  paredes sem meias janelas cortadas pelo telhado.
+- **Peões**: gente a andar nos passeios (e alguns parados), com roupa de várias cores.
+- **Árvores nos passeios** das avenidas e de algumas ruas; mais carros estacionados.
+- **O sol na lente**: brilho e raios quando se olha contra o sol, reflexos na lente, neblina quente no ar,
+  nuvens maiores e cor de fim de tarde. O jogo começa às 16h30.
+- **O carro por dentro**: pelos vidros veem-se os bancos, os encostos de cabeça, o tablier e o volante.
+
+### Mudado
+- O lancil dos passeios ficou mais alto (15 cm).
+
 ## [0.9.0] — 2026-12-05
 
 Fachadas com mais relevo.

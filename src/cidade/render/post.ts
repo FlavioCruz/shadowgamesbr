@@ -525,7 +525,44 @@ export class Post {
       uniform float bloomK;
       uniform float night;
       uniform float frame;
+      uniform sampler2D depthTex;
+      uniform vec2 sunUv;
+      uniform float sunOn;
+      uniform vec3 sunCol;
+      uniform float aspect;
       varying vec2 vUv;
+      /* o sol na lente: brilho à volta, raios em estrela, um risco horizontal e reflexos ao longo do eixo
+         (só se o sol se vê: lê-se a profundidade à volta dele) */
+      vec3 flare() {
+        if (sunOn <= 0.0) return vec3(0.0);
+        float vis = 0.0;
+        for (int i = 0; i < 16; i++) {
+          vec2 o = vec2(mod(float(i), 4.0) - 1.5, floor(float(i) / 4.0) - 1.5) * 0.006;
+          vec2 q = sunUv + o * vec2(1.0 / aspect, 1.0);
+          vis += (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0) ? 0.5 : step(0.99999, texture(depthTex, q).r);
+        }
+        vis /= 16.0;
+        if (vis <= 0.0) return vec3(0.0);
+        vec2 d = (vUv - sunUv) * vec2(aspect, 1.0);
+        float r = length(d);
+        float ang = atan(d.y, d.x);
+        float glow = exp(-r * 7.0) * 0.35 + exp(-r * 28.0) * 1.2;
+        float rays = (pow(abs(cos(ang * 3.0 + 0.3)), 90.0) + 0.6 * pow(abs(cos(ang * 4.0 + 1.1)), 120.0)) * exp(-r * 5.5) * 0.9;
+        float streak = exp(-abs(d.y) * 220.0) * exp(-abs(d.x) * 2.2) * 0.35;
+        vec3 c = sunCol * (glow + rays + streak);
+        // reflexos na lente: discos e anéis ao longo da linha sol-centro
+        vec2 axis = vec2(0.5) - sunUv;
+        for (int k = 0; k < 5; k++) {
+          float f = k == 0 ? 0.55 : k == 1 ? 0.9 : k == 2 ? 1.25 : k == 3 ? 1.6 : 2.05;
+          float rad = k == 0 ? 0.05 : k == 1 ? 0.025 : k == 2 ? 0.09 : k == 3 ? 0.035 : 0.14;
+          vec3 tint = k == 0 ? vec3(0.9, 0.55, 0.25) : k == 1 ? vec3(0.35, 0.8, 0.45) : k == 2 ? vec3(0.45, 0.4, 0.9) : k == 3 ? vec3(0.9, 0.4, 0.5) : vec3(0.35, 0.6, 0.9);
+          vec2 g = (vUv - (sunUv + axis * f)) * vec2(aspect, 1.0);
+          float dd = length(g);
+          float disk = smoothstep(rad, rad * 0.75, dd) * (k == 4 ? smoothstep(rad * 0.7, rad * 0.95, dd) : 1.0);
+          c += tint * disk * 0.035;
+        }
+        return c * vis * sunOn;
+      }
       vec3 aces(vec3 v) {
         const mat3 i = mat3(0.59719, 0.07600, 0.02840, 0.35458, 0.90834, 0.13383, 0.04823, 0.01566, 0.83777);
         const mat3 o = mat3(1.60475, -0.10208, -0.00327, -0.53108, 1.10813, -0.07276, -0.07367, -0.00605, 1.07602);
@@ -544,11 +581,13 @@ export class Post {
         c = mix(c, sharp, 1.0 / (1.0 + dot(c, vec3(0.3)) * e * 0.5));
         c += texture(bloom, vUv).rgb * bloomK;
         c *= e;
+        c += flare();
         vec3 t = aces(c * 1.05);
-        // cor: um pouco mais de contraste e uma ponta quente nos claros, fria nas sombras
+        // cor: mais contraste e saturação, claros quentes e sombras um pouco frias (o ar de fim de tarde)
         float l = dot(t, vec3(0.2126, 0.7152, 0.0722));
-        t = mix(vec3(l), t, 1.06);
-        t += (vec3(0.012, 0.004, -0.012) * smoothstep(0.3, 0.9, l) + vec3(-0.008, 0.0, 0.012) * (1.0 - smoothstep(0.0, 0.35, l))) * (1.0 - night * 0.5);
+        t = mix(vec3(l), t, 1.14);
+        t = mix(t, t * t * (3.0 - 2.0 * t), 0.18);
+        t += (vec3(0.02, 0.008, -0.016) * smoothstep(0.3, 0.9, l) + vec3(-0.01, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.35, l))) * (1.0 - night * 0.5);
         // vinheta
         vec2 q = vUv - 0.5;
         t *= 1.0 - dot(q, q) * 0.5;
@@ -558,7 +597,20 @@ export class Post {
         s += (ign(gl_FragCoord.xy) - 0.5) / 255.0 * 1.5;
         gl_FragColor = vec4(s, 1.0);
       }`,
-      { src: { value: null }, bloom: { value: null }, expTex: { value: null }, texel: { value: new THREE.Vector2() }, bloomK: { value: 0.05 }, night: shared.night, frame: shared.frame }
+      {
+        src: { value: null },
+        bloom: { value: null },
+        expTex: { value: null },
+        texel: { value: new THREE.Vector2() },
+        bloomK: { value: 0.05 },
+        night: shared.night,
+        frame: shared.frame,
+        depthTex: { value: null },
+        sunUv: { value: new THREE.Vector2() },
+        sunOn: { value: 0 },
+        sunCol: { value: new THREE.Vector3() },
+        aspect: { value: 1 }
+      }
     );
   }
 
@@ -739,7 +791,24 @@ export class Post {
     m.final.uniforms.bloom.value = this.bloomUp[0].texture;
     m.final.uniforms.expTex.value = eNext.texture;
     m.final.uniforms.texel.value.copy(texel);
-    m.final.uniforms.bloomK.value = this.quality.bloom ? 0.045 + 0.05 * shared.night.value : 0;
+    m.final.uniforms.bloomK.value = this.quality.bloom ? 0.07 + 0.04 * shared.night.value : 0;
+    // o sol no ecrã (para o brilho na lente)
+    {
+      const sd = shared.sunDir.value;
+      const sp = camera.position.clone().addScaledVector(sd, 5000).project(camera);
+      const front = new THREE.Vector3(0, 0, -1).applyQuaternion(camera.quaternion).dot(sd);
+      const u = m.final.uniforms;
+      u.depthTex.value = depth;
+      u.sunUv.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+      u.aspect.value = this.w / this.h;
+      const up = THREE.MathUtils.smoothstep(sd.y, -0.02, 0.06) * (1 - shared.night.value);
+      const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y));
+      u.sunOn.value = front > 0 ? up * THREE.MathUtils.smoothstep(1.6 - edge, 0, 0.5) : 0;
+      // a cor do sol (a luz que chega, normalizada): branca ao meio-dia, laranja ao fim da tarde
+      const r = shared.sunRadiance.value;
+      const mx = Math.max(r.x, r.y, r.z, 1e-4);
+      u.sunCol.value.set(r.x / mx, r.y / mx, r.z / mx).multiplyScalar(0.9);
+    }
     this.draw(m.final, null);
     P?.end();
     P?.poll();

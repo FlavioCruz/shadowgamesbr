@@ -44,7 +44,8 @@ export const RIO: City = {
   plates: 'br',
   halls: [],
   text: { back: t('Voltar ao Rio'), swimming: t('Nadando'), sunk: t('O carro afundou.') },
-  hour: 10,
+  // fim de tarde: o sol baixo e quente
+  hour: 16,
   // o verde tropical (a foto da relva é de um prado europeu, mais seco)
   grassTint: [0.66, 0.92, 0.6]
 };

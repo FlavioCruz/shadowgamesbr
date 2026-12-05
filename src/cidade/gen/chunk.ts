@@ -1,12 +1,13 @@
 /**
- * Monta o que o bloco traz por montar: os prédios a partir das plantas (paredes, telhados, pormenores e
- * colisão), juntos às malhas que já vêm feitas (pontes, túneis, muros). Corre no worker do jogo
- * (gen/worker.ts) e nos testes (Node).
+ * Monta o que o bloco traz por montar: os prédios a partir das plantas (paredes, telhados, pormenores,
+ * fachadas em relevo e colisão), juntos às malhas que já vêm feitas (pontes, túneis, muros). Corre no worker
+ * do jogo (gen/worker.ts) e nos testes (Node).
  */
 import { CHUNK } from '../data/geo.ts';
-import type { ChunkData, MeshData } from '../data/format.ts';
+import type { ChunkData, MeshData, BuildingPlan } from '../data/format.ts';
 import { MeshBuilder } from './mesh.ts';
 import { genBuilding, type BuildingSink } from './buildings.ts';
+import { pointInRing } from './geom.ts';
 
 /** Junta duas malhas (as posições já estão no mesmo referencial, o canto do bloco). */
 export function mergeMesh(a: MeshData | null, b: MeshData | null): MeshData | null {
@@ -25,13 +26,62 @@ export function mergeMesh(a: MeshData | null, b: MeshData | null): MeshData | nu
   return { pos: cat(a.pos, b.pos, Float32Array), nor: cat(a.nor, b.nor, Int8Array), uv: cat(a.uv, b.uv, Float32Array), attr: cat(a.attr, b.attr, Uint8Array), idx };
 }
 
+/**
+ * As paredes meeiras: o lado do contorno que tem outro prédio colado do lado de fora (a 35 cm, em dois de
+ * três pontos). Ficam cegas (as empenas) e sem peças em relevo.
+ */
+export function markParty(plans: BuildingPlan[]): void {
+  const G = 20;
+  const grid = new Map<number, BuildingPlan[]>();
+  const key = (gx: number, gz: number) => gx * 65536 + gz;
+  const boxes = plans.map(p => {
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of p.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    return [x0, z0, x1, z1];
+  });
+  plans.forEach((p, k) => {
+    const [x0, z0, x1, z1] = boxes[k];
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++)
+      for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+        const kk = key(gx, gz);
+        let l = grid.get(kk);
+        if (!l) grid.set(kk, (l = []));
+        l.push(p);
+      }
+  });
+  const inOther = (self: BuildingPlan, x: number, z: number) => {
+    for (const o of grid.get(key(Math.floor(x / G), Math.floor(z / G))) ?? []) if (o !== self && pointInRing(x, z, o.outer)) return true;
+    return false;
+  };
+  for (const p of plans) {
+    const n = p.outer.length;
+    const bits = new Uint8Array(Math.ceil(n / 8));
+    for (let i = 0; i < n; i++) {
+      const [ax, az] = p.outer[i],
+        [bx, bz] = p.outer[(i + 1) % n];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.5) continue;
+      const nx = (bz - az) / len,
+        nz = -(bx - ax) / len;
+      let hits = 0;
+      for (const t of [0.2, 0.5, 0.8]) if (inOther(p, ax + (bx - ax) * t + nx * 0.35, az + (bz - az) * t + nz * 0.35)) hits++;
+      if (hits >= 2) bits[i >> 3] |= 1 << (i & 7);
+    }
+    p.party = bits;
+  }
+}
+
 /** Monta os prédios das plantas no próprio bloco (e tira as plantas). */
 export function generateChunk(data: ChunkData): ChunkData {
   const plans = data.plans;
   if (!plans?.length) return data;
   const ox = data.cx * CHUNK,
     oz = data.cz * CHUNK;
-  const sink: BuildingSink = { ox, oz, buildings: new MeshBuilder(ox, oz), details: [], solids: [] };
+  markParty(plans);
+  const sink: BuildingSink = { ox, oz, buildings: new MeshBuilder(ox, oz), details: [], facade: [], solids: [] };
   for (const p of plans) genBuilding(p, sink);
   data.buildings = mergeMesh(data.buildings, sink.buildings.data());
   const prev = data.details ?? new Float32Array(0);
@@ -39,6 +89,7 @@ export function generateChunk(data: ChunkData): ChunkData {
   details.set(prev);
   details.set(sink.details, prev.length);
   data.details = details;
+  data.facade = Float32Array.from(sink.facade);
   data.solids = data.solids.concat(sink.solids);
   data.plans = undefined;
   return data;

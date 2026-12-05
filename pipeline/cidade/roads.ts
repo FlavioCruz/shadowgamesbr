@@ -254,7 +254,8 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
       const walkAttr = [ROAD.footway, FLAG.sidewalk, 0, 0] as const;
       const curbAttr = [ROAD.footway, FLAG.curb, 0, 0] as const;
       const SW = road.cls <= ROAD.secondary ? 3 : 2.2;
-      const top = (x: number, z: number) => terrain.at(x, z) + 0.2;
+      // o passeio 15 cm acima da faixa (o lancil vê-se)
+      const top = (x: number, z: number) => terrain.at(x, z) + 0.25;
       for (const sgn of [-1, 1]) {
         const a = sgn * half,
           b = sgn * (half + SW);
@@ -280,10 +281,10 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         if (nearJunction(x, z, 1)) continue;
         const parts = chunks.at(x, z);
         if (!parts) continue;
-        parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.2, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+        parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.25, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
         // uma papeleira presa a cada terceiro candeeiro; MUPIs com publicidade de vez em quando
-        if ((road.id + i) % 3 === 0) putProp(x + tx * 0.9, terrain.at(x, z) + 0.2, z + tz * 0.9, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0), PROP.bin);
-        else if ((road.id * 7 + i) % 5 === 0) putProp(x - tx * 2.5, terrain.at(x, z) + 0.2, z - tz * 2.5, Math.atan2(-tz, tx) + (off > 0 ? Math.PI / 2 : -Math.PI / 2), PROP.mupi);
+        if ((road.id + i) % 3 === 0) putProp(x + tx * 0.9, terrain.at(x, z) + 0.25, z + tz * 0.9, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0), PROP.bin);
+        else if ((road.id * 7 + i) % 5 === 0) putProp(x - tx * 2.5, terrain.at(x, z) + 0.25, z - tz * 2.5, Math.atan2(-tz, tx) + (off > 0 ? Math.PI / 2 : -Math.PI / 2), PROP.mupi);
       }
       // pilaretes de ferro na beira do passeio, na Baixa e no centro histórico
       if (road.cls >= ROAD.secondary && historicWeight(pts[0][0], pts[0][2]) > 0.35) {
@@ -301,7 +302,7 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
             if (nearJunction(cx, cz, 2)) continue;
             for (const sgn of [-1, 1]) {
               const off = sgn * (half + 0.32);
-              putProp(cx - tz * off, terrain.at(cx, cz) + 0.2, cz + tx * off, Math.atan2(-tz, tx), PROP.bollard);
+              putProp(cx - tz * off, terrain.at(cx, cz) + 0.25, cz + tx * off, Math.atan2(-tz, tx), PROP.bollard);
             }
           }
           run -= len;
@@ -399,14 +400,14 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         z = s.z + r.tx * off;
       // o poste à direita de quem chega, antes do cruzamento, com as luzes viradas para ele
       const yaw = Math.atan2(-r.tz, r.tx) + (sgn < 0 ? Math.PI : 0);
-      putProp(x + r.tx * sgn * 1.5, terrain.at(x, z) + 0.2, z + r.tz * sgn * 1.5, yaw, PROP.signal);
+      putProp(x + r.tx * sgn * 1.5, terrain.at(x, z) + 0.25, z + r.tz * sgn * 1.5, yaw, PROP.signal);
     }
   }
   // bancos, papeleiras, pilaretes e paragens do OSM
   for (const f of osm.furniture) {
     const r = f.kind === 'bus' || f.kind === 'bench' ? near(f.x, f.z) : null;
     const yaw = r ? Math.atan2(-r.tz, r.tx) : 0;
-    putProp(f.x, terrain.at(f.x, f.z) + 0.2, f.z, yaw, PROP[f.kind === 'bus' ? 'bus' : f.kind]);
+    putProp(f.x, terrain.at(f.x, f.z) + 0.25, f.z, yaw, PROP[f.kind === 'bus' ? 'bus' : f.kind]);
   }
   void zebras;
   // grafo das vias em terra (os tabuleiros entram em bridges.ts)
@@ -428,7 +429,10 @@ export function addGraph(chunks: ChunkSet, road: Road, ys: number[]): void {
     const a = chunks.node(parts, road.nodes[k], ax, ys[k], az);
     const b = chunks.node(parts, road.nodes[k + 1], bx, ys[k + 1], bz);
     parts.graph.edges.push(a, b);
-    // nas linhas de carril, o campo das faixas leva o tipo de linha (RAIL)
-    parts.graph.info.push(road.cls, road.rail ? 0 : ow, road.rail ? road.rail : Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
+    // nas linhas de carril, o campo das faixas leva o tipo de linha (RAIL); o segundo byte leva a mão única
+    // (bits 0-1), se há passeio (bit 2) e a meia largura da faixa em meios metros (bits 3-7: os peões)
+    const sw = urbanStreet(road) && !road.bridge && !road.tunnel ? 4 : 0;
+    const half = Math.min(31, Math.round(road.width));
+    parts.graph.info.push(road.cls, road.rail ? 0 : ow | sw | (half << 3), road.rail ? road.rail : Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
   }
 }

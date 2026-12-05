@@ -136,7 +136,7 @@ export class Traffic {
         const a = node(g.ids[ia], g.nodes[ia * 3] + ox, g.nodes[ia * 3 + 1], g.nodes[ia * 3 + 2] + oz);
         const b = node(g.ids[ib], g.nodes[ib * 3] + ox, g.nodes[ib * 3 + 1], g.nodes[ib * 3 + 2] + oz);
         const cls = g.info[e * 4],
-          ow = g.info[e * 4 + 1],
+          ow = g.info[e * 4 + 1] & 3,
           lanes = g.info[e * 4 + 2];
         const rail = cls === 10 || cls === 11;
         const mk = (p: GNode, q: GNode): GEdge => {

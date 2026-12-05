@@ -96,6 +96,9 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean): { h
   return { h: Math.min(200, Math.max(2.5, h)), minH: Math.max(0, Math.min(minH, h - 1)) };
 }
 
+/** As cores da pastilha dos prédios dos anos 50 a 70: bege, azul, verde, castanho, salmão, branco, cinzento. */
+const PASTILHA = [0xd0b88e, 0x7f9fc0, 0x8fb89a, 0x9c7a5c, 0xc0785a, 0xe0d8c8, 0x9aa4ac, 0xd8b860, 0x8a9aa8, 0xb89a78, 0x6f8fa0, 0xc8a070];
+
 function styleOf(b: Building, hw: number, h: number, area: number, informal: boolean): Style {
   const t = b.tags;
   const kind = t.building || t['building:part'] || 'yes';
@@ -120,6 +123,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   const colour = t['building:colour'];
   if (colour && /^#?[0-9a-f]{6}$/i.test(colour)) color = rgb(parseInt(colour.replace('#', ''), 16));
   else if (cell === CELL.reboco || cell === CELL.tijolo) color = tint(city().palette[Math.floor(rnd(b.id, 9) * city().palette.length)], 0.92 + rnd(b.id, 10) * 0.12);
+  else if (cell === CELL.pastilha) color = tint(PASTILHA[Math.floor(rnd(b.id, 9) * PASTILHA.length)], 0.9 + rnd(b.id, 10) * 0.15);
   else if (cell === CELL.granito) color = tint(0xffffff, 0.82 + rnd(b.id, 11) * 0.2);
   else if (cell === CELL.vidro) color = tint(0xc8dcec, 0.9 + rnd(b.id, 12) * 0.15);
   else color = tint(0xffffff, 0.86 + rnd(b.id, 13) * 0.16);
@@ -295,8 +299,10 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       st: { ...st, spire: Math.fround(st.spire) },
       lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0) } : null,
       street,
+      // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas)
       trim:
-        (st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0
+        ((st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0) |
+        ((st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito) && !lm && rnd(b.id, 151) < 0.8 + hw * 0.2 ? (city().trims === 'paint' && st.cell !== CELL.granito ? 2 : 1) << 2 : 0)
     });
     made++;
   }

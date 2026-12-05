@@ -56,7 +56,7 @@ export const categories = [
 export const games = [
   {
     slug: 'a-invicta',
-    version: '0.9.0',
+    version: '0.10.0',
     category: 'mundo-aberto',
     title: 'A Invicta',
     badge: '3D',
@@ -67,7 +67,7 @@ export const games = [
   },
   {
     slug: 'cidade-maravilhosa',
-    version: '0.1.0',
+    version: '0.2.0',
     category: 'mundo-aberto',
     title: 'Cidade Maravilhosa',
     badge: 'Novo',

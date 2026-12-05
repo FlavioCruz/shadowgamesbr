@@ -42,6 +42,8 @@ export const PORTO: City = {
     { brand: 'TELEMÓVEL 9', line: 'Ecrã partido\nde série.', sub: 'Já vem pronto para a calçada.', bg: '#101014', fg: '#ffffff', accent: '#3ad2ff' }
   ],
   plates: 'pt',
+  // fim de tarde: o sol baixo e quente pelas ruas
+  hour: 16.5,
   // o átrio da estação (do OSM: a parte "Átrio da Estação Ferroviária de São Bento"); a fachada olha a oeste
   halls: [{ id: 'sao-bento', a: [30.7, -486.7], b: [34.8, -528.2], depth: 16, height: 11, outward: -1 }],
   text: { back: t('Voltar ao Porto'), swimming: t('A nadar no Douro'), sunk: t('O carro foi ao fundo do Douro.') }

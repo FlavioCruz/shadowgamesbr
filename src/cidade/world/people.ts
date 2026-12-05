@@ -1,0 +1,236 @@
+/**
+ * Os peões nos passeios, à volta da câmara: andam ao longo das ruas que têm passeio (o grafo dos blocos,
+ * que diz a meia largura da faixa), cada um do seu lado e ao seu passo; nos cruzamentos seguem por outra rua
+ * ou dão meia volta; alguns estão parados (à porta de uma loja, à espera do autocarro). Os que ficam longe
+ * reaparecem noutra rua perto. Desenhados em instâncias (render/people.ts).
+ */
+import * as THREE from 'three';
+import type { ChunkView } from './chunkview.ts';
+import { CAST } from '../render/shadows.ts';
+
+interface WalkEdge {
+  ax: number;
+  ay: number;
+  az: number;
+  bx: number;
+  by: number;
+  bz: number;
+  len: number;
+  dx: number;
+  dz: number;
+  /** Distância do eixo da rua ao meio do passeio. */
+  off: number;
+  a: number;
+  b: number;
+}
+
+interface Walker {
+  e: WalkEdge;
+  s: number;
+  dir: 1 | -1;
+  side: 1 | -1;
+  lat: number;
+  speed: number;
+  phase: number;
+  shirt: number;
+  trousers: number;
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+}
+
+const SHIRTS = [0xf2f2ee, 0x1c1c20, 0x2f5fa8, 0xc8302c, 0xf0c63a, 0x3a8a4a, 0xe07a9a, 0x8a8f96, 0x2a3a5a, 0xe8e0c8, 0x6a2a8a, 0xf08a30, 0x18a0b0, 0xffffff];
+const TROUSERS = [0x2a3a5a, 0x1c1c20, 0x4a5a70, 0xc8c0a8, 0x3a3a3c, 0x6a5a48, 0x22304a, 0xe8e4da, 0x8a2a2a];
+
+const PIECE = 8;
+
+export class People {
+  private edges: WalkEdge[] = [];
+  private byNode = new Map<number, WalkEdge[]>();
+  private near: WalkEdge[] = [];
+  private nearAt = new THREE.Vector3(Infinity, 0, 0);
+  private walkers: Walker[] = [];
+  private key = '';
+  private mesh: THREE.Mesh;
+  private geo: THREE.InstancedBufferGeometry;
+  private buf: THREE.InstancedInterleavedBuffer;
+  private seed = 1;
+  max = 160;
+  radius = 170;
+  /** A altura do chão (o terreno já aplainado das ruas). */
+  private height: (x: number, z: number, feet: number) => number;
+  constructor(scene: THREE.Scene, base: THREE.BufferGeometry, mat: THREE.Material, depthMat: THREE.Material, height: (x: number, z: number, feet: number) => number) {
+    this.height = height;
+    const geo = new THREE.InstancedBufferGeometry();
+    for (const name of ['position', 'normal', 'bone', 'slot']) geo.setAttribute(name, base.getAttribute(name));
+    this.buf = new THREE.InstancedInterleavedBuffer(new Float32Array(this.max * PIECE), PIECE, 1);
+    this.buf.setUsage(THREE.DynamicDrawUsage);
+    geo.setAttribute('iP', new THREE.InterleavedBufferAttribute(this.buf, 4, 0));
+    geo.setAttribute('iQ', new THREE.InterleavedBufferAttribute(this.buf, 4, 4));
+    geo.instanceCount = 0;
+    this.geo = geo;
+    this.mesh = new THREE.Mesh(geo, mat);
+    this.mesh.frustumCulled = false;
+    this.mesh.matrixAutoUpdate = false;
+    this.mesh.layers.enable(CAST);
+    this.mesh.userData.depthMat = depthMat;
+    this.mesh.userData.cascades = 0b011;
+    this.mesh.name = 'people';
+    scene.add(this.mesh);
+  }
+  private rand(): number {
+    this.seed = (Math.imul(this.seed, 1664525) + 1013904223) >>> 0;
+    return this.seed / 4294967296;
+  }
+  /** Refaz as ruas com passeio quando o conjunto de blocos muda. */
+  sync(views: ChunkView[]): void {
+    const key = views
+      .map(v => v.origin.join(','))
+      .sort()
+      .join(';');
+    if (key === this.key) return;
+    this.key = key;
+    this.edges = [];
+    this.byNode.clear();
+    for (const v of views) {
+      const g = v.graph;
+      if (!g) continue;
+      const [ox, oz] = v.origin;
+      for (let e = 0; e < g.edges.length / 2; e++) {
+        const cls = g.info[e * 4],
+          b1 = g.info[e * 4 + 1];
+        if (cls < 2 || cls > 5 || !(b1 & 4)) continue;
+        const ia = g.edges[e * 2],
+          ib = g.edges[e * 2 + 1];
+        const ax = g.nodes[ia * 3] + ox,
+          az = g.nodes[ia * 3 + 2] + oz,
+          bx = g.nodes[ib * 3] + ox,
+          bz = g.nodes[ib * 3 + 2] + oz;
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 4) continue;
+        const half = (b1 >> 3) / 2;
+        const sw = cls <= 3 ? 3 : 2.2;
+        const edge: WalkEdge = { ax, ay: g.nodes[ia * 3 + 1], az, bx, by: g.nodes[ib * 3 + 1], bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, off: half + sw * 0.5, a: g.ids[ia], b: g.ids[ib] };
+        this.edges.push(edge);
+        for (const id of [edge.a, edge.b]) {
+          let l = this.byNode.get(id);
+          if (!l) this.byNode.set(id, (l = []));
+          l.push(edge);
+        }
+      }
+    }
+    // quem estava numa rua que continua carregada passa para a aresta nova (não somem todos)
+    const byKey = new Map<string, WalkEdge>();
+    for (const e of this.edges) byKey.set(`${e.a}:${e.b}`, e);
+    this.walkers = this.walkers.filter(w => {
+      const e = byKey.get(`${w.e.a}:${w.e.b}`);
+      if (!e) return false;
+      w.e = e;
+      w.s = Math.min(w.s, e.len);
+      return true;
+    });
+    this.nearAt.set(Infinity, 0, 0);
+  }
+  private place(w: Walker): void {
+    const e = w.e;
+    const t = w.s / e.len;
+    const nx = -e.dz * w.side,
+      nz = e.dx * w.side;
+    const o = e.off + w.lat;
+    w.x = e.ax + (e.bx - e.ax) * t + nx * o;
+    w.z = e.az + (e.bz - e.az) * t + nz * o;
+    // no passeio (25 cm acima do terreno aplainado da rua)
+    w.y = this.height(w.x, w.z, e.ay + (e.by - e.ay) * t + 1.5) + 0.25;
+    w.yaw = Math.atan2(e.dx * w.dir, e.dz * w.dir);
+  }
+  private spawn(cam: THREE.Vector3): Walker | null {
+    if (!this.near.length) return null;
+    for (let tries = 0; tries < 6; tries++) {
+      const e = this.near[Math.floor(this.rand() * this.near.length)];
+      const s = this.rand() * e.len;
+      const x = e.ax + e.dx * s,
+        z = e.az + e.dz * s;
+      const d = Math.hypot(x - cam.x, z - cam.z);
+      if (d > this.radius || d < 25) continue;
+      const standing = this.rand() < 0.12;
+      const w: Walker = {
+        e,
+        s,
+        dir: this.rand() < 0.5 ? 1 : -1,
+        side: this.rand() < 0.5 ? 1 : -1,
+        lat: (this.rand() - 0.5) * 0.9,
+        speed: standing ? 0 : 1.05 + this.rand() * 0.55,
+        phase: this.rand() * 100,
+        shirt: SHIRTS[Math.floor(this.rand() * SHIRTS.length)],
+        trousers: TROUSERS[Math.floor(this.rand() * TROUSERS.length)],
+        x: 0,
+        y: 0,
+        z: 0,
+        yaw: 0
+      };
+      this.place(w);
+      return w;
+    }
+    return null;
+  }
+  /** Para as capturas: todos parados no sítio (mas a andar no lugar). */
+  paused = false;
+  update(dt: number, cam: THREE.Vector3): void {
+    if (this.paused) dt = 0;
+    // as ruas perto (refeitas a cada 30 m)
+    if (Math.hypot(cam.x - this.nearAt.x, cam.z - this.nearAt.z) > 30) {
+      this.nearAt.copy(cam);
+      const r = this.radius + 40;
+      this.near = this.edges.filter(e => Math.hypot((e.ax + e.bx) / 2 - cam.x, (e.az + e.bz) / 2 - cam.z) < r);
+    }
+    // os que ficaram longe saem; entram novos (no máximo alguns por quadro)
+    this.walkers = this.walkers.filter(w => Math.hypot(w.x - cam.x, w.z - cam.z) < this.radius + 30);
+    for (let k = 0; k < 6 && this.walkers.length < this.max; k++) {
+      const w = this.spawn(cam);
+      if (w) this.walkers.push(w);
+    }
+    const arr = this.buf.array as Float32Array;
+    let n = 0;
+    for (const w of this.walkers) {
+      if (w.speed > 0) {
+        w.s += w.dir * w.speed * dt;
+        if (w.s < 0 || w.s > w.e.len) {
+          // no fim da rua: segue por outra que parta do mesmo nó ou dá meia volta
+          const node = w.s < 0 ? w.e.a : w.e.b;
+          const next = (this.byNode.get(node) ?? []).filter(o => o !== w.e);
+          if (next.length && this.rand() < 0.85) {
+            const o = next[Math.floor(this.rand() * next.length)];
+            const fromA = o.a === node;
+            w.e = o;
+            w.dir = fromA ? 1 : -1;
+            w.s = fromA ? 0 : o.len;
+          } else {
+            w.dir = w.dir === 1 ? -1 : 1;
+            w.s = Math.max(0, Math.min(w.e.len, w.s));
+          }
+        }
+        this.place(w);
+      }
+      arr[n * PIECE] = w.x;
+      arr[n * PIECE + 1] = w.y;
+      arr[n * PIECE + 2] = w.z;
+      arr[n * PIECE + 3] = w.yaw;
+      arr[n * PIECE + 4] = w.phase;
+      arr[n * PIECE + 5] = w.speed;
+      arr[n * PIECE + 6] = w.shirt;
+      arr[n * PIECE + 7] = w.trousers;
+      n++;
+    }
+    this.geo.instanceCount = n;
+    this.mesh.visible = n > 0;
+    this.buf.needsUpdate = true;
+  }
+  get count(): number {
+    return this.walkers.length;
+  }
+  /** Onde estão os primeiros (para os testes e as capturas). */
+  sample(n = 5): { x: number; y: number; z: number; yaw: number; speed: number }[] {
+    return this.walkers.slice(0, n).map(w => ({ x: w.x, y: w.y, z: w.z, yaw: w.yaw, speed: w.speed }));
+  }
+}

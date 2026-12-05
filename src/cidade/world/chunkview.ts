@@ -57,6 +57,8 @@ export interface ChunkView {
   lights: Float32Array;
   /** Os pormenores (como no bloco: x, y, z locais, rotação, tipo, tamanho) e a origem do bloco. */
   details: Float32Array;
+  /** As peças das fachadas em relevo (gen/facade.ts), no referencial do bloco. */
+  facade?: Float32Array;
   origin: [number, number];
   /** O grafo das vias do bloco (nós em coordenadas locais). */
   graph: ChunkData['graph'];
@@ -161,9 +163,10 @@ function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | 
       tz = (bz - az) / len;
     const half = cls === ROAD.service ? 2.2 : Math.max(2.6, lanes * 1.75 + 0.6);
     for (let s = 7; s + 7 < len; s += 6.5) {
+      // ruas cheias de carros estacionados (quase metade dos lugares ocupados)
       const r = hash(e * 131 + c.cx * 7919, Math.round(s) + c.cz * 104729);
-      if (r > 0.22) continue;
-      const side = r < 0.11 ? 1 : -1;
+      if (r > 0.46) continue;
+      const side = r < 0.23 ? 1 : -1;
       const off = half - 1.05;
       const x = ax + tx * s - tz * off * side,
         z = az + tz * s + tx * off * side;
@@ -304,6 +307,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     sources,
     lights,
     details: dt,
+    facade: c.facade,
     origin: [ox, oz],
     graph: c.graph,
     triangles,

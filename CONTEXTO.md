@@ -168,6 +168,31 @@ Referência visual pedida: https://gtalisbon.vercel.app ("Sete Colinas", um GTA 
 6. Continua a querer "menos quadrado": o Sete Colinas está mais bonito. Comparação feita (05/12): eles têm
    luz mais quente com brilho e bloom contra o sol, névoa no horizonte, nuvens grandes, peões a andar,
    carros com vidro transparente e interior, e volumes com relevo de verdade (molduras, cornijas).
+7. Reforço (05/12, depois do Rio 0.1.0): os gráficos têm de ser "nível GTA igual o Sete Colinas", e não
+   "blocos estranhos estupidamente low poly". O problema é a geometria e os materiais (prédios que são
+   caixas, lotes preenchidos iguais), não mais um ajuste de luz. O que conta como pronto e por onde ir está
+   em **`PROMPT-GRAFICOS.md`**, na raiz: ler antes de qualquer trabalho nos gráficos.
+
+Notas técnicas da 0.10.0 (A Invicta) e 0.2.0 (Cidade Maravilhosa), a primeira passada do `PROMPT-GRAFICOS.md`:
+- **Fachadas em relevo** (`gen/facade.ts`, `render/facade.ts`, `world/facade.ts`): peças em instâncias
+  (moldura, loja, varanda, montante, friso, portadas, grades), 9 números por peça, esticadas no shader como
+  molduras de 9 partes. O vão de cada janela tem de bater com o do shader das paredes: as regras estão em
+  `openingOf()` e em `opening()` (render/shaders.ts), e o que muda por prédio vai no código da fachada
+  (`facadeCode`, no 4.º byte da normal das paredes). Desenhadas até 240 m; mais longe fica o shader.
+- **Paredes**: `attr.w + 128` = parede cega (empenas meeiras, achadas por `markParty` em gen/chunk.ts, e a
+  faixa acima da última fila de janelas). `plan.trim` bits 2-3 = molduras (1 pedra, 2 pintadas).
+- **Estilo `CELL.pastilha`** (15): prédios de apartamentos do Rio (pastilha, varandas de concreto, alumínio
+  com persiana).
+- **Peões** (`world/people.ts`, `render/people.ts`): andam nas arestas do grafo com passeio (o 2.º byte do
+  grafo leva a mão única, se há passeio e a meia largura). `__invicta.peds()` e `pedPause()` para capturas.
+- **Luz**: brilho do sol na lente no passe final (`flare()` em render/post.ts), neblina quente contra o sol em
+  `fogged()`, nuvens maiores, hora de partida 16h-16h30.
+- **Capturas de comparação**: `tests/.cap.mjs <porto|rio> <saída> [hora]` (atrás do carro, a pé junto a uma
+  loja, do alto, e os tempos da placa); apagar antes de commitar.
+- **Próximo** (pedido do dono, 05/12): usar os dados reais de prédios disponíveis em vez dos lotes inventados
+  do Rio: contornos do Overture Maps (OSM + Microsoft + Google Open Buildings) e alturas do Google Open
+  Buildings 2.5D onde houver. Downloads em curso: Grande Porto (`porto completo`) e a escala `grande` do Rio
+  (Grande Tijuca, Centro e Zona Sul).
 
 Notas técnicas da 0.7.0 (interiores):
 - **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.

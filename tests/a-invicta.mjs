@@ -7,6 +7,7 @@ import { project, unproject, chunkOf, chunkRange, TERRAIN_N } from '../src/cidad
 import { CITY as PORTO } from '../pipeline/cidades/porto.ts';
 const SCALES = PORTO.scales;
 import { generateChunk } from '../src/cidade/gen/chunk.ts';
+import { PIECE, FKIT } from '../src/cidade/gen/facade.ts';
 import { encodeChunk, decodeChunk, decodeOverview, MAP_KIND, SECTION } from '../src/cidade/data/format.ts';
 import { Ground } from '../src/cidade/world/ground.ts';
 
@@ -106,6 +107,29 @@ if (!existsSync(new URL('manifest.json', DIR))) {
     // colisão: um prédio da Ribeira empurra para fora
     const ribeira = manifest.places.find(p => p.id === 'ribeira');
     ok(!!ribeira && ground.height(ribeira.x, ribeira.z) < 15, 'o Cais da Ribeira fica junto à água');
+  }
+  // as fachadas em relevo: o bloco da estação monta peças de todos os tipos principais, todas válidas, e há
+  // paredes meeiras (empenas cegas) nos quarteirões fechados
+  {
+    const sb = manifest.places.find(p => p.id === 'sao-bento');
+    const [scx, scz] = chunkOf(sb.x, sb.z);
+    const raw = decodeChunk(read(`chunk_${scx}_${scz}.bin`));
+    const plans = raw.plans.slice();
+    const c = generateChunk(raw);
+    const f = c.facade;
+    const n = f.length / PIECE;
+    const kinds = new Set();
+    let bad = 0;
+    for (let i = 0; i < n; i++) {
+      const bits = f[i * PIECE + 7];
+      kinds.add(Math.floor(bits / 32768) & 7);
+      if (!(f[i * PIECE + 4] > 0.5 && f[i * PIECE + 4] < 40 && f[i * PIECE + 5] > 0.1 && f[i * PIECE + 6] > 0.3 && f[i * PIECE + 6] < 3)) bad++;
+    }
+    ok(n > 1000 && bad === 0, `fachadas em relevo: ${n} peças no bloco da estação, todas com medidas válidas`);
+    ok([FKIT.surround, FKIT.shop, FKIT.shutters].every(k => kinds.has(k)), `tipos de peça: ${[...kinds].sort().join(', ')}`);
+    let party = 0;
+    for (const p of plans) for (const b of p.party ?? []) for (let k = 0; k < 8; k++) party += (b >> k) & 1;
+    ok(party > 200, `${party} paredes meeiras (empenas cegas)`);
   }
   // tamanho total (o site é estático: cada bloco deve ser leve)
   let total = 0;

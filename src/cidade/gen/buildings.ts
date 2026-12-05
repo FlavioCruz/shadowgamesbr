@@ -11,6 +11,7 @@ import { DETAIL, type Solid, type BuildingPlan } from '../data/format.ts';
 export type { BuildingPlan };
 import { MeshBuilder, type V3 } from './mesh.ts';
 import { type Ring, ringArea, pointInRing, centroid, rnd, tint, shopBay } from './geom.ts';
+import { facadeCode, facadeWall, floorsWithWindows, openingOf, type FacadeBuilding } from './facade.ts';
 
 type MB = MeshBuilder;
 
@@ -19,6 +20,8 @@ export interface BuildingSink {
   oz: number;
   buildings: MeshBuilder;
   details: number[];
+  /** As peças das fachadas em relevo (gen/facade.ts, PIECE números cada). */
+  facade: number[];
   solids: Solid[];
 }
 
@@ -27,13 +30,25 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
   const bayW = lm?.bay || BAY,
     floorH = lm?.floor || FLOOR;
   const streetEdge = (i: number) => ((plan.street[i >> 3] >> (i & 7)) & 1) === 1;
+  // paredes meeiras (encostadas a outro prédio): empenas cegas
+  const partyEdge = (i: number) => !!plan.party && ((plan.party[i >> 3] >> (i & 7)) & 1) === 1;
   const detail = (p: BuildingSink, x: number, y: number, z: number, yaw: number, kind: number, size: number) => p.details.push(x - p.ox, y, z - p.oz, yaw, kind, size);
     // portas-janelas com varanda (bit baixo do azul: o shader lê-o)
     const facade = st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito;
     const french = facade && rnd(id, 21) < 0.7;
     const blue = (st.color[2] & ~1) | (french ? 1 : 0);
     const wallA = [st.color[0], st.color[1], blue, st.cell] as const;
+    const blankA = [st.color[0], st.color[1], blue, st.cell + 128] as const;
+    const code = facadeCode(id);
+    // os andares com janela inteira; acima, até ao topo, a parede é lisa (sem meias janelas debaixo do beiral)
+    const winTop = st.cell === CELL.tijolo ? 2.2 : st.cell === CELL.pastilha ? 2.5 : 2.7;
+    const floorsW = floorsWithWindows(gmin, top, floorH, winTop);
+    const yWin = Math.min(top, gmin + floorsW * floorH);
     const floorsUp = Math.floor((top - gmin) / floorH);
+    const surround = (plan.trim >> 2) & 3;
+    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin, floorH, floors: floorsW, surround, color: st.color };
+    const kits = !lm && (surround > 0 || st.cell === CELL.pastilha || st.cell === CELL.vidro || st.cell === CELL.moderno);
+    const shopSign = facade || st.cell === CELL.pastilha;
     const m = parts.buildings;
     // paredes
     for (const [ri, ring] of [outer, ...holes].entries()) {
@@ -54,73 +69,108 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         const nl = Math.hypot(n[0], n[2]) || 1;
         const nx = n[0] / nl,
           nz = n[2] / nl;
-        const street = ri === 0 && streetEdge(i);
+        const party = ri === 0 && partyEdge(i);
+        const street = ri === 0 && streetEdge(i) && !party;
         const base = 64 * ((id * 31 + i * 7 + ri * 13) % 200) + (street ? 32 : 0);
         const u = base,
           u1 = base + (bays >= 1 ? bays : Math.min(len / bayW, 0.28));
         if (street && bays >= 1 && floorsUp >= 1 && !lm) {
           const yaw = Math.atan2(nx, nz);
           const bayLen = len / bays;
+          const proud = kits ? 0.15 : 0.02;
           for (let k = 0; k < bays; k++) {
             const t = (k + 0.5) / bays;
             const x = ax + (bx - ax) * t,
               z = az + (bz - az) * t;
             // varandas de sacada nos andares de cima
             if (french && st.cell !== CELL.vidro)
-              for (let fl = 1; fl < floorsUp; fl++) if (gmin + fl * floorH + 2.7 < top - 0.5) detail(parts, x, gmin + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
+              for (let fl = 1; fl < floorsW; fl++) if (gmin + fl * floorH + 2.7 < top - 0.5) detail(parts, x, gmin + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
             // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
-            if (shopBay(base + k) && facade) {
+            if (shopBay(base + k) && shopSign) {
               const r = rnd(id, 100 + i * 37 + k);
-              if (r < 0.65) detail(parts, x + nx * 0.02, gmin + 2.83, z + nz * 0.02, yaw, DETAIL.sign, bayLen * 0.78);
-              if (r > 0.55) detail(parts, x, gmin + 3.25, z, yaw, DETAIL.awning, bayLen * 0.82);
+              if (r < 0.65) detail(parts, x + nx * proud, gmin + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
+              if (r > 0.55) detail(parts, x + nx * (proud - 0.02), gmin + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
             }
           }
         }
-        m.quad(
-          [
-            [ax, bottom, az],
-            [bx, bottom, bz],
-            [bx, top, bz],
-            [ax, top, az]
-          ],
-          n,
-          [
-            [u, v0],
-            [u1, v0],
-            [u1, v1],
-            [u, v1]
-          ],
-          wallA
-        );
+        const quadWall = (y0: number, y1: number, a: readonly [number, number, number, number]) => {
+          if (y1 - y0 < 0.01) return;
+          const va = (y0 - gmin) / floorH,
+            vb = (y1 - gmin) / floorH;
+          m.quad(
+            [
+              [ax, y0, az],
+              [bx, y0, bz],
+              [bx, y1, bz],
+              [ax, y1, az]
+            ],
+            n,
+            [
+              [u, va],
+              [u1, va],
+              [u1, vb],
+              [u, vb]
+            ],
+            a
+          );
+        };
+        m.tag = code;
+        if (party) quadWall(bottom, top, blankA);
+        else {
+          quadWall(bottom, Math.max(bottom, yWin), wallA);
+          quadWall(Math.max(bottom, yWin), top, blankA);
+        }
+        m.tag = 0;
+        void v0;
+        void v1;
+        // as peças em relevo (molduras, peitoris, lojas, varandas) e o soco de pedra junto ao passeio
+        if (kits && ri === 0 && !party && bays >= 1) {
+          const dx = (bx - ax) / len,
+            dz = (bz - az) / len;
+          facadeWall(kitB, { ax, az, dx, dz, nx, nz, bays, bayLen: len / bays, base, street }, parts.facade, parts.ox, parts.oz);
+          if (street && (facade || st.cell === CELL.pastilha) && bottom < gmin + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
+        }
       }
     }
-    // cornija de pedra por baixo do beiral (faz uma linha de sombra no alto da fachada)
-    if (h > 6 && st.cell !== CELL.vidro && st.cell !== CELL.moderno && !st.spire) {
+    // cornija de pedra por baixo do beiral, em três degraus (faz linhas de sombra no alto da fachada)
+    if (h > 6 && st.cell !== CELL.vidro && st.cell !== CELL.moderno && st.cell !== CELL.tijolo && st.cell !== CELL.pastilha && !st.spire) {
       const cA = [...tint(0xd8d2c4, 1), CELL.cornija] as const;
-      const out = 0.28,
-        hgt = 0.42;
-      for (let i = 0; i < outer.length; i++) {
-        const [ax, az] = outer[i],
-          [bx, bz] = outer[(i + 1) % outer.length];
-        const len = Math.hypot(bx - ax, bz - az);
-        if (len < 0.5) continue;
-        const nx = (bz - az) / len,
-          nz = -(bx - ax) / len;
-        const pa: V3 = [ax + nx * out, top - hgt, az + nz * out],
-          pb: V3 = [bx + nx * out, top - hgt, bz + nz * out];
-        const pc: V3 = [bx + nx * out, top, bz + nz * out],
-          pd: V3 = [ax + nx * out, top, az + nz * out];
-        const uv = (l: number, v: number): [number, number] => [l / 4, v / 4];
-        m.quad([pa, pb, pc, pd], [nx, 0, nz], [uv(0, 0), uv(len, 0), uv(len, 1), uv(0, 1)], cA);
-        // a face de baixo (vê-se da rua)
-        m.quad([[ax, top - hgt, az], [bx, top - hgt, bz], pb, pa], [0, -1, 0], [uv(0, 0), uv(len, 0), uv(len, out), uv(0, out)], cA);
+      const steps: [number, number, number][] = [
+        [0.06, top - 0.46, top - 0.3],
+        [0.2, top - 0.3, top - 0.12],
+        [0.34, top - 0.12, top]
+      ];
+      let prev = outer;
+      for (const [out, y0, y1] of steps) {
+        const ring = offsetRing(outer, out);
+        for (let i = 0; i < outer.length; i++) {
+          if (partyEdge(i)) continue;
+          const j = (i + 1) % outer.length;
+          const len = Math.hypot(outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]);
+          if (len < 0.3) continue;
+          const nx = (outer[j][1] - outer[i][1]) / len,
+            nz = -(outer[j][0] - outer[i][0]) / len;
+          const uv = (l: number, v: number): [number, number] => [l / 4, v / 4];
+          m.quad([[ring[i][0], y0, ring[i][1]], [ring[j][0], y0, ring[j][1]], [ring[j][0], y1, ring[j][1]], [ring[i][0], y1, ring[i][1]]], [nx, 0, nz], [uv(0, 0), uv(len, 0), uv(len, (y1 - y0)), uv(0, (y1 - y0))], cA);
+          // a face de baixo (vê-se da rua)
+          m.quad([[prev[i][0], y0, prev[i][1]], [prev[j][0], y0, prev[j][1]], [ring[j][0], y0, ring[j][1]], [ring[i][0], y0, ring[i][1]]], [0, -1, 0], [uv(0, 0), uv(len, 0), uv(len, out), uv(0, out)], cA);
+        }
+        prev = ring;
       }
+      // o topo do último degrau (quando o telhado não cobre: terraços)
+      if (st.roof !== CELL.telha)
+        for (let i = 0; i < outer.length; i++) {
+          if (partyEdge(i)) continue;
+          const j = (i + 1) % outer.length;
+          m.quad([[outer[i][0], top, outer[i][1]], [outer[j][0], top, outer[j][1]], [prev[j][0], top, prev[j][1]], [prev[i][0], top, prev[i][1]]], [0, 1, 0], [[0, 0], [1, 0], [1, 0.1], [0, 0.1]], cA);
+        }
     }
     // cantarias em relevo: cunhais nas esquinas que dão para a rua e a cinta por cima do rés-do-chão
-    if (plan.trim) {
-      const tA = (plan.trim === 1 ? [...tint(0xd2cdc2, 1), CELL.cornija] : [...st.color.map(c => Math.min(255, Math.round(c * 1.12 + 18))), CELL.cornija]) as unknown as readonly [number, number, number, number];
+    const quoin = plan.trim & 3;
+    if (quoin) {
+      const tA = (quoin === 1 ? [...tint(0xd2cdc2, 1), CELL.cornija] : [...st.color.map(c => Math.min(255, Math.round(c * 1.12 + 18))), CELL.cornija]) as unknown as readonly [number, number, number, number];
       const n = outer.length;
-      const yTop = h > 6 ? top - 0.42 : top;
+      const yTop = h > 6 ? top - 0.46 : top;
       const corner = (ax: number, az: number, dx: number, dz: number, ox: number, oz: number) => {
         // uma pilastra de 45 cm ao longo da parede (dx, dz), saliente 6 cm para fora (ox, oz)
         const w = 0.45,
@@ -134,7 +184,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         m.quad([q0, p1, [p1[0], yTop, p1[2]], [q0[0], yTop, q0[2]]], [dx, 0, dz], [uv(0, 0), uv(o, 0), uv(o, yTop - bottom), uv(0, yTop - bottom)], tA);
       };
       for (let i = 0; i < n; i++) {
-        if (!streetEdge(i)) continue;
+        if (!streetEdge(i) || partyEdge(i)) continue;
         const [ax, az] = outer[i],
           [bx, bz] = outer[(i + 1) % n];
         const len = Math.hypot(bx - ax, bz - az);
@@ -197,7 +247,33 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
       const inset = Math.min(2.4, Math.max(0.8, (0.45 * Math.abs(ringArea(eave))) / (per / 2)));
       ridge = inset * 0.55;
       roofMansard(m, eave, top, ridge, roofA, inset);
-    } else roofFlat(m, outer, holes, top, roofA);
+    } else {
+      roofFlat(m, outer, holes, top, roofA);
+      // platibanda à volta do terraço (nas favelas, às vezes só o começo de uma parede)
+      if (!lm && !st.spire && st.roof === CELL.terraco) {
+        const ph =
+          st.cell === CELL.tijolo ? (rnd(id, 160) < 0.45 ? 0 : 0.25 + rnd(id, 161) * 0.7) : st.cell === CELL.industrial ? 0.6 : st.cell === CELL.pastilha || st.cell === CELL.moderno || st.cell === CELL.vidro ? 1.1 : 0.9;
+        if (ph > 0) parapet(m, outer, top, ph, blankA, [...tint(0xcfcac0, 1), CELL.cornija] as const, partyEdge);
+        // casa das máquinas do elevador (e, no Rio, a caixa d'água por cima) nos prédios altos
+        if (h > 15 && area > 120 && !holes.length && pointInRing(cx, cz, outer)) {
+          let best = 0,
+            dir: [number, number] = [1, 0];
+          for (let i = 0; i < outer.length; i++) {
+            const j = (i + 1) % outer.length;
+            const l = Math.hypot(outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]);
+            if (l > best) (best = l), (dir = [outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]]);
+          }
+          const L = 3.6 + rnd(id, 170) * 2.4,
+            W = 3 + rnd(id, 171) * 1.4,
+            H = 2.6 + rnd(id, 172) * 0.8;
+          const ok = [-1, 1].every(a => [-1, 1].every(b => pointInRing(cx + (dir[0] / best) * a * L * 0.6 - (dir[1] / best) * b * W * 0.6, cz + (dir[1] / best) * a * L * 0.6 + (dir[0] / best) * b * W * 0.6, outer)));
+          if (ok) {
+            m.box(cx, top, cz, dir[0], dir[1], L, W, H, blankA);
+            if (st.cell === CELL.pastilha || rnd(id, 173) < 0.4) m.box(cx + (dir[0] / best) * L * 0.18, top + H, cz + (dir[1] / best) * L * 0.18, dir[0], dir[1], L * 0.55, W * 0.9, 1.6, blankA);
+          }
+        }
+      }
+    }
     if (!lm && !st.spire) {
       if (tiled) {
         // chaminés a sair do telhado
@@ -393,5 +469,51 @@ function roofSpire(m: MB, r: Ring, y: number, height: number, a: readonly [numbe
     const n: V3 = [ez, Math.hypot(ex, ez) * 0.4, -ex];
     const ids = [m.vert(p, n, 0, 0, a), m.vert(s, n, Math.hypot(ex, ez) / 4, 0, a), m.vert(apex, n, Math.hypot(ex, ez) / 8, height / 4, a)];
     m.tri(ids[0], ids[1], ids[2], n);
+  }
+}
+
+/** Platibanda: a parede continua acima do terraço, com a face de dentro e o capeamento por cima. */
+function parapet(m: MB, outer: Ring, top: number, ph: number, wallA: readonly [number, number, number, number], capA: readonly [number, number, number, number], party: (i: number) => boolean): void {
+  const inner = offsetRing(outer, -0.2);
+  const n = outer.length;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const len = Math.hypot(outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]);
+    if (len < 0.2) continue;
+    const nx = (outer[j][1] - outer[i][1]) / len,
+      nz = -(outer[j][0] - outer[i][0]) / len;
+    const y1 = top + ph;
+    if (!party(i)) m.quad([[outer[i][0], top, outer[i][1]], [outer[j][0], top, outer[j][1]], [outer[j][0], y1, outer[j][1]], [outer[i][0], y1, outer[i][1]]], [nx, 0, nz], [[0, 9], [len / BAY, 9], [len / BAY, 9 + ph / FLOOR], [0, 9 + ph / FLOOR]], wallA);
+    m.quad([[inner[i][0], top, inner[i][1]], [inner[j][0], top, inner[j][1]], [inner[j][0], y1, inner[j][1]], [inner[i][0], y1, inner[i][1]]], [-nx, 0, -nz], [[0, 9], [len / BAY, 9], [len / BAY, 9 + ph / FLOOR], [0, 9 + ph / FLOOR]], wallA);
+    m.quad([[outer[i][0], y1, outer[i][1]], [outer[j][0], y1, outer[j][1]], [inner[j][0], y1, inner[j][1]], [inner[i][0], y1, inner[i][1]]], [0, 1, 0], [[0, 0], [len / 4, 0], [len / 4, 0.05], [0, 0.05]], capA);
+  }
+}
+
+/** O soco de pedra (ou pintado mais escuro) ao longo do passeio, interrompido pelas portas e montras. */
+function plinth(m: MB, b: FacadeBuilding, ax: number, az: number, dx: number, dz: number, nx: number, nz: number, bays: number, bayLen: number, base: number, stone: boolean): void {
+  const s = bayLen / BAY;
+  const y0 = b.gmin - 1.5,
+    y1 = b.gmin + 0.62,
+    o = 0.05;
+  const a = (stone ? [...tint(0xc8c2b6, 1), CELL.cornija] : [...b.color.map(c => Math.round(c * 0.72)), CELL.cornija]) as unknown as readonly [number, number, number, number];
+  const seg = (t0: number, t1: number) => {
+    if (t1 - t0 < 0.05) return;
+    const p0: V3 = [ax + dx * t0, 0, az + dz * t0],
+      p1: V3 = [ax + dx * t1, 0, az + dz * t1];
+    const f = (p: V3, y: number, out: number): V3 => [p[0] + nx * out, y, p[2] + nz * out];
+    const l = t1 - t0;
+    m.quad([f(p0, y0, o), f(p1, y0, o), f(p1, y1, o), f(p0, y1, o)], [nx, 0, nz], [[0, 0], [l / 2, 0], [l / 2, 1], [0, 1]], a);
+    m.quad([f(p0, y1, o), f(p1, y1, o), f(p1, y1, 0), f(p0, y1, 0)], [0, 1, 0], [[0, 0], [l / 2, 0], [l / 2, 0.03], [0, 0.03]], a);
+    m.quad([f(p0, y0, 0), f(p0, y0, o), f(p0, y1, o), f(p0, y1, 0)], [-dx, 0, -dz], [[0, 0], [0.03, 0], [0.03, 1], [0, 1]], a);
+    m.quad([f(p1, y0, o), f(p1, y0, 0), f(p1, y1, 0), f(p1, y1, o)], [dx, 0, dz], [[0, 0], [0.03, 0], [0.03, 1], [0, 1]], a);
+  };
+  for (let k = 0; k < bays; k++) {
+    const o0 = openingOf(b.cell, 0, base + k, b.code, b.french);
+    const t = k * bayLen;
+    if (!o0) seg(t, t + bayLen);
+    else {
+      seg(t, t + o0.lo[0] * s - (o0.kind === 3 ? 0.3 : 0.17));
+      seg(t + o0.hi[0] * s + (o0.kind === 3 ? 0.3 : 0.17), t + bayLen);
+    }
   }
 }

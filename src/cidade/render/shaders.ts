@@ -256,6 +256,8 @@ vec4 fogged(vec4 c) {
   float od = fogDensity * exp(-k * max(cameraPosition.y, 0.0)) * dist * shape;
   float T = exp(-od) * (1.0 - smoothstep(worldFade.x, worldFade.y, dist));
   vec3 ins = textureLod(envMap, normalize(vec3(v.x, max(v.y, 0.0) * 0.6 + 0.04, v.z)), 3.0).rgb;
+  // o ar contra o sol: neblina quente (dispersão para a frente)
+  ins += sunRadiance * (pow(max(dot(v, sunDir), 0.0), 6.0) * 0.035 + 0.004) * smoothstep(-0.05, 0.1, sunDir.y);
   // o alfa leva: a fração de luz ambiente (0-1), +2 se é um objeto que se mexe, +4 × o nível de reflexo (0-14; 15 = rio)
   float dyn = step(1.5, c.a);
   float amb = clamp(c.a - 2.0 * dyn, 0.0, 1.0);
@@ -341,9 +343,11 @@ export function buildingMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormal;
       varying vec2 vUv;
       varying vec4 vAttr;
+      varying float vCode;
       void main() {
         vec3 p = position;
         vNormal = nor.xyz;
+        vCode = nor.w;
         vUv = uv;
         vAttr = attr;
         ${VERT_TAIL}
@@ -355,12 +359,16 @@ export function buildingMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormal;
       varying vec2 vUv;
       varying vec4 vAttr;
+      varying float vCode;
       #define BAYW ${BAY.toFixed(2)}
       #define FLH ${FLOOR.toFixed(2)}
       #define EST_SX ${(ESTACAO_BAY / BAY).toFixed(4)}
       #define EST_SY ${(ESTACAO_FLOOR / FLOOR).toFixed(4)}
 
       float bh; // o "carácter" do prédio (o mesmo em todas as paredes)
+      /* o código da fachada (gen/facade.ts, facadeCode): largura das janelas e das portas, cor dos caixilhos,
+         portadas; nos prédios de pastilha, o padrão das varandas */
+      float fcode;
 
       bool inRect(vec2 p, vec2 lo, vec2 hi) { return all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi)); }
       float rectDist(vec2 p, vec2 lo, vec2 hi) { vec2 d = max(lo - p, p - hi); return max(d.x, d.y); }
@@ -401,6 +409,20 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           else { lo = vec2(x0, 1.0); hi = vec2(x0 + w, 2.15); }
           return;
         }
+        if (style == ${CELL.pastilha}.0) {
+          // prédio de apartamentos: janelas de alumínio com persiana; varandas (portas de correr) num padrão
+          depth = 0.12;
+          if (fl < 1.0) {
+            if (mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
+            else { lo = vec2(BAYW * 0.5 - 0.8, 0.0); hi = vec2(BAYW * 0.5 + 0.8, 2.6); kind = 2.0; }
+            return;
+          }
+          float pat = mod(fcode, 8.0);
+          bool bal = (pat >= 2.0 && pat <= 4.0) || (pat >= 5.0 && pat <= 6.0 && mod(bay, 2.0) < 0.5);
+          if (bal) { lo = vec2(0.3, 0.02); hi = vec2(BAYW - 0.3, 2.45); kind = 1.0; }
+          else { lo = vec2(0.5, 1.0); hi = vec2(BAYW - 0.5, 2.3); kind = 0.0; }
+          return;
+        }
         if (style == ${CELL.industrial}.0) {
           lo = vec2(0.6, 1.1); hi = vec2(BAYW - 0.6, 2.6); depth = 0.2;
           if (fl < 1.0) { lo = vec2(0.3, 0.0); hi = vec2(BAYW - 0.3, 2.9); kind = 3.0; }
@@ -410,10 +432,10 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           // rés-do-chão: lojas (com montra larga) ou portas de casa
           // a mesma regra do pipeline (buildings.ts, shopBay): 2 em cada 5 vãos são lojas
           if (mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
-          else { float w = mix(1.15, 1.45, fract(bh * 5.7)); lo = vec2(BAYW * 0.5 - w * 0.5, 0.0); hi = vec2(BAYW * 0.5 + w * 0.5, 2.7); kind = 2.0; }
+          else { float w = 1.15 + mod(floor(fcode / 8.0), 4.0) * 0.1; lo = vec2(BAYW * 0.5 - w * 0.5, 0.0); hi = vec2(BAYW * 0.5 + w * 0.5, 2.7); kind = 2.0; }
           return;
         }
-        float w = mix(1.0, 1.28, fract(bh * 7.3));
+        float w = 1.0 + mod(fcode, 8.0) * 0.04;
         // portas-janelas com grade (varanda de sacada) nos primeiros andares, janelas de peitoril em cima
         // portas-janelas: o pipeline marca-as no bit baixo do azul do prédio
         bool french = mod(floor(vAttr.b + 0.5), 2.0) >= 1.0;
@@ -460,6 +482,11 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
         float cell = floor(vAttr.w + 0.5);
+        // + 128: parede cega (empena encostada a outro prédio, ou a faixa acima da última fila de janelas)
+        bool blank = cell > 127.5;
+        if (blank) cell -= 128.0;
+        fcode = floor(vCode * 127.0 + 0.5);
+        if (fcode < 0.0) fcode += 256.0;
         vec3 tint = vAttr.rgb / 255.0;
         bh = hash12(floor(vAttr.rg * 0.7) + vAttr.b * 0.37 + cell * 7.1);
         bool roofCell = abs(cell - ${CELL.telha}.0) < 0.5 || abs(cell - ${CELL.ardosia}.0) < 0.5 || abs(cell - ${CELL.terraco}.0) < 0.5;
@@ -559,7 +586,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         float px = length(fwidth(vWorld));
         float fine = 1.0 - smoothstep(0.02, 0.08, px);
 
-        bool noOpen = abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.betao}.0) < 0.5 || vUv.y < 0.0;
+        bool noOpen = blank || abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.betao}.0) < 0.5 || vUv.y < 0.0;
         vec2 lo, hi;
         float depth, kind;
         opening(cell, fl, bay, lo, hi, depth, kind);
@@ -586,11 +613,13 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         bool brick = abs(cell - ${CELL.tijolo}.0) < 0.5;
         bool painted = brick && fract(bh * 11.3) < 0.4;
         if (brick && !painted) { wallLayer = TEX_BRICK; wallTint = vec3(1.0); }
-        vec3 frameTint = stone ? tint * 0.92 : vec3(0.78, 0.76, 0.71);
-        // a cor dos caixilhos e das portadas: branco, verde-garrafa, castanho ou vermelho-sangue de boi
-        float jc = fract(bh * 17.9);
+        bool pastilha = abs(cell - ${CELL.pastilha}.0) < 0.5;
+        vec3 frameTint = stone ? tint * 0.92 : (pastilha ? vec3(0.86, 0.86, 0.84) : vec3(0.78, 0.76, 0.71));
+        // a cor dos caixilhos e das portadas: branco, verde-garrafa, castanho ou vermelho-sangue de boi (do código)
+        float jc = (mod(floor(fcode / 32.0), 4.0) + 0.5) / 4.0;
+        if (pastilha) jc = 0.1;
         vec3 joinery = jc < 0.35 ? vec3(0.82, 0.82, 0.78) : (jc < 0.6 ? vec3(0.08, 0.2, 0.13) : (jc < 0.85 ? vec3(0.22, 0.13, 0.08) : vec3(0.35, 0.06, 0.05)));
-        bool shutters = fract(bh * 23.1) > 0.55 && !stone && !brick && cell != ${CELL.moderno}.0 && cell != ${CELL.vidro}.0 && cell != ${CELL.industrial}.0;
+        bool shutters = fcode >= 127.5 && !stone && !brick && !pastilha && cell != ${CELL.moderno}.0 && cell != ${CELL.vidro}.0 && cell != ${CELL.industrial}.0;
 
         vec3 albedo, nn;
         float rough, metal = 0.0, occ = 1.0, sh = shadow;
@@ -603,7 +632,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         if (cutHere > 0.5 && inOpen && kind == 5.0) discard;
         // nas paredes da rua a varanda é geometria (laje e grade): aqui só nas outras
         bool streetWall = mod(floor(bay / 32.0), 2.0) >= 1.0;
-        if (inOpen && kind == 1.0 && !streetWall && p.y < lo.y + 1.0 && fine > 0.05) {
+        if (inOpen && kind == 1.0 && (!streetWall || pastilha) && p.y < lo.y + 1.0 && fine > 0.05) {
           float bx = fract((p.x - lo.x) / 0.11);
           float bars = step(abs(bx - 0.5), 0.09);
           float rails = step(abs(p.y - (lo.y + 0.98)), 0.025) + step(abs(p.y - (lo.y + 0.08)), 0.02) + step(abs(p.y - (lo.y + 0.55)), 0.012);
@@ -622,7 +651,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           if (kind == 5.0 && p.y > archC.y) dEdge = distance(p, archC) - archR;
           bool frame = !brick && (kind < 4.0 || kind == 5.0) && dEdge < (estacao ? 0.32 : 0.17) && dEdge > 0.0;
           bool sill = !brick && kind < 2.0 && p.y < lo.y && p.y > lo.y - 0.12 && p.x > lo.x - 0.24 && p.x < hi.x + 0.24;
-          bool band = !brick && (fl == 1.0 || (estacao && fl >= 1.0)) && p.y < (estacao ? 0.45 : 0.3) && cell != ${CELL.vidro}.0 && cell != ${CELL.moderno}.0;
+          bool band = !brick && !pastilha && (fl == 1.0 || (estacao && fl >= 1.0)) && p.y < (estacao ? 0.45 : 0.3) && cell != ${CELL.vidro}.0 && cell != ${CELL.moderno}.0;
           // São Bento: pilastras entre os vãos e frontões triangulares por cima dos janelões
           bool pilaster = estacao && (p.x < 0.32 || p.x > cellM.x - 0.32);
           float ped = (hi.x - lo.x) * 0.5 + 0.4;
@@ -668,6 +697,25 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               albedo = recol;
               rough = az.a;
               nn = normalize(mat3(T, B, n) * nts);
+            } else if (pastilha) {
+              // pastilha cerâmica de 2,5 cm (vidrada: brilha), com a laje de cada andar em betão pintado de branco
+              vec2 tq = mw / 0.025;
+              vec2 tf = fract(tq);
+              float tv = hash12(floor(tq) + bh * 91.0);
+              float grout = max(step(tf.x, 0.12), step(tf.y, 0.12));
+              float fineT = 1.0 - smoothstep(0.004, 0.012, px);
+              vec3 tile = tint * (0.82 + 0.3 * tv);
+              vec3 avg = mix(tint, vec3(0.78), 0.1);
+              albedo = mix(avg, mix(tile, vec3(0.8, 0.79, 0.76), grout), fineT);
+              rough = mix(0.45, mix(0.22, 0.8, grout), fineT);
+              nn = n;
+              // a laje de cada andar à vista (em metade dos prédios)
+              if (p.y < 0.22 && fl >= 1.0 && fract(bh * 5.1) < 0.5) {
+                vec4 cc = photoNT(TEX_CONCRETE, mw / 2.0 + 1.7, nts);
+                albedo = cc.rgb * vec3(0.86, 0.85, 0.82);
+                rough = cc.a;
+                nn = normalize(mat3(T, B, n) * nts);
+              }
             } else {
               vec4 w = photoNT(wallLayer, mw / (wallLayer == TEX_ASHLAR ? 2.1 : wallLayer == TEX_BRICK ? 1.0 : 2.0), nts);
               albedo = w.rgb * wallTint;
@@ -788,6 +836,17 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               float fan = h.y > archC.y ? step(abs(fract(ang / 0.2618) - 0.5), 0.06) + step(abs(length(rq) - archR * 0.45), 0.03) : 0.0;
               float mull = step(abs(h.x - archC.x), 0.035) + step(abs(h.y - archC.y), 0.04) + step(abs(h.y - 2.4), 0.03);
               if ((fan + mull) * fine > 0.5 || h.x - lo.x < 0.07 || hi.x - h.x < 0.07) { albedo = vec3(0.05, 0.06, 0.06); nn = n; rough = 0.4; metal = 0.6; glassMask = 0.0; }
+            } else if (pastilha) {
+              // alumínio: aro, folhas de correr e a persiana meio descida nas janelas
+              float alu = step(q.x * sz.x, 0.05) + step((1.0 - q.x) * sz.x, 0.05) + step(q.y * sz.y, 0.05) + step((1.0 - q.y) * sz.y, 0.05) + step(abs(q.x - 0.5) * sz.x, 0.025) + (kind == 1.0 ? step(abs(q.x - 0.25) * sz.x, 0.02) + step(abs(q.x - 0.75) * sz.x, 0.02) : 0.0);
+              float down = kind == 0.0 ? hash12(vec2(bay, fl) + bh * 3.0) : 0.0;
+              float shut = 1.0 - down * (0.3 + 0.7 * hash12(vec2(fl, bay) + 7.0));
+              if (kind == 0.0 && q.y > shut) {
+                float sl = fract(h.y / 0.045);
+                albedo = vec3(0.82, 0.81, 0.78) * (0.85 + 0.15 * smoothstep(0.2, 0.8, sl));
+                nn = normalize(n + B * (sl - 0.5) * 0.6 * fine);
+                rough = 0.5; glassMask = 0.0; occ = 0.9;
+              } else if (alu > 0.5) { albedo = vec3(0.72, 0.73, 0.74); nn = n; rough = 0.35; metal = 0.7; glassMask = 0.0; }
             } else {
               sash = true;
             }
@@ -1266,7 +1325,7 @@ uniform float visible;
 
 const float R_E = 6360e3, R_A = 6420e3;
 const vec3 BETA_R = vec3(5.8e-6, 13.5e-6, 33.1e-6);
-const float BETA_M = 12e-6;
+const float BETA_M = 17e-6;
 const vec3 BETA_O = vec3(0.65e-6, 1.881e-6, 0.085e-6) * 1.6;
 const float H_R = 7994.0, H_M = 1200.0;
 
@@ -1336,9 +1395,11 @@ float fbm(vec2 p) {
   return s;
 }
 float cloudAt(vec2 p) {
-  vec2 q = p * 0.00028 + vec2(time * 0.0016, time * 0.0007);
-  float n = fbm(q) + 0.35 * fbm(q * 3.1 - time * 0.002) - 0.18;
-  return smoothstep(1.0 - cloudCover, 1.0 - cloudCover + 0.32, n);
+  vec2 q = p * 0.0002 + vec2(time * 0.0016, time * 0.0007);
+  // cúmulos: massas grandes com bordos definidos e couve-flor por cima
+  float base = fbm(q);
+  float n = base + 0.3 * fbm(q * 3.7 - time * 0.002) - 0.16;
+  return smoothstep(1.0 - cloudCover, 1.0 - cloudCover + 0.16, n);
 }
 
 /** O céu numa direção: atmosfera, nuvens, sol e estrelas; o chão abaixo do horizonte é a luz que ele devolve. */

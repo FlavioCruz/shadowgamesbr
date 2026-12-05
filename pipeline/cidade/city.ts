@@ -64,7 +64,12 @@ export interface CityDef {
    * As árvores: a parte de palmeiras nas árvores do OSM sem espécie e nos parques, e a de pinheiros nas matas
    * (as do OSM com espécie seguem a espécie).
    */
-  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number };
+  /**
+   * Árvores: parte de palmeiras (nas do OSM sem espécie e nos parques), de pinheiros nas matas, mato nas encostas
+   * sem nada a partir deste declive e árvores de alinhamento nos passeios (`street`: a parte das ruas que as
+   * têm; `avenue`: a das avenidas; uma a cada ~11 m).
+   */
+  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number };
   /** Quantos andares têm as casas dos bairros informais (favelas) sem altura no OSM: mínimo e máximo. */
   informalFloors?: [number, number];
   /**

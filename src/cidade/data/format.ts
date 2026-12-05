@@ -120,7 +120,8 @@ export interface Graph {
   nodes: Float32Array;
   /** a, b (índices locais) por aresta. */
   edges: Uint32Array;
-  /** classe, mão única (1 = só de a para b), faixas, velocidade máxima / 2 (km/h). */
+  /** classe, mão única (bits 0-1: 1 = só de a para b, 2 = só de b para a; bit 2: tem passeio; bits 3-7: meia
+   * largura da faixa em meios metros), faixas, velocidade máxima / 2 (km/h). */
   info: Uint8Array;
 }
 
@@ -157,8 +158,11 @@ export interface BuildingPlan {
   lm: { mansard: number; bay: number; floor: number } | null;
   /** Um bit por lado do contorno: o lado dá para a rua. */
   street: Uint8Array;
-  /** Cantarias em relevo (cunhais nas esquinas e a cinta do primeiro andar): 0 nenhuma, 1 pedra, 2 reboco. */
+  /** Cantarias em relevo: bits 0-1 cunhais nas esquinas e a cinta do primeiro andar (0 nenhuma, 1 pedra,
+   * 2 reboco); bits 2-3 molduras das janelas e portas (0 nenhuma, 1 pedra, 2 pintadas). */
   trim: number;
+  /** Um bit por lado do contorno: parede meeira (encostada a outro prédio). Calculado ao montar o bloco. */
+  party?: Uint8Array;
 }
 
 /** Passo da quantização dos contornos (m) e o centro do bloco de onde se mede (cabe num int16). */
@@ -265,6 +269,8 @@ export interface ChunkData {
   details?: Float32Array;
   /** Prédios por montar (o worker monta-os e junta-os a buildings, details e solids). */
   plans?: BuildingPlan[];
+  /** As peças das fachadas em relevo, montadas com os prédios (gen/facade.ts, PIECE números cada). */
+  facade?: Float32Array;
   solids: Solid[];
   decks: Deck[];
   graph: Graph | null;

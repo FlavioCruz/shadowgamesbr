@@ -15,6 +15,8 @@ export class MeshBuilder {
   uv: number[] = [];
   attr: number[] = [];
   idx: number[] = [];
+  /** O 4.º número da normal dos vértices que se seguem (nas paredes: o código da fachada, ver gen/facade.ts). */
+  tag = 0;
   constructor(ox: number, oz: number) {
     this.ox = ox;
     this.oz = oz;
@@ -26,7 +28,7 @@ export class MeshBuilder {
     const i = this.count;
     this.pos.push(p[0] - this.ox, p[1], p[2] - this.oz);
     const l = Math.hypot(n[0], n[1], n[2]) || 1;
-    this.nor.push(Math.round((n[0] / l) * 127), Math.round((n[1] / l) * 127), Math.round((n[2] / l) * 127), 0);
+    this.nor.push(Math.round((n[0] / l) * 127), Math.round((n[1] / l) * 127), Math.round((n[2] / l) * 127), this.tag);
     this.uv.push(u, v);
     this.attr.push(a[0], a[1], a[2], a[3]);
     return i;

@@ -380,6 +380,7 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
       varying float vPart;
       varying float vSeed;
       varying vec3 vLN;
+      varying vec3 vCamLocal;
       uniform vec3 paint;
       void main() {
         vLN = normal;
@@ -397,6 +398,12 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
         #endif
         vLocal = position;
         vPart = part;
+        // a câmara no referencial do carro (para ver o habitáculo pelos vidros)
+        mat4 toWorld = modelMatrix;
+        #ifdef USE_INSTANCING
+          toWorld = modelMatrix * instanceMatrix;
+        #endif
+        vCamLocal = (inverse(toWorld) * vec4(cameraPosition, 1.0)).xyz;
         vec4 wp = modelMatrix * vec4(p, 1.0);
         vWorld = wp.xyz;
         vNormal = normalize(mat3(modelMatrix) * nn);
@@ -417,6 +424,50 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
       varying float vPart;
       varying float vSeed;
       varying vec3 vLN;
+      varying vec3 vCamLocal;
+
+      /* o habitáculo visto pelos vidros: bancos com encosto de cabeça, banco de trás, tablier e volante */
+      float boxHit(vec3 ro, vec3 rd, vec3 c, vec3 h, out vec3 nrm) {
+        vec3 inv = 1.0 / rd;
+        vec3 t0 = (c - h - ro) * inv, t1 = (c + h - ro) * inv;
+        vec3 tn = min(t0, t1), tf = max(t0, t1);
+        float a = max(max(tn.x, tn.y), tn.z), b = min(min(tf.x, tf.y), tf.z);
+        if (a > b || b < 0.0) return 1e9;
+        nrm = -sign(rd) * step(tn.yzx, tn.xyz) * step(tn.zxy, tn.xyz);
+        return max(a, 0.0);
+      }
+      vec3 cabin(vec3 ro, vec3 rd, vec3 nWorld) {
+        float best = 1e9;
+        vec3 nb = vec3(0.0, 1.0, 0.0), nr;
+        float kind = 0.0;
+        float t;
+        for (int i = 0; i < 2; i++) {
+          float sx = i == 0 ? -0.4 : 0.4;
+          t = boxHit(ro, rd, vec3(sx, 0.92, 0.44), vec3(0.24, 0.3, 0.07), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+          t = boxHit(ro, rd, vec3(sx, 1.3, 0.47), vec3(0.13, 0.09, 0.06), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+          t = boxHit(ro, rd, vec3(sx, 0.58, 0.18), vec3(0.24, 0.07, 0.26), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+          t = boxHit(ro, rd, vec3(sx * 1.1, 1.18, 1.4), vec3(0.12, 0.08, 0.05), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+        }
+        t = boxHit(ro, rd, vec3(0.0, 0.84, 1.36), vec3(0.72, 0.3, 0.08), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+        t = boxHit(ro, rd, vec3(0.0, 0.86, -0.74), vec3(0.82, 0.12, 0.2), nr); if (t < best) { best = t; nb = nr; kind = 2.0; }
+        // volante (aro no plano z = -0,52)
+        float tw = (-0.52 - ro.z) / rd.z;
+        if (tw > 0.0 && tw < best) {
+          vec3 hp = ro + rd * tw;
+          float r = length(hp.xy - vec2(-0.4, 1.0));
+          if (abs(r - 0.17) < 0.022 || (r < 0.17 && abs(hp.y - 1.0) < 0.02)) { best = tw; nb = vec3(0.0, 0.0, -1.0); kind = 2.0; }
+        }
+        // o forro (tejadilho claro, o resto escuro)
+        vec3 c;
+        if (best > 50.0) {
+          c = rd.y > 0.0 ? vec3(0.32, 0.31, 0.29) : vec3(0.05);
+          nb = rd.y > 0.0 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 1.0, 0.0);
+        } else c = kind == 1.0 ? vec3(0.06, 0.06, 0.065) * (0.8 + 0.4 * hash12(floor((ro + rd * best).yz * 40.0))) : vec3(0.025);
+        // luz: o céu e um pouco de sol a entrar pelos vidros
+        vec3 amb = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * (0.8 + 0.3 * nb.y);
+        return c * (amb + sunRadiance * 0.04 * max(sunDir.y, 0.0));
+      }
+
       void main() {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) {
@@ -431,7 +482,7 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
         vec3 albedo = vPaint;
         float rough = 0.42, metal = 0.0;
         vec3 emissive = vec3(0.0);
-        bool coat = false, glass = false;
+        bool coat = false, glass = false, seeIn = false;
         float ax = abs(L.x);
         if (part == 1.0) { albedo = vec3(0.025); rough = 0.85; }
         else if (part == 2.0) { albedo = vec3(0.62, 0.63, 0.65); rough = 0.22; metal = 1.0; }
@@ -461,7 +512,7 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
             bool pillarA = sideWin && L.z < -0.12;
             float edge = sideWin ? min(L.y - by - 0.03, 1.38 - 0.25 * smoothstep(1.0, 1.95, L.z) - L.y) : 1.0;
             if (pillarB || pillarC || pillarA || edge < 0.02) { albedo = vec3(0.02); rough = 0.35; coat = false; }
-            else { glass = true; coat = false; }
+            else { glass = true; coat = false; seeIn = true; }
           }
           // plásticos: saias, cavas, para-choques em baixo
           if (L.y < 0.36 || (L.z < -2.0 && L.y < 0.46) || (L.z > 2.0 && L.y < 0.42)) { albedo = vec3(0.03); rough = 0.6; coat = false; }
@@ -504,13 +555,13 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
         }
         vec4 c;
         if (glass) {
-          // vidro escuro: o interior quase não se vê, o reflexo manda
+          // vidro ligeiramente fumado: vê-se o habitáculo e o reflexo da rua e do céu por cima
           float NoV = clamp(dot(n, V), 0.0, 1.0);
           float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
           vec3 R = reflect(-V, n);
-          vec3 refl = envSpec(R, 0.03);
-          vec3 inside = vec3(0.012, 0.013, 0.015) * (texture(irrMap, n).rgb + sunRadiance * 0.02);
-          c = vec4(mix(inside, refl, F) + albedo * 0.0 + emissive, 0.05);
+          vec3 refl = envSpec(R, 0.03) * mix(0.35, 1.0, smoothstep(-0.15, 0.15, R.y));
+          vec3 inside = seeIn ? cabin(vLocal, normalize(vLocal - vCamLocal), n) * vec3(0.8, 0.84, 0.86) : albedo * 0.05;
+          c = vec4(mix(inside, refl, min(1.0, F + 0.08)) + emissive, 0.05);
           gSSR = F;
         } else {
           c = lit(albedo, n, rough, metal, 1.0, emissive, sh);

@@ -22,6 +22,10 @@ import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
+import { FacadeLayer } from './world/facade.ts';
+import { People } from './world/people.ts';
+import { personGeometry, peopleMaterial, peopleDepthMaterial } from './render/people.ts';
+import { facadeKits, facadeMaterial, facadeDepthMaterial } from './render/facade.ts';
 import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
 import { busGeometry, metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
@@ -550,6 +554,10 @@ export async function boot(city: City): Promise<void> {
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
   );
   instances.define('parked', kit.car, kit.carMat, { far: 350, colored: true, cascades: 0b011 });
+  // os peões nos passeios
+  const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
+  // as fachadas em relevo (molduras, peitoris, lojas, varandas): perto da câmara
+  const facades = new FacadeLayer(scene, facadeKits(), Object.assign(facadeMaterial(), { name: 'facade' }), facadeDepthMaterial());
   // interiores: as lojas com letreiro e o átrio da estação abrem-se quando se chega perto a pé
   const interiors = new Interiors(scene, ground, propMaterial({ indoor: true }), panelMaterial(), city);
   let debugCam: number[] | null = null;
@@ -656,6 +664,8 @@ export async function boot(city: City): Promise<void> {
     for (const slot of streamer.slots.values()) if (slot.view) views.push(slot.view);
     traffic.sync(views);
     traffic.update(dt, camera.position, driving && car ? car : null, clock);
+    people.sync(views);
+    people.update(dt, camera.position);
     // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados
     const luizData = manifest.landmarks?.luiz;
     if (luizData && !luizMesh) {
@@ -719,13 +729,16 @@ export async function boot(city: City): Promise<void> {
       if (slot.view && !registered.has(key)) {
         registered.set(key, slot.view);
         instances.set(key, slot.view.sources);
+        facades.set(key, slot.view.facade, slot.view.origin);
       }
     for (const [key, view] of registered)
       if (streamer.slots.get(key)?.view !== view) {
         registered.delete(key);
         instances.set(key, null);
+        facades.set(key, null, [0, 0]);
       }
     instances.update(camera.position.x, camera.position.z);
+    facades.update(camera.position.x, camera.position.z);
     sky.update(renderer, dt, clock, camera.position);
     t0 = lap('update', t0);
     // contagem de chamadas de todos os passes do quadro (para os testes)
@@ -765,7 +778,7 @@ export async function boot(city: City): Promise<void> {
       const me = driving && car ? car : walker;
       return { x: me.pos.x, y: me.pos.y, z: me.pos.z };
     },
-    stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
+    stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     places: manifest.places,
     project: (lon: number, lat: number) => project(lon, lat),
@@ -800,6 +813,8 @@ export async function boot(city: City): Promise<void> {
       return out;
     },
     timing: () => ({ ...timing, frameCalls, frameTris }),
+    peds: (n?: number) => people.sample(n),
+    pedPause: (on: boolean) => (people.paused = on),
     /** Liga o perfilador da placa e devolve os tempos (ms) de cada passe. */
     gpu: (on = true) => ((prof.enabled = on), { ...prof.ms }),
     /** Muda um efeito só (para os testes de desempenho). */

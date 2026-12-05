@@ -45,6 +45,7 @@ export const CITY: CityDef = {
           : r < 0.7
             ? CELL.azulejo
             : CELL.moderno,
+  trees: { street: 0.15, avenue: 0.7 },
   arches: [
     { key: 'luiz', re: /luiz|lu[íi]s i/i, iron: true },
     { key: 'mariapia', re: /maria pia/i, iron: true },
