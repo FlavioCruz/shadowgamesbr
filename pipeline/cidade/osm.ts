@@ -1,0 +1,341 @@
+/**
+ * Lê os elementos do OpenStreetMap e devolve o que o gerador usa, já em metros do mundo: vias (ruas,
+ * caminhos, trilhos de elétrico, metro e comboio), prédios (com pátios), áreas (água, verde, areia…),
+ * muralhas, árvores, candeeiros, semáforos e nomes de bairros.
+ *
+ * Os multipolígonos (o Douro, os quarteirões com pátio) chegam como pedaços de contorno: aqui os
+ * pedaços são encadeados em anéis fechados.
+ */
+import { project } from '../../src/cidade/data/geo.ts';
+import { ROAD, type RoadClass } from '../../src/cidade/data/format.ts';
+import type { OsmElement, OsmNode, OsmWay, OsmRelation } from './fetch.ts';
+
+export type P2 = [number, number];
+export type Ring = P2[];
+
+export interface Road {
+  id: number;
+  nodes: number[];
+  pts: P2[];
+  cls: RoadClass;
+  width: number;
+  lanes: number;
+  /** 1: só no sentido do desenho; -1: só no contrário; 0: dois sentidos. */
+  oneway: number;
+  bridge: boolean;
+  tunnel: boolean;
+  layer: number;
+  name: string;
+  bridgeName: string;
+  maxspeed: number;
+  /** Paralelepípedo (granito), comum na Ribeira. */
+  cobble: boolean;
+  /** Elétrico/metro que corre no meio da rua. */
+  street: boolean;
+  /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular (RAIL). */
+  rail: number;
+}
+
+export const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4 } as const;
+
+export interface Building {
+  id: number;
+  outer: Ring;
+  holes: Ring[];
+  tags: Record<string, string>;
+  part: boolean;
+}
+
+export type AreaKind = 'water' | 'park' | 'grass' | 'forest' | 'sand' | 'rock' | 'pitch' | 'urban' | 'plaza';
+export interface Area {
+  id: number;
+  kind: AreaKind;
+  outer: Ring;
+  holes: Ring[];
+  name: string;
+}
+
+export interface Wall {
+  id: number;
+  pts: P2[];
+  height: number;
+  thick: number;
+  kind: 'city' | 'wall';
+}
+
+export interface PointFeature {
+  x: number;
+  z: number;
+  tags: Record<string, string>;
+}
+
+export interface OsmData {
+  roads: Road[];
+  buildings: Building[];
+  areas: Area[];
+  walls: Wall[];
+  trees: PointFeature[];
+  lamps: PointFeature[];
+  signals: PointFeature[];
+  places: (PointFeature & { name: string })[];
+  /** Passadeiras (nós das vias com highway=crossing), pelo id do nó. */
+  crossings: Map<number, P2>;
+  /** Bancos, papeleiras, pilaretes e paragens de autocarro. */
+  furniture: (PointFeature & { kind: 'bench' | 'bin' | 'bollard' | 'bus' })[];
+}
+
+const ll = (g: { lat: number; lon: number }): P2 => project(g.lon, g.lat);
+
+const num = (v: string | undefined): number => {
+  if (!v) return NaN;
+  const m = /-?\d+(?:[.,]\d+)?/.exec(v);
+  return m ? parseFloat(m[0].replace(',', '.')) : NaN;
+};
+
+const HIGHWAY: Record<string, RoadClass> = {
+  motorway: ROAD.motorway,
+  motorway_link: ROAD.motorway,
+  trunk: ROAD.trunk,
+  trunk_link: ROAD.trunk,
+  primary: ROAD.primary,
+  primary_link: ROAD.primary,
+  secondary: ROAD.secondary,
+  secondary_link: ROAD.secondary,
+  tertiary: ROAD.tertiary,
+  tertiary_link: ROAD.tertiary,
+  unclassified: ROAD.residential,
+  residential: ROAD.residential,
+  living_street: ROAD.residential,
+  road: ROAD.residential,
+  service: ROAD.service,
+  pedestrian: ROAD.pedestrian,
+  footway: ROAD.footway,
+  path: ROAD.footway,
+  bridleway: ROAD.footway,
+  steps: ROAD.steps,
+  cycleway: ROAD.cycleway,
+  track: ROAD.track
+};
+
+/** Largura de uma via de cada classe (m) quando o OSM não diz. */
+const DEFAULT_WIDTH: Record<number, number> = {
+  [ROAD.motorway]: 11,
+  [ROAD.trunk]: 10,
+  [ROAD.primary]: 9,
+  [ROAD.secondary]: 8,
+  [ROAD.tertiary]: 7,
+  [ROAD.residential]: 6,
+  [ROAD.service]: 4,
+  [ROAD.pedestrian]: 6,
+  [ROAD.footway]: 2.5,
+  [ROAD.steps]: 2.5,
+  [ROAD.tram]: 3,
+  [ROAD.rail]: 4.2,
+  [ROAD.cycleway]: 2,
+  [ROAD.track]: 3
+};
+const DEFAULT_SPEED: Record<number, number> = {
+  [ROAD.motorway]: 100,
+  [ROAD.trunk]: 80,
+  [ROAD.primary]: 50,
+  [ROAD.secondary]: 50,
+  [ROAD.tertiary]: 50,
+  [ROAD.residential]: 40,
+  [ROAD.service]: 20,
+  [ROAD.track]: 20
+};
+
+function roadOf(w: OsmWay): Road | null {
+  const t = w.tags || {};
+  let cls: RoadClass | undefined;
+  let street = false;
+  if (t.highway) cls = HIGHWAY[t.highway];
+  else if (t.railway) {
+    const bridge = !!t.bridge && t.bridge !== 'no';
+    if (t.railway === 'tram' || t.railway === 'light_rail' || t.railway === 'funicular') cls = ROAD.tram;
+    else if (t.railway === 'rail' || t.railway === 'subway' || t.railway === 'narrow_gauge') cls = ROAD.rail;
+    else if (t.railway === 'disused' && bridge) cls = ROAD.rail; // a Ponte Maria Pia
+    street = t.railway === 'tram' && t.embedded !== 'no';
+  }
+  if (cls === undefined) return null;
+  if (t.area === 'yes' && t.highway === 'pedestrian') return null; // praça: vai como área
+  const opened = ['bus', 'psv', 'taxi', 'foot', 'bicycle'].some(k => t[k] === 'yes') || !!t['access:conditional'];
+  if (t.access === 'no' && cls <= ROAD.service && t.highway !== 'service' && !opened) return null;
+  const tunnel = !!t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage' && t.tunnel !== 'culvert';
+  // o metro corre em túnel fundo: não aparece à superfície e não abre bocas no terreno
+  if (tunnel && (cls === ROAD.rail || cls === ROAD.tram) && (t.railway === 'subway' || t.railway === 'light_rail' || (num(t.layer) || 0) <= -2)) return null;
+  // passagens a pé e garagens subterrâneas não se veem de fora: só túneis de estrada e de comboio
+  if (tunnel && cls > ROAD.residential && cls !== ROAD.rail) return null;
+  const lanes = Math.max(1, num(t.lanes) || (cls <= ROAD.primary ? 2 : 1));
+  let width = num(t.width);
+  if (!(width > 1 && width < 40)) width = t.lanes && cls <= ROAD.service ? Math.max(DEFAULT_WIDTH[cls], lanes * 3.2) : DEFAULT_WIDTH[cls];
+  const ow = t.oneway === 'yes' || t.oneway === '1' || t.junction === 'roundabout' || t.highway === 'motorway' ? 1 : t.oneway === '-1' ? -1 : 0;
+  const pts = w.geometry.map(ll);
+  if (pts.length < 2) return null;
+  return {
+    id: w.id,
+    nodes: w.nodes,
+    pts,
+    cls,
+    width,
+    lanes,
+    oneway: ow,
+    bridge: !!t.bridge && t.bridge !== 'no',
+    tunnel,
+    layer: Math.max(-5, Math.min(5, Math.round(num(t.layer) || 0))),
+    name: t.name || '',
+    bridgeName: t['bridge:name'] || (t.bridge && t.name && /ponte|viaduto/i.test(t.name) ? t.name : ''),
+    maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
+    cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
+    street,
+    rail: t.railway === 'light_rail' ? RAIL.metro : t.railway === 'tram' ? RAIL.tram : t.railway === 'funicular' ? RAIL.funicular : cls === ROAD.rail && t.railway !== 'disused' ? RAIL.train : 0
+  };
+}
+
+/** Junta pedaços de contorno (listas de pontos) em anéis fechados, pelas pontas iguais. */
+export function joinRings(parts: P2[][]): Ring[] {
+  const same = (a: P2, b: P2) => Math.abs(a[0] - b[0]) < 0.01 && Math.abs(a[1] - b[1]) < 0.01;
+  const rest = parts.filter(p => p.length >= 2).map(p => p.slice());
+  const rings: Ring[] = [];
+  while (rest.length) {
+    let cur = rest.shift()!;
+    let grew = true;
+    while (!same(cur[0], cur[cur.length - 1]) && grew) {
+      grew = false;
+      for (let i = 0; i < rest.length; i++) {
+        const p = rest[i];
+        const end = cur[cur.length - 1];
+        if (same(end, p[0])) cur = cur.concat(p.slice(1));
+        else if (same(end, p[p.length - 1])) cur = cur.concat(p.slice(0, -1).reverse());
+        else if (same(cur[0], p[p.length - 1])) cur = p.concat(cur.slice(1));
+        else if (same(cur[0], p[0])) cur = p.slice().reverse().concat(cur.slice(1));
+        else continue;
+        rest.splice(i, 1);
+        grew = true;
+        break;
+      }
+    }
+    if (same(cur[0], cur[cur.length - 1])) cur.pop();
+    if (cur.length >= 3) rings.push(cur); // anel aberto (cortado na borda do pedido) fecha em linha reta
+  }
+  return rings;
+}
+
+export function ringArea(r: Ring): number {
+  let a = 0;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) a += (r[j][0] - r[i][0]) * (r[j][1] + r[i][1]);
+  return a / 2;
+}
+
+export function pointInRing(x: number, z: number, r: Ring): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i],
+      [xj, zj] = r[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** Contorno de um caminho fechado (sem repetir o primeiro ponto). */
+function closedRing(w: OsmWay): Ring | null {
+  const pts = w.geometry.map(ll);
+  if (pts.length < 4 || w.nodes[0] !== w.nodes[w.nodes.length - 1]) return null;
+  pts.pop();
+  return pts;
+}
+
+function polygonsOfRelation(r: OsmRelation): { outer: Ring; holes: Ring[] }[] {
+  const outers = joinRings(r.members.filter(m => m.type === 'way' && m.role !== 'inner' && m.geometry).map(m => m.geometry!.map(ll)));
+  const inners = joinRings(r.members.filter(m => m.type === 'way' && m.role === 'inner' && m.geometry).map(m => m.geometry!.map(ll)));
+  const out = outers.map(o => ({ outer: o, holes: [] as Ring[] }));
+  for (const h of inners) {
+    const owner = out.find(o => pointInRing(h[0][0], h[0][1], o.outer));
+    if (owner) owner.holes.push(h);
+  }
+  return out;
+}
+
+function areaKind(t: Record<string, string>): AreaKind | null {
+  if (t.natural === 'water' || t.waterway === 'riverbank' || t.waterway === 'dock') return 'water';
+  if (t.leisure === 'park' || t.leisure === 'garden') return 'park';
+  if (t.leisure === 'pitch' || t.leisure === 'stadium' || t.leisure === 'playground') return 'pitch';
+  if (t.natural === 'wood' || t.landuse === 'forest') return 'forest';
+  if (t.natural === 'scrub' || t.natural === 'heath' || t.natural === 'grassland') return 'grass';
+  if (t.natural === 'beach' || t.natural === 'sand') return 'sand';
+  if (t.natural === 'bare_rock') return 'rock';
+  if (t.landuse === 'grass' || t.landuse === 'meadow' || t.landuse === 'recreation_ground' || t.landuse === 'village_green' || t.landuse === 'cemetery' || t.landuse === 'allotments' || t.landuse === 'farmland' || t.landuse === 'orchard' || t.landuse === 'vineyard')
+    return 'grass';
+  if (t.highway === 'pedestrian' || t.amenity === 'marketplace' || t.place === 'square') return 'plaza';
+  if (t.landuse === 'residential' || t.landuse === 'commercial' || t.landuse === 'retail' || t.landuse === 'industrial' || t.landuse === 'railway' || t.amenity === 'parking' || t.landuse === 'construction' || t.landuse === 'port')
+    return 'urban';
+  return null;
+}
+
+export function readOsm(elements: OsmElement[]): OsmData {
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], crossings: new Map(), furniture: [] };
+  for (const e of elements) {
+    const t = e.tags || {};
+    if (e.type === 'node') {
+      const n = e as OsmNode;
+      const [x, z] = project(n.lon, n.lat);
+      if (t.natural === 'tree') out.trees.push({ x, z, tags: t });
+      else if (t.highway === 'street_lamp') out.lamps.push({ x, z, tags: t });
+      else if (t.highway === 'traffic_signals') {
+        out.signals.push({ x, z, tags: t });
+        // os semáforos de peões têm passadeira
+        if (t.crossing !== 'no') out.crossings.set(n.id, [x, z]);
+      } else if (t.highway === 'crossing' && t.crossing !== 'unmarked' && t.crossing !== 'no') out.crossings.set(n.id, [x, z]);
+      else if (t.highway === 'bus_stop') out.furniture.push({ x, z, tags: t, kind: 'bus' });
+      else if (t.amenity === 'bench') out.furniture.push({ x, z, tags: t, kind: 'bench' });
+      else if (t.amenity === 'waste_basket') out.furniture.push({ x, z, tags: t, kind: 'bin' });
+      else if (t.barrier === 'bollard') out.furniture.push({ x, z, tags: t, kind: 'bollard' });
+      else if (t.place && t.name) out.places.push({ x, z, tags: t, name: t.name });
+      continue;
+    }
+    if (e.type === 'way') {
+      const w = e as OsmWay;
+      if (!w.geometry) continue;
+      if (t.building || t['building:part']) {
+        if (t.building === 'no' || t['building:part'] === 'no') continue;
+        // debaixo do chão (estações de metro, garagens): o telhado ficaria no plano do terreno
+        if (t.location === 'underground' || t.building === 'underground' || t.parking === 'underground' || (num(t.layer) < 0 && !t.height && !t['building:levels'])) continue;
+        const ring = closedRing(w);
+        if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: t, part: !t.building });
+        continue;
+      }
+      if (t.barrier === 'city_wall' || t.barrier === 'wall') {
+        const city = t.barrier === 'city_wall' || t.historic === 'citywalls';
+        const h = num(t.height);
+        out.walls.push({ id: w.id, pts: w.geometry.map(ll), height: h > 0 ? h : city ? 9 : 1.8, thick: city ? 2.6 : 0.4, kind: city ? 'city' : 'wall' });
+        continue;
+      }
+      if (t.highway || t.railway) {
+        const isArea = t.area === 'yes' && (t.highway === 'pedestrian' || t.highway === 'footway');
+        if (isArea) {
+          const ring = closedRing(w);
+          if (ring) out.areas.push({ id: w.id, kind: 'plaza', outer: ring, holes: [], name: t.name || '' });
+          continue;
+        }
+        const r = roadOf(w);
+        if (r) out.roads.push(r);
+        continue;
+      }
+      const kind = areaKind(t);
+      if (kind) {
+        const ring = closedRing(w);
+        if (ring) out.areas.push({ id: w.id, kind, outer: ring, holes: [], name: t.name || '' });
+      }
+      continue;
+    }
+    const r = e as OsmRelation;
+    if (t.type !== 'multipolygon' && t.type !== 'building') continue;
+    if ((t.building || t['building:part']) && !(t.location === 'underground' || t.building === 'underground' || t.parking === 'underground')) {
+      for (const p of polygonsOfRelation(r)) out.buildings.push({ id: r.id, outer: p.outer, holes: p.holes, tags: t, part: !t.building });
+      continue;
+    }
+    const kind = areaKind(t);
+    if (kind) for (const p of polygonsOfRelation(r)) out.areas.push({ id: r.id, kind, outer: p.outer, holes: p.holes, name: t.name || '' });
+  }
+  return out;
+}

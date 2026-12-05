@@ -27,7 +27,7 @@
     "test:rali": "node tests/rali.mjs",
     "test:bota-abaixo": "node tests/bota-abaixo.mjs",
     "test:a-invicta": "node tests/a-invicta.mjs",
-    "mapa:piloto": "node pipeline/porto/build.ts piloto",
+    "mapa:piloto": "node pipeline/cidade/build.ts porto piloto",
     "typecheck": "tsc -p ."
   },
   "engines": {

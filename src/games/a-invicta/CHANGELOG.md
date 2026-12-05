@@ -2,6 +2,18 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.8.0] — 2026-12-05
+
+Um motor para várias cidades e mapas mais leves.
+
+### Mudado
+- **Os prédios montam-se no navegador**: os blocos do mapa trazem só as plantas dos prédios (contorno, alturas,
+  estilo, que lados dão para a rua) e o jogo monta as paredes, os telhados, as varandas e os letreiros em
+  segundo plano, sem engasgar. A zona piloto passou de 27,8 MB para 12,6 MB, o que abre caminho para o Grande
+  Porto inteiro.
+- **Um motor para várias cidades**: o Porto passou a ser uma configuração do motor (o sol, a partida, as
+  marcas inventadas, as matrículas, o átrio de São Bento), para as próximas cidades usarem o mesmo jogo.
+
 ## [0.7.0] — 2026-12-05
 
 Interiores.

@@ -41,6 +41,7 @@ const DICTIONARIES = [
   'src/games/implosao/i18n.js',
   'src/games/rali-de-terra/i18n.js',
   'src/games/bota-abaixo/i18n.js',
+  'src/cidade/i18n.ts',
   'src/games/a-invicta/i18n.ts'
 ];
 const all = new Map(); // original → { texts, file }
@@ -101,7 +102,8 @@ const PAGE_DICTIONARIES = {
   'src/games/implosao/': [SITE, 'src/games/implosao/i18n.js'],
   'src/games/rali-de-terra/': [SITE, 'src/games/rali-de-terra/i18n.js'],
   'src/games/bota-abaixo/': [SITE, 'src/games/bota-abaixo/i18n.js'],
-  'src/games/a-invicta/': [SITE, 'src/games/a-invicta/i18n.ts'],
+  'src/games/a-invicta/': [SITE, 'src/cidade/i18n.ts', 'src/games/a-invicta/i18n.ts'],
+  'src/cidade/': [SITE, 'src/cidade/i18n.ts'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };

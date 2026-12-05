@@ -73,29 +73,41 @@ Só para computador, em TypeScript. O pedido original do dono:
 
 ### Onde está cada coisa
 
-- **`pipeline/porto/`**: gerador dos mapas, em Node 22.18+ (roda TypeScript direto).
-  - `npm run mapa:piloto` gera a zona piloto.
-  - `node pipeline/porto/build.ts completo` gera o Grande Porto.
-  - Os dados baixados ficam em `pipeline/porto/cache/`, fora do git.
-  - A saída vai para `public/a-invicta/<escala>/`: um `chunk_X_Z.bin` por bloco (gzip, formato `INVC`), o
-    `manifest.json` e o `map.bin`.
-- **`src/games/a-invicta/`**:
-  - `data/`: projeção (origem lon -8.611, lat 41.141; x leste, y cima, z sul) e formato dos blocos.
-  - `world/`: o chão para colisões (`ground.ts`), a montagem de cada bloco (`chunkview.ts`) e o
-    carregamento (`stream.ts`).
-  - `render/shaders.ts`: os materiais. Luz física, GGX, sombras, reflexos do céu, nevoeiro e interior mapping.
-  - `render/sky.ts`: sol real para o Porto, céu físico com nuvens e o ambiente em cubo.
-  - `render/shadows.ts`: sombras em 3 cascatas. Objetos na camada 1 projetam sombra.
-  - `render/post.ts`: HDR, SSAO, TAA, bloom, exposição automática, ACES e as presets de qualidade.
-  - `render/atlas.ts`: atlas de fachadas pintado em canvas.
-  - `render/props.ts`: árvores, candeeiro, carro e boneco. O atributo `surf` diz se é tinta, vidro, metal
-    ou folha.
-  - `play/`: controles, quem anda, o carro e a câmara.
-  - `ui/map.ts`: mapa e minimapa.
-  - `game.ts`: liga tudo.
+Desde a 0.8.0 o motor serve para várias cidades: o próximo jogo é o **Rio de Janeiro** (a começar por Vila
+Isabel, Grajaú e Andaraí, depois outras zonas) e a seguir **Bruxelas**. Cada cidade é só configuração.
+
+- **`src/cidade/`**: o motor (o mesmo para todas as cidades).
+  - `city.ts`: a interface `City` (o que muda de uma cidade para outra: pasta dos dados, sol, partida,
+    lojas e cartazes inventados, matrículas `pt`/`br`/`be`, átrios, textos).
+  - `game.ts`: liga tudo, `boot(city)`. `i18n.ts`: os textos do motor (pt-PT + BRASIL).
+  - `data/`: projeção (`setOrigin`; a origem vem do manifest), formato dos blocos (`format.ts`, com as
+    plantas dos prédios `BuildingPlan` e a quantização `quantRing`).
+  - `gen/`: o gerador partilhado pelo Node e pelo navegador. `buildings.ts` (`genBuilding`: paredes,
+    telhados, pormenores, colisão), `geom.ts`, `mesh.ts`, `chunk.ts` (`generateChunk`) e `worker.ts` (dois
+    workers baixam, abrem e montam os blocos fora da linha principal).
+  - `world/`: o chão para colisões (`ground.ts`), a montagem de cada bloco (`chunkview.ts`), o
+    carregamento (`stream.ts`), instâncias, trânsito, interiores, a Luiz I.
+  - `render/`: shaders, céu, sombras, pós-processamento, texturas, árvores, carro, pormenores, veículos.
+  - `play/`, `ui/`, `audio.ts`, `settings.ts` (chave por cidade).
   - Ganchos de teste em `window.__invicta`: `travel`, `look(x, y, z, tx, ty, tz)`, `setHour`, `quality`,
-    `nearestCar`, `stats` e outros.
-- **Testes**: `tests/a-invicta.mjs` (formato e dados da zona piloto, com os dois tabuleiros da Luiz I) e a
+    `nearestCar`, `stats`, `gpu`, `timing` e outros.
+- **`src/games/a-invicta/`**: o jogo do Porto. `cidade.ts` (o `City` do Porto), `game.ts` (arranca o motor
+  com ele), `i18n.ts`, `main.ts`, `style.css`.
+- **`pipeline/cidade/`**: o gerador dos mapas, em Node 22.18+ (roda TypeScript direto).
+  - `node pipeline/cidade/build.ts porto piloto` (ou `completo`) gera uma escala;
+    `node pipeline/cidade/download.ts porto completo` só baixa.
+  - Cada cidade é um ficheiro em **`pipeline/cidades/<cidade>.ts`** (`CityDef` em `pipeline/cidade/city.ts`):
+    origem, escalas (bbox), zonas históricas, marcos, paleta, mistura de fachadas, pontes de arco, lugares.
+  - Os dados baixados ficam em `pipeline/cache/<cidade>/`, fora do git; as texturas originais em
+    `pipeline/cache/tex/`.
+  - A saída vai para `public/<jogo>/<escala>/`: um `chunk_X_Z.bin` por bloco (gzip, formato `INVC`), o
+    `manifest.json` e o `map.bin`. Os prédios vão como **plantas** (o jogo monta-os): a zona piloto passou de
+    27,8 MB para 12,6 MB.
+- **Os mapas não vão para o main**: `public/a-invicta/` está no `.gitignore`. `node scripts/publicar-mapas.mjs
+  --push` põe todos os mapas gerados no ramo **`mapa`** (um commit só, substituído a cada vez) e o deploy
+  copia esse ramo para `public/` antes do build.
+- **Texturas fotográficas** (partilhadas pelas cidades): `public/cidade/tex/`, feitas por `pipeline/texturas.py`.
+- **Testes**: `tests/a-invicta.mjs` (formato e dados da zona piloto, monta os prédios com `generateChunk`) e a
   parte d'A Invicta em `tests/smoke.mjs`.
 
 ### Estado em 05/12/2026 (versão 0.4.0)
@@ -111,7 +123,7 @@ O dono escolheu o caminho "GTA moderno" (gráficos gerados, não o Google 3D Til
 - **Alfa da cena:** leva a fração de luz ambiente (0 a 1), +2 se o objeto se mexe e +4 × o nível de reflexo
   (0 a 14; 15 = rio). O TAA e o SSR leem isto.
 - **Texturas fotográficas** do Poly Haven (CC0), preparadas por `pipeline/texturas.py` (Python + Pillow) para
-  `public/a-invicta/tex/`.
+  `public/cidade/tex/`.
   - O jogo carrega-as em duas texturas em camadas (`render/textures.ts`, constantes TEX).
   - O azulejo é pintado no código.
 - **Fachadas:** construídas no shader (`buildingMaterial` em `render/shaders.ts`), vão a vão.
@@ -119,7 +131,7 @@ O dono escolheu o caminho "GTA moderno" (gráficos gerados, não o Google 3D Til
   - Molduras de granito, grades, portadas, montras e estores.
   - Estilo próprio da Estação de São Bento (`CELL.estacao`): arcadas, frontões e mansardas com trapeiras.
   - O pipeline dá a cada parede um número inteiro de vãos, faz cornijas e as mansardas
-    (`pipeline/porto/buildings.ts`, tabela LANDMARKS).
+    (`pipeline/cidades/porto.ts`, tabela landmarks).
 - **Ponte Luiz I:** modelo próprio em `world/luiz.ts`, a partir de `manifest.landmarks.luiz`, que vem do
   pipeline. O pipeline deixou de desenhar a estrutura dela; ficam só o piso e a colisão.
 - **Árvores:** procedurais em `render/trees.ts` (plátano e pinheiro-manso), com versão de perto e de longe.
@@ -140,7 +152,13 @@ Referência visual pedida: https://gtalisbon.vercel.app ("Sete Colinas", um GTA 
 2. Trânsito e o sistema de transportes junto com ele: autocarros, metro e comboio.
 3. Interiores, e publicidade falsa de marcas que não existem em outdoors e afins (a publicidade já está
    feita: `render/details.ts`).
-4. Completar os arredores (o Grande Porto inteiro), com técnicas de otimização para o mapa grande.
+4. Completar os arredores (o Grande Porto inteiro), com técnicas de otimização para o mapa grande. O dono
+   escolheu "gerar no navegador": feito para os prédios na 0.8.0 (as vias ainda vão em malha pronta).
+5. Tudo modularizado: o próximo jogo é o Rio de Janeiro (Vila Isabel, Grajaú e Andaraí primeiro, no mesmo
+   esquema, depois outras zonas) e depois Bruxelas.
+6. Continua a querer "menos quadrado": o Sete Colinas está mais bonito. Comparação feita (05/12): eles têm
+   luz mais quente com brilho e bloom contra o sol, névoa no horizonte, nuvens grandes, peões a andar,
+   carros com vidro transparente e interior, e volumes com relevo de verdade (molduras, cornijas).
 
 Notas técnicas da 0.7.0 (interiores):
 - **Salas:** `world/interiors.ts`. A colisão própria vai em `ground.rooms`, e o soalho é uma superfície.
@@ -162,7 +180,7 @@ Notas técnicas da 0.6.0:
 Notas técnicas da 0.5.0:
 - `render/car.ts`: o carro, com os materiais por zona no shader.
 - `render/details.ts`: os pormenores e a publicidade.
-- A secção DETAIL dos blocos, gerada em `pipeline/porto/buildings.ts`.
+- A secção DETAIL dos blocos, montada por `src/cidade/gen/buildings.ts`.
 - O u das paredes começa num número que identifica a parede (`64 × k`, +32 se dá para a rua); a regra das
   lojas é `shopBay`, a mesma no pipeline e no shader.
 - O three r128 não recompila o programa quando aparece a cor por instância: os objetos com cor por

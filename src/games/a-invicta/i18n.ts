@@ -5,6 +5,7 @@
  */
 import { addTranslations, translatePage } from '../../shared/i18n.js';
 import '../../shared/i18n-site.js';
+import '../../cidade/i18n.ts';
 
 export { t, lang } from '../../shared/i18n.js';
 
@@ -97,15 +98,9 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'Viagem rápida': ['Fast travel', 'Viaje rápido', 'Voyage rapide', 'Viaggio rapido'],
   'Clique num sítio do mapa ou escolha um lugar.': ['Click anywhere on the map or pick a place.', 'Haz clic en un punto del mapa o elige un lugar.', 'Cliquez n’importe où sur la carte ou choisissez un lieu.', 'Fai clic in un punto della mappa o scegli un luogo.'],
   'Fechar (M)': ['Close (M)', 'Cerrar (M)', 'Fermer (M)', 'Chiudi (M)'],
-  'um sítio no mapa': ['a spot on the map', 'un punto del mapa', 'un endroit sur la carte', 'un punto della mappa'],
 
   /* ---------- a jogar ---------- */
-  'A caminho: {lugar}': ['On the way: {lugar}', 'De camino: {lugar}', 'En route : {lugar}', 'In viaggio: {lugar}'],
-  '{n} de {total} blocos de 500 m': ['{n} of {total} 500 m blocks', '{n} de {total} bloques de 500 m', '{n} sur {total} blocs de 500 m', '{n} di {total} blocchi da 500 m'],
-  'Relógio: {h}': ['Clock: {h}', 'Reloj: {h}', 'Horloge : {h}', 'Orologio: {h}'],
   'O carro foi ao fundo do Douro.': ['The car sank to the bottom of the Douro.', 'El coche se hundió en el Duero.', 'La voiture a coulé au fond du Douro.', 'L’auto è finita in fondo al Douro.'],
-  'F — sair do carro': ['F — get out of the car', 'F — bajar del coche', 'F — descendre de la voiture', 'F — scendi dall’auto'],
-  'F — conduzir': ['F — drive', 'F — conducir', 'F — conduire', 'F — guida'],
   'A nadar no Douro': ['Swimming in the Douro', 'Nadando en el Duero', 'À la nage dans le Douro', 'A nuoto nel Douro']
 };
 
@@ -130,8 +125,6 @@ export const BRASIL: Record<string, string> = {
   'Percebido': 'Entendi',
   'Sensibilidade do rato': 'Sensibilidade do mouse',
   'Clique num sítio do mapa ou escolha um lugar.': 'Clique em um ponto do mapa ou escolha um lugar.',
-  'um sítio no mapa': 'um ponto no mapa',
-  'F — conduzir': 'F — dirigir',
   'A nadar no Douro': 'Nadando no Douro'
 };
 

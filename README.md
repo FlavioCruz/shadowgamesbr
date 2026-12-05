@@ -108,21 +108,26 @@ npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos
 O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em
 `src/games/continente-nevado/` para as metas e como ajustar os preços.
 
-### Mapas d'A Invicta
+### Mapas das cidades (A Invicta)
 
-Os blocos do mapa ficam prontos em `public/a-invicta/<escala>/` (vão para o site como estão). Para gerá-los de
-novo (com o Node 22.18 ou mais novo, que roda o TypeScript direto):
+Os jogos de cidade usam o mesmo motor (`src/cidade/`) e o mesmo gerador (`pipeline/cidade/`); cada cidade é um
+ficheiro de configuração (`pipeline/cidades/<cidade>.ts` para o gerador, `src/games/<jogo>/cidade.ts` para o
+jogo). Para gerar um mapa (com o Node 22.18 ou mais novo, que roda o TypeScript direto):
 
 ```bash
-npm run mapa:piloto                       # a zona piloto (Baixa, Ribeira, Sé e Gaia)
-node pipeline/porto/build.ts completo     # o Grande Porto inteiro (escala 2)
-node pipeline/porto/download.ts piloto    # só baixa os dados (OSM pelo Overpass e o relevo Copernicus GLO-30)
+npm run mapa:piloto                                  # o Porto, zona piloto (Baixa, Ribeira, Sé e Gaia)
+node pipeline/cidade/build.ts porto completo         # o Grande Porto inteiro
+node pipeline/cidade/download.ts porto completo      # só baixa os dados (OSM pelo Overpass e o relevo Copernicus GLO-30)
+node scripts/publicar-mapas.mjs --push               # publica os mapas gerados no ramo "mapa"
 ```
 
-Os dados baixados ficam em `pipeline/porto/cache/` (fora do git). Cada bloco tem 500 m de lado e é um
-`chunk_X_Z.bin` comprimido com gzip (o formato está em `src/games/a-invicta/data/format.ts`); o `manifest.json`
-lista os blocos, os lugares de partida e os bairros, e o `map.bin` é o mapa visto de cima. `npm run test:a-invicta`
-confere o formato e os dados gerados (os dois tabuleiros da Luiz I, o leito do rio por baixo, o tamanho total).
+Os dados baixados ficam em `pipeline/cache/<cidade>/` (fora do git). A saída vai para `public/<jogo>/<escala>/`,
+também fora do main: os mapas vivem no ramo `mapa` (um commit só, substituído a cada publicação) e o deploy
+copia-o para `public/` antes do build. Cada bloco tem 500 m de lado e é um `chunk_X_Z.bin` comprimido com gzip
+(o formato está em `src/cidade/data/format.ts`): o terreno, as vias, as árvores, os postes, as pontes e as
+**plantas** dos prédios, que o jogo monta num worker (`src/cidade/gen/`). O `manifest.json` lista os blocos, os
+lugares de partida e os bairros, e o `map.bin` é o mapa visto de cima. `npm run test:a-invicta` confere o
+formato e os dados gerados (os dois tabuleiros da Luiz I, o leito do rio por baixo, o tamanho total).
 
 ### Vitrine de modelos (desenvolvimento)
 
@@ -256,18 +261,22 @@ src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn
   run.js           uma partida: as regras
   …                o que é só daquele jogo (cânion, rochas, formação…), separado e testável
   CHANGELOG.md     histórico de versões do jogo
-src/games/a-invicta/             (TypeScript)
-  main.ts, game.ts  confere o WebGL 2 e liga tudo (menu, viagem, a pé e de carro, mapa, hora, ganchos de teste)
-  data/             projeção (geo.ts: graus para metros, blocos de 500 m, escalas) e formato dos blocos e do mapa
-  world/            o chão para andar e conduzir (terreno, tabuleiros e paredes dos prédios), a montagem de cada
-                    bloco e o carregar/descartar à volta do jogador
-  render/           shaders (prédios, terreno, ruas, água, céu), o atlas das fachadas pintado na hora, céu e
-                    hora do dia, modelos (árvores, candeeiros, carros, pessoas)
+src/cidade/                      motor dos jogos de cidade (TypeScript), o mesmo para todas as cidades
+  city.ts, game.ts  o que muda de uma cidade para outra (City) e o jogo que liga tudo (menu, viagem, a pé e de
+                    carro, mapa, hora, ganchos de teste)
+  data/             projeção (geo.ts: graus para metros, blocos de 500 m) e formato dos blocos e do mapa
+  gen/              o gerador partilhado com o Node: monta os prédios a partir das plantas (num worker)
+  world/            o chão para andar e conduzir, a montagem de cada bloco, o carregar/descartar à volta do
+                    jogador, instâncias, trânsito e transportes, interiores
+  render/           shaders (prédios, terreno, ruas, água, céu), luz, sombras, pós-processamento, texturas,
+                    modelos (árvores, candeeiros, carros, veículos, pormenores, interiores)
   play/             teclado e rato, quem anda, o carro e a câmara de perseguição
   ui/               mapa e minimapa
-pipeline/porto/                 gerador dos mapas d'A Invicta (Node, TypeScript): baixa o OSM e o relevo, monta o
-                                terreno (com os perfis das ruas e as cabeceiras das pontes), ruas, prédios,
-                                pontes e túneis, árvores e o mapa visto de cima, e grava os blocos
+src/games/a-invicta/             o Porto: cidade.ts (a configuração), main.ts, i18n.ts, style.css
+pipeline/cidade/                 gerador dos mapas das cidades (Node, TypeScript): baixa o OSM e o relevo, monta o
+                                terreno (com os perfis das ruas e as cabeceiras das pontes), ruas, plantas dos
+                                prédios, pontes e túneis, árvores e o mapa visto de cima, e grava os blocos
+pipeline/cidades/                uma configuração por cidade (porto.ts…)
 src/games/continente-nevado/
   boot.js          testa o WebGL, prepara o THREE global e carrega o jogo
   three-global.js  monta a variável global THREE a partir do npm (ver abaixo)

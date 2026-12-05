@@ -1,14 +1,14 @@
 """
 Texturas fotográficas d'A Invicta: baixa do Poly Haven (todas CC0, domínio público) e prepara para o jogo.
 
-Para cada material saem dois JPG de 1024 px em public/a-invicta/tex/:
+Para cada material saem dois JPG de 1024 px em public/cidade/tex/:
   <nome>_c.jpg  a cor (já com a oclusão do relevo), ajustada: dessaturada e com o brilho médio pedido, para
                 o jogo poder tingir (o reboco de cada prédio tem a sua cor)
   <nome>_n.jpg  R e G = a normal (OpenGL), B = a rugosidade
 e o index.json com a ordem (a camada de cada um nas texturas do jogo) e o tamanho real de cada uma.
 
 Uso (Python 3 com o Pillow): python pipeline/texturas.py
-Os originais ficam em pipeline/porto/cache/tex/ (fora do git).
+Os originais ficam em pipeline/cache/tex/ (fora do git).
 """
 import json
 import os
@@ -16,8 +16,8 @@ import urllib.request
 from PIL import Image, ImageOps, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-CACHE = os.path.join(ROOT, 'pipeline', 'porto', 'cache', 'tex')
-OUT = os.path.join(ROOT, 'public', 'a-invicta', 'tex')
+CACHE = os.path.join(ROOT, 'pipeline', 'cache', 'tex')
+OUT = os.path.join(ROOT, 'public', 'cidade', 'tex')
 UA = {'User-Agent': 'Mozilla/5.0 (texture-pipeline)'}
 SIZE = 1024
 

@@ -3,9 +3,12 @@
 // Uso: node tests/a-invicta.mjs
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { project, unproject, chunkOf, chunkRange, SCALES, TERRAIN_N } from '../src/games/a-invicta/data/geo.ts';
-import { encodeChunk, decodeChunk, decodeOverview, MAP_KIND, SECTION } from '../src/games/a-invicta/data/format.ts';
-import { Ground } from '../src/games/a-invicta/world/ground.ts';
+import { project, unproject, chunkOf, chunkRange, TERRAIN_N } from '../src/cidade/data/geo.ts';
+import { CITY as PORTO } from '../pipeline/cidades/porto.ts';
+const SCALES = PORTO.scales;
+import { generateChunk } from '../src/cidade/gen/chunk.ts';
+import { encodeChunk, decodeChunk, decodeOverview, MAP_KIND, SECTION } from '../src/cidade/data/format.ts';
+import { Ground } from '../src/cidade/world/ground.ts';
 
 let failed = 0;
 const ok = (cond, msg) => {
@@ -62,7 +65,7 @@ console.log('Formato dos blocos');
 console.log('Zona piloto (dados gerados)');
 const DIR = new URL('../public/a-invicta/piloto/', import.meta.url);
 if (!existsSync(new URL('manifest.json', DIR))) {
-  ok(false, 'falta public/a-invicta/piloto/ (rode node pipeline/porto/build.ts piloto)');
+  ok(false, 'falta public/a-invicta/piloto/ (rode node pipeline/cidade/build.ts porto piloto)');
 } else {
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', DIR), 'utf8'));
   const read = name => {
@@ -88,7 +91,7 @@ if (!existsSync(new URL('manifest.json', DIR))) {
     for (let dz = -1; dz <= 1; dz++)
       for (let dx = -1; dx <= 1; dx++) {
         const key = `${ccx + dx}_${ccz + dz}`;
-        if (manifest.chunks.includes(key)) ground.add(key, decodeChunk(read(`chunk_${key}.bin`)));
+        if (manifest.chunks.includes(key)) ground.add(key, generateChunk(decodeChunk(read(`chunk_${key}.bin`))));
       }
     const top = ground.surface(upper.x, upper.z, Infinity);
     ok(top && top.deck && top.y > 50 && top.y < 70, `tabuleiro de cima a ${top?.y.toFixed(1)} m (a ponte real: ~60 m)`);

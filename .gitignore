@@ -9,4 +9,6 @@ tests/screenshots/
 test-results/
 playwright-report/
 # dados baixados pelo pipeline d'A Invicta (OSM e relevo): refazem-se com npm run mapa:piloto
-pipeline/porto/cache/
+pipeline/cache/
+# mapas gerados das cidades: vivem no ramo "mapa" (scripts/publicar-mapas.mjs)
+public/a-invicta/

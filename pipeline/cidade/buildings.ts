@@ -1,0 +1,284 @@
+/**
+ * Prédios: extrusão das plantas do OSM com a altura das tags (height, building:levels, min_height) ou,
+ * sem elas, por tipo e zona. Paredes com uv em vãos × andares (o atlas desenha janelas e portas), pátios
+ * internos, telhado de quatro águas nas casas retangulares do centro, telhado plano no resto e coruchéu
+ * nas torres. Também a Muralha Fernandina e outros muros com tag.
+ */
+import { project } from '../../src/cidade/data/geo.ts';
+import { city } from './city.ts';
+import { CELL, FLOOR } from '../../src/cidade/data/atlas.ts';
+import type { Terrain } from './terrain.ts';
+import type { Building, Ring, Wall, Road } from './osm.ts';
+import { ROAD, quantRing } from '../../src/cidade/data/format.ts';
+import { rnd, rgb, tint, centroid } from '../../src/cidade/gen/geom.ts';
+import { ringArea, pointInRing } from './osm.ts';
+import type { ChunkSet } from './chunks.ts';
+
+const num = (v: string | undefined): number => {
+  if (!v) return NaN;
+  const m = /-?\d+(?:[.,]\d+)?/.exec(v);
+  return m ? parseFloat(m[0].replace(',', '.')) : NaN;
+};
+
+// zonas históricas (da definição da cidade)
+let cores: { c: [number, number]; r: number }[] | null = null;
+export const historicWeight = (x: number, z: number): number => {
+  cores ??= city().cores.map(k => ({ c: project(k.lon, k.lat), r: k.r }));
+  let w = 0;
+  for (const { c, r } of cores) w = Math.max(w, 1 - Math.hypot(x - c[0], z - c[1]) / r);
+  return Math.max(0, w);
+};
+
+interface Style {
+  cell: number;
+  color: [number, number, number];
+  roof: number;
+  roofColor: [number, number, number];
+  hip: boolean;
+  spire: number;
+  spireCell: number;
+}
+
+function heightOf(b: Building, hw: number, area: number): { h: number; minH: number } {
+  const t = b.tags;
+  let h = num(t.height);
+  const lv = num(t['building:levels']),
+    rl = num(t['roof:levels']);
+  if (!(h > 0)) h = lv > 0 ? lv * FLOOR + (rl > 0 ? rl * 2.5 : 1) : NaN;
+  if (!(h > 0)) {
+    const kind = t.building || t['building:part'] || 'yes';
+    const floors =
+      kind === 'house' || kind === 'detached' || kind === 'semidetached_house' || kind === 'terrace'
+        ? 2 + (rnd(b.id, 1) < 0.4 ? 1 : 0)
+        : kind === 'apartments' || kind === 'residential'
+          ? hw > 0.3
+            ? 4 + Math.floor(rnd(b.id, 2) * 2)
+            : 5 + Math.floor(rnd(b.id, 2) * 4)
+          : kind === 'commercial' || kind === 'office'
+            ? hw > 0.3
+              ? 4
+              : 6 + Math.floor(rnd(b.id, 3) * 4)
+            : kind === 'retail'
+              ? 2
+              : kind === 'hotel'
+                ? 6
+                : kind === 'hospital' || kind === 'university'
+                  ? 5
+                  : kind === 'school' || kind === 'public' || kind === 'civic'
+                    ? 3
+                    : kind === 'garage' || kind === 'garages' || kind === 'shed' || kind === 'hut' || kind === 'kiosk' || kind === 'carport'
+                      ? 1
+                      : kind === 'industrial' || kind === 'warehouse' || kind === 'train_station'
+                        ? 3
+                        : kind === 'church' || kind === 'chapel'
+                          ? 5
+                          : kind === 'cathedral'
+                            ? 8
+                            : kind === 'roof'
+                              ? 1.2
+                              : hw > 0.3
+                                ? 3 + Math.floor(rnd(b.id, 4) * 3)
+                                : area < 80
+                                  ? 2
+                                  : 3 + Math.floor(rnd(b.id, 4) * 3);
+    h = floors * FLOOR + 1;
+  }
+  let minH = num(t.min_height);
+  if (!(minH > 0)) {
+    const ml = num(t['building:min_level']);
+    minH = ml > 0 ? ml * FLOOR : 0;
+  }
+  return { h: Math.min(200, Math.max(2.5, h)), minH: Math.max(0, Math.min(minH, h - 1)) };
+}
+
+function styleOf(b: Building, hw: number, h: number, area: number): Style {
+  const t = b.tags;
+  const kind = t.building || t['building:part'] || 'yes';
+  const name = t.name || '';
+  const mat = (t['building:material'] || t['building:facade:material'] || '').toLowerCase();
+  const r = rnd(b.id, 7);
+  let cell: number;
+  if (/stone|granite|masonry/.test(mat) || /church|cathedral|chapel|monastery|basilica|palace|castle/.test(kind) || t.historic) cell = CELL.granito;
+  else if (/glass/.test(mat)) cell = CELL.vidro;
+  else if (/metal|steel|brick/.test(mat) || kind === 'industrial' || kind === 'warehouse' || kind === 'garage' || kind === 'garages' || kind === 'shed') cell = CELL.industrial;
+  else cell = city().facade(r, hw, h);
+  let spire = 0,
+    spireCell: number = CELL.ardosia;
+  for (const lm of city().landmarks)
+    if (lm.re.test(name)) {
+      cell = lm.cell;
+      if (lm.spire) (spire = lm.spire), (spireCell = lm.spireCell ?? CELL.ardosia);
+      break;
+    }
+  if (!spire && (t['roof:shape'] === 'pyramidal' || t['roof:shape'] === 'spire' || t['roof:shape'] === 'dome' || t['roof:shape'] === 'onion') && area < 400) spire = Math.min(14, Math.sqrt(area) * 1.2);
+  let color: [number, number, number];
+  const colour = t['building:colour'];
+  if (colour && /^#?[0-9a-f]{6}$/i.test(colour)) color = rgb(parseInt(colour.replace('#', ''), 16));
+  else if (cell === CELL.reboco) color = tint(city().palette[Math.floor(rnd(b.id, 9) * city().palette.length)], 0.92 + rnd(b.id, 10) * 0.12);
+  else if (cell === CELL.granito) color = tint(0xffffff, 0.82 + rnd(b.id, 11) * 0.2);
+  else if (cell === CELL.vidro) color = tint(0xc8dcec, 0.9 + rnd(b.id, 12) * 0.15);
+  else color = tint(0xffffff, 0.86 + rnd(b.id, 13) * 0.16);
+  const shape = t['roof:shape'];
+  const flatTag = shape === 'flat';
+  const tileRoof = !flatTag && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  return {
+    cell,
+    color,
+    roof: tileRoof ? CELL.telha : CELL.terraco,
+    roofColor: tileRoof ? tint(0xffffff, 0.88 + rnd(b.id, 14) * 0.2) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
+    hip: tileRoof && area < 900,
+    spire,
+    spireCell
+  };
+}
+
+/** Deixa o contorno externo no sentido positivo e os pátios no negativo (a normal da parede sai certa). */
+function orient(r: Ring, positive: boolean): Ring {
+  return ringArea(r) > 0 === positive ? r : r.slice().reverse();
+}
+
+/** Tira pontos quase repetidos e quase alinhados (plantas do OSM têm muitos). */
+function simplify(r: Ring): Ring {
+  const out: Ring = [];
+  for (const p of r) {
+    const q = out[out.length - 1];
+    if (!q || Math.hypot(p[0] - q[0], p[1] - q[1]) > 0.25) out.push(p);
+  }
+  if (out.length > 3 && Math.hypot(out[0][0] - out[out.length - 1][0], out[0][1] - out[out.length - 1][1]) < 0.25) out.pop();
+  return out;
+}
+
+
+export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain, chunks: ChunkSet, roads: Road[] = []): number {
+  // grelha das vias (para saber que paredes dão para a rua)
+  const RG = 25;
+  const roadGrid = new Map<string, [number, number, number, number, number][]>();
+  for (const r of roads) {
+    if (r.cls > ROAD.pedestrian || r.tunnel || r.cls === ROAD.rail) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i],
+        [bx, bz] = r.pts[i + 1];
+      for (let gx = Math.floor(Math.min(ax, bx) / RG); gx <= Math.floor(Math.max(ax, bx) / RG); gx++)
+        for (let gz = Math.floor(Math.min(az, bz) / RG); gz <= Math.floor(Math.max(az, bz) / RG); gz++) {
+          const k = `${gx},${gz}`;
+          if (!roadGrid.has(k)) roadGrid.set(k, []);
+          roadGrid.get(k)!.push([ax, az, bx, bz, r.width / 2]);
+        }
+    }
+  }
+  const nearRoad = (x: number, z: number, extra: number): boolean => {
+    for (const s of roadGrid.get(`${Math.floor(x / RG)},${Math.floor(z / RG)}`) ?? []) {
+      const vx = s[2] - s[0],
+        vz = s[3] - s[1];
+      const l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((x - s[0]) * vx + (z - s[1]) * vz) / l2));
+      if (Math.hypot(s[0] + vx * t - x, s[1] + vz * t - z) < s[4] + extra) return true;
+    }
+    return false;
+  };
+  // partes de prédio (building:part) substituem o contorno onde existem
+  const parts = list.filter(b => b.part);
+  const covered = new Set<Building>();
+  // cada parte fica a saber de que prédio é (para herdar o estilo dos marcos: as alas da estação, etc.)
+  const parent = new Map<Building, Building>();
+  for (const b of list) {
+    if (b.part) continue;
+    const area = Math.abs(ringArea(b.outer));
+    for (const p of parts) {
+      if (!pointInRing(...centroid(p.outer), b.outer) || Math.abs(ringArea(p.outer)) >= area * 1.01) continue;
+      covered.add(b);
+      const cur = parent.get(p);
+      if (!cur || Math.abs(ringArea(cur.outer)) > area) parent.set(p, b);
+    }
+  }
+  let made = 0;
+  for (const b of list) {
+    if (covered.has(b)) continue;
+    const raw = orient(simplify(b.outer), true);
+    if (raw.length < 3 || Math.abs(ringArea(raw)) < 4) continue;
+    const parts = chunks.at(...centroid(raw));
+    if (!parts) continue;
+    // o contorno quantizado como fica no bloco (o jogo monta o prédio com este)
+    const outer = quantRing(raw, parts.cx, parts.cz);
+    const area = Math.abs(ringArea(outer));
+    const holes = b.holes.map(h => quantRing(orient(simplify(h), false), parts.cx, parts.cz)).filter(h => h.length >= 3);
+    const [cx, cz] = centroid(outer);
+    const hw = historicWeight(cx, cz);
+    const lmName = b.tags.name || (b.part ? parent.get(b)?.tags.name : '') || '';
+    const lm0 = city().landmarks.find(l => l.re.test(lmName));
+    // os torreões dos marcos sobem mais
+    const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
+    const hm = heightOf(b, hw, area);
+    const h = Math.max(hm.h, lm?.minH ?? 0),
+      minH = hm.minH;
+    const st = styleOf(b, hw, h, area);
+    if (lm) st.cell = lm.cell;
+    let gmin = Infinity,
+      gmax = -Infinity;
+    for (const [x, z] of outer) {
+      const g = terrain.at(x, z);
+      gmin = Math.min(gmin, g);
+      gmax = Math.max(gmax, g);
+    }
+    const g0 = terrain.at(cx, cz);
+    gmin = Math.min(gmin, g0);
+    gmax = Math.max(gmax, g0);
+    const base = gmin + Math.min(gmax - gmin, 6) * 0.5; // o "chão" do prédio (rua de baixo + meia rampa)
+    const top = base + h;
+    const bottom = minH > 0 ? base + minH : gmin - 1.2;
+    // a planta (o jogo monta o prédio a partir dela, src/cidade/gen/buildings.ts)
+    const street = new Uint8Array(Math.ceil(outer.length / 8));
+    for (let i = 0; i < outer.length; i++) {
+      const [ax, az] = outer[i],
+        [bx, bz] = outer[(i + 1) % outer.length];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = (bz - az) / len,
+        nz = -(bx - ax) / len;
+      if (nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) street[i >> 3] |= 1 << (i & 7);
+    }
+    parts.plans.push({
+      id: b.id,
+      outer,
+      holes,
+      cx,
+      cz,
+      area,
+      h: Math.fround(h),
+      gmin: Math.fround(gmin),
+      top: Math.fround(top),
+      bottom: Math.fround(bottom),
+      st: { ...st, spire: Math.fround(st.spire) },
+      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0) } : null,
+      street
+    });
+    made++;
+  }
+  // muralhas e muros
+  for (const w of walls) {
+    for (let i = 0; i + 1 < w.pts.length; i++) {
+      const [ax, az] = w.pts[i],
+        [bx, bz] = w.pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < 0.3) continue;
+      const mx = (ax + bx) / 2,
+        mz = (az + bz) / 2;
+      const parts = chunks.at(mx, mz);
+      if (!parts) continue;
+      const g = Math.min(terrain.at(ax, az), terrain.at(bx, bz), terrain.at(mx, mz));
+      // muralhas e muros de suporte do Porto: granito (o reboco claro parecia neve nas margens do Douro)
+      const color = w.kind === 'city' ? tint(0xffffff, 0.9) : tint(0xc8c0b4, 1);
+      parts.buildings.box(mx, g - 1, mz, bx - ax, bz - az, len + w.thick * 0.5, w.thick, w.height + 1, [...color, CELL.muralha] as const);
+      const sx = (-(bz - az) / len) * (w.thick / 2),
+        sz = ((bx - ax) / len) * (w.thick / 2);
+      parts.solids.push({
+        bottom: g - 1,
+        top: g + w.height,
+        pts: Float32Array.from([ax - sx - parts.ox, az - sz - parts.oz, bx - sx - parts.ox, bz - sz - parts.oz, bx + sx - parts.ox, bz + sz - parts.oz, ax + sx - parts.ox, az + sz - parts.oz])
+      });
+    }
+  }
+  return made;
+}
+
+
+

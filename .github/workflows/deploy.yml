@@ -20,6 +20,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # os mapas gerados das cidades vivem no ramo "mapa" (um commit só, substituído a cada mapa novo)
+      - uses: actions/checkout@v4
+        with:
+          ref: mapa
+          path: _mapa
+      - run: cp -r _mapa/public/. public/ && rm -rf _mapa
+
       - uses: actions/setup-node@v4
         with:
           node-version: 20
