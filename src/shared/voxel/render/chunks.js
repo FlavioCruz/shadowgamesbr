@@ -10,7 +10,7 @@ import { meshChunk } from './mesher.js';
 import { terrainMaterial, terrainLocal, terrainDepth, waterMaterial } from './materials.js';
 
 
-function geometry(part) {
+export function geometry(part) {
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(part.pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(part.nor, 3, true));
@@ -22,8 +22,8 @@ function geometry(part) {
 }
 
 /* Os workers que montam as malhas são de todos (o mundo e cada navio usam os mesmos). */
-const pool = { workers: [], idle: [], jobs: new Map(), seq: 0, tried: false, users: 0 };
-function startPool() {
+export const pool = { workers: [], idle: [], jobs: new Map(), seq: 0, tried: false, users: 0 };
+export function startPool() {
   if (pool.tried) return;
   pool.tried = true;
   try {

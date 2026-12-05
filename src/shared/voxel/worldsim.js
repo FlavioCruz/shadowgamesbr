@@ -186,7 +186,7 @@ export function createWorldSim(world, rng, hooks = {}) {
    */
   function restore(x, y, z, radius, budget) {
     if (api.passive || !world.originals) return [];
-    if (budget != null) budget *= S * S * S; // volume
+    if (budget != null) budget *= S * S * Math.min(S, 2); // volume (abaixo de 0,25 m, só a área: não trava o quadro)
     const cx = x * V,
       cy = y * V,
       cz = z * V,

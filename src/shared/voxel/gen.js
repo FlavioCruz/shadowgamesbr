@@ -47,6 +47,27 @@ function coarseView(world, sc) {
   };
 }
 
+/**
+ * Vista "de 0,25 m" de um mundo mais fino (voxel de 0,125 m ou 0,1 m): as construções detalhadas foram
+ * desenhadas para o voxel de 0,25 m (porta de 4 voxels, parede de 2…); aqui cada voxel de 0,25 m pinta
+ * um bloco de k × k × k voxels finos (k = 2 ou 2,5: blocos de 2 e 3 alternados) e lê o do meio.
+ */
+function scaledView(world, k) {
+  const lo = i => Math.floor(i * k + 1e-9);
+  const mid = i => Math.floor((i + 0.5) * k);
+  return {
+    get: (x, y, z) => world.get(mid(x), mid(y), mid(z)),
+    setRaw(x, y, z, m) {
+      const x1 = lo(x + 1),
+        y1 = lo(y + 1),
+        z1 = lo(z + 1);
+      for (let yy = lo(y); yy < y1; yy++) for (let zz = lo(z); zz < z1; zz++) for (let xx = lo(x); xx < x1; xx++) world.setRaw(xx, yy, zz, m);
+    },
+    /** Ponto de saída (chaminé, porta, lampião) do desenho de 0,25 m no mundo fino: o meio do bloco, embaixo. */
+    point: ([x, y, z]) => [mid(x), lo(y), mid(z)]
+  };
+}
+
 export function generateWorld(spec) {
   const SC = spec.scale ?? 1; // voxels por 0,5 m
   const W = spec.size[0],
@@ -400,8 +421,17 @@ export function generateWorld(spec) {
     let out = null;
     if (fn.fine) {
       // construção detalhada (buildings.js): desenha em voxels finos, medidas em metros
-      const b = new B.FineBuilder(world, x * SC, yF, z * SC, w * SC, d * SC, rot, SC);
-      out = fn(b, rng, opts.arg);
+      if (SC > 2) {
+        // voxel mais fino que 0,25 m: desenha em 0,25 m e amplia (portas, janelas e paredes no tamanho certo)
+        const k = SC / 2,
+          sv = scaledView(world, k);
+        const b = new B.FineBuilder(sv, x * 2, Math.ceil(yF / k), z * 2, w * 2, d * 2, rot, 2);
+        out = fn(b, rng, opts.arg);
+        if (out && typeof out === 'object') for (const key of ['chimneys', 'doors', 'lamps']) if (out[key]) out[key] = out[key].map(sv.point);
+      } else {
+        const b = new B.FineBuilder(world, x * SC, yF, z * SC, w * SC, d * SC, rot, SC);
+        out = fn(b, rng, opts.arg);
+      }
     } else {
       const b = new S.Builder(cw, x, Math.floor(yF / SC), z, w, d, rot);
       fn(b, rng);

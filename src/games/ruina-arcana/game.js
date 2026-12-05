@@ -9,6 +9,7 @@ import { generateWorld } from '../../shared/voxel/gen.js';
 import { makeRng } from '../../shared/voxel/noise.js';
 import { createScene, defaultQuality, QUALITIES } from '../../shared/voxel/render/scene.js';
 import { createChunkView } from '../../shared/voxel/render/chunks.js';
+import { createLodChunkView } from '../../shared/voxel/render/lodchunks.js';
 import { createBackdrop } from '../../shared/voxel/render/backdrop.js';
 import { uniforms } from '../../shared/voxel/render/materials.js';
 import { createFx } from '../../shared/voxel/render/fx.js';
@@ -49,16 +50,22 @@ const hud = createHud();
 hud.onSlot = i => app.run?.me && (app.run.me.input.slot = i); // toque na barra de magias
 const touchDevice = typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 /**
- * Detalhe do mundo: voxel de 0,25 m (fino, computador) ou 0,5 m (normal, celular e multijogador — a rede
- * e o aparelho mais fraco da sala agradecem). Escala = voxels por 0,5 m.
+ * Detalhe do mundo: voxel de 0,1 m (extremo), 0,125 m (ultra), 0,25 m (fino) ou 0,5 m (normal, celular e
+ * multijogador — a rede e o aparelho mais fraco da sala agradecem). Escala = voxels por 0,5 m.
  */
-const defaultDetail = () => (touchDevice ? 'normal' : 'fino');
-const worldScale = kind => (kind === 'multi' ? 1 : (profile.settings.detail || defaultDetail()) === 'fino' ? 2 : 1);
+const DETAIL_SCALE = { normal: 1, fino: 2, ultra: 4, extremo: 5 };
+const defaultDetail = () => (touchDevice ? 'normal' : 'extremo');
+const worldScale = kind => (kind === 'multi' ? 1 : DETAIL_SCALE[profile.settings.detail || defaultDetail()] || 1);
 /** Escolhe o tamanho do voxel e gera o mundo (os mapas são desenhados em unidades de 0,5 m). */
 function makeWorld(spec, kind) {
   const scale = worldScale(kind);
   setVoxelSize(0.5 / scale);
   return generateWorld({ ...spec, scale, detailed: true });
+}
+
+/** Malhas do mundo: com voxel bem fino, em níveis de detalhe (longe, voxels maiores). */
+function chunkView(world) {
+  return VOXEL < 0.2 ? createLodChunkView(world, view.scene, { levels: VOXEL < 0.11 ? 3 : 2 }) : createChunkView(world, view.scene);
 }
 
 const app = { screen: 'menu', run: null, demo: null, paused: false, time: 0, bookFrom: null, shake: 0, hurtT: 0 };
@@ -144,6 +151,8 @@ function setupOptions() {
   });
   view.setQuality(s.quality || defaultQuality());
   $('optDetail').innerHTML = [
+    ['extremo', t('Extremo (voxel de 0,1 m)')],
+    ['ultra', t('Ultra (voxel de 0,125 m)')],
     ['fino', t('Fino (voxel de 0,25 m)')],
     ['normal', t('Normal (voxel de 0,5 m)')]
   ]
@@ -387,7 +396,7 @@ async function buildRun(kind, spec, opts = {}) {
   run.sim.onXp = (a, school, amount) => {
     if (a === run.me && kind !== 'sandbox' && run.xp[school] != null) run.xp[school] += amount;
   };
-  run.chunks = createChunkView(world, view.scene);
+  run.chunks = chunkView(world);
   run.backdrop = createBackdrop(view.scene, info);
   app.run = run;
   return run;
@@ -1218,7 +1227,7 @@ async function startDemo() {
   const rng = makeRng(5);
   const fx = createFx(view.scene, world, () => view.camera);
   const sim = createSim({ world, info, rng, fx: { shard: fx.shard, bodySpawn: fx.bodySpawn, bodyRemove: fx.bodyRemove, burst: fx.burst, explode: fx.explode } });
-  const chunks = createChunkView(world, view.scene);
+  const chunks = chunkView(world);
   const backdrop = createBackdrop(view.scene, info);
   view.setSky('tarde');
   app.demo = { world, info, sim, fx, chunks, backdrop, t: 0, boom: 4 };

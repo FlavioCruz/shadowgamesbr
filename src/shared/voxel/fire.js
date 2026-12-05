@@ -26,7 +26,7 @@ export function createFire(world, destruction, rng, hooks = {}) {
   // segundo) e cabem mais voxels acesos
   const S = Math.max(1, Math.round(0.5 / VOXEL));
   const SPREAD_S = SPREAD * S,
-    MAX_BURNING_S = MAX_BURNING * S * S;
+    MAX_BURNING_S = MAX_BURNING * Math.min(S, 2) ** 2; // abaixo de 0,25 m, o mesmo teto (o passo do fogo é por voxel aceso)
   const burning = new Map(); // key → segundos restantes
   const xyz = [0, 0, 0];
   let acc = 0;

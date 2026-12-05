@@ -219,7 +219,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
      Gráficos no "Leve" (o WebGL por software é lento). */
   {
     await ctx.addInitScript(() => {
-      if (!localStorage.getItem('ruinaArcana')) localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', volume: 0.8 } } }));
+      if (!localStorage.getItem('ruinaArcana')) localStorage.setItem('ruinaArcana', JSON.stringify({ v: 1, data: { settings: { quality: 'leve', detail: 'fino', volume: 0.8 } } }));
     });
     const { page, errors, status } = await openPage(ctx, 'ruina-arcana/');
     ok(status === 200, `Ruína Arcana carrega (HTTP ${status})`);

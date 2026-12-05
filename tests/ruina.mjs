@@ -472,6 +472,56 @@ console.log('Voxel fino e reconstrução');
   setVoxelSize(0.5);
 }
 
+/* ---------------- voxel bem fino (0,125 m): construções e níveis de detalhe ---------------- */
+console.log('Voxel bem fino e níveis de detalhe');
+{
+  const spec = STORY_MAPS.pedravale;
+  const summary = sc => {
+    setVoxelSize(0.5 / sc);
+    const t0 = performance.now();
+    const { world, info } = generateWorld({ ...spec, scale: sc, detailed: true });
+    const v = info.places.villages[0];
+    const chim = v.buildings.flatMap(b => b.parts?.chimneys || []);
+    return {
+      world,
+      info,
+      ms: performance.now() - t0,
+      kinds: v.buildings.map(b => b.parts?.kind || '-').join(','),
+      chim: chim.length,
+      chimOk: chim.every(([x, y, z]) => SOLID[world.get(x, y - 1, z)] && world.get(x, y, z) === 0),
+      doors: v.buildings.flatMap(b => b.parts?.doors || []).length
+    };
+  };
+  const a = summary(2);
+  a.world = null;
+  const b = summary(4);
+  ok(b.info.S === 4 && b.kinds === a.kinds && b.chim === a.chim && b.chimOk && b.doors === a.doors, `0,125 m: a vila tem as mesmas construções do 0,25 m (${b.chim} chaminés com a boca livre, ${b.doors} portas; ${Math.round(b.ms)} ms)`);
+  // malhas em níveis: perto em 0,125 m, longe em voxels maiores; tudo montado sem worker (Node)
+  const THREE = await import('three');
+  const { createLodChunkView } = await import('../src/shared/voxel/render/lodchunks.js');
+  const view = createLodChunkView(b.world, new THREE.Scene(), { levels: 2 });
+  const sp = b.info.spawns[0];
+  const pos = new THREE.Vector3(sp.x * 0.125, sp.y * 0.125 + 2, sp.z * 0.125);
+  let rounds = 0;
+  while (rounds < 500 && view.progress() < 1) (view.update(pos, 60, 0.05, 64), rounds++);
+  const levels = new Set();
+  let tris = 0;
+  view.group.traverse(o => {
+    if (o.isMesh && o.visible) {
+      levels.add(Math.round(Math.log2(o.scale.x / 0.125)));
+      tris += o.geometry.index.count / 3;
+    }
+  });
+  ok(view.progress() === 1 && levels.has(0) && levels.has(2) && tris > 1000, `níveis de detalhe: vista pronta em ${rounds} rodadas, níveis ${[...levels].sort().join('/')} na tela, ${Math.round(tris / 1000)} mil triângulos`);
+  // um buraco perto refaz só o que mudou e continua pronto
+  b.world.set(Math.floor(pos.x / 0.125), Math.floor(pos.y / 0.125) - 3, Math.floor(pos.z / 0.125), 0);
+  view.update(pos, 60, 0.05, 64);
+  for (let i = 0; i < 20 && view.progress() < 1; i++) view.update(pos, 60, 0.05, 64);
+  ok(view.progress() === 1, 'níveis de detalhe: depois de mudar um voxel, a vista volta a ficar pronta');
+  view.dispose();
+  setVoxelSize(0.5);
+}
+
 /* ---------------- guarda-roupa ---------------- */
 console.log('Guarda-roupa');
 {

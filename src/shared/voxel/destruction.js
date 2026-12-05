@@ -21,10 +21,13 @@ const MAX_BODY = 16000;
 const LEAF_REACH = 6; // folha a mais que isso de um tronco não se segura
 
 export function createDestruction(world, hooks = {}) {
-  // limites em voxels, na escala do mundo (voxel de 0,25 m: 8× mais voxels no mesmo volume)
+  // limites em voxels, na escala do mundo (voxel de 0,25 m: 8× mais voxels no mesmo volume). Abaixo de
+  // 0,25 m o volume cresce só com a área (S² · 2): a busca de apoio não trava o quadro, e o que é grande
+  // demais (castelo inteiro) fica de pé em vez de virar um pedaço de um milhão de voxels
   const S = Math.max(1, Math.round(0.5 / VOXEL));
-  const SEARCH_LIMIT_S = SEARCH_LIMIT * S * S * S,
-    MAX_BODY_S = MAX_BODY * S * S * S,
+  const VOL = S * S * Math.min(S, 2);
+  const SEARCH_LIMIT_S = SEARCH_LIMIT * VOL,
+    MAX_BODY_S = MAX_BODY * VOL,
     LEAF_REACH_S = LEAF_REACH * S;
   const damage = new Map(); // dano acumulado em voxels duros
   const seeds = new Set(); // vizinhos de voxels que sumiram (checar apoio)
@@ -230,7 +233,11 @@ export function createDestruction(world, hooks = {}) {
         const m = world.get(xyz[0], xyz[1], xyz[2]);
         if (SOLID[m]) take(group, xyz[0], xyz[1], xyz[2], m);
       }
-      if (group.voxels.length / 4 > MAX_BODY_S) continue;
+      if (group.voxels.length / 4 > MAX_BODY_S) {
+        // grande demais para cair: fica de pé (e não é procurado de novo a partir de cada semente vizinha)
+        for (const k of seen) anchored.add(k);
+        continue;
+      }
       // as folhas encostadas vêm conferidas logo abaixo (já sem o tronco que saiu)
       for (let i = 0; i < group.voxels.length; i += 4) {
         world.set(group.voxels[i], group.voxels[i + 1], group.voxels[i + 2], AIR);
@@ -246,76 +253,98 @@ export function createDestruction(world, hooks = {}) {
       loose.push(group);
     }
     // folhas: junta as ligadas (por folha) às sementes; ficam as que estão a até LEAF_REACH passos
-    // (por folha) de um tronco; o resto cai — junto com o tronco que saiu, se veio dele
-    const leafDone = new Set();
+    // (por folha) de um tronco; o resto cai — junto com o tronco que saiu, se veio dele.
+    // Cada busca só olha uma caixa em volta (a copa de uma árvore cabe nela) e marca as folhas num
+    // array da caixa (com voxel fino uma copa tem dezenas de milhares de folhas: Set seria lento).
     const PAD = 10 * S;
+    const floods = [];
+    const cand = [],
+      stack = [];
+    let front = [],
+      next = [];
     for (const { k: seed, owner } of leafSeeds) {
-      if (leafDone.has(seed)) continue;
-      // só olha uma caixa em volta (a copa de uma árvore cabe nela); a folha da borda da caixa conta
-      // como presa (pode estar ligada a um tronco de fora)
       world.unkey(seed, xyz);
-      const lo = owner ? [owner.min[0] - PAD, owner.min[1] - PAD, owner.min[2] - PAD] : [xyz[0] - PAD, xyz[1] - PAD, xyz[2] - PAD];
-      const hi = owner ? [owner.max[0] + PAD, owner.max[1] + PAD, owner.max[2] + PAD] : [xyz[0] + PAD, xyz[1] + PAD, xyz[2] + PAD];
-      const inBox = (x, y, z) => x >= lo[0] && y >= lo[1] && z >= lo[2] && x <= hi[0] && y <= hi[1] && z <= hi[2];
-      const cand = [];
-      const edgeHeld = [];
-      const queue = [seed];
-      leafDone.add(seed);
-      while (queue.length) {
-        const k = queue.pop();
-        world.unkey(k, xyz);
-        const x = xyz[0],
-          y = xyz[1],
-          z = xyz[2];
-        if (!LEAF[world.get(x, y, z)]) continue;
-        cand.push(k);
+      const sx = xyz[0],
+        sy = xyz[1],
+        sz = xyz[2];
+      if (!LEAF[world.get(sx, sy, sz)]) continue;
+      let done = false;
+      for (const f of floods) {
+        const i = f.idx(sx, sy, sz);
+        if (i >= 0 && f.mark[i]) {
+          done = true;
+          break;
+        }
+      }
+      if (done) continue;
+      const lx = (owner ? owner.min[0] : sx) - PAD,
+        ly = (owner ? owner.min[1] : sy) - PAD,
+        lz = (owner ? owner.min[2] : sz) - PAD;
+      const bw = (owner ? owner.max[0] : sx) + PAD - lx + 1,
+        bh = (owner ? owner.max[1] : sy) + PAD - ly + 1,
+        bd = (owner ? owner.max[2] : sz) + PAD - lz + 1;
+      const mark = new Uint8Array(bw * bh * bd); // 1 folha da busca, 2 presa
+      const idx = (x, y, z) => {
+        const a = x - lx,
+          b = y - ly,
+          c = z - lz;
+        return a < 0 || b < 0 || c < 0 || a >= bw || b >= bh || c >= bd ? -1 : a + bw * (c + bd * b);
+      };
+      floods.push({ idx, mark });
+      // junta as folhas ligadas; a folha da borda da caixa conta como presa (pode estar ligada a um
+      // tronco de fora)
+      cand.length = 0;
+      stack.length = 0;
+      front.length = 0;
+      mark[idx(sx, sy, sz)] = 1;
+      stack.push(sx, sy, sz);
+      while (stack.length) {
+        const z = stack.pop(),
+          y = stack.pop(),
+          x = stack.pop();
+        cand.push(x, y, z);
+        let edge = false,
+          log = false;
         for (const [dx, dy, dz] of N6) {
-          if (!LEAF[world.get(x + dx, y + dy, z + dz)]) continue;
-          if (!inBox(x + dx, y + dy, z + dz)) {
-            edgeHeld.push(k);
+          const m = world.get(x + dx, y + dy, z + dz);
+          if (LOGS[m]) log = true;
+          if (!LEAF[m]) continue;
+          const i = idx(x + dx, y + dy, z + dz);
+          if (i < 0) {
+            edge = true;
             continue;
           }
-          const nk = world.key(x + dx, y + dy, z + dz);
-          if (leafDone.has(nk)) continue;
-          leafDone.add(nk);
-          queue.push(nk);
+          if (mark[i]) continue;
+          mark[i] = 1;
+          stack.push(x + dx, y + dy, z + dz);
         }
+        if (edge || log) front.push(x, y, z);
       }
-      if (!cand.length) continue;
-      // busca em largura a partir das folhas que encostam num tronco
-      const inCand = new Set(cand);
-      const held = new Set(edgeHeld);
-      let front = [...edgeHeld];
-      for (const k of cand) {
-        if (held.has(k)) continue;
-        world.unkey(k, xyz);
-        for (const [dx, dy, dz] of N6)
-          if (LOGS[world.get(xyz[0] + dx, xyz[1] + dy, xyz[2] + dz)]) {
-            held.add(k);
-            front.push(k);
-            break;
-          }
-      }
+      // busca em largura a partir das folhas que encostam num tronco (ou na borda da caixa)
+      for (let i = 0; i < front.length; i += 3) mark[idx(front[i], front[i + 1], front[i + 2])] = 2;
       for (let depth = 1; depth < LEAF_REACH_S && front.length; depth++) {
-        const next = [];
-        for (const k of front) {
-          world.unkey(k, xyz);
+        next.length = 0;
+        for (let i = 0; i < front.length; i += 3)
           for (const [dx, dy, dz] of N6) {
-            const nk = world.key(xyz[0] + dx, xyz[1] + dy, xyz[2] + dz);
-            if (!inCand.has(nk) || held.has(nk)) continue;
-            held.add(nk);
-            next.push(nk);
+            const x = front[i] + dx,
+              y = front[i + 1] + dy,
+              z = front[i + 2] + dz;
+            const j = idx(x, y, z);
+            if (j < 0 || mark[j] !== 1) continue;
+            mark[j] = 2;
+            next.push(x, y, z);
           }
-        }
-        front = next;
+        [front, next] = [next, front];
       }
       const group = owner || { voxels: [], min: [Infinity, Infinity, Infinity], max: [-Infinity, -Infinity, -Infinity] };
       let n = 0;
-      for (const k of cand) {
-        if (held.has(k)) continue;
-        world.unkey(k, xyz);
-        take(group, xyz[0], xyz[1], xyz[2], world.get(xyz[0], xyz[1], xyz[2]));
-        world.set(xyz[0], xyz[1], xyz[2], AIR);
+      for (let i = 0; i < cand.length; i += 3) {
+        const x = cand[i],
+          y = cand[i + 1],
+          z = cand[i + 2];
+        if (mark[idx(x, y, z)] === 2) continue;
+        take(group, x, y, z, world.get(x, y, z));
+        world.set(x, y, z, AIR);
         n++;
       }
       if (n && !owner) loose.push(group);

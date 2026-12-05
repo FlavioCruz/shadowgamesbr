@@ -540,6 +540,8 @@ export const ENTRIES = {
   'Seu nome': ['Your name', 'Tu nombre', 'Votre nom', 'Il tuo nome'],
   Gráficos: ['Graphics', 'Gráficos', 'Graphismes', 'Grafica'],
   'Detalhe do mundo': ['World detail', 'Detalle del mundo', 'Détail du monde', 'Dettaglio del mondo'],
+  'Extremo (voxel de 0,1 m)': ['Extreme (0.1 m voxels)', 'Extremo (vóxel de 0,1 m)', 'Extrême (voxels de 0,1 m)', 'Estremo (voxel da 0,1 m)'],
+  'Ultra (voxel de 0,125 m)': ['Ultra (0.125 m voxels)', 'Ultra (vóxel de 0,125 m)', 'Ultra (voxels de 0,125 m)', 'Ultra (voxel da 0,125 m)'],
   'Fino (voxel de 0,25 m)': ['Fine (0.25 m voxels)', 'Fino (vóxel de 0,25 m)', 'Fin (voxels de 0,25 m)', 'Fine (voxel da 0,25 m)'],
   'Normal (voxel de 0,5 m)': ['Normal (0.5 m voxels)', 'Normal (vóxel de 0,5 m)', 'Normal (voxels de 0,5 m)', 'Normale (voxel da 0,5 m)'],
   Volume: ['Volume', 'Volumen', 'Volume', 'Volume'],

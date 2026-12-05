@@ -57,7 +57,7 @@ export function sanitize(saved) {
   };
   out.sandbox = { map: ARENAS.some(a => a.id === saved.sandbox?.map) ? saved.sandbox.map : 'vale' };
   out.settings = { ...base.settings, ...(saved.settings || {}) };
-  if (!['', 'fino', 'normal'].includes(out.settings.detail)) out.settings.detail = '';
+  if (!['', 'extremo', 'ultra', 'fino', 'normal'].includes(out.settings.detail)) out.settings.detail = '';
   if (!['cinema', 'texto'].includes(out.settings.cutscenes)) out.settings.cutscenes = 'cinema';
   out.stats = { ...base.stats, ...(saved.stats || {}) };
   return out;
