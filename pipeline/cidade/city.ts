@@ -19,6 +19,8 @@ export interface Landmark {
   re: RegExp;
   cell: number;
   minH?: number;
+  /** Altura máxima das paredes (o resto da altura é do coruchéu: a Catedral do Rio é quase só cone). */
+  maxH?: number;
   spire?: number;
   spireCell?: number;
   mansard?: number;
@@ -33,6 +35,9 @@ export interface FacadeContext {
   area: number;
   /** Num bairro informal (favela). */
   informal: boolean;
+  /** Onde fica (m, no referencial do mapa). */
+  x: number;
+  z: number;
 }
 
 export interface CityDef {

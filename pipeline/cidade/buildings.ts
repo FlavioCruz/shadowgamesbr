@@ -100,7 +100,7 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean): { h
 /** As cores da pastilha dos prédios dos anos 50 a 70: bege, azul, verde, castanho, salmão, branco, cinzento. */
 const PASTILHA = [0xd0b88e, 0x7f9fc0, 0x8fb89a, 0x9c7a5c, 0xc0785a, 0xe0d8c8, 0x9aa4ac, 0xd8b860, 0x8a9aa8, 0xb89a78, 0x6f8fa0, 0xc8a070];
 
-function styleOf(b: Building, hw: number, h: number, area: number, informal: boolean): Style {
+function styleOf(b: Building, hw: number, h: number, area: number, informal: boolean, x: number, z: number): Style {
   const t = b.tags;
   const kind = t.building || t['building:part'] || 'yes';
   const name = t.name || '';
@@ -110,7 +110,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   if (/stone|granite|masonry/.test(mat) || /church|cathedral|chapel|monastery|basilica|palace|castle/.test(kind) || t.historic) cell = CELL.granito;
   else if (/glass/.test(mat)) cell = CELL.vidro;
   else if (/metal|steel|brick/.test(mat) || kind === 'industrial' || kind === 'warehouse' || kind === 'garage' || kind === 'garages' || kind === 'shed') cell = CELL.industrial;
-  else cell = city().facade(r, hw, h, { kind, area, informal });
+  else cell = city().facade(r, hw, h, { kind, area, informal, x, z });
   let spire = 0,
     spireCell: number = CELL.ardosia;
   for (const lm of city().landmarks)
@@ -235,11 +235,27 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   const covered = new Set<Building>();
   // cada parte fica a saber de que prédio é (para herdar o estilo dos marcos: as alas da estação, etc.)
   const parent = new Map<Building, Building>();
+  // (as partes numa grelha de 50 m pelo centro: cada prédio só olha para as que caem na sua caixa)
+  const PG = 50;
+  const partGrid = new Map<string, { p: Building; c: [number, number]; a: number }[]>();
+  for (const p of parts) {
+    const c = centroid(p.outer);
+    const k = `${Math.floor(c[0] / PG)},${Math.floor(c[1] / PG)}`;
+    if (!partGrid.has(k)) partGrid.set(k, []);
+    partGrid.get(k)!.push({ p, c, a: Math.abs(ringArea(p.outer)) });
+  }
   for (const b of list) {
     if (b.part) continue;
     const area = Math.abs(ringArea(b.outer));
-    for (const p of parts) {
-      if (!pointInRing(...centroid(p.outer), b.outer) || Math.abs(ringArea(p.outer)) >= area * 1.01) continue;
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of b.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    const near: { p: Building; c: [number, number]; a: number }[] = [];
+    for (let gx = Math.floor(x0 / PG); gx <= Math.floor(x1 / PG); gx++) for (let gz = Math.floor(z0 / PG); gz <= Math.floor(z1 / PG); gz++) near.push(...(partGrid.get(`${gx},${gz}`) ?? []));
+    for (const { p, c, a } of near) {
+      if (!pointInRing(c[0], c[1], b.outer) || a >= area * 1.01) continue;
       covered.add(b);
       const cur = parent.get(p);
       if (!cur || Math.abs(ringArea(cur.outer)) > area) parent.set(p, b);
@@ -264,9 +280,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
     const informal = inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)));
     const hm = heightOf(b, hw, area, informal);
-    const h = Math.max(hm.h, lm?.minH ?? 0),
+    const h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity),
       minH = hm.minH;
-    const st = styleOf(b, hw, h, area, informal);
+    const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
     let gmin = Infinity,
       gmax = -Infinity;

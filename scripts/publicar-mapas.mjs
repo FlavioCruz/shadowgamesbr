@@ -3,17 +3,22 @@
 // O deploy (.github/workflows/deploy.yml) copia o ramo para public/ antes do build.
 // Uso: node scripts/publicar-mapas.mjs [--push]
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, rmSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const root = new URL('..', import.meta.url).pathname.replace(/^\/([A-Z]:)/, '$1');
 const git = (args, env = {}) => execFileSync('git', args, { cwd: root, env: { ...process.env, ...env }, encoding: 'utf8' }).trim();
 
+// só as escalas que os jogos usam (o campo data de src/games/<jogo>/cidade.ts): as outras (a zona piloto
+// do Porto, que os testes usam) ficam no disco
 const dirs = [];
-for (const game of readdirSync(join(root, 'public'))) {
-  const g = join(root, 'public', game);
-  if (!statSync(g).isDirectory()) continue;
-  for (const scale of readdirSync(g)) if (existsSync(join(g, scale, 'manifest.json'))) dirs.push(`public/${game}/${scale}`);
+for (const game of readdirSync(join(root, 'src', 'games'))) {
+  const f = join(root, 'src', 'games', game, 'cidade.ts');
+  if (!existsSync(f)) continue;
+  const m = /\bdata: '([^']+)'/.exec(readFileSync(f, 'utf8'));
+  if (!m) continue;
+  if (!existsSync(join(root, 'public', m[1], 'manifest.json'))) throw new Error(`falta o mapa public/${m[1]}/ (gere-o com pipeline/cidade/build.ts)`);
+  dirs.push(`public/${m[1]}`);
 }
 if (!dirs.length) throw new Error('nenhum mapa gerado em public/<jogo>/<escala>/');
 console.log('Mapas:', dirs.join(', '));

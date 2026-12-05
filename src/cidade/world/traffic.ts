@@ -65,6 +65,9 @@ export interface TrafficMeshes {
   car: THREE.InstancedMesh;
   bus: THREE.InstancedMesh;
   metroNose: THREE.InstancedMesh;
+  /** O elétrico moderno e articulado (o VLT do Rio), quando a cidade o tem. */
+  vltNose: THREE.InstancedMesh;
+  vltMid: THREE.InstancedMesh;
   metroMid: THREE.InstancedMesh;
   tram: THREE.InstancedMesh;
   trainCab: THREE.InstancedMesh;
@@ -92,6 +95,8 @@ export class Traffic {
   private dummy = new THREE.Object3D();
   private tmp = new THREE.Vector3();
   maxCars = 60;
+  /** Os elétricos são modernos e articulados (VLT) em vez do histórico de um módulo. */
+  modernTram = false;
   maxBuses = 5;
   radius = 260;
 
@@ -375,7 +380,9 @@ export class Traffic {
           line.kind === RAIL.metro
             ? { modules: 5, moduleLen: 7.3, speed: 13, count: 2 }
             : line.kind === RAIL.tram
-              ? { modules: 1, moduleLen: 8.5, speed: 6, count: 1 }
+              ? this.modernTram
+                ? { modules: 4, moduleLen: 7.3, speed: 7, count: 2 }
+                : { modules: 1, moduleLen: 8.5, speed: 6, count: 1 }
               : line.kind === RAIL.train
                 ? { modules: 3, moduleLen: 25.3, speed: 15, count: 1 }
                 : null;
@@ -427,7 +434,7 @@ export class Traffic {
     m.car.count = Math.min(nCar, m.car.instanceMatrix.count);
     m.bus.count = Math.min(nBus, m.bus.instanceMatrix.count);
     // carril: cada módulo segue a linha (articulado nas curvas)
-    const counts = { metroNose: 0, metroMid: 0, tram: 0, trainCab: 0, trainMid: 0 };
+    const counts = { metroNose: 0, metroMid: 0, tram: 0, vltNose: 0, vltMid: 0, trainCab: 0, trainMid: 0 };
     const put = (mesh: THREE.InstancedMesh, key: keyof typeof counts, pos: THREE.Vector3, yaw: number) => {
       const i = counts[key]++;
       if (i >= mesh.instanceMatrix.count) return;
@@ -450,6 +457,9 @@ export class Traffic {
         if (u.line.kind === RAIL.metro) {
           if (first || last) put(m.metroNose, 'metroNose', pos, first ? yaw : yaw + Math.PI);
           else put(m.metroMid, 'metroMid', pos, yaw);
+        } else if (u.line.kind === RAIL.tram && this.modernTram) {
+          if (first || last) put(m.vltNose, 'vltNose', pos, first ? yaw : yaw + Math.PI);
+          else put(m.vltMid, 'vltMid', pos, yaw);
         } else if (u.line.kind === RAIL.tram) put(m.tram, 'tram', pos, yaw);
         else if (u.line.kind === RAIL.train) {
           if (first || last) put(m.trainCab, 'trainCab', pos, first ? yaw : yaw + Math.PI);

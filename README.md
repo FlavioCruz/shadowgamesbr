@@ -115,14 +115,19 @@ ficheiro de configuração (`pipeline/cidades/<cidade>.ts` para o gerador, `src/
 jogo). Para gerar um mapa (com o Node 22.18 ou mais novo, que roda o TypeScript direto):
 
 ```bash
-npm run mapa:piloto                                  # o Porto, zona piloto (Baixa, Ribeira, Sé e Gaia)
-node pipeline/cidade/build.ts porto completo         # o Grande Porto inteiro
-node pipeline/cidade/build.ts rio piloto             # o Rio: Vila Isabel, Grajaú e Andaraí
-node pipeline/cidade/download.ts porto completo      # só baixa os dados (OSM pelo Overpass e o relevo Copernicus GLO-30)
-node scripts/publicar-mapas.mjs --push               # publica os mapas gerados no ramo "mapa"
+npm run mapa:piloto                                  # o Porto, zona piloto (Baixa, Ribeira, Sé e Gaia; os testes usam-na)
+node pipeline/cidade/build.ts porto completo         # o Grande Porto
+node pipeline/cidade/build.ts rio zona-norte         # o Rio: de Vila Isabel ao Méier e ao Jacarezinho
+node pipeline/cidade/build.ts rio centro             # o Rio: a Zona Norte e o Centro
+node pipeline/cidade/download.ts porto completo      # só baixa e recorta os dados
+node scripts/publicar-mapas.mjs --push               # publica no ramo "mapa" as escalas que os jogos usam
 ```
 
-Os dados baixados ficam em `pipeline/cache/<cidade>/` (fora do git). A saída vai para `public/<jogo>/<escala>/`,
+O OpenStreetMap vem dos extratos da Geofabrik (Portugal, Sudeste do Brasil), recortados localmente por
+`pipeline/osm_extract.py` (precisa de `python -m pip install osmium`); sem extrato configurado, vem do Overpass.
+No Rio, os prédios que faltam no OSM vêm do Overture Maps (`python -m pip install overturemaps`). O relevo é o
+Copernicus GLO-30. Os dados baixados ficam em `pipeline/cache/<cidade>/` e os extratos em `pipeline/cache/osm/`
+(fora do git). A saída vai para `public/<jogo>/<escala>/`,
 também fora do main: os mapas vivem no ramo `mapa` (um commit só, substituído a cada publicação) e o deploy
 copia-o para `public/` antes do build. Cada bloco tem 500 m de lado e é um `chunk_X_Z.bin` comprimido com gzip
 (o formato está em `src/cidade/data/format.ts`): o terreno, as vias, as árvores, os postes, as pontes e as

@@ -9,7 +9,7 @@ import type { City } from '../../cidade/city.ts';
 export const PORTO: City = {
   id: 'a-invicta',
   settingsKey: 'aInvicta.v1',
-  data: 'a-invicta/piloto',
+  data: 'a-invicta/completo',
   sun: { lat: 41.15, lon: -8.61, utc: 1, day: 150 },
   // na rua em frente à estação, virado para norte (para a Avenida dos Aliados)
   start: { id: 'sao-bento', name: 'Estação de São Bento', x: 16, z: -470, y: 70, yaw: -0.14 },

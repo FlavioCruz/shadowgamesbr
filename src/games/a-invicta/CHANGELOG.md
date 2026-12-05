@@ -2,6 +2,17 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.11.0] — 2026-12-05
+
+O Grande Porto.
+
+### Novo
+- **O Grande Porto inteiro**: o mapa cresce do Centro Histórico e Gaia para o Porto todo, Gaia, Matosinhos, a
+  Maia e Gondomar (cerca de 360 km²), com as pontes todas (Arrábida, Infante, São João, Maria Pia, Freixo).
+- **Novos lugares na viagem rápida**: Casa da Música, Foz do Douro, Parque da Cidade, Praia de Matosinhos,
+  Estádio do Dragão, Hospital de São João, Aeroporto, Maia e Gondomar.
+- Os transportes sobre carris com as cores de cada cidade.
+
 ## [0.10.1] — 2026-12-05
 
 Mais uma passada nos gráficos.

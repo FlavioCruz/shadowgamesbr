@@ -531,12 +531,15 @@ export async function boot(city: City): Promise<void> {
   const traffic = new Traffic({
     car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
     bus: fleet(busGeometry(), vehicleMat, 6, 0x1c5a9a),
-    metroNose: fleet(metroModule(true), vehicleMat, 8, 0xf2b200),
-    metroMid: fleet(metroModule(false), vehicleMat, 12, 0xf2b200),
+    metroNose: fleet(metroModule(true), vehicleMat, 8, city.rail?.metro ?? 0xf2b200),
+    metroMid: fleet(metroModule(false), vehicleMat, 12, city.rail?.metro ?? 0xf2b200),
     tram: fleet(tramGeometry(), vehicleMat, 4, 0xffffff),
-    trainCab: fleet(trainCar(true), vehicleMat, 4, 0xc8102e),
-    trainMid: fleet(trainCar(false), vehicleMat, 4, 0xc8102e)
+    vltNose: fleet(metroModule(true), vehicleMat, 8, city.rail?.tram ?? 0xffffff),
+    vltMid: fleet(metroModule(false), vehicleMat, 12, city.rail?.tram ?? 0xffffff),
+    trainCab: fleet(trainCar(true), vehicleMat, 4, city.rail?.train ?? 0xc8102e),
+    trainMid: fleet(trainCar(false), vehicleMat, 4, city.rail?.train ?? 0xc8102e)
   });
+  traffic.modernTram = !!city.rail?.modernTram;
   // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
   const instances = new Instances(scene);
   const registered = new Map<string, ChunkView>();

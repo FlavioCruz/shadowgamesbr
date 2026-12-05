@@ -57,4 +57,6 @@ export interface City {
   grassTint?: [number, number, number];
   /** Horas do relógio no arranque. */
   hour?: number;
+  /** As cores dos transportes sobre carris (0xRRGGBB) e se os elétricos são modernos e articulados (o VLT). */
+  rail?: { metro?: number; train?: number; tram?: number; modernTram?: boolean };
 }

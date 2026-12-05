@@ -25,6 +25,8 @@ export const CITY: CityDef = {
     { re: /pal[áa]cio da bolsa/i, cell: CELL.granito, minH: 20 },
     { re: /esta[çc][ãa]o (ferrovi[áa]ria )?de s[ãa]o bento/i, cell: CELL.estacao, minH: 17, mansard: 5, bay: ESTACAO_BAY, floor: ESTACAO_FLOOR },
     { re: /serra do pilar/i, cell: CELL.granito, minH: 20 },
+    { re: /casa da m[úu]sica/i, cell: CELL.betao, minH: 26 },
+    { re: /est[áa]dio do drag[ãa]o|est[áa]dio do bessa/i, cell: CELL.betao, minH: 30 },
     { re: /igreja|capela|convento|mosteiro|bas[íi]lica/i, cell: CELL.granito },
     { re: /mercado do bolh[ãa]o|teatro|museu|pal[áa]cio/i, cell: CELL.granito }
   ],
@@ -64,7 +66,17 @@ export const CITY: CityDef = {
     ['sao-bento', 'Estação de São Bento', -8.6106, 41.1455],
     ['fontainhas', 'Fontainhas', -8.6045, 41.1418],
     ['gaia', 'Cais de Gaia', -8.614, 41.1375],
-    ['serra-do-pilar', 'Serra do Pilar', -8.6078, 41.1383]
+    ['serra-do-pilar', 'Serra do Pilar', -8.6078, 41.1383],
+    // o Grande Porto
+    ['casa-da-musica', 'Casa da Música', -8.6307, 41.1588],
+    ['foz', 'Foz do Douro', -8.6745, 41.15],
+    ['parque-cidade', 'Parque da Cidade', -8.678, 41.169],
+    ['matosinhos', 'Praia de Matosinhos', -8.693, 41.182],
+    ['dragao', 'Estádio do Dragão', -8.5837, 41.1617],
+    ['sao-joao', 'Hospital de São João', -8.6005, 41.1817],
+    ['aeroporto', 'Aeroporto Francisco Sá Carneiro', -8.6781, 41.237],
+    ['maia', 'Maia', -8.623, 41.235],
+    ['gondomar', 'Gondomar', -8.532, 41.144]
   ],
   deckPlaces: [
     ['luiz-inferior', 'Ponte Luiz I (tabuleiro inferior)', /luiz|lu[íi]s i/i, 1],
