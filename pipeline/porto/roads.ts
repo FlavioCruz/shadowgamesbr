@@ -8,6 +8,10 @@ import type { Terrain, Profiled } from './terrain.ts';
 import type { Road } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { V3 } from './mesh.ts';
+import { historicWeight } from './buildings.ts';
+
+/** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
+export const WALL_LAMP = 100;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64 } as const;
 
@@ -266,6 +270,30 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         const parts = chunks.at(x, z);
         if (!parts) continue;
         parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.2, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+      }
+    }
+    // ruas estreitas do centro histórico (sem passeio): lanternas de ferro presas às fachadas
+    if (!urbanStreet(road) && road.cls >= ROAD.secondary && road.cls <= ROAD.pedestrian && road.cls !== ROAD.rail && !road.tunnel && !road.bridge) {
+      let acc = 9 + (road.id % 7);
+      let sideSign = road.id % 2 ? 1 : -1;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i],
+          q = pts[i + 1];
+        const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+        acc += len;
+        if (acc < 22) continue;
+        acc = 0;
+        if (historicWeight(p[0], p[2]) < 0.05) continue;
+        const tx = (q[0] - p[0]) / (len || 1),
+          tz = (q[2] - p[2]) / (len || 1);
+        const off = sideSign * (half + 0.35);
+        sideSign = -sideSign;
+        const x = p[0] - tz * off,
+          z = p[2] + tx * off;
+        if (nearJunction(x, z, -1)) continue;
+        const parts = chunks.at(x, z);
+        if (!parts) continue;
+        parts.lamps.push(x - parts.ox, terrain.at(x, z), z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0) + WALL_LAMP);
       }
     }
     // nome da rua: no ponto do meio

@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.3.0] — 2026-12-05
+
+O trecho entre a Estação de São Bento e a Ponte Luiz I em busca do visual de um jogo moderno (continua).
+
+### Mudado
+- **Texturas fotográficas** (Poly Haven, CC0) com relevo e rugosidade: asfalto gasto, paralelos de granito,
+  calçada portuguesa, lajes, lancis, reboco, cantaria, telha, ardósia, rocha das escarpas, relva e casca de
+  plátano, sem repetição visível.
+- **Fachadas construídas vão a vão**: janelas recuadas na espessura da parede (o sol entra no vão e os
+  ombrais fazem sombra), molduras, peitoris e faixas de granito, caixilhos de madeira com pinázios, grades de
+  varanda, portadas, portas almofadadas, montras com mercadoria e estores (alguns com grafíti), cornijas de
+  pedra e sujidade junto à rua; as janelas ficam centradas em cada parede.
+- **Estação de São Bento**: cantaria rusticada, arcadas no rés-do-chão, janelões com frontão, pilastras e
+  mansardas de ardósia com trapeiras.
+- **Ponte Luiz I** com modelo próprio: o arco de ferro em crescente, treliçado e contraventado, as vigas do
+  tabuleiro de cima, os pilares de treliça, o tabuleiro de baixo pendurado e as torres de granito.
+- **Árvores novas**: plátanos e pinheiros-mansos com ramos, casca e copa de folhas que deixam passar a luz e
+  mexem com o vento.
+- **Noite**: os candeeiros e as lanternas de parede das ruas do centro iluminam o chão e as fachadas; o carro
+  tem faróis.
+
 ## [0.2.0] — 2026-12-05
 
 Gráficos novos (prévia: o trabalho no realismo continua).

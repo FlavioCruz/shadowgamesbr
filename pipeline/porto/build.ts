@@ -97,6 +97,7 @@ const manifest: Manifest = {
   places,
   built: new Date().toISOString().slice(0, 10),
   areas: osm.places.filter(p => /^(suburb|quarter|neighbourhood|town|city|village)$/.test(p.tags.place || '')).map(p => ({ name: p.name, x: Math.round(p.x), z: Math.round(p.z) })),
+  landmarks: br.luiz ? { luiz: br.luiz } : {},
   attribution: '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA'
 };
 writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 1));

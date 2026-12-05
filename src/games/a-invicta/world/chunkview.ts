@@ -15,9 +15,12 @@ export interface Kit {
   road: THREE.Material;
   prop: THREE.Material;
   sway: THREE.Material;
-  broadleaf: THREE.BufferGeometry;
-  needle: THREE.BufferGeometry;
+  tree: THREE.Material;
+  treeDepth: THREE.Material;
+  /** [espécie][perto, longe]: plátano e pinheiro-manso. */
+  trees: [THREE.BufferGeometry, THREE.BufferGeometry][];
   lamp: THREE.BufferGeometry;
+  wallLamp: THREE.BufferGeometry;
   car: THREE.BufferGeometry;
 }
 
@@ -36,7 +39,11 @@ export interface ChunkView {
   group: THREE.Group;
   parked: Parked[];
   parkedMesh: THREE.InstancedMesh | null;
+  /** As lanternas dos candeeiros (x, y, z do mundo), para a luz à noite. */
+  lights: Float32Array;
   triangles: number;
+  /** Troca as árvores de perto pelas de longe conforme a distância da câmara ao bloco. */
+  lod(x: number, z: number): void;
   dispose(): void;
 }
 
@@ -190,29 +197,64 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     im.layers.enable(CAST);
     group.add(im);
     instances.push(im);
-    triangles += ((geo.getAttribute('position').count / 3) * count) | 0;
+    triangles += (((geo.index ? geo.index.count : geo.getAttribute('position').count) / 3) * count) | 0;
     return im;
   };
-  // árvores (dois tipos)
+  // árvores (duas espécies, cada uma com a versão de perto e a de longe)
   const tr = c.trees;
+  const near: THREE.InstancedMesh[] = [],
+    far: THREE.InstancedMesh[] = [];
   for (const kind of [0, 1]) {
     const list: number[] = [];
     for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 5] === kind) list.push(i);
-    instanced(kind ? kit.needle : kit.broadleaf, kit.sway, list.length, k => {
-      const i = list[k];
-      const s = tr[i * 6 + 3];
-      dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);
-      dummy.rotation.set(0, tr[i * 6 + 4], 0);
-      dummy.scale.set(s, s * (0.9 + (i % 5) * 0.05), s);
+    kit.trees[kind].forEach((geo, k) => {
+      const im = instanced(geo, kit.tree, list.length, j => {
+        const i = list[j];
+        const s = tr[i * 6 + 3] * 0.95;
+        dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);
+        dummy.rotation.set(0, tr[i * 6 + 4], 0);
+        dummy.scale.set(s, s * (0.9 + (i % 5) * 0.05), s);
+      });
+      if (!im) return;
+      im.userData.depthMat = kit.treeDepth;
+      (k ? far : near).push(im);
     });
   }
-  // candeeiros
+  // as de perto contam nos triângulos só uma vez (as de longe ficam escondidas)
+  for (const im of far) triangles -= ((im.geometry.index ? im.geometry.index.count : 0) / 3) * im.count;
+  let nearOn = true;
+  const setLod = (on: boolean) => {
+    if (on === nearOn) return;
+    nearOn = on;
+    for (const im of near) im.visible = on;
+    for (const im of far) im.visible = !on;
+  };
+  setLod(false);
+  // candeeiros de coluna e lanternas de parede (ângulo + 100)
   const lp = c.lamps;
-  instanced(kit.lamp, kit.prop, lp.length / 4, i => {
-    dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
-    dummy.rotation.set(0, lp[i * 4 + 3], 0);
-    dummy.scale.set(1, 1, 1);
-  });
+  const posts: number[] = [],
+    walls: number[] = [];
+  for (let i = 0; i < lp.length / 4; i++) (lp[i * 4 + 3] > 50 ? walls : posts).push(i);
+  for (const [list, geo] of [
+    [posts, kit.lamp],
+    [walls, kit.wallLamp]
+  ] as const)
+    instanced(geo, kit.prop, list.length, k => {
+      const i = list[k];
+      dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
+      dummy.rotation.set(0, lp[i * 4 + 3] > 50 ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3], 0);
+      dummy.scale.set(1, 1, 1);
+    });
+  // a lanterna de cada candeeiro (o braço aponta para +x local)
+  const lights = new Float32Array((lp.length / 4) * 3);
+  for (let i = 0; i < lp.length / 4; i++) {
+    const wallType = lp[i * 4 + 3] > 50;
+    const yaw = wallType ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3];
+    const arm = wallType ? 0.42 : 1.0;
+    lights[i * 3] = c.cx * CHUNK + lp[i * 4] + Math.cos(yaw) * arm;
+    lights[i * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
+    lights[i * 3 + 2] = c.cz * CHUNK + lp[i * 4 + 2] - Math.sin(yaw) * arm;
+  }
   // carros estacionados
   const spots = parkingSpots(c, surface);
   const parked: Parked[] = spots.map((s, index) => ({ ...s, index, taken: false }));
@@ -230,7 +272,13 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     group,
     parked,
     parkedMesh,
+    lights,
     triangles,
+    lod(x: number, z: number) {
+      const cx = (c.cx + 0.5) * CHUNK,
+        cz = (c.cz + 0.5) * CHUNK;
+      setLod(Math.hypot(cx - x, cz - z) < CHUNK * 0.95);
+    },
     dispose() {
       for (const g of geos) g.dispose();
       for (const im of instances) im.dispose();

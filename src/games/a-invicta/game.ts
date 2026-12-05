@@ -8,11 +8,14 @@ import { decodeOverview, type Manifest } from './data/format.ts';
 import { CHUNK, project } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
+import { loadPhotoTextures } from './render/textures.ts';
+import { leafTexture, leafUniform, planeTree, stonePine, treeMaterial, treeDepthMaterial } from './render/trees.ts';
 import { Sky } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
-import { broadleafTree, needleTree, streetLamp, parkedCar, carBody, wheel, person } from './render/props.ts';
+import { streetLamp, wallLantern, parkedCar, carBody, wheel, person } from './render/props.ts';
 import { Ground } from './world/ground.ts';
+import { buildLuiz } from './world/luiz.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { takeParked, type Kit, type Parked, type ChunkView } from './world/chunkview.ts';
 import { Input, KEY } from './play/input.ts';
@@ -79,6 +82,14 @@ export async function boot(): Promise<void> {
 
   // materiais e peças partilhadas
   shared.atlas.value = createAtlas(renderer);
+  leafUniform.value = leafTexture(renderer);
+  // as texturas fotográficas (Poly Haven, CC0): 1024 px no alto e no ultra, 512 nos outros
+  {
+    const big = settings.quality === 'alto' || settings.quality === 'ultra';
+    const photos = await loadPhotoTextures(`${import.meta.env.BASE_URL}a-invicta/tex/`, big ? 1024 : 512, Math.min(big ? 16 : 4, renderer.capabilities.getMaxAnisotropy()));
+    shared.texC.value = photos.color;
+    shared.texN.value = photos.data;
+  }
   const prop = propMaterial();
   const dynamicProp = propMaterial({ dynamic: true });
   const kit: Kit = {
@@ -87,9 +98,14 @@ export async function boot(): Promise<void> {
     road: roadMaterial(),
     prop,
     sway: propMaterial({ sway: true }),
-    broadleaf: broadleafTree(),
-    needle: needleTree(),
+    tree: treeMaterial(),
+    treeDepth: treeDepthMaterial(),
+    trees: [
+      [planeTree('near'), planeTree('far')],
+      [stonePine('near'), stonePine('far')]
+    ],
     lamp: streetLamp(),
+    wallLamp: wallLantern(),
     car: parkedCar()
   };
   kit.building.name = 'building';
@@ -413,6 +429,8 @@ export async function boot(): Promise<void> {
   };
 
   let debugCam: number[] | null = null;
+  let luizMesh: THREE.Mesh | null = null;
+  const lampPick: [number, number, number, number][] = [];
   let last = performance.now();
   const frame = (now: number) => {
     requestAnimationFrame(frame);
@@ -499,7 +517,51 @@ export async function boot(): Promise<void> {
     const hh = Math.floor(sky.hour),
       mm = Math.floor((sky.hour - hh) * 60);
     clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados
+    const luizData = manifest.landmarks?.luiz;
+    if (luizData && !luizMesh) {
+      const a = luizData.upper[0],
+        b = luizData.upper[luizData.upper.length - 1];
+      if (ground.has(a[0], a[2]) && ground.has(b[0], b[2]) && ground.has((a[0] + b[0]) / 2, (a[2] + b[2]) / 2)) {
+        luizMesh = buildLuiz(luizData, (x, z) => ground.surface(x, z, -Infinity)?.y ?? 0);
+        luizMesh.updateMatrix();
+        scene.add(luizMesh);
+      }
+    }
+    // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro
+    if (shared.night.value > 0.02) {
+      if (frames % 4 === 0) {
+        const cx = camera.position.x,
+          cz = camera.position.z;
+        lampPick.length = 0;
+        for (const slot of streamer.slots.values()) {
+          const l = slot.view?.lights;
+          if (!l) continue;
+          for (let i = 0; i < l.length; i += 3) {
+            const d = (l[i] - cx) ** 2 + (l[i + 2] - cz) ** 2;
+            if (d < 120 * 120) lampPick.push([d, l[i], l[i + 1], l[i + 2]]);
+          }
+        }
+        lampPick.sort((a, b) => a[0] - b[0]);
+        const n = Math.min(24, lampPick.length);
+        for (let i = 0; i < n; i++) shared.lampPos.value[i].set(lampPick[i][1], lampPick[i][2], lampPick[i][3], 90 * shared.night.value);
+        shared.lampCount.value = n;
+      }
+    } else shared.lampCount.value = 0;
+    if (driving && car && shared.night.value > 0.1) {
+      const fx = -Math.sin(car.yaw),
+        fz = -Math.cos(car.yaw);
+      const rx = Math.cos(car.yaw),
+        rz = -Math.sin(car.yaw);
+      for (let k = 0; k < 2; k++) {
+        const side = k ? 0.62 : -0.62;
+        shared.headPos.value[k].set(car.pos.x + fx * 2.2 + rx * side, car.pos.y + 0.75, car.pos.z + fz * 2.2 + rz * side);
+      }
+      shared.headDir.value.set(fx, -0.08, fz).normalize();
+      shared.headOn.value = 1400 * shared.night.value;
+    } else shared.headOn.value = 0;
     camera.updateMatrixWorld();
+    for (const slot of streamer.slots.values()) slot.view?.lod(camera.position.x, camera.position.z);
     sky.update(renderer, dt, clock, camera.position);
     shadows.update(renderer, scene, camera);
     // de noite os olhos não se habituam por completo: a cidade fica escura e as luzes brilham
@@ -534,6 +596,8 @@ export async function boot(): Promise<void> {
     stats: () => ({ ...streamer.stats(), calls: renderer.info.render.calls }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     places: manifest.places,
+    project: (lon: number, lat: number) => project(lon, lat),
+    lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
     chunk: CHUNK,
     travel: (x: number, z: number, feet = Infinity) => travel(x, z, feet, 'teste'),
     enterCar,

@@ -1,0 +1,86 @@
+{
+ "source": "Poly Haven (polyhaven.com), CC0",
+ "size": 1024,
+ "materials": [
+  {
+   "name": "asphalt",
+   "asset": "asphalt_02",
+   "meters": 3.0
+  },
+  {
+   "name": "cobble",
+   "asset": "cobblestone_floor_001",
+   "meters": 2.4
+  },
+  {
+   "name": "calcada",
+   "asset": "cobblestone_floor_08",
+   "meters": 2.0
+  },
+  {
+   "name": "slab",
+   "asset": "granite_tile_04",
+   "meters": 2.0
+  },
+  {
+   "name": "grass",
+   "asset": "leafy_grass",
+   "meters": 2.0
+  },
+  {
+   "name": "rock",
+   "asset": "rock_face",
+   "meters": 2.38
+  },
+  {
+   "name": "plaster",
+   "asset": "painted_plaster_wall",
+   "meters": 2.0
+  },
+  {
+   "name": "grime",
+   "asset": "grey_plaster",
+   "meters": 1.0
+  },
+  {
+   "name": "ashlar",
+   "asset": "stone_block_wall",
+   "meters": 2.1
+  },
+  {
+   "name": "roof",
+   "asset": "clay_roof_tiles_02",
+   "meters": 2.5
+  },
+  {
+   "name": "slate",
+   "asset": "grey_roof_tiles",
+   "meters": 3.0
+  },
+  {
+   "name": "wood",
+   "asset": "distressed_painted_planks",
+   "meters": 1.6
+  },
+  {
+   "name": "metal",
+   "asset": "green_metal_rust",
+   "meters": 1.0
+  },
+  {
+   "name": "concrete",
+   "asset": "concrete_wall_008",
+   "meters": 2.71
+  },
+  {
+   "name": "shutter",
+   "asset": "painted_metal_shutter",
+   "meters": 2.0
+  },
+  {
+   "name": "bark",
+   "asset": "bark_platanus",
+   "meters": 1.5
+  }
+ ]
+}

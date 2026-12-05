@@ -6,7 +6,7 @@
  */
 import { ShapeUtils, Vector2 } from 'three';
 import { project } from '../../src/games/a-invicta/data/geo.ts';
-import { CELL, BAY, FLOOR } from '../../src/games/a-invicta/data/atlas.ts';
+import { CELL, BAY, FLOOR, ESTACAO_BAY, ESTACAO_FLOOR } from '../../src/games/a-invicta/data/atlas.ts';
 import type { Terrain } from './terrain.ts';
 import type { Building, Ring, Wall } from './osm.ts';
 import { ringArea, pointInRing } from './osm.ts';
@@ -47,13 +47,13 @@ const rgb = (c: number): [number, number, number] => [(c >> 16) & 255, (c >> 8) 
 const tint = (c: number, k: number): [number, number, number] => rgb(c).map(v => Math.max(0, Math.min(255, Math.round(v * k)))) as [number, number, number];
 
 /** Marcos: nome (regex) → estilo e alturas mínimas. */
-const LANDMARKS: { re: RegExp; cell: number; minH?: number; spire?: number; spireCell?: number }[] = [
+const LANDMARKS: { re: RegExp; cell: number; minH?: number; spire?: number; spireCell?: number; mansard?: number; bay?: number; floor?: number }[] = [
   { re: /torre dos cl[ée]rigos/i, cell: CELL.granito, minH: 66, spire: 10, spireCell: CELL.granito },
   { re: /igreja dos cl[ée]rigos/i, cell: CELL.granito, minH: 22 },
   { re: /^s[ée] (do porto|catedral)|catedral do porto|^s[ée]$/i, cell: CELL.granito, minH: 24 },
   { re: /c[âa]mara municipal do porto|paços do concelho/i, cell: CELL.granito, minH: 28 },
   { re: /pal[áa]cio da bolsa/i, cell: CELL.granito, minH: 20 },
-  { re: /esta[çc][ãa]o de s[ãa]o bento/i, cell: CELL.granito, minH: 16 },
+  { re: /esta[çc][ãa]o (ferrovi[áa]ria )?de s[ãa]o bento/i, cell: CELL.estacao, minH: 17, mansard: 5, bay: ESTACAO_BAY, floor: ESTACAO_FLOOR },
   { re: /serra do pilar/i, cell: CELL.granito, minH: 20 },
   { re: /igreja|capela|convento|mosteiro|bas[íi]lica/i, cell: CELL.granito },
   { re: /mercado do bolh[ãa]o|teatro|museu|pal[áa]cio/i, cell: CELL.granito }
@@ -199,9 +199,17 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   // partes de prédio (building:part) substituem o contorno onde existem
   const parts = list.filter(b => b.part);
   const covered = new Set<Building>();
+  // cada parte fica a saber de que prédio é (para herdar o estilo dos marcos: as alas da estação, etc.)
+  const parent = new Map<Building, Building>();
   for (const b of list) {
     if (b.part) continue;
-    if (parts.some(p => pointInRing(...centroid(p.outer), b.outer) && Math.abs(ringArea(p.outer)) < Math.abs(ringArea(b.outer)) * 1.01)) covered.add(b);
+    const area = Math.abs(ringArea(b.outer));
+    for (const p of parts) {
+      if (!pointInRing(...centroid(p.outer), b.outer) || Math.abs(ringArea(p.outer)) >= area * 1.01) continue;
+      covered.add(b);
+      const cur = parent.get(p);
+      if (!cur || Math.abs(ringArea(cur.outer)) > area) parent.set(p, b);
+    }
   }
   let made = 0;
   for (const b of list) {
@@ -215,8 +223,17 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const parts = chunks.at(cx, cz);
     if (!parts) continue;
     const hw = historicWeight(cx, cz);
-    const { h, minH } = heightOf(b, hw, area);
+    const lmName = b.tags.name || (b.part ? parent.get(b)?.tags.name : '') || '';
+    const lm0 = LANDMARKS.find(l => l.re.test(lmName));
+    // os torreões dos marcos sobem mais
+    const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
+    const hm = heightOf(b, hw, area);
+    const h = Math.max(hm.h, lm?.minH ?? 0),
+      minH = hm.minH;
     const st = styleOf(b, hw, h, area);
+    if (lm) st.cell = lm.cell;
+    const bayW = lm?.bay ?? BAY,
+      floorH = lm?.floor ?? FLOOR;
     let gmin = Infinity,
       gmax = -Infinity;
     for (const [x, z] of outer) {
@@ -234,17 +251,20 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const m = parts.buildings;
     // paredes
     for (const ring of [outer, ...holes]) {
-      let u = 0;
       for (let i = 0; i < ring.length; i++) {
         const [ax, az] = ring[i],
           [bx, bz] = ring[(i + 1) % ring.length];
         const len = Math.hypot(bx - ax, bz - az);
         if (len < 0.01) continue;
         const n: V3 = [bz - az, 0, -(bx - ax)];
-        // rés-do-chão a partir da rua de baixo; o andar fica inteiro (o atlas desenha a porta embaixo)
-        const v0 = (bottom - gmin) / FLOOR,
-          v1 = (top - gmin) / FLOOR;
-        const u1 = u + len / BAY;
+        // rés-do-chão a partir da rua de baixo; o andar fica inteiro (o shader desenha a porta embaixo)
+        const v0 = (bottom - gmin) / floorH,
+          v1 = (top - gmin) / floorH;
+        // cada parede tem um número inteiro de vãos (as janelas ficam centradas e nunca dobram a esquina);
+        // as paredes curtas ficam com u < 0,28: só parede, sem janela
+        const bays = Math.round(len / bayW);
+        const u = 0,
+          u1 = bays >= 1 ? bays : Math.min(len / bayW, 0.28);
         m.quad(
           [
             [ax, bottom, az],
@@ -261,12 +281,34 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
           ],
           wallA
         );
-        u = u1;
+      }
+    }
+    // cornija de pedra por baixo do beiral (faz uma linha de sombra no alto da fachada)
+    if (h > 6 && st.cell !== CELL.vidro && st.cell !== CELL.moderno && !st.spire) {
+      const cA = [...tint(0xd8d2c4, 1), CELL.cornija] as const;
+      const out = 0.28,
+        hgt = 0.42;
+      for (let i = 0; i < outer.length; i++) {
+        const [ax, az] = outer[i],
+          [bx, bz] = outer[(i + 1) % outer.length];
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 0.5) continue;
+        const nx = (bz - az) / len,
+          nz = -(bx - ax) / len;
+        const pa: V3 = [ax + nx * out, top - hgt, az + nz * out],
+          pb: V3 = [bx + nx * out, top - hgt, bz + nz * out];
+        const pc: V3 = [bx + nx * out, top, bz + nz * out],
+          pd: V3 = [ax + nx * out, top, az + nz * out];
+        const uv = (l: number, v: number): [number, number] => [l / 4, v / 4];
+        m.quad([pa, pb, pc, pd], [nx, 0, nz], [uv(0, 0), uv(len, 0), uv(len, 1), uv(0, 1)], cA);
+        // a face de baixo (vê-se da rua)
+        m.quad([[ax, top - hgt, az], [bx, top - hgt, bz], pb, pa], [0, -1, 0], [uv(0, 0), uv(len, 0), uv(len, out), uv(0, out)], cA);
       }
     }
     // telhado
     const roofA = [...st.roofColor, st.roof] as const;
-    if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
+    if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
+    else if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
     else if (st.hip && !holes.length && outer.length === 4 && isConvex(outer)) roofHip(m, outer, top, roofA);
     else roofFlat(m, outer, holes, top, roofA);
     parts.solids.push({ bottom, top: top + (st.spire || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
@@ -334,6 +376,46 @@ function roofFlat(m: MB, outer: Ring, holes: Ring[], y: number, a: readonly [num
 }
 
 /** Quatro águas: cumeeira no eixo maior, inclinação de ~25°. */
+/** Mansarda: as águas íngremes de ardósia sobem das paredes até ao contorno recuado, e em cima é plano. */
+function roofMansard(m: MB, r: Ring, y: number, height: number, a: readonly [number, number, number, number]): void {
+  const inset = height * 0.42;
+  const n = r.length;
+  // o contorno recuado: cada lado desloca-se para dentro e os cantos ficam no cruzamento (mitra)
+  const off = r.map((_, i) => {
+    const [ax, az] = r[i],
+      [bx, bz] = r[(i + 1) % n];
+    const l = Math.hypot(bx - ax, bz - az) || 1;
+    // o contorno está no sentido positivo: o interior fica à esquerda
+    return { nx: -(bz - az) / l, nz: (bx - ax) / l };
+  });
+  const inner: Ring = r.map((p, i) => {
+    const a1 = off[(i + n - 1) % n],
+      a2 = off[i];
+    let mx = a1.nx + a2.nx,
+      mz = a1.nz + a2.nz;
+    const ml = Math.hypot(mx, mz) || 1;
+    mx /= ml;
+    mz /= ml;
+    const k = Math.min(2.5, 1 / Math.max(0.3, mx * a2.nx + mz * a2.nz));
+    return [p[0] + mx * inset * k, p[1] + mz * inset * k];
+  });
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const p0: V3 = [r[i][0], y, r[i][1]],
+      p1: V3 = [r[j][0], y, r[j][1]];
+    const q1: V3 = [inner[j][0], y + height, inner[j][1]],
+      q0: V3 = [inner[i][0], y + height, inner[i][1]];
+    const ux = p1[0] - p0[0],
+      uz = p1[2] - p0[2];
+    const l = Math.hypot(ux, uz) || 1;
+    // normal para fora e para cima
+    const nn: V3 = [(uz / l) * height, inset, (-ux / l) * height];
+    const nl = Math.hypot(nn[0], nn[1], nn[2]);
+    m.quad([p0, p1, q1, q0], [nn[0] / nl, nn[1] / nl, nn[2] / nl], [[0, 0], [l / 4, 0], [l / 4, 1], [0, 1]], a);
+  }
+  roofFlat(m, inner, [], y + height, a);
+}
+
 function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number, number]): void {
   const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]),
     e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);

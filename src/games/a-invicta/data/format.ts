@@ -464,4 +464,13 @@ export interface Manifest {
   attribution: string;
   /** Nomes dos bairros para o mapa (x, z do mundo). */
   areas: { name: string; x: number; z: number }[];
+  /** Monumentos com modelo próprio no jogo. */
+  landmarks?: { luiz?: LuizData };
+}
+
+/** A Ponte Luiz I: o arco (arranques a e b, altura dos arranques e do fecho) e os perfis dos tabuleiros. */
+export interface LuizData {
+  arch: { ax: number; az: number; bx: number; bz: number; spring: number; apex: number };
+  upper: [number, number, number][];
+  lower: [number, number, number][];
 }

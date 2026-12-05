@@ -1,0 +1,326 @@
+/**
+ * Árvores feitas no código: tronco e ramos (cones com a casca fotográfica do plátano) e a copa em cartões de
+ * folhas com transparência (a textura das folhas é pintada num canvas). As normais das folhas apontam para
+ * fora da copa (a copa ilumina-se como um volume) e a luz atravessa as folhas do lado da sombra.
+ * Duas espécies: o plátano (folha larga, nas avenidas e praças) e o pinheiro-manso (copa em guarda-chuva).
+ * Cada uma tem uma versão de perto (muitos cartões) e uma de longe (poucos e maiores).
+ */
+import * as THREE from 'three';
+import { shared, COMMON, PHOTO } from './shaders.ts';
+
+/* ------------------------------------------------------------------ a textura das folhas */
+
+/** 2 × 2 cachos de folhas (plátano em cima, agulhas de pinheiro em baixo), cor em RGB e recorte no alfa. */
+export function leafTexture(renderer: THREE.WebGLRenderer): THREE.CanvasTexture {
+  const S = 512;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = S * 2;
+  const c = cv.getContext('2d')!;
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const leafPath = (x: number, y: number, size: number, rot: number) => {
+    // folha palmada (cinco lóbulos), como a do plátano
+    c.save();
+    c.translate(x, y);
+    c.rotate(rot);
+    c.beginPath();
+    for (let i = 0; i <= 50; i++) {
+      const a = (i / 50) * Math.PI * 2;
+      const lobes = 0.62 + 0.38 * Math.pow(Math.abs(Math.cos(a * 2.5)), 0.7);
+      const r = size * lobes * (a > Math.PI * 1.3 && a < Math.PI * 1.7 ? 0.7 : 1);
+      c.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    c.closePath();
+    c.restore();
+  };
+  for (let v = 0; v < 2; v++) {
+    const ox = v * S;
+    // plátano: cacho de ~45 folhas, mais escuras no meio
+    for (let i = 0; i < 46; i++) {
+      const a = rnd() * Math.PI * 2,
+        r = Math.sqrt(rnd()) * S * 0.38;
+      const x = ox + S / 2 + Math.cos(a) * r,
+        y = S / 2 + Math.sin(a) * r * 0.9;
+      const k = 0.55 + 0.45 * (r / (S * 0.38)) + (rnd() - 0.5) * 0.2;
+      const g = Math.round(95 + rnd() * 50);
+      c.fillStyle = `rgb(${Math.round((40 + rnd() * 30) * k)},${Math.round(g * k)},${Math.round((25 + rnd() * 20) * k)})`;
+      leafPath(x, y, S * (0.07 + rnd() * 0.035), rnd() * 6.28);
+      c.fill();
+      // nervura
+      c.strokeStyle = 'rgba(200,220,150,0.25)';
+      c.lineWidth = 1.5;
+      c.beginPath();
+      c.moveTo(x, y);
+      c.lineTo(x + (rnd() - 0.5) * 20, y + (rnd() - 0.5) * 20);
+      c.stroke();
+    }
+    // pinheiro: tufos de agulhas
+    for (let i = 0; i < 26; i++) {
+      const a = rnd() * Math.PI * 2,
+        r = Math.sqrt(rnd()) * S * 0.36;
+      const x = ox + S / 2 + Math.cos(a) * r,
+        y = S + S / 2 + Math.sin(a) * r * 0.85;
+      const k = 0.6 + 0.4 * (r / (S * 0.36));
+      for (let j = 0; j < 40; j++) {
+        const b = rnd() * Math.PI * 2,
+          l = S * (0.04 + rnd() * 0.05);
+        c.strokeStyle = `rgb(${Math.round((30 + rnd() * 20) * k)},${Math.round((70 + rnd() * 40) * k)},${Math.round((35 + rnd() * 15) * k)})`;
+        c.lineWidth = 2;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l);
+        c.stroke();
+      }
+    }
+  }
+  const tex = new THREE.CanvasTexture(cv);
+  tex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.premultiplyAlpha = false;
+  return tex;
+}
+
+/* ------------------------------------------------------------------ a geometria */
+
+class Builder {
+  pos: number[] = [];
+  nor: number[] = [];
+  uv: number[] = [];
+  leaf: number[] = [];
+  ao: number[] = [];
+  idx: number[] = [];
+  private v(p: THREE.Vector3, n: THREE.Vector3, u: number, w: number, leaf: number, ao: number): number {
+    this.pos.push(p.x, p.y, p.z);
+    this.nor.push(n.x, n.y, n.z);
+    this.uv.push(u, w);
+    this.leaf.push(leaf);
+    this.ao.push(ao);
+    return this.pos.length / 3 - 1;
+  }
+  /** Ramo: tronco de cone de a (raio ra) a b (raio rb), com `sides` lados. */
+  limb(a: THREE.Vector3, b: THREE.Vector3, ra: number, rb: number, sides: number, v0: number): void {
+    const axis = b.clone().sub(a);
+    const len = axis.length();
+    axis.normalize();
+    const t = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = t.clone().cross(axis).normalize(),
+      w = axis.clone().cross(u).normalize();
+    const base = this.pos.length / 3;
+    for (let i = 0; i <= sides; i++) {
+      const ang = (i / sides) * Math.PI * 2;
+      const n = u.clone().multiplyScalar(Math.cos(ang)).addScaledVector(w, Math.sin(ang));
+      this.v(a.clone().addScaledVector(n, ra), n, (i / sides) * Math.max(1, ra * 6), v0, 0, 0.7);
+      this.v(b.clone().addScaledVector(n, rb), n, (i / sides) * Math.max(1, ra * 6), v0 + len / 1.5, 0, 0.85);
+    }
+    for (let i = 0; i < sides; i++) {
+      const k = base + i * 2;
+      this.idx.push(k, k + 2, k + 1, k + 1, k + 2, k + 3);
+    }
+  }
+  /** Cartão de folhas: centro c, tamanho s, virado para `facing`, a normal (de iluminação) `ln`. */
+  card(c: THREE.Vector3, s: number, facing: THREE.Vector3, ln: THREE.Vector3, cell: [number, number], spin: number, ao: number): void {
+    const t = Math.abs(facing.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const u = t.clone().cross(facing).normalize(),
+      w = facing.clone().cross(u).normalize();
+    const cs = Math.cos(spin),
+      sn = Math.sin(spin);
+    const ax = u.clone().multiplyScalar(cs).addScaledVector(w, sn).multiplyScalar(s / 2);
+    const ay = w.clone().multiplyScalar(cs).addScaledVector(u, -sn).multiplyScalar(s / 2);
+    const [cu, cv] = cell;
+    const k = [
+      this.v(c.clone().sub(ax).sub(ay), ln, cu, cv, 1, ao),
+      this.v(c.clone().add(ax).sub(ay), ln, cu + 0.5, cv, 1, ao),
+      this.v(c.clone().add(ax).add(ay), ln, cu + 0.5, cv + 0.5, 1, ao),
+      this.v(c.clone().sub(ax).add(ay), ln, cu, cv + 0.5, 1, ao)
+    ];
+    this.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
+  }
+  build(): THREE.BufferGeometry {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    g.setAttribute('leaf', new THREE.Float32BufferAttribute(this.leaf, 1));
+    g.setAttribute('ao', new THREE.Float32BufferAttribute(this.ao, 1));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return g;
+  }
+}
+
+function rng(seed: number): () => number {
+  let s = seed;
+  return () => ((s = (s * 16807) % 2147483647) / 2147483647);
+}
+
+/** Plátano (~11 m): tronco, 5 pernadas, ramos, e a copa em cachos de cartões à volta das pontas. */
+export function planeTree(detail: 'near' | 'far', seed = 3): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const top = new THREE.Vector3(0.1, 3.4, 0);
+  b.limb(new THREE.Vector3(0, -0.3, 0), top, 0.3, 0.24, near ? 9 : 5, 0);
+  const center = new THREE.Vector3(0, 7.2, 0);
+  const tips: THREE.Vector3[] = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + r() * 0.6;
+    const end = new THREE.Vector3(Math.cos(a) * (2.4 + r() * 1.2), 6.3 + r() * 2.2, Math.sin(a) * (2.4 + r() * 1.2));
+    b.limb(top, end, 0.16, 0.07, near ? 6 : 4, 2);
+    for (let j = 0; j < 3; j++) {
+      const tip = end.clone().add(new THREE.Vector3((r() - 0.5) * 3, 0.8 + r() * 1.8, (r() - 0.5) * 3));
+      if (near) b.limb(end, tip, 0.06, 0.025, 4, 4);
+      tips.push(tip);
+    }
+  }
+  // a copa: cachos de cartões à volta das pontas, e alguns a encher o volume
+  const cards = near ? 14 : 4;
+  for (const tip of tips) {
+    for (let k = 0; k < cards; k++) {
+      const off = new THREE.Vector3(r() - 0.5, r() - 0.4, r() - 0.5).multiplyScalar(near ? 2.6 : 3.2);
+      const c = tip.clone().add(off);
+      const out = c.clone().sub(center);
+      out.y *= 1.4;
+      const ln = out.clone().normalize();
+      const facing = ln.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.6)).normalize();
+      const dist = c.distanceTo(center) / 4.5;
+      b.card(c, near ? 1.5 + r() * 0.8 : 3.4 + r(), facing, ln, [r() < 0.5 ? 0 : 0.5, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.45 + dist * 0.55, 0.4, 1));
+    }
+  }
+  return b.build();
+}
+
+/** Pinheiro-manso (~12 m): tronco inclinado, pernadas e a copa achatada em guarda-chuva. */
+export function stonePine(detail: 'near' | 'far', seed = 5): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const top = new THREE.Vector3(0.7, 7.5, 0.3);
+  b.limb(new THREE.Vector3(0, -0.3, 0), top, 0.32, 0.2, near ? 8 : 5, 0);
+  const center = new THREE.Vector3(0.7, 10.2, 0.3);
+  const tips: THREE.Vector3[] = [];
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2 + r() * 0.5;
+    const end = new THREE.Vector3(0.7 + Math.cos(a) * (2.5 + r() * 1.5), 9.4 + r() * 1.0, 0.3 + Math.sin(a) * (2.5 + r() * 1.5));
+    b.limb(top, end, 0.14, 0.06, near ? 5 : 4, 5);
+    tips.push(end);
+  }
+  const cards = near ? 22 : 6;
+  for (const tip of tips)
+    for (let k = 0; k < cards; k++) {
+      const off = new THREE.Vector3((r() - 0.5) * 4, (r() - 0.2) * 1.4, (r() - 0.5) * 4);
+      const c = tip.clone().add(off);
+      const out = c.clone().sub(center);
+      out.y *= 3;
+      const ln = out.normalize();
+      const facing = new THREE.Vector3((r() - 0.5) * 0.6, 1, (r() - 0.5) * 0.6).normalize();
+      b.card(c, near ? 1.6 + r() * 0.6 : 3.6, facing, ln, [r() < 0.5 ? 0 : 0.5, 0], r() * 6.28, 0.5 + r() * 0.5);
+    }
+  return b.build();
+}
+
+/* ------------------------------------------------------------------ o material */
+
+export const leafUniform = { value: null as THREE.Texture | null };
+
+export function treeMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { ...(shared as unknown as Record<string, THREE.IUniform>), leafTex: leafUniform },
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying float vDepth;
+      attribute float leaf;
+      attribute float ao;
+      uniform float time;
+      varying vec3 vNormal;
+      varying vec2 vUv;
+      varying float vLeaf;
+      varying float vAo;
+      varying float vTint;
+      void main() {
+        vec3 p = position;
+        vec3 nn = normal;
+        float tint = 0.0;
+        #ifdef USE_INSTANCING
+          p = (instanceMatrix * vec4(p, 1.0)).xyz;
+          nn = mat3(instanceMatrix) * nn;
+          tint = fract(instanceMatrix[3].x * 0.37 + instanceMatrix[3].z * 0.71);
+        #endif
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        // vento: a copa balança, as folhas tremem
+        float h = max(0.0, position.y - 2.5);
+        wp.x += sin(time * 0.9 + wp.x * 0.07 + wp.z * 0.05) * 0.018 * h;
+        wp.z += cos(time * 0.8 + wp.z * 0.06) * 0.014 * h;
+        if (leaf > 0.5) wp.xyz += vec3(sin(time * 4.0 + wp.y * 3.0 + wp.x), cos(time * 3.3 + wp.z * 2.0), sin(time * 3.7 + wp.z)) * 0.03;
+        vWorld = wp.xyz;
+        vNormal = normalize(mat3(modelMatrix) * nn);
+        vUv = uv;
+        vLeaf = leaf;
+        vAo = ao;
+        vTint = tint;
+        vec4 mv = viewMatrix * wp;
+        vDepth = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${COMMON}
+      ${PHOTO}
+      uniform sampler2D leafTex;
+      varying vec3 vNormal;
+      varying vec2 vUv;
+      varying float vLeaf;
+      varying float vAo;
+      varying float vTint;
+      void main() {
+        vec3 n = normalize(vNormal);
+        if (vLeaf > 0.5) {
+          vec4 t = texture(leafTex, vUv);
+          if (t.a < 0.5) discard;
+          vec3 albedo = pow(t.rgb, vec3(2.2)) * mix(vec3(0.85, 0.9, 0.8), vec3(1.05, 1.0, 0.65), vTint * 0.7);
+          float sh = sunShadow(vWorld, n);
+          vec4 c = lit(albedo, n, 0.62, 0.0, vAo, vec3(0.0), sh * mix(0.5, 1.0, vAo));
+          // a luz do sol atravessa as folhas (translucidez)
+          vec3 V = normalize(cameraPosition - vWorld);
+          float back = pow(max(dot(-V, sunDir), 0.0), 3.0) * 0.6 + max(dot(-n, sunDir), 0.0) * 0.25;
+          c.rgb += albedo * vec3(1.0, 1.05, 0.6) * sunRadiance * sh * back * 0.35;
+          gl_FragColor = fogged(c);
+        } else {
+          vec3 nts;
+          vec4 bk = photo(TEX_BARK, vUv, nts);
+          mat3 tbn = cotangentFrame(n, vWorld, vUv);
+          vec3 nn = normalize(tbn * nts);
+          gl_FragColor = fogged(lit(bk.rgb * 0.9, nn, bk.a, 0.0, vAo, vec3(0.0), sunShadow(vWorld, n)));
+        }
+      }`,
+    extensions: { derivatives: true } as THREE.ShaderMaterial['extensions']
+  });
+}
+
+/** Material de profundidade para as sombras das árvores (recorta as folhas). */
+export function treeDepthMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: { leafTex: leafUniform },
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      attribute float leaf;
+      varying vec2 vUv;
+      varying float vLeaf;
+      void main() {
+        vec4 p = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        vUv = uv;
+        vLeaf = leaf;
+        gl_Position = projectionMatrix * modelViewMatrix * p;
+      }`,
+    fragmentShader: /* glsl */ `
+      uniform sampler2D leafTex;
+      varying vec2 vUv;
+      varying float vLeaf;
+      void main() {
+        if (vLeaf > 0.5 && texture(leafTex, vUv).a < 0.5) discard;
+        gl_FragColor = vec4(1.0);
+      }`
+  });
+}

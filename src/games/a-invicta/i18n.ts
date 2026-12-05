@@ -35,11 +35,11 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'Definições': ['Settings', 'Ajustes', 'Réglages', 'Impostazioni'],
   'Mapa:': ['Map:', 'Mapa:', 'Carte :', 'Mappa:'],
   '© contribuidores do OpenStreetMap': ['© OpenStreetMap contributors', '© colaboradores de OpenStreetMap', '© contributeurs d’OpenStreetMap', '© collaboratori di OpenStreetMap'],
-  '(ODbL). Relevo: Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA.': [
-    '(ODbL). Terrain: Copernicus DEM GLO-30 © DLR and Airbus, provided by ESA.',
-    '(ODbL). Relieve: Copernicus DEM GLO-30 © DLR y Airbus, proporcionado por la ESA.',
-    '(ODbL). Relief : Copernicus DEM GLO-30 © DLR et Airbus, fourni par l’ESA.',
-    '(ODbL). Rilievo: Copernicus DEM GLO-30 © DLR e Airbus, fornito dall’ESA.'
+  '(ODbL). Relevo: Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA. Texturas: Poly Haven (CC0).': [
+    '(ODbL). Terrain: Copernicus DEM GLO-30 © DLR and Airbus, provided by ESA. Textures: Poly Haven (CC0).',
+    '(ODbL). Relieve: Copernicus DEM GLO-30 © DLR y Airbus, proporcionado por la ESA. Texturas: Poly Haven (CC0).',
+    '(ODbL). Relief : Copernicus DEM GLO-30 © DLR et Airbus, fourni par l’ESA. Textures : Poly Haven (CC0).',
+    '(ODbL). Rilievo: Copernicus DEM GLO-30 © DLR e Airbus, fornito dall’ESA. Texture: Poly Haven (CC0).'
   ],
   'km/h': ['km/h', 'km/h', 'km/h', 'km/h'],
 

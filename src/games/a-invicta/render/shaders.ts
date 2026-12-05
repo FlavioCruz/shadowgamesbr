@@ -8,8 +8,9 @@
  * mexem (o jogador, o carro dele) somam 2, para o TAA não lhes deixar rasto.
  */
 import * as THREE from 'three';
-import { ATLAS_COLS, ATLAS_ROWS, CELL, BAY, FLOOR } from '../data/atlas.ts';
+import { ATLAS_COLS, ATLAS_ROWS, CELL, BAY, FLOOR, ESTACAO_BAY, ESTACAO_FLOOR } from '../data/atlas.ts';
 import { ROAD } from '../data/format.ts';
+import { TEX_DEFINES } from './textures.ts';
 
 /** Cor do chão urbano no terreno (o shader reconhece-a e desenha as lajes). */
 export const URBAN = [0.47, 0.46, 0.44];
@@ -36,7 +37,16 @@ export const shared = {
   night: { value: 0 },
   time: { value: 0 },
   frame: { value: 0 },
-  atlas: { value: null as THREE.Texture | null }
+  atlas: { value: null as THREE.Texture | null },
+  texC: { value: null as THREE.Texture | null },
+  /** Os candeeiros mais perto (x, y, z, intensidade) e quantos são. */
+  lampPos: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
+  lampCount: { value: 0 },
+  /** Os faróis do carro: posição dos dois, direção e intensidade (0 = desligados). */
+  headPos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
+  headDir: { value: new THREE.Vector3(0, 0, -1) },
+  headOn: { value: 0 },
+  texN: { value: null as THREE.Texture | null }
 };
 
 const U = shared as unknown as Record<string, THREE.IUniform>;
@@ -61,6 +71,11 @@ uniform vec2 worldFade;
 uniform float night;
 uniform float time;
 uniform float frame;
+uniform vec4 lampPos[24];
+uniform float lampCount;
+uniform vec3 headPos[2];
+uniform vec3 headDir;
+uniform float headOn;
 varying vec3 vWorld;
 varying float vDepth;
 
@@ -142,6 +157,37 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
   float Vis = 0.5 / (NoL * (NoV * (1.0 - a) + a) + NoV * (NoL * (1.0 - a) + a) + 1e-5);
   vec3 F = f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0);
   vec3 direct = (diff / PI + min(D * Vis, 400.0) * F) * sunRadiance * NoL * shadow;
+  // à noite: os candeeiros (luz de sódio quente) e os faróis do carro
+  if (lampCount > 0.5 || headOn > 0.0) {
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 24; i++) {
+      if (float(i) >= lampCount) break;
+      vec3 Lv = lampPos[i].xyz - vWorld;
+      float d2 = dot(Lv, Lv);
+      if (d2 > 1024.0) continue;
+      vec3 Lp = Lv * inversesqrt(d2);
+      float nl = dot(n, Lp);
+      if (nl <= 0.0) continue;
+      float win = 1.0 - d2 / 1024.0;
+      float att = win * win / (d2 + 0.6);
+      vec3 Hp = normalize(V + Lp);
+      float nh = max(dot(n, Hp), 0.0);
+      float dp = nh * nh * (a2 - 1.0) + 1.0;
+      acc += (diff / PI + min(a2 / (PI * dp * dp), 200.0) * 0.25 * f0) * nl * att * lampPos[i].w;
+    }
+    direct += acc * vec3(1.0, 0.74, 0.45);
+    if (headOn > 0.0) {
+      for (int k = 0; k < 2; k++) {
+        vec3 Lv = headPos[k] - vWorld;
+        float d2 = dot(Lv, Lv);
+        vec3 Lp = Lv * inversesqrt(max(d2, 1e-4));
+        float cone = smoothstep(0.82, 0.95, dot(-Lp, headDir));
+        float nl = max(dot(n, Lp), 0.0);
+        float win = clamp(1.0 - d2 / 4900.0, 0.0, 1.0);
+        direct += diff / PI * vec3(0.95, 0.97, 1.0) * headOn * cone * nl * win / (d2 + 1.0);
+      }
+    }
+  }
   vec3 ambD = diff * texture(irrMap, n).rgb * occ;
   vec3 R = reflect(-V, n);
   float specOcc = clamp(pow(NoV + occ, exp2(-16.0 * rough - 1.0)) - 1.0 + occ, 0.0, 1.0);
@@ -168,6 +214,44 @@ vec4 fogged(vec4 c) {
 }
 `;
 
+/** As texturas fotográficas: leitura simples, leitura sem repetição visível e o referencial da normal. */
+export const PHOTO = /* glsl */ `
+precision highp sampler2DArray;
+uniform sampler2DArray texC;
+uniform sampler2DArray texN;
+${TEX_DEFINES}
+vec4 photo(float layer, vec2 uv, out vec3 nts) {
+  vec4 c = texture(texC, vec3(uv, layer));
+  vec4 d = texture(texN, vec3(uv, layer));
+  nts = vec3(d.rg * 2.0 - 1.0, 0.0);
+  nts.z = sqrt(max(1.0 - dot(nts.xy, nts.xy), 0.0));
+  return vec4(pow(c.rgb, vec3(2.2)), d.b);
+}
+/* duas leituras com deslocamentos que mudam por manchas de ruído, misturadas: a textura não se repete */
+vec4 photoNT(float layer, vec2 uv, out vec3 nts) {
+  float k = noise2(uv * 0.23);
+  float l = k * 6.0, i = floor(l), f = fract(l);
+  vec2 oa = sin(vec2(3.0, 7.0) * i) * 37.0, ob = sin(vec2(3.0, 7.0) * (i + 1.0)) * 37.0;
+  vec2 dx = dFdx(uv), dy = dFdy(uv);
+  vec4 ca = textureGrad(texC, vec3(uv + oa, layer), dx, dy), cb = textureGrad(texC, vec3(uv + ob, layer), dx, dy);
+  vec4 da = textureGrad(texN, vec3(uv + oa, layer), dx, dy), db = textureGrad(texN, vec3(uv + ob, layer), dx, dy);
+  float b = smoothstep(0.2, 0.8, f - 0.1 * dot(ca.rgb - cb.rgb, vec3(1.0)));
+  vec4 c = mix(ca, cb, b), d = mix(da, db, b);
+  nts = vec3(d.rg * 2.0 - 1.0, 0.0);
+  nts.z = sqrt(max(1.0 - dot(nts.xy, nts.xy), 0.0));
+  return vec4(pow(c.rgb, vec3(2.2)), d.b);
+}
+mat3 cotangentFrame(vec3 N, vec3 p, vec2 uv) {
+  vec3 dp1 = dFdx(p), dp2 = dFdy(p);
+  vec2 duv1 = dFdx(uv), duv2 = dFdy(uv);
+  vec3 dp2perp = cross(dp2, N), dp1perp = cross(N, dp1);
+  vec3 T = dp2perp * duv1.x + dp1perp * duv2.x;
+  vec3 B = dp2perp * duv1.y + dp1perp * duv2.y;
+  float invmax = inversesqrt(max(max(dot(T, T), dot(B, B)), 1e-20));
+  return mat3(T * invmax, B * invmax, N);
+}
+`;
+
 const VERT_HEAD = /* glsl */ `
 varying vec3 vWorld;
 varying float vDepth;
@@ -182,6 +266,13 @@ const VERT_TAIL = /* glsl */ `
 
 /* ------------------------------------------------------------------ fachadas, telhados, pontes */
 
+/**
+ * As fachadas são construídas no shader, vão a vão: parede (reboco, azulejo ou cantaria, das texturas
+ * fotográficas), molduras e peitoris de granito, faixa entre andares, a janela recuada na espessura da
+ * parede (o raio de visão entra no vão: vê-se o ombral, a padieira, o caixilho de madeira e, atrás do
+ * vidro, o quarto), as grades das varandas, portadas, portas e montras no rés-do-chão. O sol também entra
+ * no vão (o ombral faz sombra no vidro).
+ */
 export function buildingMaterial(): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: U,
@@ -201,127 +292,474 @@ export function buildingMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${PHOTO}
       uniform sampler2D atlas;
       varying vec3 vNormal;
       varying vec2 vUv;
       varying vec4 vAttr;
+      #define BAYW ${BAY.toFixed(2)}
+      #define FLH ${FLOOR.toFixed(2)}
+      #define EST_SX ${(ESTACAO_BAY / BAY).toFixed(4)}
+      #define EST_SY ${(ESTACAO_FLOOR / FLOOR).toFixed(4)}
 
-      /* o quarto atrás da janela (interior mapping): cada vão × andar é uma sala de ${BAY} × ${FLOOR} × 4,5 m,
-         com paredes, chão e teto, uma cor por sala e, à noite, a luz acesa ou apagada */
-      vec3 room(vec2 cellId, vec2 local, vec3 Vt, bool shop, out float lamp) {
-        vec3 size = vec3(${BAY}, ${FLOOR}, shop ? 7.0 : 4.5);
-        vec3 p0 = vec3(local * size.xy, 0.0);
-        vec3 d = normalize(Vt);
+      float bh; // o "carácter" do prédio (o mesmo em todas as paredes)
+
+      bool inRect(vec2 p, vec2 lo, vec2 hi) { return all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi)); }
+      float rectDist(vec2 p, vec2 lo, vec2 hi) { vec2 d = max(lo - p, p - hi); return max(d.x, d.y); }
+
+      /* o vão de cada andar: lo/hi em metros dentro do vão (x 0..BAYW, y 0..FLH), profundidade e tipo
+         (0 janela de peitoril, 1 porta-janela com grade, 2 porta, 3 montra, 4 sem abertura) */
+      void opening(float style, float fl, float bay, out vec2 lo, out vec2 hi, out float depth, out float kind) {
+        float rb = hash12(vec2(bay * 1.37, 3.7) + bh * 13.0);
+        depth = mix(0.24, 0.36, fract(bh * 3.1));
+        kind = 0.0;
+        if (style == ${CELL.estacao}.0) {
+          // São Bento: arcadas no rés-do-chão, janelões em cima (em unidades do vão, antes da escala)
+          depth = 0.5;
+          if (fl < 1.0) { lo = vec2(0.62, 0.0); hi = vec2(BAYW - 0.62, 2.75); kind = 5.0; }
+          else { lo = vec2(0.86, 0.45); hi = vec2(BAYW - 0.86, 2.45); kind = 0.0; }
+          return;
+        }
+        if (style == ${CELL.vidro}.0) {
+          lo = vec2(0.06, 0.12); hi = vec2(BAYW - 0.06, FLH - 0.55); depth = 0.05;
+          if (fl < 1.0) { lo = vec2(0.1, 0.0); hi = vec2(BAYW - 0.1, 3.0); kind = 3.0; }
+          return;
+        }
+        if (style == ${CELL.moderno}.0) {
+          lo = vec2(0.0, 0.95); hi = vec2(BAYW, 2.55); depth = 0.14;
+          if (fl < 1.0) { lo = vec2(0.25, 0.0); hi = vec2(BAYW - 0.25, 2.8); kind = 3.0; }
+          return;
+        }
+        if (style == ${CELL.industrial}.0) {
+          lo = vec2(0.6, 1.1); hi = vec2(BAYW - 0.6, 2.6); depth = 0.2;
+          if (fl < 1.0) { lo = vec2(0.3, 0.0); hi = vec2(BAYW - 0.3, 2.9); kind = 3.0; }
+          return;
+        }
+        if (fl < 1.0) {
+          // rés-do-chão: lojas (com montra larga) ou portas de casa
+          if (rb > 0.42) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
+          else { float w = mix(1.15, 1.45, fract(bh * 5.7)); lo = vec2(BAYW * 0.5 - w * 0.5, 0.0); hi = vec2(BAYW * 0.5 + w * 0.5, 2.7); kind = 2.0; }
+          return;
+        }
+        float w = mix(1.0, 1.28, fract(bh * 7.3));
+        // portas-janelas com grade (varanda de sacada) nos primeiros andares, janelas de peitoril em cima
+        bool french = fract(bh * 11.3) > 0.3 && (fl < 2.5 || fract(bh * 2.9) > 0.45);
+        if (french) { lo = vec2(BAYW * 0.5 - w * 0.5, 0.08); hi = vec2(BAYW * 0.5 + w * 0.5, 2.6); kind = 1.0; }
+        else { lo = vec2(BAYW * 0.5 - w * 0.5, 0.88); hi = vec2(BAYW * 0.5 + w * 0.5, 2.55); kind = 0.0; }
+      }
+
+      /* o quarto atrás do vidro (interior mapping): a sala começa no vidro e tem ${BAY} m × ${FLOOR} m × 4,5 m */
+      vec3 room(vec2 cellId, vec3 p0, vec3 d, bool shop, vec2 cellM, out float lamp) {
+        vec3 size = vec3(cellM, shop ? 7.0 : 4.5);
         vec3 tMax = (step(0.0, d) * size - p0) / d;
         float t = min(min(tMax.x, tMax.y), tMax.z);
         vec3 h = p0 + d * t;
         vec3 q = h / size;
         float r1 = hash12(cellId), r2 = hash12(cellId + 17.3), r3 = hash12(cellId + 41.9);
-        vec3 wall = mix(vec3(0.78, 0.74, 0.66), vec3(0.62, 0.66, 0.7), r1) * mix(0.75, 1.0, r2);
+        vec3 wall = mix(vec3(0.78, 0.74, 0.66), vec3(0.62, 0.66, 0.7), r1) * mix(0.7, 1.0, r2);
         vec3 c;
-        if (t == tMax.y) c = d.y < 0.0 ? mix(vec3(0.34, 0.24, 0.16), vec3(0.5, 0.48, 0.44), r3) : vec3(0.86, 0.85, 0.82);
+        if (t == tMax.y) c = d.y < 0.0 ? mix(vec3(0.3, 0.2, 0.13), vec3(0.5, 0.48, 0.44), r3) : vec3(0.86, 0.85, 0.82);
         else if (t == tMax.x) c = wall * 0.85;
         else {
           c = wall;
-          // um móvel ou um quadro na parede do fundo
           float f = step(abs(q.x - 0.5 + (r2 - 0.5) * 0.3), 0.22) * step(q.y, 0.3 + r3 * 0.2);
           c = mix(c, vec3(0.22, 0.18, 0.15) * (0.6 + r1), f);
           float art = step(abs(q.x - 0.3 - r3 * 0.4), 0.1) * step(abs(q.y - 0.62), 0.09) * step(0.5, r2);
           c = mix(c, vec3(r1, r2, r3) * 0.6, art);
+          if (shop) {
+            // prateleiras de loja com mercadoria de várias cores
+            float rowY = fract(q.y * 5.0);
+            float shelf = step(0.88, rowY) * step(0.15, q.y);
+            vec2 item = floor(vec2(q.x * 18.0, q.y * 5.0));
+            float hi = hash12(item + cellId * 3.1);
+            vec3 goods = mix(vec3(0.45), 0.5 + 0.5 * cos(6.2831 * (hi + vec3(0.0, 0.33, 0.67))), 0.45);
+            float has = step(0.25, hi) * step(rowY, 0.75) * step(0.15, q.y) * step(q.y, 0.85);
+            c = mix(c * 0.6, goods * 0.5, has);
+            c = mix(c, vec3(0.35, 0.3, 0.26), shelf);
+          }
         }
-        // fundo mais escuro (a luz entra pela janela)
         c *= mix(1.0, 0.45, clamp(h.z / size.z, 0.0, 1.0));
-        lamp = step(shop ? 0.25 : 0.55, hash12(cellId + floor(time / 400.0) * 0.0));
-        // cortinas: algumas janelas têm-nas meio corridas
-        if (!shop && r3 > 0.62) {
-          float side = r2 > 0.5 ? local.x : 1.0 - local.x;
-          if (side < 0.18 + r1 * 0.25) c = mix(vec3(0.85, 0.8, 0.7), vec3(0.6, 0.35, 0.3), r1) * 0.9;
-        }
+        lamp = step(shop ? 0.25 : 0.55, r1 * 0.7 + r3 * 0.3);
         return c;
+      }
+
+      /* azulejo: padrão azul e branco de 14 cm, vidrado */
+      vec3 azulejo(vec2 m, out float grout) {
+        vec2 q = m / 0.14;
+        vec2 id = floor(q), f = fract(q) - 0.5;
+        float aa = fwidth(q.x) * 1.5 + 0.01;
+        grout = 1.0 - smoothstep(0.46 - aa, 0.46, max(abs(f.x), abs(f.y)));
+        // o motivo: um losango e um círculo, com a cor do prédio
+        vec2 g = abs(f);
+        float motif = smoothstep(0.3 + aa, 0.3 - aa, g.x + g.y) - smoothstep(0.2 + aa, 0.2 - aa, g.x + g.y) + smoothstep(0.1 + aa, 0.1 - aa, length(f));
+        float corner = smoothstep(0.16 + aa, 0.16 - aa, length(g - 0.5));
+        float k = clamp(motif + corner, 0.0, 1.0);
+        float fine = 1.0 - smoothstep(0.02, 0.07, fwidth(q.x));
+        grout *= fine;
+        return mix(vec3(0.86, 0.87, 0.85), vec3(0.12, 0.24, 0.55), k * fine * 0.9 + (1.0 - fine) * 0.22) * (0.96 + 0.08 * hash12(id));
       }
 
       void main() {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
         float cell = floor(vAttr.w + 0.5);
-        float col = mod(cell, ${ATLAS_COLS}.0), row = floor(cell / ${ATLAS_COLS}.0);
-        bool wall = abs(n.y) < 0.6;
-        vec2 local;
-        vec2 cont;
-        if (wall) {
-          // uma célula = um vão × dois andares: o rés-do-chão na metade de baixo, os outros na de cima
-          // (no canvas, y cresce para baixo: o andar de cima na metade de cima, a rua no fundo da célula)
-          float fl = floor(vUv.y);
-          float fv = fl < 1.0 ? 1.0 - fract(vUv.y) * 0.5 : 0.5 - fract(vUv.y) * 0.5;
-          local = vec2(fract(vUv.x), fv);
-          cont = vec2(vUv.x, vUv.y * 0.5);
-        } else {
-          local = fract(vUv);
-          cont = vUv;
-        }
-        vec2 cellSize = vec2(1.0 / ${ATLAS_COLS}.0, 1.0 / ${ATLAS_ROWS}.0);
-        vec2 st = (vec2(col, row) + clamp(local, 0.004, 0.996)) * cellSize;
-        st.y = 1.0 - st.y;
-        vec2 dx = dFdx(cont) * cellSize, dy = dFdy(cont) * cellSize;
-        vec4 tex = textureGrad(atlas, st, dx, dy);
-        float glass;
-        bool ferro = abs(cell - ${CELL.ferro}.0) < 0.5;
-        if (ferro) {
-          // treliça de ferro: vazada só nas faces verticais e de perto (ao longe, com o alfa misturado
-          // pelos mipmaps, piscaria); as faces de cima e de baixo das vigas são chapa
-          float texels = max(length(dx), length(dy)) * ${ATLAS_COLS * 256}.0;
-          if (!wall || texels > 2.5) tex = vec4(vec3(0.27, 0.23, 0.21) * mix(1.0, 0.8, step(0.5, 1.0 - tex.a)), 1.0);
-          if (tex.a < 0.5) discard;
-          glass = 0.0;
-        } else {
-          if (tex.a < 0.25) discard;
-          // janelas (alfa entre 0,4 e 0,8)
-          glass = step(0.4, tex.a) * step(tex.a, 0.8);
-        }
         vec3 tint = vAttr.rgb / 255.0;
-        vec3 albedo = tex.rgb * tint * 0.82;
-        albedo *= 0.92 + 0.16 * noise2(vWorld.xz * 0.05 + vWorld.y * 0.1);
-        // sujidade: escorridos por baixo das janelas e o rodapé mais escuro junto à rua
-        float grime = wall ? (1.0 - smoothstep(0.0, 0.9, vUv.y)) * 0.25 + noise2(vec2(vUv.x * 9.0, vUv.y * 1.5)) * 0.12 : 0.0;
-        albedo *= 1.0 - grime;
-        // rugosidade e metal por célula
-        float rough = 0.85, metal = 0.0;
-        if (abs(cell - ${CELL.azulejo}.0) < 0.5) rough = 0.28;
-        else if (abs(cell - ${CELL.granito}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5) rough = 0.8;
-        else if (abs(cell - ${CELL.vidro}.0) < 0.5) rough = 0.4;
-        else if (abs(cell - ${CELL.industrial}.0) < 0.5) { rough = 0.55; metal = 0.3; }
-        else if (abs(cell - ${CELL.telha}.0) < 0.5) rough = 0.62;
-        else if (abs(cell - ${CELL.ardosia}.0) < 0.5) rough = 0.42;
-        else if (ferro) { rough = 0.55; metal = 0.0; }
-        // oclusão: a base das paredes (a rua estreita tapa o céu) e o beiral
-        float occ = wall ? mix(0.55, 1.0, clamp(vUv.y * 0.22 + 0.2, 0.0, 1.0)) : 1.0;
+        bh = hash12(floor(vAttr.rg * 0.7) + vAttr.b * 0.37 + cell * 7.1);
+        bool roofCell = abs(cell - ${CELL.telha}.0) < 0.5 || abs(cell - ${CELL.ardosia}.0) < 0.5 || abs(cell - ${CELL.terraco}.0) < 0.5;
+        bool wall = abs(n.y) < (roofCell ? 0.2 : 0.6);
         float shadow = sunShadow(vWorld, n);
-        vec4 c;
-        if (glass > 0.5 && wall) {
-          // vidro: reflexo (Fresnel) e, por trás, o quarto
-          vec3 V = normalize(cameraPosition - vWorld);
-          vec3 T = normalize(vec3(n.z, 0.0, -n.x));
-          vec3 B = vec3(0.0, 1.0, 0.0);
-          vec3 Vt = vec3(dot(-V, T), dot(-V, B), dot(-V, -n));
-          float fl = floor(vUv.y);
-          vec2 cellId = vec2(floor(vUv.x), fl) + floor(vAttr.rg * 0.37 + vAttr.b * 0.11) + floor(vWorld.xz * 0.013) * 31.0;
-          float lamp;
-          bool shop = fl < 1.0;
-          vec3 inside = room(cellId, vec2(fract(vUv.x), fract(vUv.y)), Vt, shop, lamp);
-          float NoV = clamp(dot(n, V), 0.0, 1.0);
-          float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
-          vec3 R = reflect(-V, n);
-          vec3 refl = envSpec(R, 0.03) * mix(0.35, 1.0, smoothstep(-0.1, 0.12, R.y));
-          // de dia, o interior só recebe a luz que entra pela janela; à noite, a lâmpada
-          vec3 dayIn = texture(irrMap, n).rgb * 0.35 + sunRadiance * 0.02;
-          vec3 lampC = shop ? vec3(1.0, 0.86, 0.66) * 1.8 : mix(vec3(1.0, 0.72, 0.42), vec3(0.75, 0.82, 1.0), step(0.85, hash12(cellId + 3.1))) * 1.6;
-          vec3 light = dayIn + lampC * lamp * mix(shop ? 0.15 : 0.0, 1.0, night);
-          vec3 interior = inside * light;
-          vec3 sun = sunRadiance * shadow * pow(max(dot(R, sunDir), 0.0), 900.0) * 30.0;
-          c = vec4(mix(interior, refl, F) + refl * 0.04 + sun * F, 0.2);
-        } else {
-          c = lit(albedo, n, rough, metal, occ, vec3(0.0), shadow);
+        vec3 V = normalize(vWorld - cameraPosition);
+        bool ferro = abs(cell - ${CELL.ferro}.0) < 0.5;
+
+        /* ---------------- ferro (treliças das pontes): continua no atlas */
+        if (ferro) {
+          float col = mod(cell, ${ATLAS_COLS}.0), row = floor(cell / ${ATLAS_COLS}.0);
+          vec2 local = wall ? vec2(fract(vUv.x), floor(vUv.y) < 1.0 ? 1.0 - fract(vUv.y) * 0.5 : 0.5 - fract(vUv.y) * 0.5) : fract(vUv);
+          vec2 cont = wall ? vec2(vUv.x, vUv.y * 0.5) : vUv;
+          vec2 cellSize = vec2(1.0 / ${ATLAS_COLS}.0, 1.0 / ${ATLAS_ROWS}.0);
+          vec2 st = (vec2(col, row) + clamp(local, 0.004, 0.996)) * cellSize;
+          st.y = 1.0 - st.y;
+          vec2 dx = dFdx(cont) * cellSize, dy = dFdy(cont) * cellSize;
+          vec4 tex = textureGrad(atlas, st, dx, dy);
+          float texels = max(length(dx), length(dy)) * ${ATLAS_COLS * 256}.0;
+          if (!wall || texels > 2.5) tex.a = 1.0;
+          if (tex.a < 0.5) discard;
+          vec3 nm;
+          vec4 mt = photo(TEX_METAL, vWorld.xz * 0.5 + vWorld.y * 0.5, nm);
+          vec3 albedo = vec3(0.16, 0.15, 0.15) * (0.6 + mt.rgb * 0.8);
+          gl_FragColor = fogged(lit(albedo, n, 0.55, 0.2, 1.0, vec3(0.0), shadow));
+          return;
         }
+
+        /* ---------------- telhados e lajes (faces de cima e de baixo) */
+        if (!wall) {
+          vec3 nr;
+          vec4 m;
+          vec2 uv;
+          if (n.y > 0.97 || n.y < 0.0) uv = vec2(vWorld.x, -vWorld.z);
+          else {
+            // telhado inclinado: as fiadas correm ao longo do beiral
+            vec2 down = normalize(n.xz);
+            vec2 along = vec2(-down.y, down.x);
+            uv = vec2(dot(vWorld.xz, along), -dot(vWorld.xz, down) / max(n.y, 0.35));
+          }
+          float layer = TEX_CONCRETE;
+          float rough = 0.9;
+          vec3 tintR = vec3(1.0);
+          if (abs(cell - ${CELL.telha}.0) < 0.5) { layer = TEX_ROOF; tintR = mix(vec3(1.0), tint * 1.15, 0.35); }
+          else if (abs(cell - ${CELL.ardosia}.0) < 0.5) layer = TEX_SLATE;
+          else if (abs(cell - ${CELL.terraco}.0) < 0.5) { layer = TEX_CONCRETE; tintR = vec3(0.85); }
+          else if (abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.granito}.0) < 0.5) layer = TEX_ASHLAR;
+          float meters = layer == TEX_ROOF ? 2.5 : (layer == TEX_SLATE ? 3.0 : 2.4);
+          m = photoNT(layer, uv / meters, nr);
+          mat3 tbn = cotangentFrame(n, vWorld, uv);
+          vec3 nn = normalize(tbn * nr);
+          // musgo e sujidade nos telhados velhos
+          float moss = smoothstep(0.55, 0.8, noise2(vWorld.xz * 0.15)) * 0.35;
+          vec3 albedo = m.rgb * tintR * mix(vec3(1.0), vec3(0.55, 0.6, 0.45), moss);
+          float rr = m.a;
+          vec3 em = vec3(0.0);
+          // mansardas de ardósia: trapeiras com moldura de pedra e vidro
+          if (abs(cell - ${CELL.ardosia}.0) < 0.5 && n.y < 0.7 && n.y > 0.0) {
+            vec2 dc = vec2(fract(uv.x / 4.4) * 4.4 - 2.2, fract(-uv.y / 5.2));
+            float wx = abs(dc.x), wy = dc.y;
+            if (wx < 0.85 && wy > 0.25 && wy < 0.72) {
+              bool glassD = wx < 0.6 && wy > 0.3 && wy < 0.66;
+              if (glassD) {
+                vec3 R = reflect(normalize(vWorld - cameraPosition), n);
+                float on = step(0.6, hash12(floor(vec2(uv.x / 4.4, vWorld.y)) + bh));
+                albedo = vec3(0.02);
+                rr = 0.05;
+                em = envSpec(R, 0.05) * 0.25 + vec3(1.0, 0.75, 0.45) * on * night * 1.4;
+              } else {
+                vec3 gn;
+                vec4 g = photo(TEX_ASHLAR, uv / 2.1, gn);
+                albedo = g.rgb * 0.95;
+                rr = g.a;
+              }
+            }
+          }
+          gl_FragColor = fogged(lit(albedo, nn, rr, 0.0, 1.0, em, n.y < 0.0 ? 0.0 : shadow));
+          return;
+        }
+
+        /* ---------------- paredes */
+        // o referencial da parede: T ao longo (u cresce), B para cima, n para fora
+        vec3 T = normalize(vec3(n.z, 0.0, -n.x));
+        vec2 dUdx = vec2(dFdx(vUv.x), dFdy(vUv.x));
+        vec3 dPdx = dFdx(vWorld), dPdy = dFdy(vWorld);
+        if (dot(dPdx, T) * dUdx.x + dot(dPdy, T) * dUdx.y < 0.0) T = -T;
+        vec3 B = vec3(0.0, 1.0, 0.0);
+        // coordenadas: m = metros na parede (para as texturas), p = metros dentro do vão
+        vec2 mw = vec2(dot(vWorld, T), vWorld.y);
+        float fl = floor(vUv.y), bay = floor(vUv.x);
+        vec2 p = vec2(fract(vUv.x) * BAYW, fract(vUv.y) * FLH);
+        vec3 Vt = vec3(dot(V, T), dot(V, B), dot(V, n));
+        vec3 Lt = vec3(dot(sunDir, T), dot(sunDir, B), dot(sunDir, n));
+        // ao longe os pormenores fundem-se (sem cintilar)
+        float px = length(fwidth(vWorld));
+        float fine = 1.0 - smoothstep(0.02, 0.08, px);
+
+        bool noOpen = abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.betao}.0) < 0.5 || vUv.y < 0.0;
+        vec2 lo, hi;
+        float depth, kind;
+        opening(cell, fl, bay, lo, hi, depth, kind);
+        if (noOpen || fract(vUv.x) > 0.999 || (vUv.x - bay) < 0.0) kind = 4.0;
+        if (kind == 4.0) { lo = vec2(-1.0); hi = vec2(-1.0); }
+        bool estacao = abs(cell - ${CELL.estacao}.0) < 0.5;
+        vec2 sc = estacao ? vec2(EST_SX, EST_SY) : vec2(1.0);
+        p *= sc;
+        if (kind < 4.0 || kind == 5.0) { lo *= sc; hi *= sc; }
+        vec2 cellM = vec2(BAYW, FLH) * sc;
+        float archR = (hi.x - lo.x) * 0.5;
+        vec2 archC = vec2((lo.x + hi.x) * 0.5, hi.y - archR);
+
+        // materiais da parede
+        float wallLayer = TEX_PLASTER;
+        vec3 wallTint = tint;
+        float wallRough = -1.0;
+        bool tiles = abs(cell - ${CELL.azulejo}.0) < 0.5;
+        bool stone = abs(cell - ${CELL.granito}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.cornija}.0) < 0.5 || estacao;
+        if (stone) { wallLayer = TEX_ASHLAR; wallTint = tint * vec3(1.0, 0.98, 0.94); }
+        else if (abs(cell - ${CELL.betao}.0) < 0.5 || abs(cell - ${CELL.moderno}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint; }
+        else if (abs(cell - ${CELL.industrial}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint * 0.9; }
+        vec3 frameTint = stone ? tint * 0.92 : vec3(0.78, 0.76, 0.71);
+        // a cor dos caixilhos e das portadas: branco, verde-garrafa, castanho ou vermelho-sangue de boi
+        float jc = fract(bh * 17.9);
+        vec3 joinery = jc < 0.35 ? vec3(0.82, 0.82, 0.78) : (jc < 0.6 ? vec3(0.08, 0.2, 0.13) : (jc < 0.85 ? vec3(0.22, 0.13, 0.08) : vec3(0.35, 0.06, 0.05)));
+        bool shutters = fract(bh * 23.1) > 0.55 && !stone && cell != ${CELL.moderno}.0 && cell != ${CELL.vidro}.0 && cell != ${CELL.industrial}.0;
+
+        vec3 albedo, nn;
+        float rough, metal = 0.0, occ = 1.0, sh = shadow;
+        vec3 emissive = vec3(0.0);
+        bool done = false;
+        vec3 nts;
+
+        // 1. o que está à face da parede: grade da varanda (à frente do vão)
+        bool inOpen = inRect(p, lo, hi) && (kind != 5.0 || p.y < archC.y || distance(p, archC) < archR);
+        if (inOpen && kind == 1.0 && p.y < lo.y + 1.0 && fine > 0.05) {
+          float bx = fract((p.x - lo.x) / 0.11);
+          float bars = step(abs(bx - 0.5), 0.09);
+          float rails = step(abs(p.y - (lo.y + 0.98)), 0.025) + step(abs(p.y - (lo.y + 0.08)), 0.02) + step(abs(p.y - (lo.y + 0.55)), 0.012);
+          // um friso de volutas a meio
+          float scroll = step(abs(length(vec2(fract((p.x - lo.x) / 0.22) - 0.5, (p.y - lo.y - 0.75) / 0.22 * 1.0)) - 0.3), 0.06) * step(abs(p.y - lo.y - 0.75), 0.11);
+          if (bars + rails + scroll > 0.5) {
+            albedo = vec3(0.03, 0.03, 0.035);
+            nn = normalize(n + T * (bx - 0.5) * 1.2);
+            rough = 0.45; metal = 0.6;
+            done = true;
+          }
+        }
+        if (!done && !inOpen) {
+          // 2. parede, moldura, peitoril, faixa e portadas (tudo à face)
+          float dEdge = rectDist(p, lo, hi);
+          if (kind == 5.0 && p.y > archC.y) dEdge = distance(p, archC) - archR;
+          bool frame = (kind < 4.0 || kind == 5.0) && dEdge < (estacao ? 0.32 : 0.17) && dEdge > 0.0;
+          bool sill = kind < 2.0 && p.y < lo.y && p.y > lo.y - 0.12 && p.x > lo.x - 0.24 && p.x < hi.x + 0.24;
+          bool band = (fl == 1.0 || (estacao && fl >= 1.0)) && p.y < (estacao ? 0.45 : 0.3) && cell != ${CELL.vidro}.0 && cell != ${CELL.moderno}.0;
+          // São Bento: pilastras entre os vãos e frontões triangulares por cima dos janelões
+          bool pilaster = estacao && (p.x < 0.32 || p.x > cellM.x - 0.32);
+          float ped = (hi.x - lo.x) * 0.5 + 0.4;
+          float pedY = hi.y + 0.18 + 0.55 * (1.0 - abs(p.x - archC.x) / ped);
+          bool pediment = estacao && kind == 0.0 && p.y > hi.y + 0.12 && p.y < pedY && abs(p.x - archC.x) < ped;
+          bool plinth = fl == 0.0 && p.y < 0.55 && !stone;
+          bool shutter = shutters && kind < 2.0 && p.y > lo.y && p.y < hi.y && ((p.x < lo.x - 0.17 && p.x > lo.x - 0.17 - (hi.x - lo.x) * 0.5) || (p.x > hi.x + 0.17 && p.x < hi.x + 0.17 + (hi.x - lo.x) * 0.5));
+          if (shutter) {
+            // portadas de madeira com lâminas
+            float sl = fract(p.y / 0.07);
+            vec4 w = photo(TEX_WOOD, mw / 1.6, nts);
+            albedo = joinery * (0.85 + (w.rgb - 0.7) * 0.35);
+            nn = normalize(n + B * (sl - 0.5) * 0.9 * fine);
+            rough = 0.55;
+            occ = 0.85;
+          } else if (frame || sill || band || plinth || pilaster || pediment) {
+            vec4 g = photo(TEX_ASHLAR, mw / 2.1 + 0.37, nts);
+            albedo = g.rgb * frameTint * 1.05;
+            rough = g.a;
+            nn = normalize(mat3(T, B, n) * nts);
+            // aresta da pedra (chanfro)
+            if (sill || band) { float e = sill ? (p.y - (lo.y - 0.12)) / 0.12 : p.y / 0.3; nn = normalize(nn + B * smoothstep(0.75, 1.0, e) * 1.2 - B * smoothstep(0.25, 0.0, e) * 0.8); }
+            if (frame) { float e = dEdge / (estacao ? 0.32 : 0.17); nn = normalize(nn - (p.x < lo.x ? -T : (p.x > hi.x ? T : vec3(0.0))) * smoothstep(0.8, 1.0, e) * 0.6); }
+            if (pilaster) {
+              float e = min(p.x, cellM.x - p.x) / 0.32;
+              nn = normalize(nn + (p.x < 0.32 ? -T : T) * smoothstep(0.85, 1.0, e) * 0.8);
+              albedo *= 1.06;
+            }
+            if (pediment) {
+              // a aba do frontão: o topo apanha luz, a de baixo fica na sombra
+              float top = smoothstep(pedY - 0.12, pedY, p.y);
+              nn = normalize(nn + B * top * 1.5 - B * smoothstep(hi.y + 0.25, hi.y + 0.12, p.y) * 1.2);
+              occ = mix(1.0, 0.7, smoothstep(hi.y + 0.25, hi.y + 0.12, p.y));
+            }
+          } else {
+            if (tiles) {
+              float grout;
+              albedo = azulejo(mw, grout) * mix(vec3(1.0), tint * 1.2, 0.25);
+              rough = mix(0.12, 0.7, grout);
+              nn = normalize(n - (T * sign(fract(mw.x / 0.14) - 0.5) + B * sign(fract(mw.y / 0.14) - 0.5)) * grout * 0.25 * fine);
+            } else {
+              vec4 w = photoNT(wallLayer, mw / (wallLayer == TEX_ASHLAR ? 2.1 : 2.0), nts);
+              albedo = w.rgb * wallTint;
+              rough = w.a;
+              nn = normalize(mat3(T, B, n) * nts);
+              if (estacao && fl < 1.0) {
+                // cantaria rusticada: juntas fundas a cada 45 cm
+                float j = fract(p.y / 0.45);
+                float groove = smoothstep(0.1, 0.0, j) + smoothstep(0.9, 1.0, j);
+                nn = normalize(nn + B * (smoothstep(0.12, 0.0, j) - smoothstep(0.88, 1.0, j)) * 1.4 * fine);
+                albedo *= 1.0 - groove * 0.35;
+              }
+            }
+          }
+          // sujidade: escorridos por baixo dos peitoris e o rodapé mais escuro junto à rua
+          vec3 gn;
+          vec4 grime = photoNT(TEX_GRIME, mw / 1.6 + 3.1, gn);
+          float streak = kind < 2.0 && p.x > lo.x && p.x < hi.x && p.y < lo.y ? (1.0 - smoothstep(0.0, 1.2, lo.y - p.y)) * (0.5 + 0.5 * noise2(vec2(p.x * 9.0, p.y * 0.8))) : 0.0;
+          float dirt = clamp(streak * 0.45 + (fl < 1.0 ? (1.0 - smoothstep(0.0, 1.0, p.y)) * 0.4 : 0.0) + smoothstep(0.45, 0.9, noise2(mw * 0.18)) * 0.3, 0.0, 0.8);
+          albedo = mix(albedo, albedo * grime.rgb * 1.1, dirt);
+          occ = fl < 1.0 ? mix(0.6, 1.0, smoothstep(0.0, 1.2, p.y)) : 1.0;
+          done = true;
+        }
+        if (!done) {
+          // 3. dentro do vão: o raio entra na espessura da parede
+          vec3 p0 = vec3(p, 0.0);
+          vec3 d = Vt;
+          float tb = -depth / min(d.z, -1e-4);
+          vec3 hb = p0 + d * tb;
+          vec3 h;
+          vec3 hn;
+          bool back = inRect(hb.xy, lo, hi) && (kind != 5.0 || hb.y < archC.y || distance(hb.xy, archC) < archR);
+          if (back) { h = hb; hn = vec3(0.0, 0.0, 1.0); }
+          else {
+            float tx = d.x > 0.0 ? (hi.x - p.x) / d.x : (lo.x - p.x) / min(d.x, -1e-5);
+            float ty = d.y > 0.0 ? (hi.y - p.y) / d.y : (lo.y - p.y) / min(d.y, -1e-5);
+            if (tx < ty) { h = p0 + d * tx; hn = vec3(d.x > 0.0 ? -1.0 : 1.0, 0.0, 0.0); }
+            else { h = p0 + d * ty; hn = vec3(0.0, d.y > 0.0 ? -1.0 : 1.0, 0.0); }
+            if (kind == 5.0 && h.y > archC.y) {
+              // intradorso do arco: a normal aponta para o centro
+              float ta = 0.0;
+              vec2 o = p0.xy - archC;
+              float bq = dot(o, d.xy), cq = dot(o, o) - archR * archR, aq = dot(d.xy, d.xy);
+              float disc = bq * bq - aq * cq;
+              if (disc > 0.0) ta = (-bq + sqrt(disc)) / max(aq, 1e-6);
+              h = p0 + d * ta;
+              hn = vec3(normalize(archC - h.xy), 0.0);
+            }
+          }
+          // o sol dentro do vão: o raio para o sol tem de sair pela abertura
+          float sunIn = 1.0;
+          if (Lt.z > 0.0) {
+            vec3 e = h + Lt * (-h.z / Lt.z);
+            sunIn = inRect(e.xy, lo - 0.01, hi + 0.01) && (kind != 5.0 || e.y < archC.y || distance(e.xy, archC) < archR + 0.01) ? 1.0 : 0.0;
+          } else sunIn = 0.0;
+          sh = shadow * sunIn;
+          float dz = clamp(-h.z / depth, 0.0, 1.0);
+          if (!back) {
+            // ombral, padieira ou soleira (granito ou reboco)
+            vec4 g = photo(hn.y != 0.0 ? TEX_ASHLAR : TEX_ASHLAR, vec2(h.x + h.y, h.z) / 2.1, nts);
+            albedo = g.rgb * (stone ? tint * 0.9 : vec3(0.72, 0.7, 0.66));
+            rough = g.a;
+            nn = normalize(T * hn.x + B * hn.y + n * hn.z);
+            occ = mix(1.0, 0.55, dz);
+            if (kind == 3.0 && hn.y > 0.5) { albedo = vec3(0.45, 0.44, 0.42); }
+          } else {
+            // o plano do vidro: caixilho de madeira, portas, montras ou estores
+            vec2 q = (h.xy - lo) / (hi - lo);
+            vec2 sz = hi - lo;
+            float fw = 0.06 / sz.x, fh = 0.06 / sz.y;
+            bool sash = false;
+            float glassMask = 1.0;
+            bool closedShop = false;
+            if (kind == 2.0) {
+              // porta de madeira almofadada com bandeira de vidro em cima
+              if (q.y < 0.78) {
+                vec4 w = photo(TEX_WOOD, h.xy / 1.6, nts);
+                albedo = joinery * (0.8 + (w.rgb - 0.7) * 0.45);
+                vec2 pq = fract(vec2(q.x * 2.0, q.y / 0.78 * 3.0));
+                float panel = step(0.12, pq.x) * step(pq.x, 0.88) * step(0.1, pq.y) * step(pq.y, 0.9);
+                nn = normalize(n + (T * (pq.x - 0.5) + B * (pq.y - 0.5)) * (1.0 - panel) * 0.6);
+                rough = 0.5;
+                glassMask = 0.0;
+                occ = 0.8;
+              } else sash = true;
+            } else if (kind == 3.0) {
+              // montra: caixilho fino, porta de vidro; algumas fechadas com estore (sobretudo à noite)
+              closedShop = hash12(vec2(bay, fl) + bh * 7.0) < 0.15 + night * 0.4;
+              if (closedShop) {
+                vec4 s = photo(TEX_SHUTTER, vec2(h.x, h.y) / 2.0, nts);
+                vec3 paint = mix(vec3(0.55, 0.56, 0.58), vec3(0.3, 0.32, 0.36), hash12(vec2(bay, 5.0) + bh));
+                albedo = s.rgb * paint * 1.1;
+                // grafíti em alguns
+                float tag = step(0.7, hash12(vec2(bay, 9.0) + bh)) * smoothstep(0.62, 0.66, noise2(h.xy * vec2(2.5, 4.0) + bay));
+                albedo = mix(albedo, vec3(0.6, 0.12, 0.35) * (0.5 + hash12(vec2(bay, 2.0))), tag * 0.8);
+                nn = normalize(mat3(T, B, n) * normalize(mix(vec3(0.0, 0.0, 1.0), nts, 0.4)));
+                rough = 0.72; metal = 0.3;
+                glassMask = 0.0;
+              } else {
+                float mull = step(abs(q.x - 0.5), 0.012) + step(q.x, 0.02) + step(1.0 - q.x, 0.02) + step(abs(q.y - 0.82), 0.012) + step(1.0 - q.y, 0.02);
+                if (mull > 0.5) { albedo = vec3(0.12); nn = n; rough = 0.35; metal = 0.8; glassMask = 0.0; }
+              }
+            } else if (kind == 5.0) {
+              // arcada: caixilho de ferro com bandeira em leque
+              vec2 rq = h.xy - archC;
+              float ang = atan(rq.y, rq.x);
+              float fan = h.y > archC.y ? step(abs(fract(ang / 0.2618) - 0.5), 0.06) + step(abs(length(rq) - archR * 0.45), 0.03) : 0.0;
+              float mull = step(abs(h.x - archC.x), 0.035) + step(abs(h.y - archC.y), 0.04) + step(abs(h.y - 2.4), 0.03);
+              if ((fan + mull) * fine > 0.5 || h.x - lo.x < 0.07 || hi.x - h.x < 0.07) { albedo = vec3(0.05, 0.06, 0.06); nn = n; rough = 0.4; metal = 0.6; glassMask = 0.0; }
+            } else {
+              sash = true;
+            }
+            if (sash && glassMask > 0.5) {
+              // caixilho de guilhotina / portas-janelas: aro, travessas e pinázios
+              float cols = kind == 1.0 ? 4.0 : 2.0, rows = kind == 1.0 ? 5.0 : 3.0;
+              if (kind == 2.0) { cols = 3.0; rows = 1.0; }
+              float ph = kind == 2.0 ? sz.y * 0.22 : sz.y;
+              vec2 g = vec2(q.x * cols, (kind == 2.0 ? (q.y - 0.78) / 0.22 : q.y) * rows);
+              // pinázios de 3 cm (distância à borda de cada vidro, em metros)
+              vec2 edge = (0.5 - abs(fract(g) - 0.5)) * vec2(sz.x / cols, ph / rows);
+              float bar = step(min(edge.x, edge.y), 0.016);
+              float rim = step(q.x * sz.x, 0.06) + step((1.0 - q.x) * sz.x, 0.06) + step(q.y * sz.y, 0.07) + step((1.0 - q.y) * sz.y, 0.06) + (kind == 1.0 ? step(abs(q.x - 0.5) * sz.x, 0.035) : step(abs(q.y - 0.5) * sz.y, 0.03));
+              if ((bar * fine + rim) > 0.5) {
+                albedo = joinery;
+                nn = n;
+                rough = 0.45;
+                glassMask = 0.0;
+              }
+            }
+            if (glassMask > 0.5) {
+              // vidro: reflexo (Fresnel) e, por trás, o quarto
+              vec2 cellId = vec2(bay, fl) + floor(vAttr.rg * 0.37 + vAttr.b * 0.11) + floor(vWorld.xz * 0.013) * 31.0;
+              float lamp;
+              bool shop = kind == 3.0 || kind == 5.0;
+              vec3 inside = room(cellId, vec3(h.xy, 0.0), normalize(vec3(d.xy, -d.z)), shop, cellM, lamp);
+              vec3 Vw = -V;
+              float NoV = clamp(dot(n, Vw), 0.0, 1.0);
+              float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
+              // vidros antigos ligeiramente ondulados (o reflexo mexe)
+              vec3 wob = (T * (noise2(h.xy * 3.0 + cellId) - 0.5) + B * (noise2(h.xy * 3.0 - cellId) - 0.5)) * 0.05 * (kind < 2.0 ? 1.0 : 0.2);
+              vec3 R = reflect(V, normalize(n + wob));
+              vec3 refl = envSpec(R, 0.03) * mix(0.3, 1.0, smoothstep(-0.1, 0.12, R.y));
+              vec3 dayIn = texture(irrMap, n).rgb * 0.12 * mix(1.0, 0.5, dz) + sunRadiance * 0.006 * sunIn;
+              vec3 lampC = shop ? vec3(1.0, 0.88, 0.7) * 1.3 : mix(vec3(1.0, 0.7, 0.4), vec3(0.75, 0.82, 1.0), step(0.85, hash12(cellId + 3.1))) * (0.5 + 0.6 * hash12(cellId + 5.7));
+              vec3 light = dayIn + lampC * lamp * mix(shop ? 0.16 : 0.0, 1.0, night);
+              vec3 interior = inside * light;
+              // cortinas de renda em muitas janelas de casa
+              if (!shop && hash12(cellId + 8.0) > 0.55) {
+                float lace = 0.5 + 0.3 * noise2(h.xy * 30.0) * fine;
+                interior = mix(interior, vec3(0.9, 0.88, 0.82) * (dayIn * 1.3 + lampC * lamp * night * 0.7), lace * 0.4);
+              }
+              vec3 sunSpec = sunRadiance * sh * pow(max(dot(R, sunDir), 0.0), 900.0) * 30.0;
+              occ = mix(1.0, 0.7, dz);
+              vec3 c = mix(interior, refl * occ, F) + refl * 0.03 + sunSpec * F;
+              gl_FragColor = fogged(vec4(c, 0.15));
+              return;
+            }
+            if (closedShop) {} else if (glassMask < 0.5 && kind == 2.0) {}
+            occ = min(occ, mix(1.0, 0.75, dz));
+          }
+          done = true;
+        }
+        vec4 c = lit(albedo, nn, rough, metal, occ, emissive, sh);
         gl_FragColor = fogged(c);
       }`,
     extensions: { derivatives: true } as THREE.ShaderMaterial['extensions']
@@ -346,33 +784,50 @@ export function terrainMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${PHOTO}
       varying vec3 vNormal;
       varying vec3 vColor;
       void main() {
         vec3 n = normalize(vNormal);
-        float d = noise2(vWorld.xz * 0.35) * 0.5 + noise2(vWorld.xz * 2.1) * 0.3 + noise2(vWorld.xz * 0.04) * 0.4;
-        vec3 albedo = vColor * (0.78 + 0.32 * d);
-        float rough = 0.95;
-        // chão da cidade (praças, pátios, largos): lajes de granito, que se fundem ao longe
+        vec2 uv = vec2(vWorld.x, -vWorld.z);
+        mat3 tbn = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), n);
+        tbn[0] = normalize(tbn[0] - n * dot(n, tbn[0]));
+        tbn[1] = normalize(cross(n, tbn[0]));
         float urban = 1.0 - smoothstep(0.02, 0.08, distance(vColor, vec3(${URBAN.join(', ')})));
-        vec2 q = vWorld.xz / vec2(1.0, 0.6);
-        q.x += floor(q.y) * 0.5;
-        float fineU = 1.0 - smoothstep(0.2, 0.7, max(fwidth(q.x), fwidth(q.y)));
-        vec2 fq = fract(q);
-        vec2 aa = fwidth(q) * 1.5;
-        float joint = max(1.0 - smoothstep(0.0, 0.04 + aa.x, min(fq.x, 1.0 - fq.x)), 1.0 - smoothstep(0.0, 0.04 + aa.y, min(fq.y, 1.0 - fq.y))) * fineU;
-        vec3 slab = vColor * (0.93 + 0.1 * d) * (1.0 + (hash12(floor(q)) - 0.5) * 0.16 * fineU) * (1.0 - joint * 0.3);
-        albedo = mix(albedo, slab, urban);
-        rough = mix(rough, 0.7 + joint * 0.25, urban);
-        // relva: mais variação de cor
         float grass = 1.0 - smoothstep(0.02, 0.12, distance(vColor, vec3(0.3, 0.42, 0.2)));
-        albedo = mix(albedo, albedo * vec3(0.9 + 0.3 * noise2(vWorld.xz * 0.6), 1.0, 0.85), grass);
-        // escarpas: granito à vista
-        float rock = smoothstep(0.78, 0.6, n.y);
-        albedo = mix(albedo, vec3(0.42, 0.4, 0.37) * (0.8 + 0.3 * d), rock);
-        // abaixo da água: lodo escuro
-        albedo = mix(albedo, vec3(0.16, 0.15, 0.12), smoothstep(0.3, -1.0, vWorld.y));
-        gl_FragColor = fogged(lit(albedo * 0.9, n, rough, 0.0, 1.0, vec3(0.0), sunShadow(vWorld, n)));
+        float forest = 1.0 - smoothstep(0.02, 0.1, distance(vColor, vec3(0.2, 0.3, 0.15)));
+        float sand = 1.0 - smoothstep(0.02, 0.1, distance(vColor, vec3(0.72, 0.65, 0.5)));
+        vec3 nA, nB, nC;
+        // chão: lajes de granito nas praças, relva, areia; terra nas bordas
+        vec4 slab = photoNT(TEX_SLAB, uv / 2.0, nA);
+        vec4 gr = photoNT(TEX_GRASS, uv / 2.0, nB);
+        vec4 c = mix(slab, gr, clamp(grass + forest, 0.0, 1.0));
+        vec3 nts = normalize(mix(nA, nB, clamp(grass + forest, 0.0, 1.0)));
+        c.rgb *= mix(vec3(1.0), vec3(0.75, 0.85, 0.7), forest);
+        c = mix(c, vec4(vec3(0.62, 0.56, 0.43) * (0.8 + 0.3 * noise2(uv * 3.0)), 0.95), sand);
+        // fora das praças e jardins (terrenos baldios, taludes): terra
+        float other = clamp(1.0 - urban - grass - forest - sand, 0.0, 1.0);
+        vec3 nD;
+        vec4 dirt = photoNT(TEX_ROCK, uv / 4.0, nD);
+        c = mix(c, vec4(dirt.rgb * vec3(0.95, 0.88, 0.78), dirt.a), other * 0.7);
+        // escarpas: o granito das encostas do Douro (projeção nos dois eixos verticais)
+        float rock = smoothstep(0.82, 0.62, n.y);
+        if (rock > 0.0) {
+          vec2 uvx = vec2(vWorld.z, vWorld.y), uvz = vec2(vWorld.x, vWorld.y);
+          float wx = abs(n.x) / (abs(n.x) + abs(n.z) + 1e-4);
+          vec4 rx = photoNT(TEX_ROCK, uvx / 3.0, nC);
+          vec3 nC2;
+          vec4 rz = photoNT(TEX_ROCK, uvz / 3.0, nC2);
+          vec4 r = mix(rz, rx, wx);
+          vec3 rn = normalize(mix(nC2, nC, wx));
+          c = mix(c, vec4(r.rgb * 0.85, r.a), rock);
+          nts = normalize(mix(nts, rn, rock));
+        }
+        // variação grande (manchas) e o lodo abaixo da água
+        c.rgb *= 0.85 + 0.3 * noise2(vWorld.xz * 0.02);
+        c.rgb = mix(c.rgb, vec3(0.12, 0.11, 0.09), smoothstep(0.3, -1.0, vWorld.y));
+        vec3 nn = normalize(tbn * nts);
+        gl_FragColor = fogged(lit(c.rgb, nn, c.a, 0.0, 1.0, vec3(0.0), sunShadow(vWorld, n)));
       }`,
     extensions: { derivatives: true } as THREE.ShaderMaterial['extensions']
   });
@@ -410,6 +865,7 @@ export function roadMaterial(): THREE.ShaderMaterial {
       }`,
     fragmentShader: /* glsl */ `
       ${COMMON}
+      ${PHOTO}
       varying vec3 vNormal;
       varying vec2 vUv;
       varying vec4 vAttr;
@@ -419,7 +875,6 @@ export function roadMaterial(): THREE.ShaderMaterial {
       }
       void main() {
         vec3 n = normalize(vNormal);
-        // os atributos são inteiros por vértice, mas chegam interpolados (7,9999…): arredonda antes de comparar
         vec4 at = floor(vAttr + 0.5);
         float cls = at.x, flags = at.y, lanes = max(1.0, at.z), width = max(1.0, at.w / 4.0);
         bool oneway = mod(flags, 2.0) >= 1.0;
@@ -427,60 +882,56 @@ export function roadMaterial(): THREE.ShaderMaterial {
         bool sidewalk = mod(floor(flags / 4.0), 2.0) >= 1.0;
         bool streetTram = mod(floor(flags / 32.0), 2.0) >= 1.0;
         bool curb = mod(floor(flags / 64.0), 2.0) >= 1.0;
-        float across = vUv.x * width;        // metros a partir da borda esquerda
-        float along = vUv.y;                 // metros ao longo da via
-        float grain = noise2(vWorld.xz * 3.0) * 0.5 + noise2(vWorld.xz * 0.3) * 0.5;
+        float across = vUv.x * width;
+        float along = vUv.y;
+        vec2 ruv = vec2(across, along);
+        vec3 nts = vec3(0.0, 0.0, 1.0);
+        vec4 m;
+        float rough;
         vec3 albedo;
-        float rough = 0.9;
-        vec2 bump = vec2(0.0);
         if (curb) {
-          albedo = vec3(0.55, 0.54, 0.52) * (0.9 + 0.2 * grain);
-          rough = 0.75;
-        } else if (sidewalk || cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0) {
-          // calçada portuguesa: cubos de calcário com ondas de basalto
-          vec2 q = sidewalk ? vec2(vUv.x, along) : vec2(across, along);
-          vec2 cube = floor(q * 9.0);
-          // ao longe os cubos fundem-se (sem cintilar)
-          float fine = 1.0 - smoothstep(0.2, 0.7, max(fwidth(q.x * 9.0), fwidth(q.y * 9.0)));
-          vec2 fq = fract(q * 9.0);
-          float joint = max(line(fq.x, 0.0, 0.18), line(fq.y, 0.0, 0.18)) * fine;
+          // lancis de granito
+          m = photo(TEX_SLAB, vec2(along / 1.1, across * 0.6), nts);
+          albedo = m.rgb * 1.05 * (0.92 + 0.16 * hash12(vec2(floor(along / 1.1), 3.0)));
+          rough = m.a;
+          float joint = line(fract(along / 1.1), 0.0, 0.03);
+          albedo *= 1.0 - joint * 0.5;
+        } else if (sidewalk || cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0 || cls == ${ROAD.steps}.0) {
+          // calçada portuguesa: cubos de calcário, com as ondas de basalto
+          vec2 q = sidewalk ? vec2(vUv.x * 2.0, along) : ruv;
+          m = photoNT(TEX_CALCADA, q / 0.9, nts);
           float wave = sin(q.y * 0.9 + sin(q.x * 1.7) * 1.4);
           float waveAa = fwidth(wave) + 0.02;
           float dark = smoothstep(0.72 - waveAa, 0.72 + waveAa, wave) * (1.0 - smoothstep(0.95 - waveAa, 0.95 + waveAa, wave)) * (sidewalk ? 1.0 : 0.0);
-          vec3 stone = mix(vec3(0.6, 0.585, 0.55), vec3(0.15, 0.15, 0.16), dark);
-          albedo = stone * (0.97 + (hash12(cube) - 0.5) * 0.18 * fine) * (1.0 - joint * 0.35) * (0.94 + 0.06 * fine);
-          rough = mix(0.55, 0.85, joint);
-          bump = (fq - 0.5) * 0.5 * fine;
-          if (cls == ${ROAD.pedestrian}.0 && !sidewalk) albedo = mix(vec3(0.58, 0.56, 0.52), albedo, 0.35) * (0.9 + 0.15 * hash12(floor(q * 1.5)));
-        } else if (cls == ${ROAD.steps}.0) {
-          albedo = vec3(0.56, 0.54, 0.5) * (1.0 - 0.45 * line(fract(along / 0.32), 0.0, 0.08));
-          rough = 0.8;
+          albedo = mix(m.rgb * 1.08, m.rgb * vec3(0.2, 0.2, 0.22), dark);
+          rough = mix(m.a, m.a * 0.8, 0.3);
+          if (cls == ${ROAD.pedestrian}.0 && !sidewalk) {
+            vec3 n2;
+            vec4 s = photoNT(TEX_SLAB, ruv / 2.0, n2);
+            albedo = s.rgb;
+            rough = s.a;
+            nts = n2;
+          }
+          if (cls == ${ROAD.steps}.0) albedo *= 1.0 - 0.45 * line(fract(along / 0.32), 0.0, 0.06);
         } else if (cls == ${ROAD.rail}.0 || (cls == ${ROAD.tram}.0 && !streetTram)) {
-          // balastro, travessas e carris
           float mid = width * 0.5;
-          float fineB = 1.0 - smoothstep(0.2, 0.7, fwidth(vWorld.x * 14.0));
-          vec3 ballast = vec3(0.36, 0.33, 0.3) * (0.95 + (hash12(floor(vWorld.xz * 14.0)) - 0.5) * 0.4 * fineB);
+          m = photoNT(TEX_ROCK, ruv / 1.2, nts);
+          vec3 ballast = m.rgb * 0.6;
           float sleeper = step(fract(along / 0.6), 0.4) * step(abs(across - mid), 1.3);
-          albedo = mix(ballast, vec3(0.3, 0.24, 0.18), sleeper);
+          albedo = mix(ballast, vec3(0.22, 0.17, 0.12), sleeper);
           float rails = max(line(across, mid - 0.72, 0.09), line(across, mid + 0.72, 0.09));
-          albedo = mix(albedo, vec3(0.62, 0.6, 0.58), rails);
-          rough = mix(0.95, 0.3, rails);
+          albedo = mix(albedo, vec3(0.5, 0.48, 0.46), rails);
+          rough = mix(0.95, 0.25, rails);
         } else if (cobble) {
-          // paralelepípedos de granito em fiadas
-          vec2 q = vec2(across / 0.18, along / 0.2);
-          q.x += floor(q.y) * 0.5;
-          vec2 id = floor(q);
-          float fineC = 1.0 - smoothstep(0.2, 0.7, max(fwidth(q.x), fwidth(q.y)));
-          vec2 fq = fract(q);
-          float gap = max(line(fq.x, 0.0, 0.14), line(fq.y, 0.0, 0.14)) * fineC;
-          albedo = vec3(0.46, 0.45, 0.43) * (0.95 + (hash12(id) - 0.5) * 0.35 * fineC) * (1.0 - gap * 0.55) * (0.9 + 0.1 * fineC);
-          // granito polido pelos pneus: brilha um pouco
-          rough = mix(0.5, 0.95, gap);
-          bump = (fq - 0.5) * 0.9 * fineC;
+          // paralelos de granito
+          m = photoNT(TEX_COBBLE, ruv / 2.4, nts);
+          albedo = m.rgb;
+          rough = m.a * 0.92;
         } else {
           // asfalto com as marcas
-          albedo = vec3(0.2, 0.2, 0.21) * (0.85 + 0.3 * grain);
-          rough = 0.82 + 0.1 * grain;
+          m = photoNT(TEX_ASPHALT, ruv / 3.0, nts);
+          albedo = m.rgb;
+          rough = m.a;
           if (cls <= ${ROAD.tertiary}.0 || lanes >= 2.0) {
             float paint = 0.0;
             float laneW = width / lanes;
@@ -492,29 +943,31 @@ export function roadMaterial(): THREE.ShaderMaterial {
               paint = max(paint, line(across, x, 0.12) * step(fract(along / 9.0), 0.4));
             }
             if (cls <= ${ROAD.primary}.0) paint = max(paint, max(line(across, 0.35, 0.15), line(across, width - 0.35, 0.15)));
-            // a tinta gasta-se onde passam as rodas
-            paint *= 0.75 + 0.25 * noise2(vec2(across * 3.0, along * 0.7));
-            albedo = mix(albedo, vec3(0.86, 0.85, 0.8), paint * 0.9);
-            rough = mix(rough, 0.55, paint);
+            paint *= 0.55 + 0.45 * smoothstep(0.3, 0.7, noise2(ruv * vec2(2.0, 0.5)));
+            albedo = mix(albedo, vec3(0.8, 0.79, 0.74), paint * 0.92);
+            rough = mix(rough, 0.6, paint);
+            nts = normalize(mix(nts, vec3(0.0, 0.0, 1.0), paint));
           }
-          // manchas de óleo no meio das faixas e remendos
+          // rodados escurecidos (óleo e borracha) e remendos
+          float lanesC = width / lanes;
+          float tyre = (1.0 - smoothstep(0.25, 0.6, abs(fract(across / lanesC) - 0.28) * lanesC)) + (1.0 - smoothstep(0.25, 0.6, abs(fract(across / lanesC) - 0.72) * lanesC));
+          albedo *= 1.0 - tyre * 0.15 * (0.6 + 0.4 * noise2(ruv * 0.3));
           float stain = smoothstep(0.62, 0.66, noise2(vWorld.xz * 0.08));
-          albedo *= 1.0 - stain * 0.18;
+          albedo *= 1.0 - stain * 0.15;
           if (streetTram || cls == ${ROAD.tram}.0) {
             float mid = width * 0.5;
             float rails = max(line(across, mid - 0.72, 0.07), line(across, mid + 0.72, 0.07));
-            albedo = mix(albedo, vec3(0.55, 0.54, 0.52), rails);
-            rough = mix(rough, 0.25, rails);
+            albedo = mix(albedo, vec3(0.5, 0.49, 0.47), rails);
+            rough = mix(rough, 0.2, rails);
           }
         }
-        // relevo dos cubos e pedras (normal perturbada, na direção da via)
-        if (dot(bump, bump) > 0.0 && !curb) {
-          vec3 t = normalize(dFdx(vWorld) * dFdy(vUv).y - dFdy(vWorld) * dFdx(vUv).y);
-          vec3 b = normalize(cross(n, t));
-          vec2 e = sign(bump) * pow(abs(bump) * 2.0, vec2(6.0)) * 0.35;
-          n = normalize(n - t * e.x - b * e.y);
-        }
-        gl_FragColor = fogged(lit(albedo, n, rough, 0.0, 1.0, vec3(0.0), sunShadow(vWorld, normalize(vNormal))));
+        // sargetas: a água corre junto ao lancil (mais escuro e liso)
+        float gutter = (1.0 - smoothstep(0.0, 0.45, min(across, width - across))) * (sidewalk || curb ? 0.0 : 1.0);
+        albedo *= 1.0 - gutter * 0.25;
+        rough = mix(rough, rough * 0.7, gutter);
+        mat3 tbn = cotangentFrame(n, vWorld, ruv);
+        vec3 nn = normalize(tbn * nts);
+        gl_FragColor = fogged(lit(albedo, nn, rough, 0.0, 1.0, vec3(0.0), sunShadow(vWorld, n)));
       }`,
     extensions: { derivatives: true } as THREE.ShaderMaterial['extensions']
   });

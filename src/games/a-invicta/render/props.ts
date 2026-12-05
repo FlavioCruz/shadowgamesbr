@@ -1,6 +1,6 @@
 /**
- * Geometrias de baixo polígono feitas no código, com cor por vértice (e `glow` nas partes que acendem à
- * noite): as árvores, o candeeiro, o carro e o boneco.
+ * Geometrias feitas no código, com cor por vértice (e `glow` nas partes que acendem à noite): o candeeiro,
+ * o carro e o boneco. As árvores estão em trees.ts.
  */
 import * as THREE from 'three';
 
@@ -41,31 +41,6 @@ export function merge(parts: { geo: THREE.BufferGeometry; color: RGB | ((y: numb
 const at = (x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): THREE.Matrix4 =>
   new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
-/** Árvore de folha larga (plátano, tília): tronco e copa em três bolas (~9 m de altura na escala 1). */
-export function broadleafTree(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.18, 0.28, 3.6, 6);
-  const crown = new THREE.IcosahedronGeometry(2.6, 1);
-  const green = (k: number): RGB => [0.22 * k, 0.36 * k, 0.16 * k];
-  return merge([
-    { geo: trunk, color: [0.32, 0.25, 0.19], m: at(0, 1.8, 0) },
-    { geo: crown, color: green(1), surf: 4, m: at(0, 5.6, 0, 0, 0, 0, 1.1, 0.9, 1.1) },
-    { geo: crown.clone(), color: green(0.9), surf: 4, m: at(1.3, 4.8, 0.6, 0, 1, 0, 0.7, 0.6, 0.7) },
-    { geo: crown.clone(), color: green(1.08), surf: 4, m: at(-1.1, 5.1, -0.8, 0, 2, 0, 0.75, 0.65, 0.75) }
-  ]);
-}
-
-/** Pinheiro manso / cipreste: tronco e copa em camadas. */
-export function needleTree(): THREE.BufferGeometry {
-  const trunk = new THREE.CylinderGeometry(0.16, 0.26, 4, 6);
-  const cone = new THREE.ConeGeometry(2.2, 3.4, 7);
-  return merge([
-    { geo: trunk, color: [0.3, 0.22, 0.16], m: at(0, 2, 0) },
-    { geo: cone, color: [0.14, 0.27, 0.15], surf: 4, m: at(0, 4.6, 0) },
-    { geo: cone.clone(), color: [0.16, 0.3, 0.16], surf: 4, m: at(0, 6.2, 0, 0, 0.6, 0, 0.75, 0.85, 0.75) },
-    { geo: cone.clone(), color: [0.17, 0.32, 0.17], surf: 4, m: at(0, 7.6, 0, 0, 1.2, 0, 0.45, 0.7, 0.45) }
-  ]);
-}
-
 /** Candeeiro de ferro do Porto: coluna verde-escura, braço e lanterna (que acende). */
 export function streetLamp(): THREE.BufferGeometry {
   const dark: RGB = [0.1, 0.14, 0.12];
@@ -75,6 +50,19 @@ export function streetLamp(): THREE.BufferGeometry {
     { geo: new THREE.BoxGeometry(1.1, 0.07, 0.07), color: dark, m: at(0.5, 5.1, 0) },
     { geo: new THREE.CylinderGeometry(0.22, 0.12, 0.5, 6), color: [1, 0.82, 0.5], glow: 1, m: at(1.0, 4.8, 0) },
     { geo: new THREE.ConeGeometry(0.3, 0.3, 6), color: dark, m: at(1.0, 5.2, 0) }
+  ]);
+}
+
+/** Lanterna de parede (o braço sai da fachada em +x local, a 4,5 m), como nas ruas do centro do Porto. */
+export function wallLantern(): THREE.BufferGeometry {
+  const dark: RGB = [0.06, 0.07, 0.07];
+  return merge([
+    { geo: new THREE.BoxGeometry(0.12, 0.3, 0.2), color: dark, surf: 3, m: at(-0.3, 4.6, 0) },
+    { geo: new THREE.BoxGeometry(0.75, 0.05, 0.05), color: dark, surf: 3, m: at(0.05, 4.72, 0) },
+    { geo: new THREE.BoxGeometry(0.05, 0.4, 0.05), color: dark, surf: 3, m: at(0.0, 4.5, 0, 0, 0, 0.9) },
+    { geo: new THREE.CylinderGeometry(0.17, 0.11, 0.42, 6), color: [1, 0.82, 0.55], glow: 1, surf: 2, m: at(0.42, 4.45, 0) },
+    { geo: new THREE.ConeGeometry(0.24, 0.22, 6), color: dark, surf: 3, m: at(0.42, 4.77, 0) },
+    { geo: new THREE.CylinderGeometry(0.06, 0.12, 0.1, 6), color: dark, surf: 3, m: at(0.42, 4.2, 0) }
   ]);
 }
 

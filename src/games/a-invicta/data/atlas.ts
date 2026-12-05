@@ -16,9 +16,14 @@ export const CELL = {
   ferro: 8, // treliça de ferro (Luiz I, Maria Pia)
   betao: 9, // betão liso (pontes, túneis)
   muralha: 10, // muralha de pedra (Muralha Fernandina, muros de suporte)
-  ardosia: 11 // ardósia escura (coruchéus, torres)
+  ardosia: 11, // ardósia escura (coruchéus, torres)
+  cornija: 12, // cornija de pedra (sem janelas; não está no atlas: o shader desenha-a)
+  estacao: 13 // a Estação de São Bento: cantaria, arcadas, janelões com frontão, pilastras (só no shader)
 } as const;
 export const ATLAS_COLS = 4;
 export const ATLAS_ROWS = 3;
 export const BAY = 3.2;
 export const FLOOR = 3.2;
+/** A Estação de São Bento: vãos de 4,4 m e andares de 5,6 m (o shader escala o desenho do vão). */
+export const ESTACAO_BAY = 4.4;
+export const ESTACAO_FLOOR = 5.6;

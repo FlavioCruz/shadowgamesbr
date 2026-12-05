@@ -11,6 +11,7 @@
  * Os túneis descem em linha reta entre as bocas; nas bocas, o terreno é aberto (buracos na grelha) e
  * muros de contenção seguram os lados.
  */
+import type { LuizData } from '../../src/games/a-invicta/data/format.ts';
 import { ROAD, DECK } from '../../src/games/a-invicta/data/format.ts';
 import { CELL } from '../../src/games/a-invicta/data/atlas.ts';
 import { WATER_LEVEL } from '../../src/games/a-invicta/data/geo.ts';
@@ -108,8 +109,8 @@ function beam(m: MeshBuilder, p: V3, q: V3, w: number, h: number, a: readonly [n
   let sx = -f[2],
     sz = f[0];
   const sl = Math.hypot(sx, sz);
-  if (sl < 1e-3) (sx = 1), (sz = 0);
-  else (sx /= sl), (sz /= sl);
+  if (sl < 1e-3) ((sx = 1), (sz = 0));
+  else ((sx /= sl), (sz /= sl));
   const side: V3 = [sx, 0, sz];
   const up: V3 = [f[1] * side[2] - f[2] * side[1], f[2] * side[0] - f[0] * side[2], f[0] * side[1] - f[1] * side[0]];
   const off = (c: V3, a1: number, b1: number): V3 => [c[0] + side[0] * a1 + up[0] * b1, c[1] + side[1] * a1 + up[1] * b1, c[2] + side[2] * a1 + up[2] * b1];
@@ -151,7 +152,8 @@ interface Arch {
   half: number;
 }
 
-const archKey = (name: string) => (/luiz|lu[íi]s i/i.test(name) ? 'luiz' : /maria pia/i.test(name) ? 'mariapia' : /infante/i.test(name) ? 'infante' : /arr[áa]bida/i.test(name) ? 'arrabida' : '');
+const archKey = (name: string) =>
+  /luiz|lu[íi]s i/i.test(name) ? 'luiz' : /maria pia/i.test(name) ? 'mariapia' : /infante/i.test(name) ? 'infante' : /arr[áa]bida/i.test(name) ? 'arrabida' : '';
 
 function archY(a: Arch, x: number, z: number): number | null {
   const vx = a.bx - a.ax,
@@ -164,7 +166,13 @@ function archY(a: Arch, x: number, z: number): number | null {
   return a.spring + (a.apex - a.spring) * (1 - (2 * s - 1) ** 2);
 }
 
-export function buildBridges(roads: Road[], terrain: Terrain, chunks: ChunkSet, anchors: Map<number, number>): { bridges: number; tunnels: number; arches: number; decks: { name: string; layer: number; maxY: number; midY: number; x: number; z: number }[] } {
+
+export function buildBridges(
+  roads: Road[],
+  terrain: Terrain,
+  chunks: ChunkSet,
+  anchors: Map<number, number>
+): { bridges: number; tunnels: number; arches: number; decks: { name: string; layer: number; maxY: number; midY: number; x: number; z: number }[]; luiz: LuizData | null } {
   const bridgeChains = chainsOf(
     roads.filter(r => r.bridge && !r.tunnel),
     false
@@ -200,7 +208,7 @@ export function buildBridges(roads: Road[], terrain: Terrain, chunks: ChunkSet, 
           n = 0;
         for (let k = -4; k <= 4; k++) {
           const v = y[i + k];
-          if (v !== undefined) (sum += v), n++;
+          if (v !== undefined) ((sum += v), n++);
         }
         next[i] = Math.max(y[i], sum / n);
       }
@@ -249,75 +257,89 @@ export function buildBridges(roads: Road[], terrain: Terrain, chunks: ChunkSet, 
     const lift = liftOf(c.cls, c.roads[0].id);
     const top = (_x: number, _z: number, i: number) => y[i] + lift;
     ribbon(chunks, 'roads', pts, -half, half, top, [c.cls, flagsOf(road), Math.min(8, road.lanes), Math.min(255, Math.round(c.width * 4))] as const);
-    // laterais da viga e fundo
-    const under = (_x: number, _z: number, i: number) => y[i] - thick;
-    const deckTop = (_x: number, _z: number, i: number) => y[i] + lift;
-    for (const sgn of [-1, 1]) sideWall(chunks, 'buildings', pts, sgn * (half + 0.35), under, deckTop, structA);
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const p = pts[i],
-        q = pts[i + 1];
-      const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
-      if (!parts) continue;
-      const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
-      const sx = (-(q[2] - p[2]) / len) * (half + 0.35),
-        sz = ((q[0] - p[0]) / len) * (half + 0.35);
-      parts.buildings.quad(
-        [
-          [p[0] + sx, p[1] - thick, p[2] + sz],
-          [q[0] + sx, q[1] - thick, q[2] + sz],
-          [q[0] - sx, q[1] - thick, q[2] - sz],
-          [p[0] - sx, p[1] - thick, p[2] - sz]
-        ],
-        [0, -1, 0],
-        [
-          [0, 0],
-          [len / 4, 0],
-          [len / 4, 1],
-          [0, 1]
-        ],
-        structA
-      );
-      // guardas (parapeitos) dos dois lados
-      const gy = (p[1] + q[1]) / 2 + lift;
-      for (const sgn of [-1, 1])
-        parts.buildings.box((p[0] + q[0]) / 2 + (sgn * sx * (half + 0.15)) / (half + 0.35), gy, (p[2] + q[2]) / 2 + (sgn * sz * (half + 0.15)) / (half + 0.35), q[0] - p[0], q[2] - p[2], len + 0.05, 0.3, 1.1, structA);
-    }
-    // pilares (menos no vão do arco)
-    const arch = arches.find(a => a.name === archKey(c.name));
-    let acc = 18;
-    for (let i = 1; i + 1 < pts.length; i++) {
-      acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]);
-      if (acc < 36) continue;
-      const [x, yy, z] = pts[i];
-      const g = terrain.at(x, z);
-      if (yy - thick - g < 3) continue;
-      if (arch && archY(arch, x, z) !== null) continue;
-      acc = 0;
-      const parts = chunks.at(x, z);
-      if (!parts) continue;
-      const prev = pts[i - 1];
-      parts.buildings.box(x, g - 2, z, x - prev[0], z - prev[2], 2.4, Math.max(2.4, c.width * 0.6), yy - thick - g + 2, structA);
-    }
-    // tabuleiro pendurado no arco (ou apoiado nele)
-    if (arch) {
-      acc = 0;
+    // a Luiz I tem um modelo próprio no jogo (world/luiz.ts): daqui só sai o piso, a colisão e o grafo
+    const custom = archKey(c.name) === 'luiz';
+    if (!custom) {
+      // laterais da viga e fundo
+      const under = (_x: number, _z: number, i: number) => y[i] - thick;
+      const deckTop = (_x: number, _z: number, i: number) => y[i] + lift;
+      for (const sgn of [-1, 1]) sideWall(chunks, 'buildings', pts, sgn * (half + 0.35), under, deckTop, structA);
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i],
+          q = pts[i + 1];
+        const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+        if (!parts) continue;
+        const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+        const sx = (-(q[2] - p[2]) / len) * (half + 0.35),
+          sz = ((q[0] - p[0]) / len) * (half + 0.35);
+        parts.buildings.quad(
+          [
+            [p[0] + sx, p[1] - thick, p[2] + sz],
+            [q[0] + sx, q[1] - thick, q[2] + sz],
+            [q[0] - sx, q[1] - thick, q[2] - sz],
+            [p[0] - sx, p[1] - thick, p[2] - sz]
+          ],
+          [0, -1, 0],
+          [
+            [0, 0],
+            [len / 4, 0],
+            [len / 4, 1],
+            [0, 1]
+          ],
+          structA
+        );
+        // guardas (parapeitos) dos dois lados
+        const gy = (p[1] + q[1]) / 2 + lift;
+        for (const sgn of [-1, 1])
+          parts.buildings.box(
+            (p[0] + q[0]) / 2 + (sgn * sx * (half + 0.15)) / (half + 0.35),
+            gy,
+            (p[2] + q[2]) / 2 + (sgn * sz * (half + 0.15)) / (half + 0.35),
+            q[0] - p[0],
+            q[2] - p[2],
+            len + 0.05,
+            0.3,
+            1.1,
+            structA
+          );
+      }
+      // pilares (menos no vão do arco)
+      const arch = arches.find(a => a.name === archKey(c.name));
+      let acc = 18;
       for (let i = 1; i + 1 < pts.length; i++) {
         acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]);
-        if (acc < 11) continue;
-        acc = 0;
+        if (acc < 36) continue;
         const [x, yy, z] = pts[i];
-        const ay = archY(arch, x, z);
-        if (ay === null) continue;
+        const g = terrain.at(x, z);
+        if (yy - thick - g < 3) continue;
+        if (arch && archY(arch, x, z) !== null) continue;
+        acc = 0;
         const parts = chunks.at(x, z);
         if (!parts) continue;
-        const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]) || 1;
-        const sx = -(pts[i][2] - pts[i - 1][2]) / len,
-          sz = (pts[i][0] - pts[i - 1][0]) / len;
-        for (const sgn of [-1, 1]) {
-          const px = x + sx * sgn * arch.half,
-            pz = z + sz * sgn * arch.half;
-          if (ay < yy - thick - 0.5) beam(parts.buildings, [px, ay, pz], [px, yy - thick, pz], 0.9, 0.9, structA);
-          else if (ay > yy + 1.5) beam(parts.buildings, [px, yy + lift, pz], [px, ay, pz], 0.35, 0.35, structA);
+        const prev = pts[i - 1];
+        parts.buildings.box(x, g - 2, z, x - prev[0], z - prev[2], 2.4, Math.max(2.4, c.width * 0.6), yy - thick - g + 2, structA);
+      }
+      // tabuleiro pendurado no arco (ou apoiado nele)
+      if (arch) {
+        acc = 0;
+        for (let i = 1; i + 1 < pts.length; i++) {
+          acc += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]);
+          if (acc < 11) continue;
+          acc = 0;
+          const [x, yy, z] = pts[i];
+          const ay = archY(arch, x, z);
+          if (ay === null) continue;
+          const parts = chunks.at(x, z);
+          if (!parts) continue;
+          const len = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][2] - pts[i - 1][2]) || 1;
+          const sx = -(pts[i][2] - pts[i - 1][2]) / len,
+            sz = (pts[i][0] - pts[i - 1][0]) / len;
+          for (const sgn of [-1, 1]) {
+            const px = x + sx * sgn * arch.half,
+              pz = z + sz * sgn * arch.half;
+            if (ay < yy - thick - 0.5) beam(parts.buildings, [px, ay, pz], [px, yy - thick, pz], 0.9, 0.9, structA);
+            else if (ay > yy + 1.5) beam(parts.buildings, [px, yy + lift, pz], [px, ay, pz], 0.35, 0.35, structA);
+          }
         }
       }
     }
@@ -342,8 +364,9 @@ export function buildBridges(roads: Road[], terrain: Terrain, chunks: ChunkSet, 
     const mid = Math.floor(pts.length / 2);
     if (c.name) report.push({ name: c.name, layer: c.layer, maxY: Math.max(...y), midY: y[mid], x: pts[mid][0], z: pts[mid][2] });
   }
-  // arcos
+  // arcos (a Luiz I tem modelo próprio no jogo)
   for (const a of arches) {
+    if (a.name === 'luiz') continue;
     const N = 48;
     const vx = a.bx - a.ax,
       vz = a.bz - a.az;
@@ -458,7 +481,33 @@ export function buildBridges(roads: Road[], terrain: Terrain, chunks: ChunkSet, 
       addGraph(chunks, r, ys);
     }
   }
-  return { bridges: bridgeChains.length, tunnels: tunnelChains.length, arches: arches.length, decks: report };
+  // a Luiz I para o modelo do jogo: o arco e os perfis dos dois tabuleiros (de 4 em 4 m)
+  let luiz: LuizData | null = null;
+  const la = arches.find(a => a.name === 'luiz');
+  const lc = byName.get('luiz') ?? [];
+  if (la && lc.length) {
+    const longest = (list: Chain[]) => list.reduce((a, b) => (profiles.get(b)!.s.at(-1)! > profiles.get(a)!.s.at(-1)! ? b : a));
+    const maxLayer = Math.max(...lc.map(c => c.layer)),
+      minLayer = Math.min(...lc.map(c => c.layer));
+    const sample = (c: Chain) => {
+      const pr = profiles.get(c)!;
+      const out: [number, number, number][] = [];
+      let last = -Infinity;
+      pr.dense.forEach(([x, z], i) => {
+        if (pr.s[i] - last >= 4 || i === pr.dense.length - 1) {
+          out.push([Math.round(x * 100) / 100, Math.round((pr.y[i] + liftOf(c.cls, c.roads[0].id)) * 100) / 100, Math.round(z * 100) / 100]);
+          last = pr.s[i];
+        }
+      });
+      return out;
+    };
+    luiz = {
+      arch: { ax: la.ax, az: la.az, bx: la.bx, bz: la.bz, spring: la.spring, apex: la.apex },
+      upper: sample(longest(lc.filter(c => c.layer === maxLayer))),
+      lower: maxLayer !== minLayer ? sample(longest(lc.filter(c => c.layer === minLayer))) : []
+    };
+  }
+  return { bridges: bridgeChains.length, tunnels: tunnelChains.length, arches: arches.length, decks: report, luiz };
 }
 
 /** Tabuleiro transitável (colisão), cortado por bloco (cada pedaço repete o ponto da emenda). */
@@ -466,7 +515,8 @@ function pushDecks(chunks: ChunkSet, pts: V3[], width: number, kind: number, lay
   let run: V3[] = [];
   let owner: ReturnType<ChunkSet['at']> = null;
   const flush = () => {
-    if (owner && run.length >= 2) owner.decks.push({ width, kind, layer: Math.max(0, layer) & 255, pts: Float32Array.from(run.flatMap(([x, y, z]) => [x - owner!.ox, y + lift, z - owner!.oz])) });
+    if (owner && run.length >= 2)
+      owner.decks.push({ width, kind, layer: Math.max(0, layer) & 255, pts: Float32Array.from(run.flatMap(([x, y, z]) => [x - owner!.ox, y + lift, z - owner!.oz])) });
   };
   for (let i = 0; i + 1 < pts.length; i++) {
     const p = pts[i],

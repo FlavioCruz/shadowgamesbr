@@ -11,7 +11,11 @@ export const CAST = 1;
 
 export class Shadows {
   private rt: THREE.WebGLRenderTarget | null = null;
-  private cams = [0, 1, 2].map(() => new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1));
+  private cams = [0, 1, 2].map(() => {
+    const c = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    c.layers.set(CAST);
+    return c;
+  });
   private depthMat = new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
       void main() {
@@ -67,8 +71,15 @@ export class Shadows {
     renderer.autoClear = false;
     const bg = scene.background;
     scene.background = null;
-    const override = scene.overrideMaterial;
-    scene.overrideMaterial = this.depthMat;
+    // cada objeto que projeta sombra desenha-se com o seu material de profundidade (as árvores recortam as
+    // folhas); os outros com o comum
+    const swapped: [THREE.Mesh, THREE.Material | THREE.Material[]][] = [];
+    scene.traverseVisible(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.layers.test(this.cams[0].layers)) return;
+      swapped.push([m, m.material]);
+      m.material = (m.userData.depthMat as THREE.Material | undefined) ?? this.depthMat;
+    });
     const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2),
       tanX = tanY * camera.aspect;
     for (let i = 0; i < this.count; i++) {
@@ -120,7 +131,7 @@ export class Shadows {
       renderer.render(scene, cam);
     }
     this.rt.scissorTest = false;
-    scene.overrideMaterial = override;
+    for (const [m, mat] of swapped) m.material = mat;
     scene.background = bg;
     renderer.autoClear = autoClear;
     renderer.setRenderTarget(prev);
