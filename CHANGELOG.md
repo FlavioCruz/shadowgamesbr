@@ -13,6 +13,14 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.26.0] — 2026-12-05
+
+### Mudado
+- **Ruína Arcana** (0.5.0): voxel de 0,1 m (Extremo, o novo padrão no computador) e de 0,125 m (Ultra), com o
+  mundo desenhado em níveis de detalhe: perto, o voxel fino; longe, voxels maiores.
+- Base de voxels: a checagem do que fica solto e cai ficou bem mais rápida nas copas de árvore (vale para
+  todos os jogos de voxel).
+
 ## [2.25.0] — 2026-12-04
 
 ### Mudado

@@ -2,6 +2,25 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.5.0] — 2026-12-05
+
+Voxel bem pequeno: o mundo em 0,1 m.
+
+### Novo
+- **Detalhe do mundo Extremo (voxel de 0,1 m)**, o novo padrão no computador, e **Ultra (0,125 m)**. Fino
+  (0,25 m) e Normal (0,5 m) continuam nas opções; celular e multijogador seguem em 0,5 m.
+- **Níveis de detalhe**: perto da câmera, o voxel fino; mais longe, o mesmo mundo desenhado com voxels 2, 4 e
+  8 vezes maiores. Com 0,1 m, a tela tem menos triângulos do que tinha com 0,25 m.
+- As construções saem do mesmo desenho do 0,25 m, com portas, janelas e chaminés no tamanho certo.
+
+### Corrigido
+- Fogo e explosão em copa de árvore travavam o quadro com voxel fino (a conferência das folhas soltas).
+- Pedaço solto grande demais para cair era procurado de novo a cada voxel vizinho.
+
+### Sabido
+- O mapa em 0,1 m usa de 0,6 a 1,2 GB de memória e demora mais para carregar; o Cometa ainda dá um tranco.
+  Quem tiver máquina mais fraca pode escolher Fino (0,25 m) em Opções → Detalhe do mundo.
+
 ## [0.4.0] — 2026-12-04
 
 Magias novas, primeira pessoa de verdade e muralhas que fecham.
