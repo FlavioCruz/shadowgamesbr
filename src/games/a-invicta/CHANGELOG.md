@@ -2,6 +2,22 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.2.0] — 2026-12-05
+
+Gráficos novos (prévia: o trabalho no realismo continua).
+
+### Mudado
+- **Luz física em HDR**: sol no sítio certo para o Porto e a hora, céu com dispersão da atmosfera e nuvens,
+  luz do céu e reflexos do céu em todas as superfícies (vidros, azulejos, carros, o Douro), perspetiva aérea.
+- **Sombras do sol** em três cascatas, oclusão ambiente (SSAO), bloom, exposição automática, tons ACES e
+  antisserrilhado temporal (TAA).
+- **Janelas com interior**: atrás do vidro vê-se o quarto (paredes, chão, teto, móveis, cortinas); à noite
+  umas acendem-se, e as montras ficam iluminadas.
+- **Carro novo**, com carroçaria arredondada, cabine de vidro, faróis e jantes de liga; à chegada há um carro
+  ao lado de quem começa a jogar.
+- Novo lugar de partida: a **Estação de São Bento**. Nova definição: **Qualidade gráfica** (Baixa, Média,
+  Alta, Ultra), escolhida sozinha na primeira visita conforme a placa de vídeo.
+
 ## [0.1.0] — 2026-12-05
 
 Primeira versão, com a zona piloto: a Baixa, a Ribeira, a Sé e Vila Nova de Gaia (cerca de 3,3 × 2,9 km).

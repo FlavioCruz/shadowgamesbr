@@ -5,10 +5,12 @@
 import * as THREE from 'three';
 import { t } from './i18n.ts';
 import { decodeOverview, type Manifest } from './data/format.ts';
-import { CHUNK } from './data/geo.ts';
+import { CHUNK, project } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
 import { Sky } from './render/sky.ts';
+import { Shadows, CAST } from './render/shadows.ts';
+import { Post, QUALITIES } from './render/post.ts';
 import { broadleafTree, needleTree, streetLamp, parkedCar, carBody, wheel, person } from './render/props.ts';
 import { Ground } from './world/ground.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
@@ -46,8 +48,17 @@ function toast(text: string): void {
 export async function boot(): Promise<void> {
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
   if (!renderer.capabilities.isWebGL2) throw new Error('WebGL 2 indisponível');
+  renderer.autoClear = false;
+  const post = new Post(renderer, QUALITIES[settings.quality]);
+  const shadows = new Shadows();
+  const applyQuality = () => {
+    const q = QUALITIES[settings.quality];
+    post.quality = q;
+    shadows.configure(q.shadows, q.shadowSize, q.shadowFar);
+  };
+  applyQuality();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
   const resize = () => {
@@ -55,6 +66,8 @@ export async function boot(): Promise<void> {
       h = innerHeight;
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.5) * settings.scale);
     renderer.setSize(w, h, false);
+    const db = renderer.getDrawingBufferSize(new THREE.Vector2());
+    post.setSize(db.x, db.y);
     camera.aspect = w / h;
     camera.updateProjectionMatrix();
   };
@@ -67,6 +80,7 @@ export async function boot(): Promise<void> {
   // materiais e peças partilhadas
   shared.atlas.value = createAtlas(renderer);
   const prop = propMaterial();
+  const dynamicProp = propMaterial({ dynamic: true });
   const kit: Kit = {
     building: buildingMaterial(),
     terrain: terrainMaterial(),
@@ -91,12 +105,20 @@ export async function boot(): Promise<void> {
   const ground = new Ground();
   const streamer = new Streamer(base, manifest, scene, kit, ground);
   streamer.radius = settings.range;
-  camera.far = 900 + settings.range * 900;
-  shared.fogDensity.value = 1 / (500 + settings.range * 520);
-  camera.updateProjectionMatrix();
+  const applyRange = () => {
+    streamer.radius = settings.range;
+    // o mundo carregado acaba a (raio + ½) blocos: o ar fecha antes disso
+    const edge = (settings.range + 0.5) * CHUNK;
+    shared.worldFade.value.set(edge * 0.62, edge * 0.97);
+    shared.fogDensity.value = 0.00045;
+    camera.far = edge + 200;
+    camera.updateProjectionMatrix();
+  };
+  applyRange();
 
   // o jogador
-  const model = person(prop, [0.16, 0.3, 0.55], [0.18, 0.18, 0.22]);
+  const model = person(dynamicProp, [0.16, 0.3, 0.55], [0.18, 0.18, 0.22]);
+  model.root.traverse(o => o.layers.enable(CAST));
   scene.add(model.root);
   const walker = new Walker(model);
   let car: Car | null = null;
@@ -111,14 +133,14 @@ export async function boot(): Promise<void> {
   const bigMap = new BigMap($<HTMLCanvasElement>('bigmap'), mapImg, overview, manifest);
 
   let mode: Mode = 'menu';
-  let travelTarget: { x: number; z: number; feet: number; yaw: number; name: string } | null = null;
+  let travelTarget: { x: number; z: number; feet: number; yaw: number; name: string; withCar?: boolean } | null = null;
   let clock = 0;
   sky.hour = 10.5;
 
   /* ---------------------------------------------------------------- carros */
 
   const newCar = (color: THREE.Color): Car => {
-    const body = new THREE.Mesh(paintedBody(color), prop);
+    const body = new THREE.Mesh(paintedBody(color), dynamicProp);
     const wheels: THREE.Object3D[] = [];
     for (const [x, z] of [
       [-0.78, -1.3],
@@ -128,10 +150,11 @@ export async function boot(): Promise<void> {
     ]) {
       const pivot = new THREE.Object3D();
       pivot.position.set(x, 0.33, z);
-      pivot.add(new THREE.Mesh(wheel(), prop));
+      pivot.add(new THREE.Mesh(wheel(), dynamicProp));
       wheels.push(pivot);
     }
     const c = new Car(body, wheels, color);
+    c.group.traverse(o => o.layers.enable(CAST));
     scene.add(c.group);
     return c;
   };
@@ -200,9 +223,9 @@ export async function boot(): Promise<void> {
 
   /* ---------------------------------------------------------------- viagens */
 
-  const travel = (x: number, z: number, feet: number, name: string, yaw = 0) => {
+  const travel = (x: number, z: number, feet: number, name: string, yaw = 0, withCar = false) => {
     if (driving) leaveCar();
-    travelTarget = { x, z, feet, yaw, name };
+    travelTarget = { x, z, feet, yaw, name, withCar };
     mode = 'travel';
     $('travelTitle').textContent = t('A caminho: {lugar}', { lugar: name });
     $('travel').hidden = false;
@@ -220,6 +243,18 @@ export async function boot(): Promise<void> {
     chase.snap();
     model.root.visible = true;
     travelTarget = null;
+    post.resetHistory();
+    post.resetExposure();
+    // o carro da demonstração: estacionado ao lado de quem chega
+    if (tt.withCar) {
+      if (car) dropCar(car);
+      car = newCar(new THREE.Color(0x8a0f14));
+      const rx = Math.cos(tt.yaw),
+        rz = -Math.sin(tt.yaw);
+      const cx = tt.x + rx * 3,
+        cz = tt.z + rz * 3;
+      car.place(cx, ground.surface(cx, cz, (s?.y ?? 0) + 1)?.y ?? s?.y ?? 0, cz, tt.yaw);
+    }
     $('travel').hidden = true;
     startPlay();
   };
@@ -258,6 +293,11 @@ export async function boot(): Promise<void> {
 
   /* ---------------------------------------------------------------- menus */
 
+  // a Estação de São Bento (a praça em frente), entre a Avenida e a Luiz I
+  {
+    const [x, z] = project(-8.61095, 41.14487);
+    manifest.places.unshift({ id: 'sao-bento', name: 'Estação de São Bento', x, z, y: 70 });
+  }
   const placeById = new Map(manifest.places.map(p => [p.id, p]));
   const startSel = $<HTMLSelectElement>('startAt');
   const list = $('placeList');
@@ -284,7 +324,7 @@ export async function boot(): Promise<void> {
     if (started) return startPlay();
     started = true;
     const p = placeById.get(startSel.value) ?? manifest.places[0];
-    travel(p.x, p.z, p.y + 1, p.name, Math.PI * 0.15);
+    travel(p.x, p.z, p.y + 1, p.name, Math.PI * 0.15, true);
   });
   $('goHelp').addEventListener('click', () => ($('help').hidden = false));
   $('helpClose').addEventListener('click', () => ($('help').hidden = true));
@@ -296,9 +336,16 @@ export async function boot(): Promise<void> {
     range = $<HTMLSelectElement>('optRange'),
     scale = $<HTMLSelectElement>('optScale'),
     sens = $<HTMLInputElement>('optSens'),
-    fps = $<HTMLInputElement>('optFps');
+    fps = $<HTMLInputElement>('optFps'),
+    quality = $<HTMLSelectElement>('optQuality');
   // o translatePage não mexe nos <select>: as opções traduzem-se aqui
   for (const o of document.querySelectorAll<HTMLOptionElement>('#settings option')) o.textContent = t(o.textContent || '');
+  quality.value = settings.quality;
+  quality.addEventListener('change', () => {
+    settings.quality = quality.value as typeof settings.quality;
+    applyQuality();
+    saveSettings(settings);
+  });
   vol.value = String(Math.round(settings.volume * 100));
   range.value = String(settings.range);
   scale.value = String(settings.scale);
@@ -312,10 +359,7 @@ export async function boot(): Promise<void> {
   });
   range.addEventListener('change', () => {
     settings.range = Number(range.value);
-    streamer.radius = settings.range;
-    camera.far = 900 + settings.range * 900;
-    shared.fogDensity.value = 1 / (500 + settings.range * 520);
-    camera.updateProjectionMatrix();
+    applyRange();
     saveSettings(settings);
   });
   scale.addEventListener('change', () => {
@@ -397,6 +441,7 @@ export async function boot(): Promise<void> {
       else if (active?.hit(...KEY.map)) openMap();
       if (active?.hit(...KEY.time)) {
         sky.hour = (Math.floor(sky.hour) + 1) % 24;
+        sky.invalidate();
         toast(t('Relógio: {h}', { h: `${String(Math.floor(sky.hour)).padStart(2, '0')}:00` }));
       }
       if (active?.hit(...KEY.use)) {
@@ -454,9 +499,13 @@ export async function boot(): Promise<void> {
     const hh = Math.floor(sky.hour),
       mm = Math.floor((sky.hour - hh) * 60);
     clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-    sky.update(clock, camera.position.x, camera.position.z);
-    sky.sky.position.copy(camera.position);
-    renderer.render(scene, camera);
+    camera.updateMatrixWorld();
+    sky.update(renderer, dt, clock, camera.position);
+    shadows.update(renderer, scene, camera);
+    // de noite os olhos não se habituam por completo: a cidade fica escura e as luzes brilham
+    post.ev = -2.2 * shared.night.value;
+    post.begin(camera);
+    post.render(scene, camera, dt);
     frames++;
     fpsTime += dt;
     if (fpsTime > 0.5) {
@@ -532,6 +581,13 @@ export async function boot(): Promise<void> {
     },
     /** Câmara livre para capturas: (x, y, z) a olhar para (tx, ty, tz); sem argumentos, volta ao normal. */
     look: (...v: number[]) => (debugCam = v.length === 6 ? v : null),
-    setHour: (h: number) => (sky.hour = h)
+    setHour: (h: number) => {
+      sky.hour = h;
+      sky.invalidate();
+    },
+    quality: (q: keyof typeof QUALITIES) => {
+      settings.quality = q;
+      applyQuality();
+    }
   };
 }

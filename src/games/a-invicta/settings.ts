@@ -15,14 +15,30 @@ export interface Settings {
   fps: boolean;
   /** Último lugar de partida escolhido. */
   start: string;
+  /** Qualidade gráfica. */
+  quality: 'baixo' | 'medio' | 'alto' | 'ultra';
 }
 
-const DEFAULTS: Settings = { v: 1, volume: 0.7, range: 2, scale: 1, sens: 1, fps: false, start: 'ribeira' };
+/** Primeira visita: placa integrada (Intel, AMD com o processador) fica no médio; as outras no alto. */
+function guessQuality(): Settings['quality'] {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    const ext = gl?.getExtension('WEBGL_debug_renderer_info');
+    const name = ext ? String(gl!.getParameter(ext.UNMASKED_RENDERER_WEBGL)) : '';
+    if (/intel|uhd|iris|mali|adreno|apple m1|radeon\(tm\) graphics|vega \d graphics/i.test(name)) return 'medio';
+    if (/swiftshader|llvmpipe|software/i.test(name)) return 'baixo';
+  } catch {
+    /* sem informação: fica no alto */
+  }
+  return 'alto';
+}
+
+const DEFAULTS: Settings = { v: 1, volume: 0.7, range: 2, scale: 1, sens: 1, fps: false, start: 'sao-bento', quality: 'alto' };
 
 export function loadSettings(): Settings {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) || 'null');
-    if (!raw || raw.v !== 1) return { ...DEFAULTS };
+    if (!raw || raw.v !== 1) return { ...DEFAULTS, quality: guessQuality() };
     const s = { ...DEFAULTS, ...raw } as Settings;
     s.volume = Math.max(0, Math.min(1, Number(s.volume) || 0));
     s.range = [1, 2, 3].includes(s.range) ? s.range : 2;
@@ -30,9 +46,10 @@ export function loadSettings(): Settings {
     s.sens = Math.max(0.3, Math.min(2.5, Number(s.sens) || 1));
     s.fps = !!s.fps;
     s.start = typeof s.start === 'string' ? s.start : DEFAULTS.start;
+    s.quality = ['baixo', 'medio', 'alto', 'ultra'].includes(s.quality) ? s.quality : guessQuality();
     return s;
   } catch {
-    return { ...DEFAULTS };
+    return { ...DEFAULTS, quality: guessQuality() };
   }
 }
 

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { CHUNK } from '../data/geo.ts';
 import { GROUND, ROAD, type ChunkData, type MeshData } from '../data/format.ts';
 import { URBAN } from '../render/shaders.ts';
+import { CAST } from '../render/shadows.ts';
 
 export interface Kit {
   building: THREE.Material;
@@ -158,8 +159,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   group.updateMatrix();
   const geos: THREE.BufferGeometry[] = [];
   let triangles = 0;
-  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, order = 0) => {
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, order = 0, cast = true) => {
     const m = new THREE.Mesh(geo, mat);
+    if (cast) m.layers.enable(CAST);
     m.matrixAutoUpdate = false;
     m.renderOrder = order;
     group.add(m);
@@ -168,7 +170,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     return m;
   };
   if (c.terrain) add(terrainGeometry(c), kit.terrain);
-  if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1);
+  if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1, false);
   if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building);
 
   const dummy = new THREE.Object3D();
@@ -185,6 +187,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     im.matrixAutoUpdate = false;
     // as instâncias espalham-se pelo bloco inteiro (a esfera de recorte da geometria não serve)
     im.frustumCulled = false;
+    im.layers.enable(CAST);
     group.add(im);
     instances.push(im);
     triangles += ((geo.getAttribute('position').count / 3) * count) | 0;
