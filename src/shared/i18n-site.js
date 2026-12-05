@@ -101,6 +101,21 @@ export const ENTRIES = {
     'Rallye sur routes de terre : la boue qui s’enfonce et garde les ornières, le gravier et la terre meuble qui mettent la voiture en travers, des ruisseaux et des bosses qui deviennent des sauts. Quatre voitures à vraie suspension qui se percutent, une bande-son originale, un championnat de six étapes, du contre-la-montre contre le fantôme du record, course rapide et multijoueur.',
     'Rally su strade sterrate: fango che affonda e conserva i solchi, ghiaia e terra smossa che mettono l’auto di traverso, ruscelli e dossi che diventano salti. Quattro auto con sospensioni vere che si urtano tra loro, colonna sonora originale, campionato di sei tappe, cronometro contro il fantasma del record, gara veloce e multigiocatore.'
   ],
+  'Mundo aberto': ['Open world', 'Mundo abierto', 'Monde ouvert', 'Mondo aperto'],
+  'Uma cidade de verdade para explorar como quiser: a pé, de carro, de dia ou de noite.': [
+    'A real city to explore however you like: on foot, by car, by day or by night.',
+    'Una ciudad de verdad para explorar como quieras: a pie, en coche, de día o de noche.',
+    'Une vraie ville à explorer comme vous voulez : à pied, en voiture, de jour comme de nuit.',
+    'Una città vera da esplorare come vuoi: a piedi, in auto, di giorno o di notte.'
+  ],
+  'A Invicta': ['A Invicta', 'A Invicta', 'A Invicta', 'A Invicta'],
+  'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.': [
+    'Porto in 3D, street by street, built from OpenStreetMap: the Ribeira, the Clérigos tower, the Cathedral and both decks of the Luiz I Bridge. Walk around, grab a parked car and drive up the steep cobbled streets, by day and by night.',
+    'Oporto en 3D, calle a calle, hecho a partir de OpenStreetMap: la Ribeira, los Clérigos, la Catedral y los dos tableros del Puente Luiz I. Pasea a pie, coge un coche aparcado y conduce por las cuestas adoquinadas, de día y de noche.',
+    'Porto en 3D, rue par rue, construit à partir d’OpenStreetMap : la Ribeira, les Clérigos, la Cathédrale et les deux tabliers du pont Luiz I. Promenez-vous à pied, prenez une voiture garée et grimpez les rues pavées, de jour comme de nuit.',
+    'Porto in 3D, strada per strada, costruita da OpenStreetMap: la Ribeira, i Clérigos, la Cattedrale e i due impalcati del ponte Luiz I. Gira a piedi, prendi un’auto parcheggiata e guida su per le salite lastricate, di giorno e di notte.'
+  ],
+  'Teclado e mouse': ['Keyboard and mouse', 'Teclado y ratón', 'Clavier et souris', 'Tastiera e mouse'],
   Corrida: ['Racing', 'Carreras', 'Course', 'Corse'],
   'Acelere, freie na hora certa e bata o tempo: contra rivais, contra o relógio ou contra os amigos.': [
     'Throttle, brake at the right moment and beat the clock: against rivals, against the timer or against friends.',
@@ -213,6 +228,9 @@ export const ENTRIES = {
 };
 
 export const PORTUGAL = {
+  'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.':
+    'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue num carro estacionado e conduza pelas calçadas íngremes, de dia e de noite.',
+  'Teclado e mouse': 'Teclado e rato',
   'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, trilha sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.': 'Rali em estradas de terra: a lama afunda e guarda os sulcos, o cascalho e a terra solta põem o carro de lado, riachos e lombadas viram salto. Quatro carros com suspensão de verdade que batem uns nos outros, banda sonora própria, campeonato de seis etapas, contra o relógio com o fantasma do recorde, corrida rápida e multijogador.',
   'Mouse ou toque': 'Rato ou toque',
   'Planeje, construa e aguente: o que você levanta de dia é o que segura a noite.': 'Planeie, construa e aguente: o que levanta de dia é o que segura a noite.',

@@ -75,10 +75,12 @@ const missing = new Set();
 
 /**
  * Registra traduções. entries: { 'texto original': [en, es, fr, it] }; portugal: { 'texto original':
- * 'versão de Portugal' } só com o que muda (o resto fica como no Brasil).
+ * 'versão de Portugal' } só com o que muda (o resto fica como no Brasil). Num jogo escrito em português de
+ * Portugal (A Invicta), o original já é o de Portugal e brazil traz o que muda para o Brasil.
  */
-export function addTranslations(entries, portugal = {}) {
+export function addTranslations(entries, portugal = {}, brazil = {}) {
   if (lang === 'pt-PT') for (const [source, text] of Object.entries(portugal)) table.set(source, text);
+  if (lang === SOURCE) for (const [source, text] of Object.entries(brazil)) table.set(source, text);
   if (column < 0) return;
   for (const [source, texts] of Object.entries(entries)) table.set(source, texts[column]);
 }
@@ -94,11 +96,9 @@ const fill = (text, params) => text.replace(/\{(\w+)\}/g, (match, key) => (key i
 /** O texto no idioma da página. params preenche os {nomes} do texto: t('{n} palitos', { n: 3 }). */
 export function t(text, params) {
   let out = text;
-  if (lang !== SOURCE) {
-    const found = table.get(text);
-    if (found !== undefined) out = found;
-    else if (lang !== 'pt-PT') noteMissing(text);
-  }
+  const found = table.get(text);
+  if (found !== undefined) out = found;
+  else if (lang !== SOURCE && lang !== 'pt-PT') noteMissing(text);
   return params ? fill(out, params) : out;
 }
 
@@ -138,7 +138,9 @@ function translateElement(element) {
   }
   if (element.getAttribute('translate') === 'no') return;
   if (isPhrase(element)) {
-    element.innerHTML = t(squash(element.innerHTML));
+    const html = squash(element.innerHTML),
+      out = t(html);
+    if (out !== html) element.innerHTML = out;
     return;
   }
   for (const node of [...element.childNodes]) {
@@ -152,7 +154,7 @@ export function translatePage(root = typeof document === 'undefined' ? null : do
   if (!root) return;
   document.documentElement.lang = lang;
   wireLanguagePickers();
-  if (lang === SOURCE) return;
+  if (lang === SOURCE && !table.size) return;
   const site = document.querySelector('meta[property="og:site_name"]')?.content;
   document.title = document.title
     .split(' · ')

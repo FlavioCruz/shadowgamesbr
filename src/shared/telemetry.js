@@ -27,6 +27,7 @@ const whenReady = action => {
 /**
  * Liga a telemetria da página. game: o slug do jogo (ou nada, nas páginas do site). Chame no começo do
  * ponto de entrada da página.
+ * @param {{ game?: string | null }} [options]
  */
 export function startTelemetry({ game = null } = {}) {
   if (!telemetryOn || startTelemetry.started) return;

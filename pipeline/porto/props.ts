@@ -1,0 +1,65 @@
+/**
+ * Árvores (as do OSM, mais as que enchem parques, jardins e matas, fora de prédios e vias) e os nomes dos
+ * bairros para o mapa.
+ */
+import type { Terrain, Profiled } from './terrain.ts';
+import { rasterPolygon, segDist } from './terrain.ts';
+import type { OsmData } from './osm.ts';
+import type { ChunkSet } from './chunks.ts';
+
+function hash(i: number, j: number, s: number): number {
+  let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain, chunks: ChunkSet): { trees: number } {
+  const { nx, nz, x0, z0, step } = terrain;
+  // ocupação: prédios e vias (as árvores não nascem em cima)
+  const busy = new Uint8Array(nx * nz);
+  for (const b of osm.buildings) rasterPolygon([b.outer], x0, z0, step, nx, nz, (i, j) => (busy[i + nx * j] = 1));
+  for (const { road, pts } of profiled) {
+    const r = road.width / 2 + 1.5;
+    for (let s = 0; s + 1 < pts.length; s++) {
+      const [ax, , az] = pts[s],
+        [bx, , bz] = pts[s + 1];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / step)),
+        i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + r - x0) / step));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - z0) / step)),
+        j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + r - z0) / step));
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) if (segDist(x0 + i * step, z0 + j * step, ax, az, bx, bz)[0] <= r) busy[i + nx * j] = 1;
+    }
+  }
+  let trees = 0;
+  const plant = (x: number, z: number, scale: number, kind: number, rot: number) => {
+    const parts = chunks.at(x, z);
+    if (!parts) return;
+    parts.trees.push(x - parts.ox, terrain.at(x, z), z - parts.oz, scale, rot, kind);
+    trees++;
+  };
+  for (const t of osm.trees) {
+    const needle = /needle/.test(t.tags.leaf_type || '') || /pinus|cupressus|cedrus/i.test(t.tags.genus || t.tags.species || '');
+    const h = parseFloat(t.tags.height || '');
+    const sc = h > 2 && h < 40 ? h / 9 : 0.8 + hash(Math.round(t.x), Math.round(t.z), 3) * 0.5;
+    plant(t.x, t.z, sc, needle ? 1 : 0, hash(Math.round(t.x), Math.round(t.z), 4) * 6.283);
+  }
+  // parques e matas: uma árvore a cada ~2-3 células livres, com sorteio estável
+  for (const a of osm.areas) {
+    if (a.kind !== 'park' && a.kind !== 'forest') continue;
+    const forest = a.kind === 'forest';
+    rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => {
+      if (busy[i + nx * j]) return;
+      const r = hash(i, j, 7);
+      if (r > (forest ? 0.32 : 0.13)) return;
+      const x = x0 + (i + hash(i, j, 8) - 0.5) * step,
+        z = z0 + (j + hash(i, j, 9) - 0.5) * step;
+      plant(x, z, 0.75 + hash(i, j, 10) * 0.6, forest && hash(i, j, 11) < 0.45 ? 1 : 0, hash(i, j, 12) * 6.283);
+    });
+  }
+  // bairros
+  for (const p of osm.places) {
+    const parts = chunks.at(p.x, p.z);
+    if (parts) parts.labels.push({ name: p.name, x: p.x - parts.ox, z: p.z - parts.oz, angle: 0, kind: 1 });
+  }
+  return { trees };
+}

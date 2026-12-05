@@ -1,0 +1,121 @@
+/**
+ * Os blocos de 500 × 500 m: cada um junta as malhas, as árvores, os postes, a colisão, o grafo das ruas e
+ * os nomes do que cai nele, e no fim vira um `chunk_X_Z.bin` com a fatia do terreno.
+ */
+import { CHUNK, TERRAIN_N, chunkKey } from '../../src/games/a-invicta/data/geo.ts';
+import { encodeChunk, type ChunkData, type Deck, type Label, type Solid } from '../../src/games/a-invicta/data/format.ts';
+import { MeshBuilder } from './mesh.ts';
+import type { Terrain } from './terrain.ts';
+
+export interface Parts {
+  cx: number;
+  cz: number;
+  ox: number;
+  oz: number;
+  buildings: MeshBuilder;
+  roads: MeshBuilder;
+  trees: number[];
+  lamps: number[];
+  solids: Solid[];
+  decks: Deck[];
+  graph: { ids: number[]; nodes: number[]; edges: number[]; info: number[]; index: Map<number, number> };
+  labels: Label[];
+}
+
+export class ChunkSet {
+  readonly range: { x0: number; z0: number; x1: number; z1: number };
+  readonly map = new Map<string, Parts>();
+  constructor(range: { x0: number; z0: number; x1: number; z1: number }) {
+    this.range = range;
+  }
+  /** O bloco que contém (x, z), ou null fora do mapa. */
+  at(x: number, z: number): Parts | null {
+    const cx = Math.floor(x / CHUNK),
+      cz = Math.floor(z / CHUNK);
+    if (cx < this.range.x0 || cx > this.range.x1 || cz < this.range.z0 || cz > this.range.z1) return null;
+    const key = chunkKey(cx, cz);
+    let p = this.map.get(key);
+    if (!p) {
+      const ox = cx * CHUNK,
+        oz = cz * CHUNK;
+      p = {
+        cx,
+        cz,
+        ox,
+        oz,
+        buildings: new MeshBuilder(ox, oz),
+        roads: new MeshBuilder(ox, oz),
+        trees: [],
+        lamps: [],
+        solids: [],
+        decks: [],
+        graph: { ids: [], nodes: [], edges: [], info: [], index: new Map() },
+        labels: []
+      };
+      this.map.set(key, p);
+    }
+    return p;
+  }
+  /** Nó do grafo no bloco (o mesmo nó do OSM só entra uma vez por bloco). */
+  node(p: Parts, id: number, x: number, y: number, z: number): number {
+    let i = p.graph.index.get(id);
+    if (i === undefined) {
+      i = p.graph.ids.length;
+      p.graph.index.set(id, i);
+      p.graph.ids.push(id);
+      p.graph.nodes.push(x - p.ox, y, z - p.oz);
+    }
+    return i;
+  }
+}
+
+/** Fatia do terreno global para o bloco (cx, cz). */
+function terrainSlice(t: Terrain, cx: number, cz: number) {
+  const n = TERRAIN_N;
+  const i0 = Math.round((cx * CHUNK - t.x0) / t.step),
+    j0 = Math.round((cz * CHUNK - t.z0) / t.step);
+  const heights = new Int16Array(n * n),
+    ground = new Uint8Array(n * n);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = Math.min(t.nx - 1, i0 + i) + t.nx * Math.min(t.nz - 1, j0 + j);
+      heights[i + n * j] = Math.max(-32000, Math.min(32000, Math.round(t.h[k] * 100)));
+      ground[i + n * j] = t.ground[k];
+    }
+  const cells = (n - 1) * (n - 1);
+  const holes = new Uint8Array(Math.ceil(cells / 8));
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const gi = i0 + i,
+        gj = j0 + j;
+      if (gi >= t.nx - 1 || gj >= t.nz - 1) continue;
+      if (t.holes[gi + (t.nx - 1) * gj]) {
+        const c = i + (n - 1) * j;
+        holes[c >> 3] |= 1 << (c & 7);
+      }
+    }
+  return { n, step: t.step, heights, ground, holes };
+}
+
+export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Array> {
+  const out = new Map<string, Uint8Array>();
+  for (let cz = set.range.z0; cz <= set.range.z1; cz++)
+    for (let cx = set.range.x0; cx <= set.range.x1; cx++) {
+      const p = set.at(cx * CHUNK + 1, cz * CHUNK + 1)!;
+      const data: ChunkData = {
+        cx,
+        cz,
+        terrain: terrainSlice(terrain, cx, cz),
+        buildings: p.buildings.data(),
+        roads: p.roads.data(),
+        trees: Float32Array.from(p.trees),
+        lamps: Float32Array.from(p.lamps),
+        solids: p.solids,
+        decks: p.decks,
+        graph: { ids: Float64Array.from(p.graph.ids), nodes: Float32Array.from(p.graph.nodes), edges: Uint32Array.from(p.graph.edges), info: Uint8Array.from(p.graph.info) },
+        labels: p.labels
+      };
+      out.set(chunkKey(cx, cz), encodeChunk(data));
+    }
+  return out;
+}

@@ -1,0 +1,246 @@
+/**
+ * Os objetos 3D de um bloco: terreno, prédios (e pontes, túneis, muralhas), ruas, árvores, candeeiros e
+ * carros estacionados. Poucas chamadas de desenho por bloco: uma malha por material e instâncias para o
+ * que se repete.
+ */
+import * as THREE from 'three';
+import { CHUNK } from '../data/geo.ts';
+import { GROUND, ROAD, type ChunkData, type MeshData } from '../data/format.ts';
+import { URBAN } from '../render/shaders.ts';
+
+export interface Kit {
+  building: THREE.Material;
+  terrain: THREE.Material;
+  road: THREE.Material;
+  prop: THREE.Material;
+  sway: THREE.Material;
+  broadleaf: THREE.BufferGeometry;
+  needle: THREE.BufferGeometry;
+  lamp: THREE.BufferGeometry;
+  car: THREE.BufferGeometry;
+}
+
+/** Carro estacionado: onde está e que cor tem (para o jogador poder levá-lo). */
+export interface Parked {
+  x: number;
+  y: number;
+  z: number;
+  yaw: number;
+  color: THREE.Color;
+  index: number;
+  taken: boolean;
+}
+
+export interface ChunkView {
+  group: THREE.Group;
+  parked: Parked[];
+  parkedMesh: THREE.InstancedMesh | null;
+  triangles: number;
+  dispose(): void;
+}
+
+const GROUND_COLOR: Record<number, [number, number, number]> = {
+  [GROUND.urban]: URBAN as [number, number, number],
+  [GROUND.grass]: [0.3, 0.42, 0.2],
+  [GROUND.sand]: [0.72, 0.65, 0.5],
+  [GROUND.rock]: [0.45, 0.43, 0.4],
+  [GROUND.forest]: [0.2, 0.3, 0.15],
+  [GROUND.water]: [0.25, 0.24, 0.2]
+};
+
+const CAR_COLORS = [0xd8d8d4, 0x1f2023, 0x8c9096, 0x23364f, 0x7a1c1c, 0xb8b2a2, 0x2c4a3a, 0x4a4f57, 0xe0c060, 0x5a6c88];
+
+function meshGeometry(m: MeshData): THREE.BufferGeometry {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(m.pos, 3));
+  g.setAttribute('nor', new THREE.BufferAttribute(m.nor, 4, true));
+  g.setAttribute('uv', new THREE.BufferAttribute(m.uv, 2));
+  g.setAttribute('attr', new THREE.BufferAttribute(m.attr, 4, false));
+  g.setIndex(new THREE.BufferAttribute(m.idx, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
+function terrainGeometry(c: ChunkData): THREE.BufferGeometry {
+  const t = c.terrain!;
+  const n = t.n,
+    step = t.step;
+  const pos = new Float32Array(n * n * 3),
+    nor = new Float32Array(n * n * 3),
+    col = new Float32Array(n * n * 3);
+  const H = (i: number, j: number) => t.heights[Math.max(0, Math.min(n - 1, i)) + n * Math.max(0, Math.min(n - 1, j))] / 100;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = i + n * j;
+      pos[k * 3] = i * step;
+      pos[k * 3 + 1] = t.heights[k] / 100;
+      pos[k * 3 + 2] = j * step;
+      const dx = H(i + 1, j) - H(i - 1, j),
+        dz = H(i, j + 1) - H(i, j - 1);
+      const l = Math.hypot(dx, 2 * step, dz);
+      nor[k * 3] = -dx / l;
+      nor[k * 3 + 1] = (2 * step) / l;
+      nor[k * 3 + 2] = -dz / l;
+      const g = GROUND_COLOR[t.ground[k]] ?? GROUND_COLOR[GROUND.urban];
+      col[k * 3] = g[0];
+      col[k * 3 + 1] = g[1];
+      col[k * 3 + 2] = g[2];
+    }
+  const idx: number[] = [];
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const cell = i + (n - 1) * j;
+      if (t.holes[cell >> 3] & (1 << (cell & 7))) continue;
+      const a = i + n * j,
+        b = a + 1,
+        d = a + n,
+        e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  g.setIndex(idx);
+  g.computeBoundingSphere();
+  return g;
+}
+
+function hash(a: number, b: number): number {
+  let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** Lugares de estacionamento ao longo das ruas residenciais e terciárias (estáveis entre visitas). */
+function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | null): Omit<Parked, 'index' | 'taken'>[] {
+  const g = c.graph;
+  if (!g) return [];
+  const out: Omit<Parked, 'index' | 'taken'>[] = [];
+  const ox = c.cx * CHUNK,
+    oz = c.cz * CHUNK;
+  for (let e = 0; e < g.edges.length / 2; e++) {
+    const cls = g.info[e * 4],
+      lanes = g.info[e * 4 + 2];
+    if (cls !== ROAD.residential && cls !== ROAD.tertiary && cls !== ROAD.service) continue;
+    const a = g.edges[e * 2],
+      b = g.edges[e * 2 + 1];
+    const ax = g.nodes[a * 3] + ox,
+      ay = g.nodes[a * 3 + 1],
+      az = g.nodes[a * 3 + 2] + oz;
+    const bx = g.nodes[b * 3] + ox,
+      bz = g.nodes[b * 3 + 2] + oz;
+    const len = Math.hypot(bx - ax, bz - az);
+    if (len < 14) continue;
+    const tx = (bx - ax) / len,
+      tz = (bz - az) / len;
+    const half = cls === ROAD.service ? 2.2 : Math.max(2.6, lanes * 1.75 + 0.6);
+    for (let s = 7; s + 7 < len; s += 6.5) {
+      const r = hash(e * 131 + c.cx * 7919, Math.round(s) + c.cz * 104729);
+      if (r > 0.22) continue;
+      const side = r < 0.11 ? 1 : -1;
+      const off = half - 1.05;
+      const x = ax + tx * s - tz * off * side,
+        z = az + tz * s + tx * off * side;
+      const y = surface(x, z);
+      if (y === null || Math.abs(y - ay) > 6) continue;
+      const yaw = Math.atan2(-tx, -tz) + (side > 0 ? 0 : Math.PI);
+      out.push({ x, y, z, yaw, color: new THREE.Color(CAR_COLORS[Math.floor(hash(e, Math.round(s * 3)) * CAR_COLORS.length)]) });
+    }
+  }
+  return out;
+}
+
+export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: number) => number | null): ChunkView {
+  const group = new THREE.Group();
+  group.position.set(c.cx * CHUNK, 0, c.cz * CHUNK);
+  group.matrixAutoUpdate = false;
+  group.updateMatrix();
+  const geos: THREE.BufferGeometry[] = [];
+  let triangles = 0;
+  const add = (geo: THREE.BufferGeometry, mat: THREE.Material, order = 0) => {
+    const m = new THREE.Mesh(geo, mat);
+    m.matrixAutoUpdate = false;
+    m.renderOrder = order;
+    group.add(m);
+    geos.push(geo);
+    triangles += (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
+    return m;
+  };
+  if (c.terrain) add(terrainGeometry(c), kit.terrain);
+  if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1);
+  if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building);
+
+  const dummy = new THREE.Object3D();
+  const instances: THREE.InstancedMesh[] = [];
+  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, fill: (i: number) => void) => {
+    if (!count) return null;
+    const im = new THREE.InstancedMesh(geo, mat, count);
+    for (let i = 0; i < count; i++) {
+      fill(i);
+      dummy.updateMatrix();
+      im.setMatrixAt(i, dummy.matrix);
+    }
+    im.instanceMatrix.needsUpdate = true;
+    im.matrixAutoUpdate = false;
+    // as instâncias espalham-se pelo bloco inteiro (a esfera de recorte da geometria não serve)
+    im.frustumCulled = false;
+    group.add(im);
+    instances.push(im);
+    triangles += ((geo.getAttribute('position').count / 3) * count) | 0;
+    return im;
+  };
+  // árvores (dois tipos)
+  const tr = c.trees;
+  for (const kind of [0, 1]) {
+    const list: number[] = [];
+    for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 5] === kind) list.push(i);
+    instanced(kind ? kit.needle : kit.broadleaf, kit.sway, list.length, k => {
+      const i = list[k];
+      const s = tr[i * 6 + 3];
+      dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);
+      dummy.rotation.set(0, tr[i * 6 + 4], 0);
+      dummy.scale.set(s, s * (0.9 + (i % 5) * 0.05), s);
+    });
+  }
+  // candeeiros
+  const lp = c.lamps;
+  instanced(kit.lamp, kit.prop, lp.length / 4, i => {
+    dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
+    dummy.rotation.set(0, lp[i * 4 + 3], 0);
+    dummy.scale.set(1, 1, 1);
+  });
+  // carros estacionados
+  const spots = parkingSpots(c, surface);
+  const parked: Parked[] = spots.map((s, index) => ({ ...s, index, taken: false }));
+  const parkedMesh = instanced(kit.car, kit.prop, parked.length, i => {
+    const p = parked[i];
+    dummy.position.set(p.x - c.cx * CHUNK, p.y, p.z - c.cz * CHUNK);
+    dummy.rotation.set(0, p.yaw, 0);
+    dummy.scale.set(1, 1, 1);
+  });
+  if (parkedMesh) {
+    for (const p of parked) parkedMesh.setColorAt(p.index, p.color);
+    if (parkedMesh.instanceColor) parkedMesh.instanceColor.needsUpdate = true;
+  }
+  return {
+    group,
+    parked,
+    parkedMesh,
+    triangles,
+    dispose() {
+      for (const g of geos) g.dispose();
+      for (const im of instances) im.dispose();
+      group.clear();
+    }
+  };
+}
+
+/** Esconde um carro estacionado (o jogador levou-o). */
+export function takeParked(v: ChunkView, p: Parked): void {
+  if (!v.parkedMesh) return;
+  p.taken = true;
+  const m = new THREE.Matrix4().makeScale(0, 0, 0);
+  v.parkedMesh.setMatrixAt(p.index, m);
+  v.parkedMesh.instanceMatrix.needsUpdate = true;
+}

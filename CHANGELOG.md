@@ -13,6 +13,16 @@ Formato [versionamento semântico](https://semver.org/lang/pt-BR/) `MAIOR.MENOR.
 Cada versão publicada tem uma tag no git: `vX.Y.Z` para o site e `<slug>-vX.Y.Z` para cada jogo.
 Como publicar uma versão nova: veja o README.
 
+## [2.27.0] — 2026-12-05
+
+### Novo
+- **A Invicta** (0.1.0): o Porto em 3D, rua a rua, feito a partir do OpenStreetMap e do relevo do Copernicus,
+  para explorar a pé ou de carro, de dia ou de noite. É o primeiro jogo da nova categoria **Mundo aberto**, e o
+  primeiro jogo do site escrito em TypeScript (`npm run typecheck`).
+- O gerador dos mapas d'A Invicta (`pipeline/porto/`, `npm run mapa:piloto`).
+- Traduções: um jogo pode dar textos próprios do português do Brasil (A Invicta é escrita em português de
+  Portugal).
+
 ## [2.26.0] — 2026-12-05
 
 ### Mudado

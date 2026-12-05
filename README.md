@@ -5,6 +5,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | Página        | O que é                                                        |
 | ------------- | -------------------------------------------------------------- |
 | `/`           | Página inicial com um cartão para cada jogo                    |
+| `/a-invicta/` | **A Invicta** (Three.js 0.128, TypeScript): mundo aberto no Porto em 3D, feito a partir do OpenStreetMap e do relevo do Copernicus — ruas, prédios com fachada, a Ponte Luiz I com os dois tabuleiros, o Douro, a pé ou de carro, de dia ou de noite, com mapa e viagem rápida |
 | `/continente-nevado/` | **Continente Nevado** (Three.js 0.128): idle incremental em primeira pessoa |
 | `/lasca-a-lasca/` | **Lasca a Lasca** (Three.js 0.128): incremental em primeira pessoa, fábrica de palitos de dente |
 | `/bota-abaixo/` | **Bota-Abaixo** (Three.js 0.128, voxels): incremental de demolição — da marreta na sua rua ao raio orbital, equipes que demolem sozinhas (inclusive com o jogo fechado), dez etapas até a Antártida, um mapa-múndi que fica cinza e a Nova Terra |
@@ -20,7 +21,7 @@ Site estático da shadowgames, feito com [Vite](https://vite.dev) e JavaScript p
 | `/invasao-xarn/` | **Invasão Xarn** (canvas 2D): arcade no estilo dos invasores do espaço |
 | `404.html`    | Página de “não encontrado” com link para a inicial             |
 
-A inicial agrupa os jogos por **categoria** (Incrementais, Exploração, Ação, Naves de fliperama), com botões de filtro que guardam a
+A inicial agrupa os jogos por **categoria** (Mundo aberto, Incrementais, Exploração, Ação, Naves de fliperama), com botões de filtro que guardam a
 escolha no endereço (`/#naves`); cada jogo diz a sua em `games.config.js` (`category`) e a tela de cada jogo
 sugere os outros da mesma categoria ("Jogos parecidos", montado no build pelo marcador `<!--SIMILAR:<slug>-->`).
 
@@ -38,6 +39,8 @@ estatísticas) e o id do
 navegador no multijogador em `ruinaArcana.me`; `/ruina-arcana/?modo=livre` (ou `bots`, `multi`) abre direto no modo.
 O Rali de Terra guarda tudo em `raliDeTerra` (campeonato em andamento, recorde e fantasma de cada etapa, escolhas e
 configurações) e o id do multijogador em `raliDeTerra.me`.
+A Invicta guarda as definições (volume, distância de visão, resolução, rato, FPS e o último lugar de partida)
+em `aInvicta.v1`.
 O Implosão guarda as estrelas de cada fase e as configurações em `implosao`.
 O Bota-Abaixo guarda tudo em `botaAbaixo` (dinheiro, prédios postos abaixo, equipes, ferramentas, melhorias, Terras
 inteiras, configurações e a hora em que você saiu, para as equipes trabalharem enquanto isso).
@@ -96,6 +99,7 @@ em inglês, espanhol, francês e italiano (sem texto faltando) e todos os links 
 
 ```bash
 npm run test:unit   # números (1.25K, 4.80M…), save, ganhos offline, prestígio, a curva do Continente Nevado e as traduções
+npm run typecheck   # confere os tipos do código em TypeScript (A Invicta e o gerador dos mapas)
 npm run balance     # resumo da curva do Continente Nevado em 3 perfis de jogador (ativo, meio-termo, idle)
 npm run balance:long # várias temporadas seguidas, com novo inverno (onde a progressão trava?)
 npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos 10 níveis (-- --multi: a sala com 1 a 4 jogadores)
@@ -103,6 +107,22 @@ npm run balance:niveis # modo Níveis: quanto tempo leva para limpar cada um dos
 
 O simulador (`scripts/balance.mjs`) usa os próprios arquivos do jogo; veja o README em
 `src/games/continente-nevado/` para as metas e como ajustar os preços.
+
+### Mapas d'A Invicta
+
+Os blocos do mapa ficam prontos em `public/a-invicta/<escala>/` (vão para o site como estão). Para gerá-los de
+novo (com o Node 22.18 ou mais novo, que roda o TypeScript direto):
+
+```bash
+npm run mapa:piloto                       # a zona piloto (Baixa, Ribeira, Sé e Gaia)
+node pipeline/porto/build.ts completo     # o Grande Porto inteiro (escala 2)
+node pipeline/porto/download.ts piloto    # só baixa os dados (OSM pelo Overpass e o relevo Copernicus GLO-30)
+```
+
+Os dados baixados ficam em `pipeline/porto/cache/` (fora do git). Cada bloco tem 500 m de lado e é um
+`chunk_X_Z.bin` comprimido com gzip (o formato está em `src/games/a-invicta/data/format.ts`); o `manifest.json`
+lista os blocos, os lugares de partida e os bairros, e o `map.bin` é o mapa visto de cima. `npm run test:a-invicta`
+confere o formato e os dados gerados (os dois tabuleiros da Luiz I, o leito do rio por baixo, o tamanho total).
 
 ### Vitrine de modelos (desenvolvimento)
 
@@ -129,7 +149,7 @@ index.html, 404.html          páginas do site
 games.config.js               lista de jogos com a versão de cada um (vira páginas no build e cartões na inicial)
 vite.config.js                base path, várias entradas, troca de {{SITE_NAME}}/{{VERSION}}/{{VERSION:<slug>}}/{{SITE_URL}}/{{BASE}}
 scripts/                      imagens (make-assets) e simulador de balanceamento (balance)
-tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, implosao, rali, bota-abaixo, i18n)
+tests/                        teste no navegador (smoke) e testes de unidade (unit, arcade, lasca, fratura, brigada, ruina, fortim, bordada, implosao, rali, bota-abaixo, a-invicta, i18n)
 public/                       arquivos copiados como estão (favicon, og, img)
 src/home/                     JS e CSS da inicial
 src/shared/                   CSS do site, neve decorativa, 404, versões
@@ -236,6 +256,18 @@ src/games/patrulha-do-canion/ src/games/cinturao-perdido/ src/games/invasao-xarn
   run.js           uma partida: as regras
   …                o que é só daquele jogo (cânion, rochas, formação…), separado e testável
   CHANGELOG.md     histórico de versões do jogo
+src/games/a-invicta/             (TypeScript)
+  main.ts, game.ts  confere o WebGL 2 e liga tudo (menu, viagem, a pé e de carro, mapa, hora, ganchos de teste)
+  data/             projeção (geo.ts: graus para metros, blocos de 500 m, escalas) e formato dos blocos e do mapa
+  world/            o chão para andar e conduzir (terreno, tabuleiros e paredes dos prédios), a montagem de cada
+                    bloco e o carregar/descartar à volta do jogador
+  render/           shaders (prédios, terreno, ruas, água, céu), o atlas das fachadas pintado na hora, céu e
+                    hora do dia, modelos (árvores, candeeiros, carros, pessoas)
+  play/             teclado e rato, quem anda, o carro e a câmara de perseguição
+  ui/               mapa e minimapa
+pipeline/porto/                 gerador dos mapas d'A Invicta (Node, TypeScript): baixa o OSM e o relevo, monta o
+                                terreno (com os perfis das ruas e as cabeceiras das pontes), ruas, prédios,
+                                pontes e túneis, árvores e o mapa visto de cima, e grava os blocos
 src/games/continente-nevado/
   boot.js          testa o WebGL, prepara o THREE global e carrega o jogo
   three-global.js  monta a variável global THREE a partir do npm (ver abaixo)

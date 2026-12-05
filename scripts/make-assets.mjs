@@ -81,6 +81,12 @@ const THEMES = {
     accent: '#ffcf2e',
     decor: '<div class="hill rubble"></div><div class="hill rubble b"></div>',
   },
+  porto: {
+    font: "'Alegreya SC'",
+    background: 'radial-gradient(900px 480px at 78% -10%,#f2a35a 0,transparent 60%),linear-gradient(#2c3c5e,#121826)',
+    accent: '#f2c06a',
+    decor: '<div class="hill douro"></div><div class="tiles"></div>',
+  },
   space: {
     font: "'Press Start 2P'",
     background: 'radial-gradient(800px 500px at 80% 110%,#2a1660 0,transparent 70%),radial-gradient(700px 420px at 10% -20%,#0d2a52 0,transparent 70%),#04030b',
@@ -106,6 +112,8 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
   .hill.rubble.b{background:#80776b}
   .hill.moon{background:#6b5f66}
   .hill.moon.b{background:#594e57}
+  .hill.douro{background:#1d4766;bottom:-350px}
+  .tiles{position:absolute;left:0;right:0;bottom:0;height:9px;background:repeating-linear-gradient(90deg,#2c5fa8 0 18px,#eef4ff 18px 36px)}
   .grid{position:absolute;left:0;right:0;bottom:0;height:190px;background:linear-gradient(transparent,rgba(95,242,255,.12)),repeating-linear-gradient(90deg,rgba(95,242,255,.18) 0 2px,transparent 2px 60px);transform:perspective(300px) rotateX(55deg);transform-origin:bottom}
   .flake{position:absolute;border-radius:50%;background:#fff}
   .city{position:absolute;left:0;right:0;bottom:70px;height:170px;background:repeating-linear-gradient(90deg,#1a2348 0 70px,transparent 70px 84px,#1e2a55 84px 150px,transparent 150px 170px);opacity:.9}
@@ -121,7 +129,7 @@ const ogHtml = ({ title, accent, subtitle, tag, size = 92, joined = false, theme
 </style></head><body>
   ${Array.from({ length: 46 }, (_, i) => {
     const s = 3 + ((i * 37) % 9), x = (i * 263) % 1200, y = (i * 151) % 470;
-    if (theme === 'forest' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
+    if (theme === 'forest' || theme === 'porto' || (x < 800 && y > 80 && y < 400)) return ''; // floresta sem flocos; nada atrás do texto
     const star = theme === 'space' || theme === 'moon' ? Math.max(2, s / 3) : s;
     return `<i class="flake" style="left:${x}px;top:${y}px;width:${star}px;height:${star}px;opacity:${0.35 + ((i * 17) % 50) / 100}"></i>`;
   }).join('')}
@@ -297,6 +305,25 @@ const rallyCar = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
   </g>
 </svg>`;
 
+/** O arco da Ponte Luís I sobre o Douro, com os dois tabuleiros e o casario da Ribeira (A Invicta). */
+const luizBridge = `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0 280 L0 92 L34 92 L44 140 L56 214 L56 280 Z" fill="#8a6a4e"/>
+  <path d="M280 280 L280 84 L248 84 L236 150 L222 214 L222 280 Z" fill="#6f5a48"/>
+  <g ${OUTLINE}><rect x="-4" y="56" width="22" height="36" fill="#e9b07a"/><rect x="262" y="48" width="22" height="36" fill="#d8d0c2"/></g>
+  <path d="M-4 56 L7 44 L18 56 Z M262 48 L273 36 L284 48 Z" fill="#c4532e" ${OUTLINE}/>
+  <rect x="0" y="214" width="280" height="66" fill="#1d4766"/>
+  <g stroke="#f2c06a" stroke-width="3" opacity=".6"><path d="M86 232 h34 M150 246 h46 M108 262 h30 M176 228 h24"/></g>
+  <g fill="#4a3c34" ${OUTLINE}>
+    <path d="M44 214 Q140 -6 236 214 L210 214 Q140 54 70 214 Z"/>
+    <rect x="30" y="66" width="220" height="14"/>
+    <rect x="50" y="176" width="180" height="10"/>
+    <rect x="32" y="80" width="14" height="134"/><rect x="234" y="80" width="14" height="134"/>
+  </g>
+  <g stroke="#2a201b" stroke-width="3"><path d="M76 80 V150 M100 80 V112 M180 80 V112 M204 80 V150 M90 172 L104 128 L122 102 M190 172 L176 128 L158 102 M120 104 L140 94 L160 104"/></g>
+  <rect x="150" y="52" width="40" height="14" rx="4" fill="#e5483d" ${OUTLINE}/>
+  <rect x="92" y="164" width="30" height="12" rx="3" fill="#f2c06a" ${OUTLINE}/>
+</svg>`;
+
 /** Cena das naves para o lado direito da imagem (SVG 280 × 280). */
 const ships = (...items) =>
   `<svg viewBox="0 0 280 280" xmlns="http://www.w3.org/2000/svg">${items.map(([id, x, y, radius, angle = 0]) => designToSvg(DESIGNS[id], { x, y, radius, angle })).join('')}</svg>`;
@@ -305,6 +332,7 @@ const DOWN = Math.PI;
 const OG = [
   { file: 'site', title: 'shadow', accent: 'games', joined: true, subtitle: 'Jogos para jogar direto no navegador, de graça e sem instalar nada.' },
   { file: 'continente-nevado', title: 'Continente', accent: 'Nevado', tag: '3D', size: 72, subtitle: 'Um continente inteiro enterrado na neve. Escave, dirija e monte uma frota.' },
+  { file: 'a-invicta', theme: 'porto', title: 'A', accent: 'Invicta', tag: '3D', size: 104, art: luizBridge, subtitle: 'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap. A pé ou de carro, de dia ou de noite.' },
   { file: 'brigada-sombra', theme: 'brigade', title: 'Brigada', accent: 'Sombra', tag: '2D', size: 84, art: shadowSoldier, subtitle: 'Tiroteio de plataforma com a mira no mouse: cinco classes, 50 níveis, história, bots e multijogador.' },
   { file: 'ruina-arcana', theme: 'arcane', title: 'Ruína', accent: 'Arcana', tag: '3D', size: 84, art: wizardBlast, subtitle: 'Um bruxo, seis magias e um mundo de blocos que queima, cai, racha e alaga. História, bots e multijogador.' },
   { file: 'rali-de-terra', theme: 'rally', title: 'Rali', accent: 'de Terra', tag: '3D', size: 92, art: rallyCar, subtitle: 'Lama, cascalho, riachos e saltos. Suspensão de verdade, freio de mão e o fantasma do seu recorde.' },
@@ -334,6 +362,23 @@ const OG = [
 /* miniaturas: o que fazer em cada jogo antes da foto */
 const SAVE_DEMO_CN = { s: { px: 0, pz: 150, yaw: 0, pitch: -0.06, started: true, day: 0.4 } };
 const THUMBS = [
+  {
+    file: 'a-invicta',
+    prepare: async (ctx) => ctx.addInitScript(() => localStorage.setItem('aInvicta.v1', JSON.stringify({ v: 1, volume: 0, range: 2, scale: 1, sens: 1, fps: false, start: 'ribeira' }))),
+    play: async (p) => {
+      // a Ribeira e a Luiz I vistas do ar, ao fim da tarde
+      await p.click('#goPlay');
+      await p.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 180000 });
+      await p.evaluate(() => {
+        const I = window.__invicta,
+          l = I.places.find((q) => q.id === 'luiz-superior');
+        I.setHour(17.5);
+        I.look(l.x - 330, 120, l.z - 230, l.x + 20, 25, l.z);
+        document.getElementById('hud').style.visibility = 'hidden';
+      });
+      await p.waitForTimeout(8000);
+    },
+  },
   {
     file: 'continente-nevado',
     prepare: async (ctx) =>
@@ -591,7 +636,8 @@ const THUMBS = [
   })),
 ];
 
-const browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] });
+// no Windows, a placa de vídeo de verdade (A Invicta é pesada demais para o SwiftShader)
+const browser = await chromium.launch({ args: process.platform === 'win32' ? ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--enable-unsafe-swiftshader'] });
 try {
   const og = await browser.newPage({ viewport: { width: 1200, height: 630 } });
   for (const o of OG.filter((o) => wanted(o.file))) {

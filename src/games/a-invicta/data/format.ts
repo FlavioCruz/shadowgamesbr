@@ -1,0 +1,467 @@
+/**
+ * O formato binário de um bloco do mapa (`chunk_X_Z.bin`), escrito pelo pipeline e lido pelo jogo.
+ *
+ * Cabeçalho: 'INVC' (u32), versão (u16), número de secções (u16), cx (i32), cz (i32). Depois, cada secção:
+ * tipo (u16), 2 bytes de folga, tamanho em bytes (u32) e o conteúdo, sempre começando em múltiplo de 8
+ * (os arrays tipados leem direto do buffer, sem cópia). Tudo em little-endian.
+ *
+ * Coordenadas das malhas e da colisão: metros, relativas ao canto noroeste do bloco (cx·500, 0, cz·500).
+ */
+
+export const MAGIC = 0x43564e49; // 'INVC'
+export const FORMAT_VERSION = 1;
+
+export const SECTION = {
+  terrain: 1,
+  buildings: 2, // prédios, pontes, túneis e marcos (o mesmo material de fachadas)
+  roads: 3,
+  trees: 5,
+  lamps: 6,
+  solids: 7,
+  decks: 8,
+  graph: 9,
+  labels: 10
+} as const;
+
+/** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
+export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;
+
+/** Classes de via (atributo das malhas de rua e do grafo). */
+export const ROAD = {
+  motorway: 0,
+  trunk: 1,
+  primary: 2,
+  secondary: 3,
+  tertiary: 4,
+  residential: 5,
+  service: 6,
+  pedestrian: 7,
+  footway: 8,
+  steps: 9,
+  tram: 10,
+  rail: 11,
+  cycleway: 12,
+  track: 13
+} as const;
+export type RoadClass = (typeof ROAD)[keyof typeof ROAD];
+
+/** Tipo de cada célula do mapa em raster (`map.bin`). */
+export const MAP_KIND = { land: 0, water: 1, green: 2, sand: 3, building: 4, path: 5, minor: 6, major: 7, rail: 8 } as const;
+
+/** O mapa em raster: w × h células de `step` metros a partir de (x0, z0). */
+export interface Overview {
+  x0: number;
+  z0: number;
+  step: number;
+  w: number;
+  h: number;
+  cells: Uint8Array;
+}
+
+export function decodeOverview(buf: ArrayBuffer): Overview {
+  const v = new DataView(buf);
+  const w = v.getUint32(0, true),
+    h = v.getUint32(4, true);
+  return { w, h, x0: v.getFloat32(8, true), z0: v.getFloat32(12, true), step: v.getFloat32(16, true), cells: new Uint8Array(buf, 24, w * h) };
+}
+
+/** Tipo de tabuleiro transitável (pontes, túneis, escadas): para a colisão. */
+export const DECK = { road: 0, rail: 1, tunnel: 2, foot: 3 } as const;
+
+export interface MeshData {
+  /** x, y, z por vértice. */
+  pos: Float32Array;
+  /** Normal em -127..127, mais um byte livre (alinhamento). */
+  nor: Int8Array;
+  uv: Float32Array;
+  /** 4 bytes por vértice: o significado depende da malha (cor + célula do atlas; classe da via…). */
+  attr: Uint8Array;
+  idx: Uint32Array;
+}
+
+export interface TerrainData {
+  n: number;
+  step: number;
+  /** Altura em centímetros, n × n (linha a linha, de norte para sul). */
+  heights: Int16Array;
+  ground: Uint8Array;
+  /** Um bit por célula ((n-1)²): 1 = sem terreno (boca de túnel). */
+  holes: Uint8Array;
+}
+
+export interface Solid {
+  bottom: number;
+  top: number;
+  /** Contorno (x, z), sem repetir o primeiro ponto. */
+  pts: Float32Array;
+}
+
+export interface Deck {
+  width: number;
+  kind: number;
+  layer: number;
+  /** Eixo (x, y, z) por ponto. */
+  pts: Float32Array;
+}
+
+export interface Graph {
+  /** Identificador do nó no OSM (junta as ruas entre blocos). */
+  ids: Float64Array;
+  /** x, y, z por nó. */
+  nodes: Float32Array;
+  /** a, b (índices locais) por aresta. */
+  edges: Uint32Array;
+  /** classe, mão única (1 = só de a para b), faixas, velocidade máxima / 2 (km/h). */
+  info: Uint8Array;
+}
+
+export interface Label {
+  name: string;
+  x: number;
+  z: number;
+  angle: number;
+  kind: number;
+}
+
+export interface ChunkData {
+  cx: number;
+  cz: number;
+  terrain: TerrainData | null;
+  buildings: MeshData | null;
+  roads: MeshData | null;
+  /** x, y, z, escala, rotação, tipo por árvore. */
+  trees: Float32Array;
+  /** x, y, z, rotação por poste. */
+  lamps: Float32Array;
+  solids: Solid[];
+  decks: Deck[];
+  graph: Graph | null;
+  labels: Label[];
+}
+
+/* ------------------------------------------------------------------ escrita */
+
+class Writer {
+  private buf = new Uint8Array(1 << 16);
+  private view = new DataView(this.buf.buffer);
+  len = 0;
+  private grow(n: number): void {
+    if (this.len + n <= this.buf.length) return;
+    let size = this.buf.length;
+    while (size < this.len + n) size *= 2;
+    const next = new Uint8Array(size);
+    next.set(this.buf.subarray(0, this.len));
+    this.buf = next;
+    this.view = new DataView(next.buffer);
+  }
+  align(n: number): void {
+    const pad = (n - (this.len % n)) % n;
+    this.grow(pad);
+    this.buf.fill(0, this.len, this.len + pad);
+    this.len += pad;
+  }
+  u8(v: number): void {
+    this.grow(1);
+    this.view.setUint8(this.len, v);
+    this.len += 1;
+  }
+  u16(v: number): void {
+    this.grow(2);
+    this.view.setUint16(this.len, v, true);
+    this.len += 2;
+  }
+  u32(v: number): void {
+    this.grow(4);
+    this.view.setUint32(this.len, v, true);
+    this.len += 4;
+  }
+  i32(v: number): void {
+    this.grow(4);
+    this.view.setInt32(this.len, v, true);
+    this.len += 4;
+  }
+  f32(v: number): void {
+    this.grow(4);
+    this.view.setFloat32(this.len, v, true);
+    this.len += 4;
+  }
+  setU32(at: number, v: number): void {
+    this.view.setUint32(at, v, true);
+  }
+  array(a: ArrayBufferView): void {
+    const bytes = new Uint8Array(a.buffer, a.byteOffset, a.byteLength);
+    this.grow(bytes.length);
+    this.buf.set(bytes, this.len);
+    this.len += bytes.length;
+  }
+  bytes(): Uint8Array {
+    return this.buf.slice(0, this.len);
+  }
+}
+
+function writeMesh(w: Writer, m: MeshData): void {
+  const vc = m.pos.length / 3;
+  w.u32(vc);
+  w.u32(m.idx.length);
+  w.array(m.pos);
+  w.array(m.nor);
+  w.array(m.uv);
+  w.array(m.attr);
+  w.array(m.idx);
+}
+
+export function encodeChunk(c: ChunkData): Uint8Array {
+  const w = new Writer();
+  w.u32(MAGIC);
+  w.u16(FORMAT_VERSION);
+  const countAt = w.len;
+  w.u16(0);
+  w.i32(c.cx);
+  w.i32(c.cz);
+  let count = 0;
+  const section = (type: number, body: () => void): void => {
+    w.align(8);
+    w.u16(type);
+    w.u16(0);
+    const sizeAt = w.len;
+    w.u32(0);
+    w.align(8);
+    const start = w.len;
+    body();
+    w.setU32(sizeAt, w.len - start);
+    count++;
+  };
+  if (c.terrain) {
+    const t = c.terrain;
+    section(SECTION.terrain, () => {
+      w.u32(t.n);
+      w.f32(t.step);
+      w.array(t.heights);
+      w.align(4);
+      w.array(t.ground);
+      w.align(4);
+      w.u32(t.holes.length);
+      w.array(t.holes);
+    });
+  }
+  if (c.buildings) {
+    const m = c.buildings;
+    section(SECTION.buildings, () => writeMesh(w, m));
+  }
+  if (c.roads) {
+    const m = c.roads;
+    section(SECTION.roads, () => writeMesh(w, m));
+  }
+  if (c.trees.length)
+    section(SECTION.trees, () => {
+      w.u32(c.trees.length / 6);
+      w.array(c.trees);
+    });
+  if (c.lamps.length)
+    section(SECTION.lamps, () => {
+      w.u32(c.lamps.length / 4);
+      w.array(c.lamps);
+    });
+  if (c.solids.length)
+    section(SECTION.solids, () => {
+      w.u32(c.solids.length);
+      for (const s of c.solids) {
+        w.f32(s.bottom);
+        w.f32(s.top);
+        w.u32(s.pts.length / 2);
+        w.array(s.pts);
+      }
+    });
+  if (c.decks.length)
+    section(SECTION.decks, () => {
+      w.u32(c.decks.length);
+      for (const d of c.decks) {
+        w.f32(d.width);
+        w.u8(d.kind);
+        w.u8(d.layer);
+        w.u16(0);
+        w.u32(d.pts.length / 3);
+        w.array(d.pts);
+      }
+    });
+  if (c.graph && c.graph.ids.length) {
+    const g = c.graph;
+    section(SECTION.graph, () => {
+      w.u32(g.ids.length);
+      w.u32(g.edges.length / 2);
+      w.array(g.ids);
+      w.array(g.nodes);
+      w.array(g.edges);
+      w.array(g.info);
+    });
+  }
+  if (c.labels.length)
+    section(SECTION.labels, () => {
+      const enc = new TextEncoder();
+      w.u32(c.labels.length);
+      for (const l of c.labels) {
+        const b = enc.encode(l.name);
+        w.f32(l.x);
+        w.f32(l.z);
+        w.f32(l.angle);
+        w.u8(l.kind);
+        w.u8(0);
+        w.u16(b.length);
+        w.array(b);
+        w.align(4);
+      }
+    });
+  const out = w.bytes();
+  new DataView(out.buffer).setUint16(countAt, count, true);
+  return out;
+}
+
+/* ------------------------------------------------------------------ leitura */
+
+function readMesh(buf: ArrayBuffer, view: DataView, at: number): MeshData {
+  const vc = view.getUint32(at, true),
+    ic = view.getUint32(at + 4, true);
+  let p = at + 8;
+  const pos = new Float32Array(buf, p, vc * 3);
+  p += vc * 12;
+  const nor = new Int8Array(buf, p, vc * 4);
+  p += vc * 4;
+  const uv = new Float32Array(buf, p, vc * 2);
+  p += vc * 8;
+  const attr = new Uint8Array(buf, p, vc * 4);
+  p += vc * 4;
+  const idx = new Uint32Array(buf, p, ic);
+  return { pos, nor, uv, attr, idx };
+}
+
+export function decodeChunk(buf: ArrayBuffer): ChunkData {
+  const view = new DataView(buf);
+  if (view.getUint32(0, true) !== MAGIC) throw new Error('bloco inválido (assinatura)');
+  const version = view.getUint16(4, true);
+  if (version !== FORMAT_VERSION) throw new Error(`bloco na versão ${version}, o jogo lê a ${FORMAT_VERSION}`);
+  const count = view.getUint16(6, true);
+  const out: ChunkData = {
+    cx: view.getInt32(8, true),
+    cz: view.getInt32(12, true),
+    terrain: null,
+    buildings: null,
+    roads: null,
+    trees: new Float32Array(0),
+    lamps: new Float32Array(0),
+    solids: [],
+    decks: [],
+    graph: null,
+    labels: []
+  };
+  let p = 16;
+  for (let s = 0; s < count; s++) {
+    p = (p + 7) & ~7;
+    const type = view.getUint16(p, true);
+    const size = view.getUint32(p + 4, true);
+    p = (p + 8 + 7) & ~7;
+    const at = p;
+    switch (type) {
+      case SECTION.terrain: {
+        const n = view.getUint32(at, true);
+        const step = view.getFloat32(at + 4, true);
+        let q = at + 8;
+        const heights = new Int16Array(buf, q, n * n);
+        q = (q + n * n * 2 + 3) & ~3;
+        const ground = new Uint8Array(buf, q, n * n);
+        q = (q + n * n + 3) & ~3;
+        const hl = view.getUint32(q, true);
+        const holes = new Uint8Array(buf, q + 4, hl);
+        out.terrain = { n, step, heights, ground, holes };
+        break;
+      }
+      case SECTION.buildings:
+        out.buildings = readMesh(buf, view, at);
+        break;
+      case SECTION.roads:
+        out.roads = readMesh(buf, view, at);
+        break;
+      case SECTION.trees:
+        out.trees = new Float32Array(buf, at + 4, view.getUint32(at, true) * 6);
+        break;
+      case SECTION.lamps:
+        out.lamps = new Float32Array(buf, at + 4, view.getUint32(at, true) * 4);
+        break;
+      case SECTION.solids: {
+        const n = view.getUint32(at, true);
+        let q = at + 4;
+        for (let i = 0; i < n; i++) {
+          const bottom = view.getFloat32(q, true),
+            top = view.getFloat32(q + 4, true),
+            np = view.getUint32(q + 8, true);
+          out.solids.push({ bottom, top, pts: new Float32Array(buf, q + 12, np * 2) });
+          q += 12 + np * 8;
+        }
+        break;
+      }
+      case SECTION.decks: {
+        const n = view.getUint32(at, true);
+        let q = at + 4;
+        for (let i = 0; i < n; i++) {
+          const width = view.getFloat32(q, true),
+            kind = view.getUint8(q + 4),
+            layer = view.getUint8(q + 5),
+            np = view.getUint32(q + 8, true);
+          out.decks.push({ width, kind, layer, pts: new Float32Array(buf, q + 12, np * 3) });
+          q += 12 + np * 12;
+        }
+        break;
+      }
+      case SECTION.graph: {
+        const nn = view.getUint32(at, true),
+          ne = view.getUint32(at + 4, true);
+        let q = at + 8;
+        const ids = new Float64Array(buf, q, nn);
+        q += nn * 8;
+        const nodes = new Float32Array(buf, q, nn * 3);
+        q += nn * 12;
+        const edges = new Uint32Array(buf, q, ne * 2);
+        q += ne * 8;
+        const info = new Uint8Array(buf, q, ne * 4);
+        out.graph = { ids, nodes, edges, info };
+        break;
+      }
+      case SECTION.labels: {
+        const dec = new TextDecoder();
+        const n = view.getUint32(at, true);
+        let q = at + 4;
+        for (let i = 0; i < n; i++) {
+          const x = view.getFloat32(q, true),
+            z = view.getFloat32(q + 4, true),
+            angle = view.getFloat32(q + 8, true),
+            kind = view.getUint8(q + 12),
+            len = view.getUint16(q + 14, true);
+          out.labels.push({ name: dec.decode(new Uint8Array(buf, q + 16, len)), x, z, angle, kind });
+          q = (q + 16 + len + 3) & ~3;
+        }
+        break;
+      }
+      default:
+        break; // secção de uma versão mais nova: pula
+    }
+    p = at + size;
+  }
+  return out;
+}
+
+/** O manifesto de uma escala: o que o jogo precisa antes de pedir os blocos. */
+export interface Manifest {
+  scale: string;
+  name: string;
+  bbox: readonly [number, number, number, number];
+  origin: { lon: number; lat: number };
+  chunk: number;
+  range: { x0: number; z0: number; x1: number; z1: number };
+  /** Blocos que existem (chave "cx_cz"). */
+  chunks: string[];
+  /** Pontos de partida e marcos (para o mapa e a viagem rápida). */
+  places: { id: string; name: string; x: number; y: number; z: number }[];
+  built: string;
+  attribution: string;
+  /** Nomes dos bairros para o mapa (x, z do mundo). */
+  areas: { name: string; x: number; z: number }[];
+}

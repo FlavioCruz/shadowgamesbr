@@ -1,0 +1,301 @@
+/**
+ * Ruas em terra: faixa de asfalto (ou paralelepípedo) colada no terreno já aplainado, passeios com lancil
+ * dos dois lados nas ruas da cidade (cortados perto dos cruzamentos), candeeiros a cada ~28 m, o nome da
+ * rua (para o minimapa) e o grafo de vias (para o trânsito).
+ */
+import { ROAD } from '../../src/games/a-invicta/data/format.ts';
+import type { Terrain, Profiled } from './terrain.ts';
+import type { Road } from './osm.ts';
+import type { ChunkSet } from './chunks.ts';
+import type { V3 } from './mesh.ts';
+
+export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64 } as const;
+
+/** Altura da faixa acima do terreno, por classe (as maiores por cima nos cruzamentos). */
+export const LIFT: Record<number, number> = {
+  [ROAD.motorway]: 0.13,
+  [ROAD.trunk]: 0.12,
+  [ROAD.primary]: 0.11,
+  [ROAD.secondary]: 0.1,
+  [ROAD.tertiary]: 0.09,
+  [ROAD.residential]: 0.08,
+  [ROAD.service]: 0.07,
+  [ROAD.pedestrian]: 0.065,
+  [ROAD.footway]: 0.05,
+  [ROAD.steps]: 0.05,
+  [ROAD.cycleway]: 0.055,
+  [ROAD.track]: 0.045,
+  [ROAD.tram]: 0.14,
+  [ROAD.rail]: 0.1
+};
+
+/**
+ * Altura da faixa: a da classe mais um desvio de poucos milímetros pelo id da via, para duas vias da mesma
+ * classe que se sobrepõem (passeios mapeados duas vezes, os dois sentidos de um tabuleiro) não ficarem
+ * exatamente no mesmo plano (o que faz o desenho "piscar").
+ */
+export const liftOf = (cls: number, id: number): number => (LIFT[cls] ?? 0.08) + ((Math.imul(id | 0, 2654435761 | 0) >>> 0) % 4096) / 4096 * 0.024;
+
+export const drivable = (r: Road): boolean => r.cls <= ROAD.service;
+const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble;
+
+export function flagsOf(r: Road): number {
+  return (r.oneway ? FLAG.oneway : 0) | (r.cobble ? FLAG.cobble : 0) | (r.bridge ? FLAG.bridge : 0) | (r.tunnel ? FLAG.tunnel : 0) | (r.street ? FLAG.street : 0);
+}
+
+/** Normal de uma faixa: perpendicular ao comprimento e à largura, para cima. */
+function upNormal(a: V3, b: V3, l: V3): V3 {
+  const ux = b[0] - a[0],
+    uy = b[1] - a[1],
+    uz = b[2] - a[2];
+  const vx = l[0] - a[0],
+    vy = l[1] - a[1],
+    vz = l[2] - a[2];
+  const n: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+  return n[1] < 0 ? [-n[0], -n[1], -n[2]] : n;
+}
+
+/**
+ * Faixa ao longo de `pts` (x, y, z) entre as distâncias laterais `off0` e `off1` (negativo = esquerda).
+ * `y` dá a altura de cada lado (o terreno, ou o tabuleiro da ponte). `skip(i)` corta pedaços.
+ */
+export function ribbon(
+  chunks: ChunkSet,
+  target: 'roads' | 'buildings',
+  pts: V3[],
+  off0: number,
+  off1: number,
+  y: (x: number, z: number, i: number) => number,
+  attr: readonly [number, number, number, number],
+  skip?: (i: number) => boolean,
+  uvAcross = true
+): void {
+  const n = pts.length;
+  if (n < 2) return;
+  const side: [number, number][] = [];
+  for (let i = 0; i < n; i++) {
+    const a = pts[Math.max(0, i - 1)],
+      b = pts[Math.min(n - 1, i + 1)];
+    let tx = b[0] - a[0],
+      tz = b[2] - a[2];
+    const l = Math.hypot(tx, tz) || 1;
+    tx /= l;
+    tz /= l;
+    side.push([-tz, tx]); // esquerda
+  }
+  let dist = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const p = pts[i],
+      q = pts[i + 1];
+    const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+    if (skip?.(i) || len < 0.01) {
+      dist += len;
+      continue;
+    }
+    const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+    if (!parts) {
+      dist += len;
+      continue;
+    }
+    const m = parts[target];
+    const corner = (k: number, off: number): V3 => {
+      const P = pts[k],
+        s = side[k];
+      const x = P[0] - s[0] * off,
+        z = P[2] - s[1] * off;
+      return [x, y(x, z, k), z];
+    };
+    const A = corner(i, off0),
+      B = corner(i, off1),
+      C = corner(i + 1, off1),
+      D = corner(i + 1, off0);
+    const nrm = upNormal(A, D, B);
+    const u0 = uvAcross ? 0 : off0,
+      u1 = uvAcross ? 1 : off1;
+    m.quad(
+      [A, B, C, D],
+      nrm,
+      [
+        [u0, dist],
+        [u1, dist],
+        [u1, dist + len],
+        [u0, dist + len]
+      ],
+      attr
+    );
+    dist += len;
+  }
+}
+
+/** Parede vertical ao longo de `pts` a uma distância lateral (lancil, muro do tabuleiro). */
+export function sideWall(
+  chunks: ChunkSet,
+  target: 'roads' | 'buildings',
+  pts: V3[],
+  off: number,
+  y0: (x: number, z: number, i: number) => number,
+  y1: (x: number, z: number, i: number) => number,
+  attr: readonly [number, number, number, number],
+  skip?: (i: number) => boolean,
+  inward = false
+): void {
+  const n = pts.length;
+  let dist = 0;
+  for (let i = 0; i + 1 < n; i++) {
+    const p = pts[i],
+      q = pts[i + 1];
+    const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+    if (skip?.(i) || len < 0.01) {
+      dist += len;
+      continue;
+    }
+    const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+    if (!parts) {
+      dist += len;
+      continue;
+    }
+    const tx = (q[0] - p[0]) / len,
+      tz = (q[2] - p[2]) / len;
+    const sx = -tz,
+      sz = tx; // esquerda
+    const ax = p[0] - sx * off,
+      az = p[2] - sz * off,
+      bx = q[0] - sx * off,
+      bz = q[2] - sz * off;
+    // normal para fora da via
+    const out = off < 0 !== inward;
+    const nrm: V3 = out ? [sx, 0, sz] : [-sx, 0, -sz];
+    const ya0 = y0(ax, az, i),
+      yb0 = y0(bx, bz, i + 1),
+      ya1 = y1(ax, az, i),
+      yb1 = y1(bx, bz, i + 1);
+    parts[target].quad(
+      [
+        [ax, ya0, az],
+        [bx, yb0, bz],
+        [bx, yb1, bz],
+        [ax, ya1, az]
+      ],
+      nrm,
+      [
+        [dist / 4, ya0 / 4],
+        [(dist + len) / 4, yb0 / 4],
+        [(dist + len) / 4, yb1 / 4],
+        [dist / 4, ya1 / 4]
+      ],
+      attr
+    );
+    dist += len;
+  }
+}
+
+export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain, chunks: ChunkSet): { segments: number } {
+  // cruzamentos: nós do OSM usados por mais de uma via (ou mais de uma vez)
+  const use = new Map<number, number>();
+  const widest = new Map<number, number>();
+  for (const r of roads) {
+    if (r.cls > ROAD.steps) continue;
+    for (const id of r.nodes) {
+      use.set(id, (use.get(id) || 0) + 1);
+      widest.set(id, Math.max(widest.get(id) || 0, r.width));
+    }
+  }
+  const junctions: [number, number, number][] = []; // x, z, raio
+  for (const r of roads)
+    r.nodes.forEach((id, k) => {
+      if ((use.get(id) || 0) > 1) junctions.push([r.pts[k][0], r.pts[k][1], (widest.get(id) || 6) / 2 + 2.6]);
+    });
+  // grelha de 20 m para achar cruzamentos perto rápido
+  const grid = new Map<string, [number, number, number][]>();
+  const gk = (x: number, z: number) => `${Math.floor(x / 20)},${Math.floor(z / 20)}`;
+  for (const j of junctions) {
+    const k = gk(j[0], j[1]);
+    if (!grid.has(k)) grid.set(k, []);
+    grid.get(k)!.push(j);
+  }
+  const nearJunction = (x: number, z: number, extra: number): boolean => {
+    const cx = Math.floor(x / 20),
+      cz = Math.floor(z / 20);
+    for (let dz = -1; dz <= 1; dz++)
+      for (let dx = -1; dx <= 1; dx++) for (const [jx, jz, r] of grid.get(`${cx + dx},${cz + dz}`) || []) if (Math.hypot(x - jx, z - jz) < r + extra) return true;
+    return false;
+  };
+  let segments = 0;
+  for (const { road, pts } of profiled) {
+    const lift = liftOf(road.cls, road.id);
+    const half = road.width / 2;
+    const ground = (x: number, z: number) => terrain.at(x, z) + lift;
+    const attr = [road.cls, flagsOf(road), Math.min(8, road.lanes), Math.min(255, Math.round(road.width * 4))] as const;
+    // asfalto, paralelepípedo ou via-férrea (os carris e as marcas são desenhados no shader pela classe)
+    ribbon(chunks, 'roads', pts, -half, half, ground, attr);
+    segments += pts.length - 1;
+    // passeios com lancil
+    if (urbanStreet(road)) {
+      const skip = (i: number) => {
+        const p = pts[i],
+          q = pts[i + 1];
+        return nearJunction((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0);
+      };
+      const walkAttr = [ROAD.footway, FLAG.sidewalk, 0, 0] as const;
+      const curbAttr = [ROAD.footway, FLAG.curb, 0, 0] as const;
+      const SW = road.cls <= ROAD.secondary ? 3 : 2.2;
+      const top = (x: number, z: number) => terrain.at(x, z) + 0.2;
+      for (const sgn of [-1, 1]) {
+        const a = sgn * half,
+          b = sgn * (half + SW);
+        ribbon(chunks, 'roads', pts, Math.min(a, b), Math.max(a, b), top, walkAttr, skip, false);
+        sideWall(chunks, 'roads', pts, sgn * half, ground, top, curbAttr, skip);
+      }
+      // candeeiros
+      let acc = 14 + (road.id % 11);
+      let sideSign = 1;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i],
+          q = pts[i + 1];
+        const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+        acc += len;
+        if (acc < 28) continue;
+        acc = 0;
+        const tx = (q[0] - p[0]) / (len || 1),
+          tz = (q[2] - p[2]) / (len || 1);
+        const off = sideSign * (half + SW - 0.5);
+        sideSign = -sideSign;
+        const x = p[0] - tz * off,
+          z = p[2] + tx * off;
+        if (nearJunction(x, z, 1)) continue;
+        const parts = chunks.at(x, z);
+        if (!parts) continue;
+        parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.2, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+      }
+    }
+    // nome da rua: no ponto do meio
+    if (road.name && road.cls <= ROAD.pedestrian && pts.length >= 2) {
+      const mid = pts[Math.floor(pts.length / 2)],
+        nxt = pts[Math.min(pts.length - 1, Math.floor(pts.length / 2) + 1)];
+      const parts = chunks.at(mid[0], mid[2]);
+      if (parts && !parts.labels.some(l => l.name === road.name && Math.hypot(l.x + parts.ox - mid[0], l.z + parts.oz - mid[2]) < 120))
+        parts.labels.push({ name: road.name, x: mid[0] - parts.ox, z: mid[2] - parts.oz, angle: Math.atan2(nxt[2] - mid[2], nxt[0] - mid[0]), kind: 0 });
+    }
+  }
+  // grafo das vias em terra (os tabuleiros entram em bridges.ts)
+  for (const road of roads) {
+    if (!drivable(road) || road.bridge || road.tunnel) continue;
+    addGraph(chunks, road, road.pts.map(([x, z]) => terrain.at(x, z)));
+  }
+  return { segments };
+}
+
+/** Arestas de uma via no grafo (cada aresta no bloco do primeiro nó). */
+export function addGraph(chunks: ChunkSet, road: Road, ys: number[]): void {
+  const ow = road.oneway === 1 ? 1 : road.oneway === -1 ? 2 : 0;
+  for (let k = 0; k + 1 < road.nodes.length; k++) {
+    const [ax, az] = road.pts[k],
+      [bx, bz] = road.pts[k + 1];
+    const parts = chunks.at(ax, az);
+    if (!parts) continue;
+    const a = chunks.node(parts, road.nodes[k], ax, ys[k], az);
+    const b = chunks.node(parts, road.nodes[k + 1], bx, ys[k + 1], bz);
+    parts.graph.edges.push(a, b);
+    parts.graph.info.push(road.cls, ow, Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
+  }
+}

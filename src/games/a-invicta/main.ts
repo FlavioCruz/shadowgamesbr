@@ -1,0 +1,30 @@
+/* Ponto de entrada da página: traduz a página, liga a telemetria, confere se há WebGL 2 e abre o jogo. Sem
+   WebGL 2, mostra um aviso com link de volta para o início. */
+import './i18n.ts'; // primeiro: traduz a página antes de montar a interface
+import './style.css';
+import { startTelemetry, log, reportError } from '../../shared/telemetry.js';
+
+startTelemetry({ game: 'a-invicta' });
+
+function hasWebGL2(): boolean {
+  try {
+    return !!document.createElement('canvas').getContext('webgl2');
+  } catch {
+    return false;
+  }
+}
+
+function noWebGL(error?: unknown): void {
+  if (error) {
+    console.warn('A Invicta: não foi possível abrir o jogo.', error);
+    reportError(error, { stage: 'abrir o jogo' });
+  } else log('warn', 'navegador sem WebGL 2', { game: 'a-invicta' });
+  document.getElementById('menu')?.remove();
+  document.getElementById('nowebgl')!.hidden = false;
+}
+
+if (!hasWebGL2()) noWebGL();
+else
+  import('./game.ts')
+    .then(m => m.boot())
+    .catch(noWebGL);

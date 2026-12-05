@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="pt-PT">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>A Invicta</title>
+    <meta name="description" content="O Porto em 3D, rua a rua, a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé, os dois tabuleiros da Ponte Luiz I e as caves de Gaia. Ande a pé, pegue num carro e conduza pelas ruas a sério, de dia e de noite." />
+    <meta name="theme-color" content="#14202c" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="canonical" href="{{SITE_URL}}a-invicta/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_PT" />
+    <meta property="og:site_name" content="{{SITE_NAME}}" />
+    <meta property="og:title" content="A Invicta" />
+    <meta property="og:description" content="O Porto em 3D, rua a rua: a pé ou de carro, da Ribeira à Serra do Pilar." />
+    <meta property="og:url" content="{{SITE_URL}}a-invicta/" />
+    <meta property="og:image" content="{{SITE_URL}}og/a-invicta.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Nunito:wght@400;600;800&display=swap" rel="stylesheet" />
+    <script type="module" src="/src/games/a-invicta/main.ts"></script>
+  </head>
+  <body>
+    <canvas id="view" aria-label="O Porto"></canvas>
+
+    <div class="ui" id="hud" hidden>
+      <div id="clockBox"><b id="clock" translate="no">10:00</b><small id="fps" translate="no" hidden></small></div>
+      <div id="miniBox">
+        <canvas id="minimap" aria-hidden="true"></canvas>
+        <small id="where"></small>
+      </div>
+      <div id="speedo" hidden><b id="speed" translate="no">0</b><small>km/h</small></div>
+      <div id="hint"></div>
+      <div id="toasts" aria-live="polite"></div>
+      <div id="clickToPlay" hidden>Clique para controlar a câmara com o rato</div>
+    </div>
+
+    <div id="travel" class="overlay" hidden>
+      <div class="box">
+        <h2 id="travelTitle">A chegar…</h2>
+        <div class="bar load"><i id="travelBar"></i></div>
+        <p class="muted small" id="travelInfo"></p>
+      </div>
+    </div>
+
+    <div id="nowebgl" class="overlay" hidden>
+      <div class="box">
+        <h1>Sem 3D por aqui</h1>
+        <p class="lead">Este navegador não conseguiu abrir o modo 3D (WebGL 2). Experimente outro navegador num computador.</p>
+        <p><a class="back" href="../">← Outros jogos</a></p>
+      </div>
+    </div>
+
+    <div id="menu" class="overlay">
+      <div class="box wide">
+        <p class="kicker"><a class="back" href="../">← Todos os jogos</a></p>
+        <h1 class="logo" translate="no">A Invicta</h1>
+        <p class="lead">O Porto em 3D, rua a rua, feito a partir dos mapas abertos: a Ribeira, os Clérigos, a Sé, São Bento, os dois tabuleiros da Ponte Luiz I e as caves de Gaia do outro lado do Douro. Ande a pé, pegue num carro estacionado e conduza pelas ruas a sério — íngremes, estreitas e de paralelepípedo.</p>
+        <label class="startAt">Começar em <select id="startAt"></select></label>
+        <div class="modes one">
+          <button type="button" class="mode" id="goPlay"><b id="goPlayLabel">Entrar no Porto</b><small>Computador com teclado e rato</small></button>
+        </div>
+        <p class="row">
+          <button type="button" class="btn alt sm" id="goHelp">Como jogar</button>
+          <button type="button" class="btn alt sm" id="goSettings">Definições</button>
+        </p>
+        <p class="muted small attribution">Mapa: <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© contribuidores do OpenStreetMap</a> (ODbL). Relevo: Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA.</p>
+        <footer class="foot">
+          <span class="muted small ver">v{{VERSION:a-invicta}}</span>
+          <!--LANG-->
+        </footer>
+        <nav class="similar"><!--SIMILAR:a-invicta--></nav>
+      </div>
+    </div>
+
+    <div id="help" class="overlay" hidden>
+      <div class="box wide">
+        <h2>Como jogar</h2>
+        <div class="help">
+          <section>
+            <h3>A pé</h3>
+            <p><b>WASD</b> ou as setas andam, <b>Shift</b> corre, <b>Espaço</b> salta. O <b>rato</b> gira a câmara (clique no jogo para o prender; <b>Esc</b> solta-o) e a <b>roda</b> afasta ou aproxima. Dá para subir as escadas, atravessar as pontes e nadar no Douro.</p>
+          </section>
+          <section>
+            <h3>De carro</h3>
+            <p>Perto de um carro estacionado, <b>F</b> entra (e sai). <b>W</b> acelera, <b>S</b> trava e faz marcha-atrás, <b>A</b> e <b>D</b> viram, <b>Espaço</b> é o travão de mão. <b>B</b> buzina, <b>C</b> olha para trás e <b>V</b> troca a distância da câmara.</p>
+          </section>
+          <section>
+            <h3>O mapa</h3>
+            <p><b>M</b> abre o mapa: arraste para mover, a roda aproxima e um clique em qualquer sítio (ou num lugar da lista) faz a viagem rápida. <b>T</b> adianta o relógio uma hora: à noite acendem-se as janelas e os candeeiros.</p>
+          </section>
+          <section>
+            <h3>O Porto a sério</h3>
+            <p>As ruas, os prédios, as pontes e as árvores vêm do OpenStreetMap, e o relevo de um modelo de satélite: a Luiz I tem o tabuleiro de baixo junto ao rio e o de cima a uns 60 metros, como a verdadeira. Esta é a zona piloto (o Centro Histórico e Gaia); o resto do Grande Porto vem a seguir.</p>
+          </section>
+        </div>
+        <p class="row"><button type="button" class="btn" id="helpClose">Percebido</button></p>
+      </div>
+    </div>
+
+    <div id="settings" class="overlay" hidden>
+      <div class="box">
+        <h2>Definições</h2>
+        <div class="form">
+          <label>Volume <input type="range" id="optVolume" min="0" max="100" /></label>
+          <label>Distância de visão <select id="optRange"><option value="1">Perto (1,5 km)</option><option value="2">Média (2,5 km)</option><option value="3">Longe (3,5 km)</option></select></label>
+          <label>Resolução <select id="optScale"><option value="0.67">Leve</option><option value="0.85">Média</option><option value="1">Total</option></select></label>
+          <label>Sensibilidade do rato <input type="range" id="optSens" min="30" max="250" /></label>
+          <label class="check"><input type="checkbox" id="optFps" /> Mostrar os quadros por segundo</label>
+        </div>
+        <p class="row"><button type="button" class="btn" id="settingsClose">Feito</button></p>
+      </div>
+    </div>
+
+    <div id="mapPanel" class="overlay" hidden>
+      <div class="mapBox">
+        <canvas id="bigmap" aria-label="Mapa do Porto"></canvas>
+        <aside>
+          <h2>Viagem rápida</h2>
+          <p class="muted small">Clique num sítio do mapa ou escolha um lugar.</p>
+          <div id="placeList"></div>
+          <button type="button" class="btn alt sm" id="mapClose">Fechar (M)</button>
+        </aside>
+      </div>
+    </div>
+  </body>
+</html>

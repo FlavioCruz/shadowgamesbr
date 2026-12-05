@@ -7,6 +7,11 @@ export const site = {
 // Categorias da página inicial (na ordem em que aparecem). Cada jogo diz a sua em `category`.
 export const categories = [
   {
+    id: 'mundo-aberto',
+    name: 'Mundo aberto',
+    text: 'Uma cidade de verdade para explorar como quiser: a pé, de carro, de dia ou de noite.',
+  },
+  {
     id: 'incrementais',
     name: 'Incrementais',
     text: 'Comece com quase nada e vá crescendo: cada compra deixa você mais rápido, até virar uma indústria. O progresso fica salvo.',
@@ -49,6 +54,17 @@ export const categories = [
 // a versão do site é a do package.json. Nos HTML ela entra pelo marcador {{VERSION:<slug>}}.
 // Para adicionar um jogo novo, veja a seção "Adicionar um novo jogo" no README.
 export const games = [
+  {
+    slug: 'a-invicta',
+    version: '0.1.0',
+    category: 'mundo-aberto',
+    title: 'A Invicta',
+    badge: '3D',
+    description:
+      'O Porto em 3D, rua a rua, feito a partir do OpenStreetMap: a Ribeira, os Clérigos, a Sé e os dois tabuleiros da Ponte Luiz I. Ande a pé, pegue um carro estacionado e dirija pelas ladeiras de paralelepípedo, de dia e de noite.',
+    controls: 'Teclado e mouse',
+    image: 'img/a-invicta.jpg',
+  },
   {
     slug: 'continente-nevado',
     version: '2.8.0',

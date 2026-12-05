@@ -40,17 +40,19 @@ const DICTIONARIES = [
   'src/games/bordada/i18n.js',
   'src/games/implosao/i18n.js',
   'src/games/rali-de-terra/i18n.js',
-  'src/games/bota-abaixo/i18n.js'
+  'src/games/bota-abaixo/i18n.js',
+  'src/games/a-invicta/i18n.ts'
 ];
 const all = new Map(); // original → { texts, file }
 const byFile = new Map(); // dicionário → os originais dele
 const portugal = new Map();
+const brazil = new Map();
 const placeholders = text => [...text.matchAll(/\{(\w+)\}/g)].map(m => m[1]).sort().join(',');
 const tags = text => [...text.matchAll(/<\/?([a-z0-9]+)/gi)].map(m => m[0].toLowerCase()).join('');
 
 console.log('Dicionários');
 for (const file of DICTIONARIES) {
-  const { ENTRIES, PORTUGAL = {} } = await import(new URL(`../${file}`, import.meta.url));
+  const { ENTRIES, PORTUGAL = {}, BRASIL = {} } = await import(new URL(`../${file}`, import.meta.url));
   const problems = [];
   byFile.set(file, new Set(Object.keys(ENTRIES)));
   for (const [source, texts] of Object.entries(ENTRIES)) {
@@ -68,6 +70,13 @@ for (const file of DICTIONARIES) {
     if (placeholders(text) !== placeholders(source) || tags(text) !== tags(source)) problems.push(`pt-PT com {nomes} ou marcação diferentes: ${source}`);
     if (text === source) problems.push(`pt-PT igual ao original (não precisa estar na lista): ${source}`);
     portugal.set(source, file);
+  }
+  // jogos escritos em pt-PT (A Invicta): o que muda no Brasil
+  for (const [source, text] of Object.entries(BRASIL)) {
+    if (placeholders(text) !== placeholders(source) || tags(text) !== tags(source)) problems.push(`pt-BR com {nomes} ou marcação diferentes: ${source}`);
+    if (text === source) problems.push(`pt-BR igual ao original (não precisa estar na lista): ${source}`);
+    if (!(source in ENTRIES)) problems.push(`pt-BR de um texto que não existe: ${source}`);
+    brazil.set(source, file);
   }
   ok(!problems.length, `${file}: ${Object.keys(ENTRIES).length} textos em ${COLUMNS.join(', ')}${problems.length ? '\n      ' + problems.slice(0, 12).join('\n      ') : ''}`);
 }
@@ -92,6 +101,7 @@ const PAGE_DICTIONARIES = {
   'src/games/implosao/': [SITE, 'src/games/implosao/i18n.js'],
   'src/games/rali-de-terra/': [SITE, 'src/games/rali-de-terra/i18n.js'],
   'src/games/bota-abaixo/': [SITE, 'src/games/bota-abaixo/i18n.js'],
+  'src/games/a-invicta/': [SITE, 'src/games/a-invicta/i18n.ts'],
   'src/shared/arcade/': [SITE, ARCADE],
   'src/': [SITE]
 };
@@ -103,7 +113,7 @@ console.log('Código');
 function sources(dir) {
   return readdirSync(dir).flatMap(name => {
     const path = join(dir, name);
-    return statSync(path).isDirectory() ? sources(path) : /\.js$/.test(name) ? [path] : [];
+    return statSync(path).isDirectory() ? sources(path) : /\.(js|ts)$/.test(name) && !/\.d\.ts$/.test(name) ? [path] : [];
   });
 }
 const literal = /\bt\(\s*(?:'((?:[^'\\]|\\.)*)'|"((?:[^"\\]|\\.)*)"|`((?:[^`\\$]|\\.)*)`)/g;

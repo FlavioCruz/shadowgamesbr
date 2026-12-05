@@ -402,6 +402,41 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
 
+  /* A Invicta (3D, mundo aberto, só computador): menu, ajuda, entra no Porto, anda, mapa, conduz. */
+  if (name === 'desktop') {
+    await ctx.addInitScript(() => {
+      if (!localStorage.getItem('aInvicta.v1')) localStorage.setItem('aInvicta.v1', JSON.stringify({ v: 1, volume: 0, range: 1, scale: 0.67, sens: 1, fps: false, start: 'aliados' }));
+    });
+    const { page, errors, status } = await openPage(ctx, 'a-invicta/');
+    ok(status === 200, `A Invicta carrega (HTTP ${status})`);
+    ok(await page.locator('#menu').isVisible() && (await page.textContent('#menu .ver')).trim() === 'v' + gameVersion('a-invicta'), `menu com a versão do jogo (v${gameVersion('a-invicta')})`);
+    ok((await page.locator('#startAt option').count()) >= 8, 'lista de lugares para começar');
+    await page.click('#goHelp');
+    ok(await page.locator('#help').isVisible(), 'como jogar');
+    await page.click('#helpClose');
+    await page.click('#goPlay');
+    const started = await page.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 240000 }).then(() => true, () => false);
+    const start = started ? await page.evaluate(() => window.__invicta.player()) : null;
+    ok(started && start && Number.isFinite(start.y) && start.y > 20, `chega aos Aliados, de pé no chão (y = ${start?.y?.toFixed(1)} m)`);
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(1500);
+    await page.keyboard.up('KeyW');
+    const moved = await page.evaluate(() => window.__invicta.player());
+    ok(start && Math.hypot(moved.x - start.x, moved.z - start.z) > 0.5, 'W anda');
+    await page.keyboard.press('KeyM');
+    ok(await page.locator('#mapPanel').isVisible() && (await page.locator('#placeList button').count()) >= 8, 'M abre o mapa com a viagem rápida');
+    await page.click('#mapClose');
+    ok(await page.evaluate(() => window.__invicta.nearestCar()), 'F num carro estacionado: conduz');
+    await page.keyboard.down('KeyW');
+    await page.waitForTimeout(2000);
+    const speed = await page.evaluate(() => window.__invicta.speed());
+    await page.keyboard.up('KeyW');
+    ok(speed > 2, `o carro anda (${(speed * 3.6).toFixed(0)} km/h)`);
+    await page.screenshot({ path: `${SHOTS}/${name}-a-invicta.png` });
+    ok(errors.length === 0, `A Invicta sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+
   /* Bota-Abaixo (3D, voxels, incremental): menu, ajuda, a obra (marretadas pagam), a loja (contratar), o mapa-múndi. */
   {
     await ctx.addInitScript(() => {
@@ -1010,6 +1045,12 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
     await page.close();
   }
   {
+    const { page, errors } = await openPage(ctx, 'a-invicta/');
+    ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'a-invicta: aviso amigável aparece (sem o menu)');
+    ok(errors.length === 0, `a-invicta: sem erros no console ${noErrors(errors)}`);
+    await page.close();
+  }
+  {
     const { page, errors } = await openPage(ctx, 'bota-abaixo/');
     ok((await page.locator('#nowebgl').isVisible()) && (await page.locator('#menu').count()) === 0, 'bota-abaixo: aviso amigável aparece (sem o menu)');
     ok(errors.length === 0, `bota-abaixo: sem erros no console ${noErrors(errors)}`);
@@ -1072,7 +1113,7 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
 {
   console.log('\n=== idiomas ===');
   const browser = await launch();
-  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'bota-abaixo/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
+  const PAGES = ['', '404.html', ...ARCADE.map((slug) => slug + '/'), 'brigada-sombra/', 'ruina-arcana/', 'fortim/', 'bordada/', 'implosao/', 'rali-de-terra/', 'bota-abaixo/', 'a-invicta/', 'lasca-a-lasca/', 'fratura/', 'continente-nevado/', 'continente-nevado/?modo=niveis'];
   /** Abre as telas que só aparecem jogando (loja, abas, placar, pausa) para os textos delas passarem pela tradução. */
   async function visitScreens(page, path) {
     if (ARCADE.some((slug) => path.startsWith(slug))) {
@@ -1150,6 +1191,13 @@ for (const [name, opts] of Object.entries(VIEWPORTS)) {
       await page.click('[data-level="l1"]');
       await page.waitForFunction(() => document.body.classList.contains('playing'), null, { timeout: 240000 }).catch(() => {});
       await page.waitForTimeout(800);
+    } else if (path.startsWith('a-invicta')) {
+      await page.click('#goHelp');
+      await page.click('#helpClose');
+      await page.click('#goSettings');
+      await page.click('#settingsClose');
+      await page.click('#goPlay');
+      await page.waitForTimeout(1500); // a viagem até ao lugar de partida (o texto da barra de carregamento)
     } else if (path.startsWith('bota-abaixo')) {
       await page.click('#goHelp');
       await page.click('#helpClose');

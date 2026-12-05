@@ -8,3 +8,5 @@ npm-debug.log*
 tests/screenshots/
 test-results/
 playwright-report/
+# dados baixados pelo pipeline d'A Invicta (OSM e relevo): refazem-se com npm run mapa:piloto
+pipeline/porto/cache/
