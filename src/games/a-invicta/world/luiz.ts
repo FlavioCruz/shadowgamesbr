@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import type { LuizData } from '../data/format.ts';
 import { shared, COMMON, PHOTO } from '../render/shaders.ts';
-import { CAST } from '../render/shadows.ts';
+import { CAST, PREPASS } from '../render/shadows.ts';
 
 type V = THREE.Vector3;
 const v3 = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
@@ -304,6 +304,7 @@ export function buildLuiz(L: LuizData, groundAt: (x: number, z: number) => numbe
 
   const mesh = new THREE.Mesh(g.build(), luizMaterial());
   mesh.layers.enable(CAST);
+  mesh.layers.enable(PREPASS);
   mesh.matrixAutoUpdate = false;
   mesh.frustumCulled = true;
   return mesh;

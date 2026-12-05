@@ -102,6 +102,9 @@ export class Sky {
     this.envMat.uniforms = THREE.UniformsUtils.clone(this.skyMat.uniforms);
     this.envMat.uniforms.sunDir = { value: this.sun };
     this.envMat.uniforms.time = shared.time;
+    // o cubo do ambiente calcula a atmosfera (e não lê o próprio cubo)
+    this.envMat.uniforms.visible = { value: 0 };
+    this.envMat.uniforms.envSky = { value: null };
     this.envMat.fragmentShader = /* glsl */ `
       ${SKY}
       varying vec3 vDir;

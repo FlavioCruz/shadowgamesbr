@@ -20,7 +20,7 @@ import { densify } from './terrain.ts';
 import type { Road, P2 } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { MeshBuilder, V3 } from './mesh.ts';
-import { liftOf, ribbon, sideWall, flagsOf, drivable, addGraph } from './roads.ts';
+import { liftOf, ribbon, sideWall, flagsOf, onGraph, addGraph } from './roads.ts';
 
 interface Chain {
   roads: Road[];
@@ -354,7 +354,7 @@ export function buildBridges(
       return y[k] + ((y[k + 1] ?? y[k]) - y[k]) * Math.max(0, Math.min(1, t));
     };
     for (const r of c.roads) {
-      if (!drivable(r)) continue;
+      if (!onGraph(r)) continue;
       const ys = r.nodes.map(id => {
         const k = c.orig.findIndex(o => o.id === id);
         return k >= 0 ? deckAt(s[k]) + lift : terrain.at(r.pts[0][0], r.pts[0][1]);
@@ -473,7 +473,7 @@ export function buildBridges(
     pushDecks(chunks, pts, c.width + 0.6, DECK.tunnel, c.layer, lift);
     const sOrig = cumulative(c.orig);
     for (const r of c.roads) {
-      if (!drivable(r)) continue;
+      if (!onGraph(r)) continue;
       const ys = r.nodes.map(id => {
         const k = c.orig.findIndex(o => o.id === id);
         return k >= 0 ? hA + ((hB - hA) * sOrig[k]) / (sOrig[sOrig.length - 1] || 1) + lift : hA;

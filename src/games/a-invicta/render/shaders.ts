@@ -111,6 +111,12 @@ float shadowIn(int ci, vec3 wp, vec3 n) {
   vec2 tc = sc.xy / shadowTexel - 0.5;
   vec2 f = fract(tc);
   vec2 base = (floor(tc) + 0.5) * shadowTexel;
+  if (ci > 0) {
+    // cascatas de longe: só o filtro bilinear (4 leituras)
+    float a = shadowTap(base, z), b = shadowTap(base + vec2(shadowTexel, 0.0), z);
+    float c = shadowTap(base + vec2(0.0, shadowTexel), z), d = shadowTap(base + vec2(shadowTexel), z);
+    return mix(mix(a, b, f.x), mix(c, d, f.x), f.y);
+  }
   float sum = 0.0;
   for (int j = -1; j <= 2; j++)
     for (int i = -1; i <= 2; i++) {
@@ -1174,6 +1180,10 @@ uniform float moonPower;
 uniform float cloudCover;
 uniform float time;
 uniform vec3 camPos;
+/* o céu visível lê a atmosfera do cubo do ambiente (que é feito sem nuvens) e só calcula, por píxel, as
+   nuvens, o sol e as estrelas */
+uniform samplerCube envSky;
+uniform float visible;
 
 const float R_E = 6360e3, R_A = 6420e3;
 const vec3 BETA_R = vec3(5.8e-6, 13.5e-6, 33.1e-6);
@@ -1258,12 +1268,16 @@ vec3 skyColor(vec3 rd, bool disk) {
   dir.y = max(dir.y, 0.015);
   dir = normalize(dir + vec3(0.0, 0.0001, 0.0));
   vec3 moonDir = normalize(vec3(-sunDir.x, abs(sunDir.y) + 0.35, -sunDir.z));
-  vec3 c = scatter(dir, sunDir, sunPower) + scatter(dir, moonDir, moonPower);
-  // dispersão múltipla (aproximada): perto do horizonte o céu fica mais claro e menos saturado
-  float hz = exp(-dir.y * 7.0);
-  float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-  vec3 zen = scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower);
-  c = mix(c, vec3(lum) * vec3(0.92, 0.97, 1.06) * 1.25 + zen * 0.35, hz * 0.7 * smoothstep(-0.05, 0.15, sunDir.y));
+  vec3 c;
+  if (visible > 0.5) c = textureLod(envSky, dir, 0.0).rgb;
+  else {
+    c = scatter(dir, sunDir, sunPower) + scatter(dir, moonDir, moonPower);
+    // dispersão múltipla (aproximada): perto do horizonte o céu fica mais claro e menos saturado
+    float hz = exp(-dir.y * 7.0);
+    float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    vec3 zen = scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower);
+    c = mix(c, vec3(lum) * vec3(0.92, 0.97, 1.06) * 1.25 + zen * 0.35, hz * 0.7 * smoothstep(-0.05, 0.15, sunDir.y));
+  }
   // poluição luminosa da cidade, no horizonte
   c += vec3(1.0, 0.55, 0.25) * 0.012 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * exp(-dir.y * 9.0);
   float sunUp = smoothstep(-0.03, 0.02, sunDir.y);
@@ -1278,7 +1292,7 @@ vec3 skyColor(vec3 rd, bool disk) {
     c += vec3(star) * 0.08;
   }
   // nuvens: uma camada a 1500 m, iluminada pelo sol (com sombra própria) e pelo céu
-  if (rd.y > 0.0 && cloudCover > 0.01) {
+  if (visible > 0.5 && rd.y > 0.0 && cloudCover > 0.01) {
     float t = (1500.0 - camPos.y) / max(rd.y, 0.02);
     vec2 p = camPos.xz + rd.xz * t;
     float d = cloudAt(p);
@@ -1288,10 +1302,9 @@ vec3 skyColor(vec3 rd, bool disk) {
       float mu = dot(rd, L);
       float g = 0.55;
       float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
-      vec3 sunL = scatter(normalize(L + vec3(0.0, 0.02, 0.0)), L, sunDir.y > -0.05 ? sunPower : moonPower) * 6.0 + vec3(0.0);
       vec3 sunT = sunDir.y > -0.05 ? vec3(1.0, 0.97, 0.92) * sunPower * 0.05 * smoothstep(-0.05, 0.25, L.y) + vec3(1.0, 0.45, 0.2) * sunPower * 0.05 * (1.0 - smoothstep(-0.02, 0.25, L.y)) * step(-0.05, L.y) : vec3(0.6, 0.7, 1.0) * moonPower * 0.02;
-      vec3 amb = scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower) * 1.6 + scatter(vec3(0.0, 1.0, 0.0), moonDir, moonPower) * 1.6;
-      vec3 cc = sunT * (exp(-toward * 2.2) * (0.6 + hg * 6.0) + 0.08) + amb * (1.0 - d * 0.4) + sunL * 0.0;
+      vec3 amb = textureLod(envSky, vec3(0.0, 1.0, 0.0), 4.0).rgb * 1.6;
+      vec3 cc = sunT * (exp(-toward * 2.2) * (0.6 + hg * 6.0) + 0.08) + amb * (1.0 - d * 0.4);
       float a = d * smoothstep(0.0, 0.12, rd.y);
       // as nuvens ao longe ficam com a cor do ar
       float far = 1.0 - exp(-t * 0.00006);
@@ -1319,7 +1332,9 @@ export function skyMaterial(): THREE.ShaderMaterial {
       moonPower: { value: 0 },
       cloudCover: { value: 0.45 },
       time: shared.time,
-      camPos: { value: new THREE.Vector3() }
+      camPos: { value: new THREE.Vector3() },
+      envSky: shared.envMap,
+      visible: { value: 1 }
     },
     side: THREE.BackSide,
     depthWrite: false,

@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.6.0] — 2026-12-05
+
+Trânsito, transportes e desempenho.
+
+### Novo
+- **Trânsito**: carros e autocarros nas ruas reais (pela direita, respeitam os sentidos únicos, abrandam nas
+  curvas e atrás de quem vai à frente, e param se baterem no carro do jogador, que é empurrado).
+- **Transportes**: o metro ligeiro (cinco módulos articulados) atravessa a Ponte Luiz I e corre as linhas à
+  superfície; os elétricos históricos nas linhas de elétrico e os comboios nas de comboio, de ponta a ponta,
+  com paragem e volta nas pontas.
+
+### Mudado
+- **Desempenho**: cada tipo de objeto repetido (candeeiros, varandas, árvores de perto e de longe, carros
+  estacionados…) é uma só malha para o mundo todo, refeita com o que está ao alcance quando a câmara anda (as
+  chamadas de desenho já não crescem com o número de blocos: é a base para o mapa grande); pré-passagem de
+  profundidade para os prédios e o terreno; o céu lê a atmosfera do cubo do ambiente; sombras por cascata (os
+  objetos pequenos só nas de perto, as árvores muito longe sem sombra, as cascatas de longe refeitas menos
+  vezes, filtro mais simples ao longe); menos amostras no SSAO. 60 q/s em 1080p na qualidade Alta numa RTX 3060
+  de portátil (a versão anterior ficava pelos 23).
+- Varandas com muito menos polígonos.
+
 ## [0.5.0] — 2026-12-05
 
 Mais perto de um GTA moderno: começa-se ao volante, carro novo, prédios menos "caixote" e publicidade.

@@ -6,6 +6,27 @@
  */
 import * as THREE from 'three';
 import { shared, SKY } from './shaders.ts';
+import { PREPASS } from './shadows.ts';
+import type { GpuProfiler } from './gpuprof.ts';
+
+/** Só a profundidade, com a mesma ordem de contas dos materiais (modelo → vista → projeção) e um pouco para
+ * trás: a passagem principal desenha por cima (≤) e o que está tapado nem chega ao shader pesado. */
+const prepassMaterial = new THREE.ShaderMaterial({
+  vertexShader: /* glsl */ `
+    void main() {
+      vec3 p = position;
+      #ifdef USE_INSTANCING
+        p = (instanceMatrix * vec4(p, 1.0)).xyz;
+      #endif
+      vec4 wp = modelMatrix * vec4(p, 1.0);
+      gl_Position = projectionMatrix * (viewMatrix * wp);
+    }`,
+  fragmentShader: 'void main() { gl_FragColor = vec4(0.0); }',
+  colorWrite: false,
+  polygonOffset: true,
+  polygonOffsetFactor: 1,
+  polygonOffsetUnits: 4
+});
 
 export interface Quality {
   id: 'baixo' | 'medio' | 'alto' | 'ultra';
@@ -73,6 +94,10 @@ export class Post {
   private mats: Record<string, THREE.ShaderMaterial> = {};
   /** Compensação da exposição (EV). */
   ev = 0;
+  /** Chamadas de desenho e triângulos do passe da cena (o último quadro). */
+  sceneCalls = 0;
+  sceneTriangles = 0;
+  prof: GpuProfiler | null = null;
 
   private renderer: THREE.WebGLRenderer;
 
@@ -116,7 +141,7 @@ export class Post {
         if (rUv < texel.x * 1.5) { gl_FragColor = vec4(1.0); return; }
         rUv = min(rUv, 0.12);
         float sum = 0.0;
-        const int S = 12;
+        const int S = 8;
         float rot = ign(gl_FragCoord.xy) * 6.2831853;
         float jr = ign(gl_FragCoord.yx + 7.0);
         for (int i = 0; i < S; i++) {
@@ -558,9 +583,27 @@ export class Post {
     r.setRenderTarget(this.main);
     r.setClearColor(0x000000, 0);
     r.clear(true, true, false);
+    const P = this.prof;
+    P?.begin('prepass');
+    // pré-passagem de profundidade (só a camada PREPASS: prédios, terreno, a ponte)
+    const layersMask = camera.layers.mask;
+    const bg = scene.background;
+    scene.background = null;
+    camera.layers.set(PREPASS);
+    scene.overrideMaterial = prepassMaterial;
     r.render(scene, camera);
+    scene.overrideMaterial = null;
+    camera.layers.mask = layersMask;
+    scene.background = bg;
+    P?.end();
+    P?.begin('cena');
+    r.render(scene, camera);
+    P?.end();
+    this.sceneCalls = r.info.render.calls;
+    this.sceneTriangles = r.info.render.triangles;
     const depth = this.main.depthTexture;
     // SSAO
+    P?.begin('ssao');
     if (this.quality.ao) {
       m.ao.uniforms.depthTex.value = depth;
       m.ao.uniforms.invProj.value.copy(camera.projectionMatrixInverse);
@@ -574,7 +617,9 @@ export class Post {
       m.aoBlur.uniforms.far.value = camera.far;
       this.draw(m.aoBlur, this.aoBlur);
     }
+    P?.end();
     // reflexos no ecrã
+    P?.begin('ssr');
     if (this.quality.ssr) {
       m.ssr.uniforms.colorTex.value = this.main.texture;
       m.ssr.uniforms.depthTex.value = depth;
@@ -584,7 +629,9 @@ export class Post {
       m.ssr.uniforms.texel.value.copy(texel);
       this.draw(m.ssr, this.ssrRT);
     }
+    P?.end();
     // TAA
+    P?.begin('taa');
     const vp = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     const unj = camera.projectionMatrix.clone();
     unj.elements[8] -= this.jitter.x / this.w;
@@ -607,6 +654,8 @@ export class Post {
     this.prevVP.copy(vpUnjittered);
     this.index = 1 - this.index;
     const resolved = dst.texture;
+    P?.end();
+    P?.begin('bloom');
     // bloom: descida em 6 níveis e subida, cada nível = o seu + o de baixo desfocado
     if (this.quality.bloom) {
       let from: THREE.Texture = resolved;
@@ -631,7 +680,9 @@ export class Post {
         low = this.bloomUp[i];
       }
     }
+    P?.end();
     // exposição
+    P?.begin('exposicao');
     m.lum.uniforms.src.value = resolved;
     this.draw(m.lum, this.lumRT);
     m.avg.uniforms.src.value = this.lumRT.texture;
@@ -645,13 +696,17 @@ export class Post {
     this.draw(m.adapt, eNext);
     m.adapt.uniforms.reset.value = 0;
     this.expRT = [eNext, ePrev];
+    P?.end();
     // final
+    P?.begin('final');
     m.final.uniforms.src.value = resolved;
     m.final.uniforms.bloom.value = this.bloomUp[0].texture;
     m.final.uniforms.expTex.value = eNext.texture;
     m.final.uniforms.texel.value.copy(texel);
     m.final.uniforms.bloomK.value = this.quality.bloom ? 0.045 + 0.05 * shared.night.value : 0;
     this.draw(m.final, null);
+    P?.end();
+    P?.poll();
     this.histValid = true;
   }
 

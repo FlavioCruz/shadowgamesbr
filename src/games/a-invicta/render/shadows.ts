@@ -6,8 +6,11 @@
  */
 import * as THREE from 'three';
 import { shared } from './shaders.ts';
+import type { GpuProfiler } from './gpuprof.ts';
 
 export const CAST = 1;
+/** Camada da pré-passagem de profundidade (prédios, terreno, ponte): opacos grandes, desenhados primeiro. */
+export const PREPASS = 2;
 
 export class Shadows {
   private rt: THREE.WebGLRenderTarget | null = null;
@@ -61,7 +64,7 @@ export class Shadows {
   private lightView = new THREE.Matrix4();
   private tmp = new THREE.Matrix4();
 
-  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera): void {
+  update(renderer: THREE.WebGLRenderer, scene: THREE.Scene, camera: THREE.PerspectiveCamera, prof?: GpuProfiler): void {
     if (!this.count || !this.rt) return;
     this.frame++;
     const sun = shared.sunDir.value;
@@ -80,11 +83,13 @@ export class Shadows {
       swapped.push([m, m.material]);
       m.material = (m.userData.depthMat as THREE.Material | undefined) ?? this.depthMat;
     });
+    // cada objeto pode dizer em que cascatas entra (userData.cascades, máscara de bits; por omissão todas)
+    const masked = swapped.filter(([m]) => m.userData.cascades !== undefined);
     const tanY = Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2),
       tanX = tanY * camera.aspect;
     for (let i = 0; i < this.count; i++) {
-      // as de longe: a do meio a cada 2 quadros, a última a cada 3 (alternadas)
-      if (this.frame > 3 && ((i === 1 && this.frame % 2 !== 0) || (i === 2 && this.frame % 3 !== 1))) continue;
+      // as de longe: a do meio a cada 2 quadros, a última a cada 4 (nunca as duas no mesmo quadro)
+      if (this.frame > 4 && ((i === 1 && this.frame % 2 !== 0) || (i === 2 && this.frame % 4 !== 2))) continue;
       const near = i === 0 ? camera.near : splits.getComponent(i - 1);
       const far = splits.getComponent(i);
       // esfera que contém a fatia (o raio não depende da rotação: a sombra não "respira")
@@ -128,7 +133,11 @@ export class Shadows {
       this.rt.scissorTest = true;
       renderer.setRenderTarget(this.rt);
       renderer.clear(false, true, false);
+      for (const [mm] of masked) mm.visible = ((mm.userData.cascades as number) & (1 << i)) !== 0;
+      prof?.begin(`sombra${i}`);
       renderer.render(scene, cam);
+      prof?.end();
+      for (const [mm] of masked) mm.visible = true;
     }
     this.rt.scissorTest = false;
     for (const [m, mat] of swapped) m.material = mat;

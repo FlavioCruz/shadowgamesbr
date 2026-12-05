@@ -4,7 +4,7 @@
  */
 import * as THREE from 'three';
 import { t } from './i18n.ts';
-import { decodeOverview, type Manifest } from './data/format.ts';
+import { decodeOverview, DETAIL, type Manifest } from './data/format.ts';
 import { CHUNK, project } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
@@ -13,11 +13,15 @@ import { leafTexture, leafUniform, planeTree, stonePine, treeMaterial, treeDepth
 import { Sky } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
+import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, person } from './render/props.ts';
 import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
+import { Traffic } from './world/traffic.ts';
+import { Instances } from './world/instances.ts';
+import { busGeometry, metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { takeParked, type Kit, type Parked, type ChunkView } from './world/chunkview.ts';
 import { Input, KEY } from './play/input.ts';
@@ -51,6 +55,8 @@ export async function boot(): Promise<void> {
   renderer.autoClear = false;
   const post = new Post(renderer, QUALITIES[settings.quality]);
   const shadows = new Shadows();
+  const prof = new GpuProfiler(renderer);
+  post.prof = prof;
   const applyQuality = () => {
     const q = QUALITIES[settings.quality];
     post.quality = q;
@@ -114,6 +120,10 @@ export async function boot(): Promise<void> {
     carMat: carMaterial({ instanced: true })
   };
   kit.building.name = 'building';
+  // a pré-passagem já escreveu a profundidade destes: sem escrever de novo, a placa pode testar a profundidade
+  // antes do shader (mesmo com discard) e o que está tapado não é sombreado
+  kit.building.depthWrite = false;
+  kit.terrain.depthWrite = false;
   kit.terrain.name = 'terrain';
   kit.road.name = 'road';
   const sky = new Sky(scene);
@@ -217,6 +227,7 @@ export async function boot(): Promise<void> {
     if (near.parked && near.view) {
       if (car) dropCar(car);
       takeParked(near.view, near.parked);
+      instances.touch();
       car = newCar(near.parked.color);
       car.place(near.parked.x, near.parked.y, near.parked.z, near.parked.yaw);
     }
@@ -490,11 +501,62 @@ export async function boot(): Promise<void> {
     return best;
   };
 
+  // o trânsito e os transportes (malhas em instâncias; o carro e os veículos têm materiais próprios por
+  // causa da cor por instância)
+  const vehicleMat = propMaterial({ dynamic: true });
+  const trafficCarMat = carMaterial({ instanced: true, dynamic: true });
+  const fleet = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, color: number) => {
+    const im = new THREE.InstancedMesh(geo, mat, n);
+    const c = new THREE.Color(color);
+    for (let i = 0; i < n; i++) im.setColorAt(i, c);
+    scene.add(im);
+    return im;
+  };
+  const traffic = new Traffic({
+    car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
+    bus: fleet(busGeometry(), vehicleMat, 6, 0x1c5a9a),
+    metroNose: fleet(metroModule(true), vehicleMat, 8, 0xf2b200),
+    metroMid: fleet(metroModule(false), vehicleMat, 12, 0xf2b200),
+    tram: fleet(tramGeometry(), vehicleMat, 4, 0xffffff),
+    trainCab: fleet(trainCar(true), vehicleMat, 4, 0xc8102e),
+    trainMid: fleet(trainCar(false), vehicleMat, 4, 0xc8102e)
+  });
+  // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
+  const instances = new Instances(scene);
+  const registered = new Map<string, ChunkView>();
+  kit.trees.forEach(([nearGeo, farGeo], k) => {
+    instances.define(`tree${k}`, nearGeo, kit.tree, { far: 170, depthMat: kit.treeDepth });
+    // as de longe: até 420 m projetam sombra (só na cascata de longe); mais longe, não
+    instances.define(`tree${k}`, farGeo, kit.tree, { near: 170, far: 420, depthMat: kit.treeDepth, cascades: 0b100 });
+    instances.define(`tree${k}`, farGeo, kit.tree, { near: 420, far: 4000, cast: false });
+  });
+  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650];
+  kit.details.forEach((geo, k) => {
+    const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning ? kit.propTinted : kit.prop;
+    // varandas, letreiros e toldos: sombra só nas duas cascatas de perto
+    const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna;
+    instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: k === DETAIL.awning, cascades: nearOnly ? 0b011 : undefined });
+  });
+  const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250];
+  [kit.lamp, kit.wallLamp, ...kit.street].forEach((geo, k) =>
+    instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
+  );
+  instances.define('parked', kit.car, kit.carMat, { far: 350, colored: true, cascades: 0b011 });
   let debugCam: number[] | null = null;
   let luizMesh: THREE.Mesh | null = null;
   const lampPick: [number, number, number, number][] = [];
   let last = performance.now();
+  // tempos de cada fase (média móvel, ms), para os testes de desempenho
+  const timing = { update: 0, shadows: 0, post: 0 };
+  let frameCalls = 0,
+    frameTris = 0;
+  const lap = (k: keyof typeof timing, t0: number) => {
+    const t = performance.now();
+    timing[k] += (t - t0 - timing[k]) * 0.05;
+    return t;
+  };
   const frame = (now: number) => {
+    let t0 = performance.now();
     requestAnimationFrame(frame);
     const dt = Math.min(0.05, (now - last) / 1000);
     last = now;
@@ -579,6 +641,11 @@ export async function boot(): Promise<void> {
     const hh = Math.floor(sky.hour),
       mm = Math.floor((sky.hour - hh) * 60);
     clockEl.textContent = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+    // trânsito e transportes à volta da câmara
+    const views: ChunkView[] = [];
+    for (const slot of streamer.slots.values()) if (slot.view) views.push(slot.view);
+    traffic.sync(views);
+    traffic.update(dt, camera.position, driving && car ? car : null, clock);
     // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados
     const luizData = manifest.landmarks?.luiz;
     if (luizData && !luizMesh) {
@@ -629,19 +696,38 @@ export async function boot(): Promise<void> {
       shared.headOn.value = 1400 * shared.night.value;
     } else shared.headOn.value = 0;
     camera.updateMatrixWorld();
-    for (const slot of streamer.slots.values()) slot.view?.lod(camera.position.x, camera.position.z);
+    // as camadas globais de instâncias: junta/tira os blocos que entraram/saíram e refaz o que está ao alcance
+    for (const [key, slot] of streamer.slots)
+      if (slot.view && !registered.has(key)) {
+        registered.set(key, slot.view);
+        instances.set(key, slot.view.sources);
+      }
+    for (const [key, view] of registered)
+      if (streamer.slots.get(key)?.view !== view) {
+        registered.delete(key);
+        instances.set(key, null);
+      }
+    instances.update(camera.position.x, camera.position.z);
     sky.update(renderer, dt, clock, camera.position);
-    shadows.update(renderer, scene, camera);
+    t0 = lap('update', t0);
+    // contagem de chamadas de todos os passes do quadro (para os testes)
+    renderer.info.autoReset = false;
+    renderer.info.reset();
+    shadows.update(renderer, scene, camera, prof);
+    t0 = lap('shadows', t0);
     // de noite os olhos não se habituam por completo: a cidade fica escura e as luzes brilham
     post.ev = -2.2 * shared.night.value;
     post.begin(camera);
     post.render(scene, camera, dt);
+    lap('post', t0);
+    frameCalls = renderer.info.render.calls;
+    frameTris = renderer.info.render.triangles;
     frames++;
     fpsTime += dt;
     if (fpsTime > 0.5) {
       if (settings.fps) {
         const st = streamer.stats();
-        fpsEl.textContent = `${Math.round(frames / fpsTime)} q/s · ${renderer.info.render.calls} ch · ${(st.triangles / 1e6).toFixed(1)} M tri · ${st.chunks} bl`;
+        fpsEl.textContent = `${Math.round(frames / fpsTime)} q/s · ${post.sceneCalls} ch · ${(post.sceneTriangles / 1e6).toFixed(1)} M tri · ${st.chunks} bl`;
       }
       frames = 0;
       fpsTime = 0;
@@ -661,7 +747,7 @@ export async function boot(): Promise<void> {
       const me = driving && car ? car : walker;
       return { x: me.pos.x, y: me.pos.y, z: me.pos.z };
     },
-    stats: () => ({ ...streamer.stats(), calls: renderer.info.render.calls }),
+    stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     places: manifest.places,
     project: (lon: number, lat: number) => project(lon, lat),
@@ -695,6 +781,17 @@ export async function boot(): Promise<void> {
       });
       return out;
     },
+    timing: () => ({ ...timing, frameCalls, frameTris }),
+    /** Liga o perfilador da placa e devolve os tempos (ms) de cada passe. */
+    gpu: (on = true) => ((prof.enabled = on), { ...prof.ms }),
+    /** Muda um efeito só (para os testes de desempenho). */
+    effect: (k: 'ao' | 'ssr' | 'bloom', on: boolean) => {
+      post.quality = { ...post.quality, [k]: on };
+    },
+    cascades: (n: number) => shadows.configure(n, post.quality.shadowSize, post.quality.shadowFar),
+    /** Liga/desliga uma camada de instâncias (para os testes de desempenho). */
+    layer: (name: string, on: boolean) => instances.layers.get(name)?.forEach(l => (l.mesh.visible = on && l.mesh.count > 0)),
+    layerNames: () => [...instances.layers.keys()].map(k => `${k}:${instances.layers.get(k)!.map(l => l.mesh.count).join('/')}`),
     lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
     chunk: CHUNK,
     travel: (x: number, z: number, feet = Infinity) => travel(x, z, feet, 'teste'),

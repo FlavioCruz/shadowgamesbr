@@ -7,7 +7,8 @@ import * as THREE from 'three';
 import { CHUNK } from '../data/geo.ts';
 import { GROUND, ROAD, DETAIL, type ChunkData, type MeshData } from '../data/format.ts';
 import { URBAN } from '../render/shaders.ts';
-import { CAST } from '../render/shadows.ts';
+import { CAST, PREPASS } from '../render/shadows.ts';
+import type { Source } from './instances.ts';
 
 export interface Kit {
   building: THREE.Material;
@@ -48,7 +49,10 @@ export interface Parked {
 export interface ChunkView {
   group: THREE.Group;
   parked: Parked[];
-  parkedMesh: THREE.InstancedMesh | null;
+  /** 0 nos carros estacionados que o jogador levou. */
+  parkedAlive: Uint8Array;
+  /** As listas de instâncias deste bloco, por camada global. */
+  sources: Record<string, Source>;
   /** As lanternas dos candeeiros (x, y, z do mundo), para a luz à noite. */
   lights: Float32Array;
   /** Os pormenores (como no bloco: x, y, z locais, rotação, tipo, tamanho) e a origem do bloco. */
@@ -57,8 +61,6 @@ export interface ChunkView {
   /** O grafo das vias do bloco (nós em coordenadas locais). */
   graph: ChunkData['graph'];
   triangles: number;
-  /** Troca as árvores de perto pelas de longe conforme a distância da câmara ao bloco. */
-  lod(x: number, z: number): void;
   dispose(): void;
 }
 
@@ -191,92 +193,75 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     triangles += (geo.index ? geo.index.count : geo.getAttribute('position').count) / 3;
     return m;
   };
-  if (c.terrain) add(terrainGeometry(c), kit.terrain);
+  if (c.terrain) add(terrainGeometry(c), kit.terrain).layers.enable(PREPASS);
   if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1, false);
-  if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building);
+  if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building).layers.enable(PREPASS);
 
+  // as instâncias deste bloco (matrizes no mundo) para as camadas globais (world/instances.ts)
+  const ox = c.cx * CHUNK,
+    oz = c.cz * CHUNK;
   const dummy = new THREE.Object3D();
-  const instances: THREE.InstancedMesh[] = [];
-  const instanced = (geo: THREE.BufferGeometry, mat: THREE.Material, count: number, fill: (i: number) => void) => {
-    if (!count) return null;
-    const im = new THREE.InstancedMesh(geo, mat, count);
+  const sources: Record<string, Source> = {};
+  const source = (name: string, count: number, fill: (i: number) => void, color?: (i: number) => THREE.Color): Source => {
+    const mats = new Float32Array(count * 16),
+      pos = new Float32Array(count * 2);
+    const cols = color ? new Float32Array(count * 3) : null;
     for (let i = 0; i < count; i++) {
       fill(i);
+      dummy.position.x += ox;
+      dummy.position.z += oz;
       dummy.updateMatrix();
-      im.setMatrixAt(i, dummy.matrix);
+      dummy.matrix.toArray(mats, i * 16);
+      pos[i * 2] = dummy.position.x;
+      pos[i * 2 + 1] = dummy.position.z;
+      if (cols && color) color(i).toArray(cols, i * 3);
     }
-    im.instanceMatrix.needsUpdate = true;
-    im.matrixAutoUpdate = false;
-    // as instâncias espalham-se pelo bloco inteiro (a esfera de recorte da geometria não serve)
-    im.frustumCulled = false;
-    im.layers.enable(CAST);
-    group.add(im);
-    instances.push(im);
-    triangles += (((geo.index ? geo.index.count : geo.getAttribute('position').count) / 3) * count) | 0;
-    return im;
+    const s: Source = { mats, cols, pos };
+    sources[name] = s;
+    return s;
   };
-  // árvores (duas espécies, cada uma com a versão de perto e a de longe)
+  // árvores (duas espécies; as camadas de perto e de longe usam a mesma lista)
   const tr = c.trees;
-  const near: THREE.InstancedMesh[] = [],
-    far: THREE.InstancedMesh[] = [];
   for (const kind of [0, 1]) {
     const list: number[] = [];
     for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 5] === kind) list.push(i);
-    kit.trees[kind].forEach((geo, k) => {
-      const im = instanced(geo, kit.tree, list.length, j => {
-        const i = list[j];
-        const s = tr[i * 6 + 3] * 0.95;
-        dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);
-        dummy.rotation.set(0, tr[i * 6 + 4], 0);
-        dummy.scale.set(s, s * (0.9 + (i % 5) * 0.05), s);
-      });
-      if (!im) return;
-      im.userData.depthMat = kit.treeDepth;
-      (k ? far : near).push(im);
+    source(`tree${kind}`, list.length, j => {
+      const i = list[j];
+      const s = tr[i * 6 + 3] * 0.95;
+      dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);
+      dummy.rotation.set(0, tr[i * 6 + 4], 0);
+      dummy.scale.set(s, s * (0.9 + (i % 5) * 0.05), s);
     });
   }
-  // os pormenores dos prédios (varandas, letreiros, toldos, chaminés, terraços): só de perto
+  // os pormenores dos prédios (varandas, letreiros, toldos, chaminés, terraços, outdoors)
   const dt = c.details ?? new Float32Array(0);
   const byKind: number[][] = Array.from({ length: 8 }, () => []);
   for (let i = 0; i < dt.length / 6; i++) byKind[Math.min(7, dt[i * 6 + 4] | 0)].push(i);
   const AWNING = [0x8a1c1c, 0x1f4a2a, 0x1c2a5a, 0x5a1a3a, 0xb89a5a, 0x2a2a2a];
-  byKind.forEach((list, kind) => {
-    const mat = kind === DETAIL.sign ? kit.signMat : kind === DETAIL.billboard ? kit.adMat : kind === DETAIL.awning ? kit.propTinted : kit.prop;
-    const im = instanced(kit.details[kind], mat, list.length, k => {
-      const i = list[k];
-      const size = dt[i * 6 + 5];
-      dummy.position.set(dt[i * 6], dt[i * 6 + 1], dt[i * 6 + 2]);
-      dummy.rotation.set(0, dt[i * 6 + 3], 0);
-      if (kind === DETAIL.chimney) dummy.scale.set(1, size, 1);
-      else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign) dummy.scale.set(size, 1, 1);
-      else dummy.scale.set(1, 1, 1);
-    });
-    if (!im) return;
-    if (kind === DETAIL.awning) {
-      const col = new THREE.Color();
-      for (let k = 0; k < list.length; k++) im.setColorAt(k, col.setHex(AWNING[(list[k] * 7) % AWNING.length]));
-      if (im.instanceColor) im.instanceColor.needsUpdate = true;
-    }
-    near.push(im);
-  });
-  // as de perto contam nos triângulos só uma vez (as de longe ficam escondidas)
-  for (const im of far) triangles -= ((im.geometry.index ? im.geometry.index.count : 0) / 3) * im.count;
-  let nearOn = true;
-  const setLod = (on: boolean) => {
-    if (on === nearOn) return;
-    nearOn = on;
-    for (const im of near) im.visible = on;
-    for (const im of far) im.visible = !on;
-  };
-  setLod(false);
-  // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 6): o
+  const col = new THREE.Color();
+  byKind.forEach((list, kind) =>
+    source(
+      `detail${kind}`,
+      list.length,
+      k => {
+        const i = list[k];
+        const size = dt[i * 6 + 5];
+        dummy.position.set(dt[i * 6], dt[i * 6 + 1], dt[i * 6 + 2]);
+        dummy.rotation.set(0, dt[i * 6 + 3], 0);
+        if (kind === DETAIL.chimney) dummy.scale.set(1, size, 1);
+        else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign) dummy.scale.set(size, 1, 1);
+        else dummy.scale.set(1, 1, 1);
+      },
+      kind === DETAIL.awning ? k => col.setHex(AWNING[(list[k] * 7) % AWNING.length]) : undefined
+    )
+  );
+  // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 7): o
   // código vai nas centenas do ângulo
   const lp = c.lamps;
   const groups: number[][] = Array.from({ length: 8 }, () => []);
   for (let i = 0; i < lp.length / 4; i++) groups[Math.min(7, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
-  const geoOf = [kit.lamp, kit.wallLamp, ...kit.street];
   groups.forEach((list, code) =>
-    instanced(geoOf[code], code === 7 ? kit.adMat : kit.prop, list.length, k => {
+    source(`street${code}`, list.length, k => {
       const i = list[k];
       dummy.position.set(lp[i * 4], lp[i * 4 + 1], lp[i * 4 + 2]);
       dummy.rotation.set(0, lp[i * 4 + 3] - code * 100, 0);
@@ -289,50 +274,44 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     const wallType = lp[i * 4 + 3] > 50;
     const yaw = wallType ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3];
     const arm = wallType ? 0.42 : 1.0;
-    lights[j * 3] = c.cx * CHUNK + lp[i * 4] + Math.cos(yaw) * arm;
+    lights[j * 3] = ox + lp[i * 4] + Math.cos(yaw) * arm;
     lights[j * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
-    lights[j * 3 + 2] = c.cz * CHUNK + lp[i * 4 + 2] - Math.sin(yaw) * arm;
+    lights[j * 3 + 2] = oz + lp[i * 4 + 2] - Math.sin(yaw) * arm;
   }
   // carros estacionados
   const spots = parkingSpots(c, surface);
   const parked: Parked[] = spots.map((s, index) => ({ ...s, index, taken: false }));
-  const parkedMesh = instanced(kit.car, kit.carMat, parked.length, i => {
-    const p = parked[i];
-    dummy.position.set(p.x - c.cx * CHUNK, p.y, p.z - c.cz * CHUNK);
-    dummy.rotation.set(0, p.yaw, 0);
-    dummy.scale.set(1, 1, 1);
-  });
-  if (parkedMesh) {
-    for (const p of parked) parkedMesh.setColorAt(p.index, p.color);
-    if (parkedMesh.instanceColor) parkedMesh.instanceColor.needsUpdate = true;
-  }
+  const parkedSrc = source(
+    'parked',
+    parked.length,
+    i => {
+      const p = parked[i];
+      dummy.position.set(p.x - ox, p.y, p.z - oz);
+      dummy.rotation.set(0, p.yaw, 0);
+      dummy.scale.set(1, 1, 1);
+    },
+    i => parked[i].color
+  );
+  parkedSrc.alive = new Uint8Array(parked.length).fill(1);
   return {
     group,
     parked,
-    parkedMesh,
+    parkedAlive: parkedSrc.alive,
+    sources,
     lights,
     details: dt,
-    origin: [c.cx * CHUNK, c.cz * CHUNK],
+    origin: [ox, oz],
     graph: c.graph,
     triangles,
-    lod(x: number, z: number) {
-      const cx = (c.cx + 0.5) * CHUNK,
-        cz = (c.cz + 0.5) * CHUNK;
-      setLod(Math.hypot(cx - x, cz - z) < CHUNK * 0.95);
-    },
     dispose() {
       for (const g of geos) g.dispose();
-      for (const im of instances) im.dispose();
       group.clear();
     }
   };
 }
 
-/** Esconde um carro estacionado (o jogador levou-o). */
+/** Esconde um carro estacionado (o jogador levou-o): a camada global refaz-se a seguir. */
 export function takeParked(v: ChunkView, p: Parked): void {
-  if (!v.parkedMesh) return;
   p.taken = true;
-  const m = new THREE.Matrix4().makeScale(0, 0, 0);
-  v.parkedMesh.setMatrixAt(p.index, m);
-  v.parkedMesh.instanceMatrix.needsUpdate = true;
+  v.parkedAlive[p.index] = 0;
 }

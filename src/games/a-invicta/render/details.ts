@@ -32,10 +32,11 @@ export function balcony(): THREE.BufferGeometry {
     { geo: new THREE.BoxGeometry(0.035, 0.035, 0.5), color: iron, surf: 3, m: at(-0.49, 1.0, 0.28) },
     { geo: new THREE.BoxGeometry(0.035, 0.035, 0.5), color: iron, surf: 3, m: at(0.49, 1.0, 0.28) }
   ];
-  // balaústres de 11 em 11 cm, com um friso de volutas a meio
-  for (let i = 0; i <= 9; i++) parts.push({ geo: new THREE.BoxGeometry(0.014, 0.86, 0.014), color: iron, surf: 3, m: at(-0.48 + i * 0.106, 0.57, 0.53) });
-  for (let i = 0; i < 5; i++) parts.push({ geo: new THREE.TorusGeometry(0.06, 0.008, 4, 10), color: iron, surf: 3, m: at(-0.38 + i * 0.19, 0.78, 0.53) });
-  for (const x of [-0.49, 0.49]) for (let i = 1; i <= 4; i++) parts.push({ geo: new THREE.BoxGeometry(0.014, 0.86, 0.014), color: iron, surf: 3, m: at(x, 0.57, 0.53 - i * 0.11) });
+  // balaústres (prismas de 3 lados: leves, há dezenas de milhares) e um friso a meio
+  const bar = new THREE.CylinderGeometry(0.009, 0.009, 0.86, 3, 1, true);
+  for (let i = 0; i <= 8; i++) parts.push({ geo: bar.clone(), color: iron, surf: 3, m: at(-0.48 + i * 0.12, 0.57, 0.53) });
+  for (const x of [-0.49, 0.49]) for (let i = 1; i <= 2; i++) parts.push({ geo: bar.clone(), color: iron, surf: 3, m: at(x, 0.57, 0.53 - i * 0.17) });
+  parts.push({ geo: new THREE.BoxGeometry(1, 0.02, 0.02), color: iron, surf: 3, m: at(0, 0.78, 0.53) });
   return merge(parts);
 }
 

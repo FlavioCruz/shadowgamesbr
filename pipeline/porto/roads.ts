@@ -43,6 +43,8 @@ export const LIFT: Record<number, number> = {
 export const liftOf = (cls: number, id: number): number => (LIFT[cls] ?? 0.08) + ((Math.imul(id | 0, 2654435761 | 0) >>> 0) % 4096) / 4096 * 0.024;
 
 export const drivable = (r: Road): boolean => r.cls <= ROAD.service;
+/** Vias que entram no grafo: as de carros e as linhas de carril (metro, elétrico, comboio, funicular). */
+export const onGraph = (r: Road): boolean => drivable(r) || r.rail > 0;
 const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble;
 
 export function flagsOf(r: Road): number {
@@ -409,7 +411,7 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
   void zebras;
   // grafo das vias em terra (os tabuleiros entram em bridges.ts)
   for (const road of roads) {
-    if (!drivable(road) || road.bridge || road.tunnel) continue;
+    if (!onGraph(road) || road.bridge || road.tunnel) continue;
     addGraph(chunks, road, road.pts.map(([x, z]) => terrain.at(x, z)));
   }
   return { segments, props };
@@ -426,6 +428,7 @@ export function addGraph(chunks: ChunkSet, road: Road, ys: number[]): void {
     const a = chunks.node(parts, road.nodes[k], ax, ys[k], az);
     const b = chunks.node(parts, road.nodes[k + 1], bx, ys[k + 1], bz);
     parts.graph.edges.push(a, b);
-    parts.graph.info.push(road.cls, ow, Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
+    // nas linhas de carril, o campo das faixas leva o tipo de linha (RAIL)
+    parts.graph.info.push(road.cls, road.rail ? 0 : ow, road.rail ? road.rail : Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
   }
 }

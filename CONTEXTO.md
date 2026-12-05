@@ -142,6 +142,16 @@ Referência visual pedida: https://gtalisbon.vercel.app ("Sete Colinas", um GTA 
    feita: `render/details.ts`).
 4. Completar os arredores (o Grande Porto inteiro), com técnicas de otimização para o mapa grande.
 
+Notas técnicas da 0.6.0:
+- **Trânsito e transportes:** `world/traffic.ts`. O grafo dos blocos é juntado pelos ids do OSM; as linhas de
+  carril entram no grafo, com o tipo (RAIL) no campo das faixas.
+- **Modelos dos veículos:** `render/vehicles.ts`.
+- **Instâncias globais:** `world/instances.ts` (uma malha por tipo, refeita ao alcance da câmara).
+- **Pré-passagem de profundidade:** camada PREPASS.
+- **Máscara de cascatas:** `userData.cascades`.
+- **Perfilador da placa:** `__invicta.gpu()`.
+- **Tempos e chamadas:** `__invicta.timing()`.
+
 Notas técnicas da 0.5.0:
 - `render/car.ts`: o carro, com os materiais por zona no shader.
 - `render/details.ts`: os pormenores e a publicidade.

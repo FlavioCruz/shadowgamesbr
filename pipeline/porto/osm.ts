@@ -32,7 +32,11 @@ export interface Road {
   cobble: boolean;
   /** Elétrico/metro que corre no meio da rua. */
   street: boolean;
+  /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular (RAIL). */
+  rail: number;
 }
+
+export const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4 } as const;
 
 export interface Building {
   id: number;
@@ -183,7 +187,8 @@ function roadOf(w: OsmWay): Road | null {
     bridgeName: t['bridge:name'] || (t.bridge && t.name && /ponte|viaduto/i.test(t.name) ? t.name : ''),
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
-    street
+    street,
+    rail: t.railway === 'light_rail' ? RAIL.metro : t.railway === 'tram' ? RAIL.tram : t.railway === 'funicular' ? RAIL.funicular : cls === ROAD.rail && t.railway !== 'disused' ? RAIL.train : 0
   };
 }
 
