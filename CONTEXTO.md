@@ -212,11 +212,14 @@ Roteiro das regiões (pedido do dono, 05/12), com push no fim de cada região:
 - **Porto**: o Grande Porto (escala `completo`, 271 MB, publicado na 0.11.0); depois a área metropolitana.
   Gerar o completo precisa de `node --max-old-space-size=14000` (o padrão de 4 GB não chega).
 - **Rio**: a Zona Norte inteira e o Centro (escala `norte`, 0.4.0, com os pontos de interesse no mapa e modelos
-  fiéis: o Maracanã, o Condomínio do Tijolinho em `zones`, os shoppings); a Zona Sul (escala `sul`, 224 MB,
-  0.5.0); depois Niterói, São Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense, cidade a
-  cidade. Gerar escalas grandes precisa de `node --max-old-space-size=16000`. Atenção ao limite de 1 GB do
-  GitHub Pages: com Niterói, São Gonçalo e a Baixada o Rio passa dele; vai ser preciso outro alojamento para os
-  blocos (ou cortar a bbox por zonas).
+  fiéis: o Maracanã, o Condomínio do Tijolinho em `zones`, os shoppings); a Zona Sul (escala `sul`, 228 MB,
+  0.5.0); Niterói e o oeste de São Gonçalo (escala `niteroi`, ~340 MB, 0.6.0, com o MAC); depois o resto de São
+  Gonçalo, o que ligar melhor a cidade e, por fim, a Baixada Fluminense, cidade a cidade. Gerar escalas grandes
+  precisa de `node --max-old-space-size=20000` (a de Niterói: ~6,5 min). Atenção ao limite de 1 GB do GitHub
+  Pages (Porto ~127 MB + Rio ~340 MB em 05/12): a Baixada não cabe. Primeiro passo planeado: gerar as árvores
+  das matas e dos parques no navegador (são ~30% dos bytes dos blocos: hoje vão árvore a árvore; o worker pode
+  semeá-las pelo tipo de chão do terreno, com o mesmo hash). Depois disso, se não chegar, outro alojamento
+  para os blocos.
 
 Notas técnicas da 0.13.0 (A Invicta) e 0.5.0 (Cidade Maravilhosa):
 - **Horizonte** (`far.bin`; `src/cidade/data/far.ts`, `pipeline/cidade/far.ts`, `src/cidade/render/far.ts`):

@@ -87,9 +87,28 @@ export function cristoGeometry(): THREE.BufferGeometry {
   ]);
 }
 
+/**
+ * O MAC de Niterói (Niemeyer, 1996): a taça de betão branco de 50 m sobre o pé de 9 m, com a faixa de janelas
+ * inclinadas a toda a volta e o espelho de água por baixo. A rampa vem do OSM (uma ponte pedonal).
+ */
+export function macGeometry(): THREE.BufferGeometry {
+  const white: RGB = [0.78, 0.78, 0.76];
+  const lathe = (pts: [number, number][], seg = 64) => new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg);
+  const parts: Parameters<typeof merge>[0] = [
+    // o pé, a taça, a faixa de vidro e o rebordo com a cobertura
+    { geo: new THREE.CylinderGeometry(4.6, 4.6, 30, 32), color: white, m: at(0, 9 - 15, 0) },
+    { geo: lathe([[4.6, 8.6], [8, 9.3], [14, 10.6], [19, 12], [22.2, 13.3], [23.4, 13.9]]), color: white, smooth: true },
+    { geo: lathe([[23.4, 13.9], [24.6, 15.8]]), color: [0.05, 0.06, 0.07], surf: 2 },
+    { geo: lathe([[24.6, 15.8], [25.2, 16.2], [25.2, 16.9], [24.6, 17.2], [12, 17.5], [0.01, 17.6]]), color: white, smooth: true },
+    // o espelho de água
+    { geo: new THREE.CylinderGeometry(19, 19, 0.5, 48), color: [0.03, 0.06, 0.08], surf: 2, m: at(0, 0.25, 0) }
+  ];
+  return merge(parts);
+}
+
 /** A malha de um monumento pelo tipo (no manifesto: landmarks.statues). */
 export function monumentGeometry(kind: string): THREE.BufferGeometry | null {
-  return kind === 'cristo' ? cristoGeometry() : null;
+  return kind === 'cristo' ? cristoGeometry() : kind === 'mac' ? macGeometry() : null;
 }
 
 /**

@@ -41,6 +41,20 @@ if (def.overture) {
   lap(`Overture: ${ov.added.length} prédios que o OSM não tem (${ov.skipped} repetidos ou na rua)`);
 }
 
+// os monumentos com modelo próprio substituem os prédios que lá estão
+for (const s of def.statues ?? []) {
+  if (!s.clear) continue;
+  const [sx, sz] = project(s.lon, s.lat);
+  const before = osm.buildings.length;
+  osm.buildings = osm.buildings.filter(b => {
+    let cx = 0,
+      cz = 0;
+    for (const [x, z] of b.outer) (cx += x), (cz += z);
+    return Math.hypot(cx / b.outer.length - sx, cz / b.outer.length - sz) > s.clear!;
+  });
+  if (before > osm.buildings.length) lap(`${s.kind}: ${before - osm.buildings.length} prédios substituídos pelo modelo`);
+}
+
 const range = chunkRange(scale.bbox);
 const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer));
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
@@ -59,6 +73,19 @@ const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, 
 lap(`${nb} prédios`);
 const pr = buildProps(osm, profiled, terrain, chunks);
 lap(`${pr.trees} árvores`);
+// nem árvores onde está um monumento (no lugar do prédio que ele substitui)
+for (const s of def.statues ?? []) {
+  if (!s.clear) continue;
+  const [sx, sz] = project(s.lon, s.lat);
+  for (const parts of chunks.map.values()) {
+    if (Math.abs(parts.ox + 250 - sx) > 300 || Math.abs(parts.oz + 250 - sz) > 300) continue;
+    const keep: number[] = [];
+    for (let i = 0; i < parts.trees.length; i += 6)
+      if (Math.hypot(parts.trees[i] + parts.ox - sx, parts.trees[i + 2] + parts.oz - sz) > s.clear) keep.push(...parts.trees.slice(i, i + 6));
+    parts.trees.length = 0;
+    for (const v of keep) parts.trees.push(v);
+  }
+}
 
 const files = encodeAll(chunks, terrain);
 const dir = new URL(`../../public/${def.game}/${scale.id}/`, import.meta.url);

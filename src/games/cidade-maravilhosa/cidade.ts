@@ -9,7 +9,7 @@ import type { City } from '../../cidade/city.ts';
 export const RIO: City = {
   id: 'cidade-maravilhosa',
   settingsKey: 'cidadeMaravilhosa.v1',
-  data: 'cidade-maravilhosa/sul',
+  data: 'cidade-maravilhosa/niteroi',
   sun: { lat: -22.917, lon: -43.251, utc: -3, day: 60 },
   // no Boulevard 28 de Setembro, junto à praça, virado para leste (para o Maracanã)
   start: { id: 'drummond', name: 'Praça Barão de Drummond', x: 30, z: 5, y: 23, yaw: -Math.PI / 2 },

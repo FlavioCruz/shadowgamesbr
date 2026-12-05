@@ -65,11 +65,23 @@ function farTerrainMaterial(extra: Record<string, THREE.IUniform>): THREE.Shader
       ${VERT_HEAD}
       attribute vec3 albedo;
       attribute vec3 info;
+      uniform sampler2D farMask;
+      uniform vec4 farRect;
+      uniform vec2 farMaskSize;
       varying vec3 vNormal;
       varying vec3 vAlbedo;
       varying vec3 vInfo;
+      float loadedV(vec2 q) {
+        vec2 c = floor((q - farRect.xy) / farRect.z);
+        if (c.x < 0.0 || c.y < 0.0 || c.x >= farMaskSize.x || c.y >= farMaskSize.y) return 0.0;
+        return texelFetch(farMask, ivec2(c), 0).r;
+      }
       void main() {
         vec3 p = position;
+        // saia: os pontos encostados a um bloco carregado descem para debaixo do chão de perto (a grelha de 50 m
+        // não bate com a de 4 m nas encostas, e a borda do horizonte ficava a flutuar)
+        float edge = max(max(loadedV(p.xz + vec2(2.0, 2.0)), loadedV(p.xz + vec2(-2.0, 2.0))), max(loadedV(p.xz + vec2(2.0, -2.0)), loadedV(p.xz + vec2(-2.0, -2.0))));
+        p.y -= edge * 30.0;
         vNormal = normal;
         vAlbedo = albedo;
         vInfo = info;

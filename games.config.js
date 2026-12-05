@@ -56,7 +56,7 @@ export const categories = [
 export const games = [
   {
     slug: 'a-invicta',
-    version: '0.13.0',
+    version: '0.13.1',
     category: 'mundo-aberto',
     title: 'A Invicta',
     badge: '3D',
@@ -67,12 +67,12 @@ export const games = [
   },
   {
     slug: 'cidade-maravilhosa',
-    version: '0.5.0',
+    version: '0.6.0',
     category: 'mundo-aberto',
     title: 'Cidade Maravilhosa',
     badge: '3D',
     description:
-      'O Rio de Janeiro em 3D, rua a rua, feito a partir dos mapas abertos: a Zona Norte, o Centro e a Zona Sul, do Maracanã e da Penha a Copacabana, Ipanema e o Leblon, com o Cristo Redentor no Corcovado, as favelas, os estádios e o casario antigo. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.',
+      'O Rio de Janeiro em 3D, rua a rua, feito a partir dos mapas abertos: a Zona Norte, o Centro, a Zona Sul e Niterói, do Maracanã e da Penha a Copacabana, Ipanema, o Leblon e Icaraí, com o Cristo Redentor no Corcovado, a ponte Rio–Niterói, o MAC, as favelas, os estádios e o casario antigo. Ande a pé, pegue um carro e dirija pelas ruas de verdade, de dia e de noite.',
     controls: 'Teclado e mouse',
     image: 'img/cidade-maravilhosa.jpg',
   },

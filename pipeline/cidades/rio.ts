@@ -24,7 +24,11 @@ const tallness = (x: number, z: number): number => {
     [-43.207, -22.966, 900],
     [-43.228, -22.975, 700],
     // a Barra da Tijuca (as torres na borda do mapa)
-    [-43.345, -23.0, 1600]
+    [-43.345, -23.0, 1600],
+    // Niterói: Icaraí e o Centro
+    [-43.105, -22.905, 1300],
+    [-43.122, -22.895, 1000],
+    [-43.094, -22.912, 700]
   ].map(([lon, lat, r]) => [...project(lon, lat), r] as [number, number, number]);
   let t = 0;
   for (const [cx, cz, r] of tallAt) t = Math.max(t, 1 - Math.hypot(x - cx, z - cz) / r);
@@ -54,6 +58,8 @@ export const CITY: CityDef = {
     { id: 'norte', name: 'Zona Norte e Centro', bbox: [-43.42, -22.955, -43.15, -22.775], mapRes: 3 },
     // mais a Zona Sul (do Flamengo e da Urca ao Leblon, à Rocinha e a São Conrado, com a Lagoa e o Corcovado)
     { id: 'sul', name: 'Zona Norte, Centro e Zona Sul', bbox: [-43.42, -23.005, -43.15, -22.775], mapRes: 3 },
+    // mais Niterói inteira (do Centro e de Icaraí à Região Oceânica), do outro lado da baía, e o oeste de São Gonçalo
+    { id: 'niteroi', name: 'Rio e Niterói', bbox: [-43.42, -23.005, -42.96, -22.775], mapRes: 3 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -162,10 +168,25 @@ export const CITY: CityDef = {
     ['urca', 'Urca (Praia Vermelha)', -43.1652, -22.9551],
     ['flamengo', 'Aterro do Flamengo', -43.1735, -22.9305],
     ['laranjeiras', 'Laranjeiras (Palácio Guanabara)', -43.1876, -22.9327],
-    ['cristo', 'Cristo Redentor (Corcovado)', -43.2103, -22.9522]
+    ['cristo', 'Cristo Redentor (Corcovado)', -43.2103, -22.9522],
+    // Niterói e São Gonçalo
+    ['niteroi', 'Niterói (Praça Araribóia)', -43.1243, -22.8935],
+    ['icarai', 'Praia de Icaraí', -43.1065, -22.9055],
+    ['mac', 'MAC Niterói (Boa Viagem)', -43.1262, -22.9068],
+    ['charitas', 'Charitas', -43.1030, -22.9320],
+    ['piratininga', 'Piratininga', -43.0810, -22.9520],
+    ['itaipu', 'Praia de Itaipu', -43.0455, -22.9720],
+    ['sao-goncalo', 'São Gonçalo (Centro)', -43.0540, -22.8270],
+    ['alcantara', 'Alcântara (São Gonçalo)', -42.9990, -22.8210]
   ],
+  // a Ponte Rio–Niterói: começar no tabuleiro, por cima da baía
+  deckPlaces: [['ponte', 'Ponte Rio–Niterói', /^ponte rio[ -–]niter[óo]i$/i, 2]],
   // o Cristo Redentor, de frente para a baía e de braços abertos para a Zona Norte e a Zona Sul
-  statues: [{ kind: 'cristo', lon: -43.2104585, lat: -22.9519173, heading: 90 }],
+  statues: [
+    { kind: 'cristo', lon: -43.2104585, lat: -22.9519173, heading: 90 },
+    // o MAC de Niterói (o disco de Niemeyer substitui o contorno do OSM)
+    { kind: 'mac', lon: -43.1258748, lat: -22.9079354, heading: 0, clear: 30 }
+  ],
   // o bondinho do Pão de Açúcar: da Praia Vermelha ao Morro da Urca, e daí ao Pão de Açúcar
   cables: [
     { name: 'Praia Vermelha – Morro da Urca', a: [-43.1669426, -22.955699], b: [-43.1650846, -22.9517031] },

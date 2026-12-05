@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.6.0] — 2026-12-05
+
+Niterói.
+
+### Novo
+- **Niterói**, do outro lado da baía: o Centro e a Praça Araribóia, Icaraí, a Boa Viagem, São Francisco,
+  Charitas, Piratininga, Itaipu e a Região Oceânica, e o oeste de São Gonçalo. Novos lugares na viagem rápida:
+  Niterói, Praia de Icaraí, MAC Niterói, Charitas, Piratininga, Praia de Itaipu, São Gonçalo, Alcântara e a
+  Ponte Rio–Niterói (começa no tabuleiro, por cima da baía).
+- **O MAC de Niterói**: o disco de Niemeyer sobre o mirante da Boa Viagem, com a faixa de janelas, o espelho de
+  água e a rampa.
+
+### Corrigido
+- A borda do horizonte já não fica a flutuar nas encostas, junto aos bairros carregados.
+
 ## [0.5.0] — 2026-12-05
 
 A Zona Sul e o horizonte.

@@ -2,6 +2,11 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.13.1] — 2026-12-05
+
+### Corrigido
+- A borda do horizonte já não fica a flutuar nas encostas, junto aos bairros carregados.
+
 ## [0.13.0] — 2026-12-05
 
 O horizonte.

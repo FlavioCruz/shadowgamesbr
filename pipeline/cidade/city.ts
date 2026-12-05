@@ -120,7 +120,7 @@ export interface CityDef {
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */
   deckPlaces?: [id: string, name: string, re: RegExp, layer: number][];
   /** Monumentos com modelo próprio (src/cidade/render/monuments.ts): o tipo, onde e para onde olham (graus, 0 = norte). */
-  statues?: { kind: string; lon: number; lat: number; heading: number }[];
+  statues?: { kind: string; lon: number; lat: number; heading: number; /** Raio (m) onde os prédios do OSM e do Overture saem: o modelo substitui-os. */ clear?: number }[];
   /** Teleféricos: as duas estações (lon, lat); os cabos saem 9 m acima do chão. */
   cables?: { name: string; a: [number, number]; b: [number, number] }[];
 }
