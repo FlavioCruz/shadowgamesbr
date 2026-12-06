@@ -1,0 +1,146 @@
+/**
+ * A base de edificações do IPP (Prefeitura do Rio, "Edificações (2013)": restituição das imagens de 2013 na escala
+ * 1:2.000, CC BY 4.0, Instituto Pereira Passos), baixada por pipeline/baixar_ipp_edificacoes.py. Cobre o município
+ * inteiro, com a altura de cada edificação (ALTURA) e a marca das que ficam em favela.
+ *
+ * - Os prédios do OSM sem altura ganham a do polígono do IPP onde está o centro deles (e a marca de favela).
+ * - Os polígonos do IPP que não repetem um prédio do OSM entram como prédios, com a altura e a marca; as projeções
+ *   (os andares de cima, recuados, com o topo mais alto) entram como prédios próprios por cima da base.
+ * - Ficam de fora as ruínas, fundações, telheiros, marquises, prismas de ventilação e barracos de obra.
+ *
+ * Entra antes do Overture: o que o Overture tem por cima destes fica de fora como repetido, e ele só preenche o que
+ * foi construído depois de 2013 e o que fica fora do município.
+ */
+import { closeSync, existsSync, openSync, readSync } from 'node:fs';
+import { project } from '../../src/cidade/data/geo.ts';
+import { ROAD } from '../../src/cidade/data/format.ts';
+import type { Building, Road, Ring } from './osm.ts';
+import { pointInRing, ringArea } from './osm.ts';
+
+const G = 25;
+const KEEP = /EDIFICACAO|PROJECAO|CONSTRUCAO|GUARITA/;
+
+function* lines(file: URL): Generator<string> {
+  const fd = openSync(file, 'r');
+  const buf = Buffer.alloc(1 << 24);
+  let rest = Buffer.alloc(0);
+  try {
+    for (;;) {
+      const n = readSync(fd, buf, 0, buf.length, null);
+      if (!n) break;
+      const chunk = rest.length ? Buffer.concat([rest, buf.subarray(0, n)]) : buf.subarray(0, n);
+      let start = 0;
+      for (let i = chunk.indexOf(10); i !== -1; i = chunk.indexOf(10, start)) {
+        yield chunk.toString('utf8', start, i);
+        start = i + 1;
+      }
+      rest = Buffer.from(chunk.subarray(start));
+    }
+    if (rest.length) yield rest.toString('utf8');
+  } finally {
+    closeSync(fd);
+  }
+}
+
+export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added: Building[]; heights: number; skipped: number } {
+  if (!existsSync(file)) return { added: [], heights: 0, skipped: 0 };
+  const add = <T>(m: Map<string, T[]>, x0: number, z0: number, x1: number, z1: number, v: T) => {
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++)
+      for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+        const k = `${gx},${gz}`;
+        let l = m.get(k);
+        if (!l) m.set(k, (l = []));
+        l.push(v);
+      }
+  };
+  const bbox = (r: Ring) => {
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of r) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    return [x0, z0, x1, z1] as const;
+  };
+  const centroid = (r: Ring): [number, number] => {
+    let cx = 0,
+      cz = 0;
+    for (const [x, z] of r) (cx += x), (cz += z);
+    return [cx / r.length, cz / r.length];
+  };
+  // os prédios do OSM (para não repetir e para lhes dar a altura)
+  const bgrid = new Map<string, Building[]>();
+  for (const b of osm) {
+    const [x0, z0, x1, z1] = bbox(b.outer);
+    add(bgrid, x0, z0, x1, z1, b);
+  }
+  const osmAt = (x: number, z: number) => (bgrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).find(b => pointInRing(x, z, b.outer));
+  // as ruas (um polígono com o centro numa rua é desalinhamento entre as duas bases)
+  const rgrid = new Map<string, [number, number, number, number, number][]>();
+  for (const r of roads) {
+    if (r.tunnel || r.bridge || r.cls > ROAD.service) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i],
+        [bx, bz] = r.pts[i + 1];
+      const h = r.width / 2 + 0.3;
+      add(rgrid, Math.min(ax, bx) - h, Math.min(az, bz) - h, Math.max(ax, bx) + h, Math.max(az, bz) + h, [ax, az, bx, bz, h]);
+    }
+  }
+  const onRoad = (x: number, z: number) => {
+    for (const [ax, az, bx, bz, h] of rgrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []) {
+      const vx = bx - ax,
+        vz = bz - az;
+      const t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+      if (Math.hypot(ax + vx * t - x, az + vz * t - z) < h) return true;
+    }
+    return false;
+  };
+  const added: Building[] = [];
+  const given = new Map<Building, { h: number; favela: boolean }>();
+  let skipped = 0;
+  let id = 8e12;
+  for (const line of lines(file)) {
+    if (!line.trim()) continue;
+    const f = JSON.parse(line) as { geometry: { type: string; coordinates: number[][][] | number[][][][] } | null; properties: { ALTURA?: number; Tipo?: string } };
+    const tipo = f.properties.Tipo ?? '';
+    if (!f.geometry || !KEEP.test(tipo)) continue;
+    const alt = f.properties.ALTURA ?? 0;
+    const h = alt > 1.5 && alt < 400 ? alt : 0;
+    const favela = tipo.includes('FAVELA');
+    const polys = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []) as number[][][][];
+    for (const poly of polys) {
+      const rings = poly.map(r => {
+        const pts = r.map(([lon, lat]) => project(lon, lat) as [number, number]);
+        if (pts.length > 1 && pts[0][0] === pts[pts.length - 1][0] && pts[0][1] === pts[pts.length - 1][1]) pts.pop();
+        return pts;
+      });
+      const outer = rings[0];
+      if (!outer || outer.length < 3 || Math.abs(ringArea(outer)) < 6) continue;
+      const [cx, cz] = centroid(outer);
+      // já está no OSM (a importação de 2016-2020 veio desta base): só lhe passa a altura e a marca de favela
+      const o = osmAt(cx, cz);
+      if (o) {
+        const g = given.get(o);
+        if (h > 0 && (!g || h > g.h)) given.set(o, { h, favela });
+        else if (!g) given.set(o, { h: 0, favela });
+        skipped++;
+        continue;
+      }
+      if (onRoad(cx, cz)) {
+        skipped++;
+        continue;
+      }
+      const tags: Record<string, string> = { building: 'yes', source: 'ipp', 'ipp:favela': favela ? 'yes' : 'no' };
+      if (h > 0) tags.height = h.toFixed(1);
+      added.push({ id: id++, outer, holes: rings.slice(1).filter(r => r.length >= 3), tags, part: false });
+    }
+  }
+  let heights = 0;
+  for (const [b, g] of given) {
+    if (g.h > 0 && !b.tags.height && !b.tags['building:levels']) {
+      b.tags.height = g.h.toFixed(1);
+      heights++;
+    }
+    if (!b.tags['ipp:favela']) b.tags['ipp:favela'] = g.favela ? 'yes' : 'no';
+  }
+  return { added, heights, skipped };
+}

@@ -120,7 +120,13 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
       if (lm.spire) (spire = lm.spire), (spireCell = lm.spireCell ?? CELL.ardosia);
       break;
     }
-  if (!spire && (t['roof:shape'] === 'pyramidal' || t['roof:shape'] === 'spire' || t['roof:shape'] === 'dome' || t['roof:shape'] === 'onion') && area < 400) spire = Math.min(14, Math.sqrt(area) * 1.2);
+  if (!spire && (t['roof:shape'] === 'pyramidal' || t['roof:shape'] === 'spire') && area < 400) spire = Math.min(14, Math.sqrt(area) * 1.2);
+  // cúpula (semiesfera) e bolbo: a altura negativa marca a cúpula (o jogo desenha-a redonda, não em cone); a altura
+  // é o raio da planta (a da tag roof:height se houver), um pouco mais no bolbo
+  if (!spire && (t['roof:shape'] === 'dome' || t['roof:shape'] === 'onion') && area < 2500) {
+    const rh = parseFloat(t['roof:height'] || '');
+    spire = -(rh > 0.5 && rh < 60 ? rh : Math.sqrt(area / Math.PI) * (t['roof:shape'] === 'onion' ? 1.3 : 1));
+  }
   let color: [number, number, number];
   const colour = t['building:colour'];
   if (colour && /^#?[0-9a-f]{6}$/i.test(colour)) color = rgb(parseInt(colour.replace('#', ''), 16));
@@ -178,6 +184,20 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         informalGrid.get(k)!.push(a);
       }
   }
+  // as praias: na areia só há quiosques e postos de salvamento
+  const sandGrid = new Map<string, Area[]>();
+  for (const a of areas) {
+    if (a.kind !== 'sand') continue;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of a.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    for (let gx = Math.floor(x0 / IG); gx <= Math.floor(x1 / IG); gx++)
+      for (let gz = Math.floor(z0 / IG); gz <= Math.floor(z1 / IG); gz++) {
+        const k = `${gx},${gz}`;
+        if (!sandGrid.has(k)) sandGrid.set(k, []);
+        sandGrid.get(k)!.push(a);
+      }
+  }
+  const onSand = (x: number, z: number): boolean => (sandGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
   const zones = (city().informalZones ?? []).map(zn => ({ c: project(zn.lon, zn.lat), r: zn.r }));
   // as áreas com regra própria (condomínios): os polígonos do OSM com o nome
   const ruled = (city().zones ?? []).flatMap(zr => areas.filter(a => zr.area.test(a.name)).map(a => ({ rule: zr, a })));
@@ -283,12 +303,21 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const area = Math.abs(ringArea(outer));
     const holes = b.holes.map(h => quantRing(orient(simplify(h), false), parts.cx, parts.cz)).filter(h => h.length >= 3);
     const [cx, cz] = centroid(outer);
+    // na areia da praia: o que é pequeno vira quiosque (um andar); o resto, sem nome, não existe (em Copacabana e
+    // Ipanema havia casas de telhado laranja e um prédio em U na faixa de areia)
+    if (!b.tags.name && !b.tags.amenity && onSand(cx, cz)) {
+      if (area > 120) continue;
+      b.tags = { ...b.tags, building: 'kiosk' };
+      delete b.tags.height;
+      delete b.tags['building:levels'];
+    }
     const hw = historicWeight(cx, cz);
     const lmName = b.tags.name || (b.part ? parent.get(b)?.tags.name : '') || '';
     const lm0 = city().landmarks.find(l => l.re.test(lmName));
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
-    const informal = inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)));
+    // a base do IPP marca as edificações em favela (o Tipo "..._FAVELA"): é o dado, vale antes das regras
+    const informal = b.tags['ipp:favela'] === 'yes' || (b.tags['ipp:favela'] !== 'no' && (inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)))));
     const hm = heightOf(b, hw, area, informal, cx, cz);
     let h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
     const minH = hm.minH;

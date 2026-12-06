@@ -135,6 +135,8 @@ export interface CityDef {
   statues?: { kind: string; lon: number; lat: number; heading: number; /** Raio (m) onde os prédios do OSM e do Overture saem: o modelo substitui-os. */ clear?: number }[];
   /** Teleféricos: as duas estações (lon, lat); os cabos saem 9 m acima do chão. */
   cables?: { name: string; a: [number, number]; b: [number, number] }[];
+  /** A base de edificações da Prefeitura (o arquivo no cache da cidade; Rio: ipp-edificacoes.geojsonseq). */
+  ipp?: string;
   /** Aquedutos de arcos com a altura conhecida (o OSM não a dá): o nome e a altura do topo acima do chão (m). */
   aqueducts?: { re: RegExp; height: number }[];
 }

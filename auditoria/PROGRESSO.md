@@ -50,6 +50,15 @@ As fases seguintes (3 a 6) entram na tabela quando começarem.
 
 ## Rodadas
 
+### 06/12 — Fase 4: construções (em curso)
+
+- **Base de edificações do IPP** (Prefeitura do Rio, "Edificações (2013)", restituição 1:2.000, CC BY 4.0): achada no ArcGIS Online da Prefeitura (`https://services5.arcgis.com/mgrvZxGU0bSJbVld/arcgis/rest/services/Quadras_Lotes_Edificacoes/FeatureServer/0`), 2.295.829 polígonos com ALTURA, BASE, TOPO e o Tipo (edificação, edificação em favela, as projeções dos andares de cima, construção, ruína, telheiro...). Novo `pipeline/baixar_ipp_edificacoes.py` (páginas de 2.000, retoma) e `pipeline/cidade/ipp.ts`: entra antes do Overture; os prédios do OSM sem altura ganham a do IPP, os polígonos novos entram com a altura e a marca de favela (que decide o estilo de favela antes das regras); ficam de fora ruínas, fundações, telheiros, marquises. Crédito no manifesto.
+- **Azulejo no Rio**: só em 2% dos sobrados do Centro (era 7,5% dos prédios baixos da cidade inteira).
+- **Nada na areia**: na praia, o que é pequeno e sem nome vira quiosque; o que passa de 120 m² some.
+- **Infraestrutura**: tanques, silos, chaminés, faróis e caixas d'água do OSM (área ou ponto) viram estruturas redondas com a altura da tag ou a típica (no Porto eram 60 tanques e 99 chaminés que não existiam).
+- **Cúpulas**: `roof:shape=dome`/`onion` deixam de ser cone e viram cúpula (a altura negativa do campo da agulha marca a cúpula; o formato dos blocos não muda). As torres da Sé e a igreja da Serra do Pilar ficam com as cúpulas (`trabalho/pares/marcos-teste.jpg`).
+- **Marcos do Porto, como estão** (`trabalho/pares/marcos-porto.jpg`): Clérigos e Bolsa ainda são caixas; a Câmara tem a torre; São Bento tem a mansarda; o Dragão é a taça. A captura da Casa da Música caiu dentro de uma árvore.
+
 ### 06/12 — Área nova do Rio e o começo da Fase 3 (publicados: A Invicta 0.17.0, Cidade Maravilhosa 0.9.0)
 
 - **A escala `metropole`** (`pipeline/cidades/rio.ts`): o município inteiro (a Zona Oeste com Santa Cruz e Guaratiba: o tamanho deu, não foi preciso cortar), Niterói e São Gonçalo inteiros, até -22,735 ao norte; bbox [-43,80, -23,09, -42,89, -22,735], mapa a 4 m/pixel. Novos lugares: Barra, Recreio, Grumari, Freguesia, Realengo, Bangu, Campo Grande, Barra de Guaratiba, Santa Cruz. O jogo do Rio passa a ler `cidade-maravilhosa/metropole` (`src/games/cidade-maravilhosa/cidade.ts`); a descrição do site com as traduções já foi atualizada.

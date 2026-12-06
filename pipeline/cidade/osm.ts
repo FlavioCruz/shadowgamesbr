@@ -110,6 +110,9 @@ const num = (v: string | undefined): number => {
   return m ? parseFloat(m[0].replace(',', '.')) : NaN;
 };
 
+/** Estruturas de infraestrutura que viram prédio, com a altura típica quando o OSM não a dá (m). */
+const INFRA: Record<string, number> = { storage_tank: 14, silo: 25, chimney: 35, lighthouse: 20, water_tower: 25 };
+
 const HIGHWAY: Record<string, RoadClass> = {
   motorway: ROAD.motorway,
   motorway_link: ROAD.motorway,
@@ -347,6 +350,12 @@ export function readOsm(elements: OsmElement[]): OsmData {
       const [x, z] = project(n.lon, n.lat);
       if (t.natural === 'tree') out.trees.push({ x, z, tags: t });
       else if (t.highway === 'street_lamp') out.lamps.push({ x, z, tags: t });
+      // chaminés, faróis e tanques marcados num ponto: um cilindro (o diâmetro da tag ou o típico)
+      else if (INFRA[t.man_made] && !t.building) {
+        const r = (num(t.diameter) || (t.man_made === 'chimney' ? 3 : t.man_made === 'lighthouse' ? 6 : 14)) / 2;
+        const ring: Ring = Array.from({ length: 12 }, (_, k) => [x + r * Math.cos((k * Math.PI) / 6), z + r * Math.sin((k * Math.PI) / 6)] as P2);
+        out.buildings.push({ id: n.id, outer: ring, holes: [], tags: { ...t, building: t.man_made, height: t.height || String(INFRA[t.man_made]) }, part: false });
+      }
       else if (t.highway === 'traffic_signals') {
         out.signals.push({ x, z, tags: t });
         // os semáforos de peões têm passadeira
@@ -374,13 +383,22 @@ export function readOsm(elements: OsmElement[]): OsmData {
         // um curso d'água também pode ser área (fechado, com natural=water): segue para baixo
         if (!t.natural && !t.landuse) continue;
       }
+      // tanques, silos, chaminés e faróis desenhados como área sem tag de prédio: viram prédio (redondos, como o
+      // contorno), com a altura da tag ou a típica
+      if (!t.building && INFRA[t.man_made]) {
+        const ring = closedRing(w);
+        if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: { ...t, building: t.man_made, height: t.height || String(INFRA[t.man_made]) }, part: false });
+        continue;
+      }
       if (t.building || t['building:part']) {
         // building:part=no num prédio (building=yes) quer dizer "não é uma parte": os Arcos da Lapa ficavam de fora
         if (t.building === 'no' || (!t.building && t['building:part'] === 'no')) continue;
         // debaixo do chão (estações de metro, garagens): o telhado ficaria no plano do terreno
         if (t.location === 'underground' || t.building === 'underground' || t.parking === 'underground' || (num(t.layer) < 0 && !t.height && !t['building:levels'])) continue;
         const ring = closedRing(w);
-        if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: t, part: !t.building });
+        // tanques, silos e chaminés mapeados como prédio sem altura: a típica (a regra dos andares não serve)
+        const tt = INFRA[t.building] && !t.height && !t['building:levels'] ? { ...t, height: String(INFRA[t.building]) } : t;
+        if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: tt, part: !t.building });
         continue;
       }
       if (t.barrier === 'city_wall' || t.barrier === 'wall') {

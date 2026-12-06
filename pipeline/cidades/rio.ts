@@ -102,7 +102,12 @@ export const CITY: CityDef = {
         ? r < 0.72 ? CELL.pastilha : r < 0.9 ? CELL.moderno : CELL.vidro
         : ctx.kind === 'house' || ctx.kind === 'detached' || ctx.kind === 'terrace'
           ? CELL.reboco
-          : r < 0.55 ? CELL.reboco : r < 0.62 ? CELL.azulejo : CELL.pastilha,
+          : // azulejo português só em algum sobrado antigo do Centro (no resto do Rio é raro; era 7,5% dos prédios)
+            inCentro(ctx.x, ctx.z) && r < 0.02
+            ? CELL.azulejo
+            : r < 0.6
+              ? CELL.reboco
+              : CELL.pastilha,
   trims: 'paint',
   bareGround: 'grass',
   tileRoofs: 0.4,
@@ -137,6 +142,8 @@ export const CITY: CityDef = {
   informalZones: [{ name: 'Jacarezinho', lon: -43.2575, lat: -22.8878, r: 430 }],
   fibroRoofs: 0.45,
   arches: [],
+  // a base de edificações do IPP (pipeline/baixar_ipp_edificacoes.py): a altura e as favelas no município
+  ipp: 'ipp-edificacoes.geojsonseq',
   // os Arcos da Lapa (Aqueduto da Carioca): 270 m, duas ordens de arcos, 17,6 m de altura
   aqueducts: [{ re: /Arcos da Lapa|Aqueduto da Carioca/, height: 17.6 }],
   places: [

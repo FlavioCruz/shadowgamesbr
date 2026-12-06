@@ -244,6 +244,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     if (lm?.bowl) stadiumBowl(m, outer, top, gmin, lm.bowl, [240, 240, 236, CELL.terraco] as const, [...st.color, CELL.betao] as const);
     else if (lm?.mansard) roofMansard(m, outer, top, lm.mansard, [...tint(0xffffff, 0.9), CELL.ardosia] as const);
     else if (st.spire > 0) roofSpire(m, outer, top, st.spire, [...st.roofColor, st.spireCell] as const);
+    else if (st.spire < 0) roofDome(m, outer, top, -st.spire, [...st.roofColor, st.spireCell] as const);
     else if (st.hip && !holes.length && eave.length === 4 && isConvex(eave)) {
       ridge = roofHip(m, eave, top, roofA, fibro ? 0.2 : 0.47);
       // trapeiras nos lados compridos que dão para a rua, por cima de cada vão (casas antigas de telha)
@@ -387,7 +388,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         }
       }
     }
-    parts.solids.push({ bottom, top: top + (st.spire || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
+    parts.solids.push({ bottom, top: top + (Math.abs(st.spire) || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
 }
 
 /** Contorno deslocado d metros (para fora se d > 0), com os cantos em mitra. */
@@ -535,6 +536,37 @@ function roofSpire(m: MB, r: Ring, y: number, height: number, a: readonly [numbe
     const n: V3 = [ez, Math.hypot(ex, ez) * 0.4, -ex];
     const ids = [m.vert(p, n, 0, 0, a), m.vert(s, n, Math.hypot(ex, ez) / 4, 0, a), m.vert(apex, n, Math.hypot(ex, ez) / 8, height / 4, a)];
     m.tri(ids[0], ids[1], ids[2], n);
+  }
+}
+
+/** Cúpula: a planta a encolher para o centro em anéis, num quarto de círculo (semiesfera achatada pela planta). */
+function roofDome(m: MB, r: Ring, y: number, height: number, a: readonly [number, number, number, number]): void {
+  const [cx, cz] = centroid(r);
+  const K = 7;
+  const ring = (k: number): V3[] => {
+    const th = (k / K) * (Math.PI / 2);
+    const sc = Math.cos(th),
+      hy = y + height * Math.sin(th);
+    return r.map(([x, z]) => [cx + (x - cx) * sc, hy, cz + (z - cz) * sc] as V3);
+  };
+  let prev = ring(0);
+  for (let k = 1; k <= K; k++) {
+    const cur = ring(k);
+    for (let i = 0; i < r.length; i++) {
+      const j = (i + 1) % r.length;
+      // a normal: para fora e para cima, conforme a altura do anel
+      const th = ((k - 0.5) / K) * (Math.PI / 2);
+      const ox = (prev[i][0] + prev[j][0]) / 2 - cx,
+        oz = (prev[i][2] + prev[j][2]) / 2 - cz;
+      const ol = Math.hypot(ox, oz) || 1;
+      const n: V3 = [(ox / ol) * Math.cos(th), Math.sin(th), (oz / ol) * Math.cos(th)];
+      if (k < K) m.quad([prev[i], prev[j], cur[j], cur[i]], n, [[0, (k - 1) / 2], [1, (k - 1) / 2], [1, k / 2], [0, k / 2]], a);
+      else {
+        const ids = [m.vert(prev[i], n, 0, 0, a), m.vert(prev[j], n, 1, 0, a), m.vert(cur[0], [0, 1, 0], 0.5, 0.5, a)];
+        m.tri(ids[0], ids[1], ids[2], n);
+      }
+    }
+    prev = cur;
   }
 }
 

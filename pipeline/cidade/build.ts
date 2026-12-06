@@ -5,14 +5,15 @@
  * Baixa (ou lê do cache) o OSM e o relevo, monta o terreno, as ruas, os prédios, as pontes, os túneis e as
  * árvores, e grava em public/<jogo>/<escala>/: um chunk_X_Z.bin por bloco de 500 m e o manifest.json.
  */
-import { mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { ORIGIN, CHUNK, chunkRange, project } from '../../src/cidade/data/geo.ts';
 import type { Manifest } from '../../src/cidade/data/format.ts';
 import { useCity } from './city.ts';
-import { fetchOsm, fetchDem, fetchOverture } from './fetch.ts';
+import { fetchOsm, fetchDem, fetchOverture, cacheDir } from './fetch.ts';
 import { lidarDem } from './lidar.ts';
 import { overtureBuildings } from './overture.ts';
+import { ippBuildings } from './ipp.ts';
 import { readOsm } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
 import { ChunkSet, encodeAll } from './chunks.ts';
@@ -42,6 +43,17 @@ const fine = def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null;
 const surface = def.lidarSurface ? await lidarDem(`${scale.id}-mds`, scale.bbox, def.lidarSurface) : null;
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
+// a base de edificações da Prefeitura (Rio): a altura de cada prédio e as novas, antes do Overture
+let ippUsed = false;
+if (def.ipp) {
+  const file = new URL(def.ipp, cacheDir());
+  if (existsSync(file)) {
+    const ipp = ippBuildings(file, osm.buildings, osm.roads);
+    for (const b of ipp.added) osm.buildings.push(b);
+    ippUsed = true;
+    lap(`IPP: ${ipp.added.length} edificações novas, altura dada a ${ipp.heights} prédios do OSM (${ipp.skipped} repetidas ou na rua)`);
+  } else console.log(`  IPP: falta ${def.ipp} (python pipeline/baixar_ipp_edificacoes.py)`);
+}
 if (def.overture) {
   const ov = overtureBuildings(await fetchOverture(scale.id, scale.bbox), osm.buildings, osm.roads, osm.areas);
   for (const b of ov.added) osm.buildings.push(b);
@@ -199,6 +211,7 @@ const manifest: Manifest = {
   })(),
   attribution:
     '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA' +
+    (ippUsed ? ' · Edificações: Prefeitura do Rio de Janeiro, Instituto Pereira Passos (CC BY 4.0)' : '') +
     (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '') +
     (fine && def.lidarCredit ? ` · Relevo: ${def.lidarCredit}` : '')
 };
