@@ -394,7 +394,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   let made = 0;
   // os prédios primeiro e as partes depois: a parte por cima de um prédio que subiu (o telhado acima do terreno à
   // volta, mais abaixo) sobe o mesmo
-  const raised = new Map<Building, number>();
+  const raised = new Map<Building, number>(),
+    tops = new Map<Building, number>();
   for (const b of [...list.filter(b => !b.part), ...list.filter(b => b.part)]) {
     if (covered.has(b) || skipPart.has(b)) continue;
     const raw = orient(simplify(b.outer), true);
@@ -491,6 +492,13 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       st.roofColor = [200, 214, 222];
     }
     const top = base + h;
+    // a parte por cima de um prédio que acaba abaixo do telhado dele fica escondida lá dentro (o prédio subiu para
+    // ficar acima do terreno de cima): não entra
+    if (b.part && minH > 0 && !lm) {
+      const pt = tops.get(parent.get(b)!);
+      if (pt !== undefined && top <= pt + 0.05) continue;
+    }
+    if (!b.part) tops.set(b, top);
     // a bancada em degraus, virada para a frente (lm.bowl = -(2 + o lado da frente))
     const front = !lm && b.tags.building === 'grandstand' && !holes.length ? standFront(outer, cx, cz) : -1;
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
