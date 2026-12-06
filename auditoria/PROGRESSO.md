@@ -20,6 +20,8 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | 1 | Cursos d'água a céu aberto presentes | só os que têm área | | ≥ 95% | |
 | 1 | Paquetá no mapa | fora | | dentro | |
 
+**Fase 0: cumprida e publicada (A Invicta 0.14.0).**
+
 As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
@@ -27,6 +29,11 @@ As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 (nenhuma por enquanto)
 
 ## Rodadas
+
+### 06/12 — Fase 1, rodada 1: o terreno Lidar do Rio
+
+- **Fonte achada:** a Prefeitura publica o MDT do Lidar 2019 (5 m, município inteiro) como serviço de blocos de elevação em LERC, `https://tiles.arcgis.com/tiles/OlP4dGNtIcnD3RYf/arcgis/rest/services/Painel_de_Monitoramento_3D_Reviver_Centro__23032022__WEL/ImageServer` (nível 15 ≈ 4,4 m no Rio; créditos: Instituto Pereira Passos). O pacote `lerc` (npm, da Esri) decodifica: um bloco sobre Copacabana dá cotas de 0 a 241 m, com os morros.
+- **Plano:** baixar os blocos do município para `pipeline/cache/rio/lidar/`, generalizar `lidar.ts` para misturar fontes (Lidar onde houver, Copernicus com a remoção de prédios fora do município, com transição), e medir com `relevo-comparar.py rio`.
 
 ### 06/12 — Fase 0, rodada 2: o mapa completo do Porto com o Lidar
 
@@ -38,6 +45,8 @@ As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 - **Não mudou** (é da Fase 1): os lagos afundados ao nível do mar, 254 blocos.
 - **Capturas:** `auditoria/trabalho/pares/fase0-antes-depois.jpg` (Aliados, São Bento e VCI do alto, antes e depois) e `fase0-partida.jpg` (o ponto de partida nos Aliados). Sumiram os morros falsos em volta do centro; os Aliados deixaram de ser uma crista; São Bento assenta plana; o jogador nasce na praça em vez de numa colina facetada.
 - **Testes:** `typecheck` e `test:unit` passam. A Invicta 0.14.0.
+- **Publicado** em 06/12 (commit def29d2, tag `a-invicta-v0.14.0`; ramo `mapa` refeito). O manifesto no ar tem as cotas novas e a atribuição da DGT. Nova `verificar-publicado.mjs`: abriu os dois jogos no site publicado; nos dois carrega com a versão certa, o jogador anda e o carro anda (16 e 15 km/h). O teste de fumaça completo corre em segundo plano.
+- **Pendente menor:** a superfície com prédios (MDS-2m, para as alturas da Fase 4) tem 457 de 458 blocos; repetir `dgt_baixar.py MDS-2m` antes da Fase 4.
 
 ### 06/12 — Fase 0, rodada 1: o Porto passa a usar o terreno Lidar
 
