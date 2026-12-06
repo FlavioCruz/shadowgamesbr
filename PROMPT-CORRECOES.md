@@ -203,6 +203,8 @@ Seção F da auditoria.
 
 Seção G da auditoria. Depois das fases 1 a 4 muitos destes números caem sozinhos; o que sobrar se corrige aqui.
 
+**O dono (06/12):** a Fase 5 fecha com o que já foi feito; o que falta para cumprir tudo (os telhados abaixo do terreno vizinho no Rio, os prédios do Porto na faixa a 0,204%) fica para depois da Fase 3, no fim de tudo, porque os modelos 3D vão mudar esta geometria. Siga para a Fase 6.
+
 | Medida (`construcao.ts`) | Hoje (Rio / Porto) | Meta |
 |---|---|---|
 | Prédios que invadem a faixa da rua | 3.461 / 8.149 | até 0,2% dos prédios |
