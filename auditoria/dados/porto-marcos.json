@@ -1,0 +1,178 @@
+[
+ {
+  "id": "clerigos-m",
+  "lon": -8.6146,
+  "lat": 41.1458,
+  "what": "Torre dos Clerigos (75 m)",
+  "only": "obl",
+  "up": 50,
+  "dist": 150,
+  "from": 120,
+  "aim": 35
+ },
+ {
+  "id": "se-m",
+  "lon": -8.6112,
+  "lat": 41.1429,
+  "what": "Se do Porto",
+  "only": "obl",
+  "up": 50,
+  "dist": 150,
+  "from": 250,
+  "aim": 20
+ },
+ {
+  "id": "camara-m",
+  "lon": -8.6106,
+  "lat": 41.1497,
+  "what": "Camara Municipal (torre)",
+  "only": "obl",
+  "up": 45,
+  "dist": 150,
+  "from": 180,
+  "aim": 30
+ },
+ {
+  "id": "sao-bento-m",
+  "lon": -8.6106,
+  "lat": 41.1456,
+  "what": "Estacao de Sao Bento (fachada)",
+  "only": "obl",
+  "up": 25,
+  "dist": 90,
+  "from": 290,
+  "aim": 10
+ },
+ {
+  "id": "casa-musica-m",
+  "lon": -8.6308,
+  "lat": 41.1589,
+  "what": "Casa da Musica",
+  "only": "obl",
+  "up": 45,
+  "dist": 130,
+  "from": 110,
+  "aim": 15
+ },
+ {
+  "id": "dragao-m",
+  "lon": -8.5837,
+  "lat": 41.1617,
+  "what": "Estadio do Dragao",
+  "only": "obl",
+  "up": 110,
+  "dist": 280,
+  "from": 200,
+  "aim": 15
+ },
+ {
+  "id": "arrabida-m",
+  "lon": -8.6405,
+  "lat": 41.1473,
+  "what": "Ponte da Arrabida (arco)",
+  "only": "obl",
+  "up": 40,
+  "dist": 420,
+  "from": 80,
+  "aim": 40
+ },
+ {
+  "id": "luiz-m",
+  "lon": -8.6094,
+  "lat": 41.1399,
+  "what": "Ponte Luiz I",
+  "only": "obl",
+  "up": 30,
+  "dist": 300,
+  "from": 250,
+  "aim": 30
+ },
+ {
+  "id": "serra-pilar-m",
+  "lon": -8.6076,
+  "lat": 41.1382,
+  "what": "Mosteiro da Serra do Pilar (igreja redonda)",
+  "only": "obl",
+  "up": 60,
+  "dist": 170,
+  "from": 330,
+  "aim": 20
+ },
+ {
+  "id": "bolsa-m",
+  "lon": -8.6158,
+  "lat": 41.1414,
+  "what": "Palacio da Bolsa e Sao Francisco",
+  "only": "obl",
+  "up": 45,
+  "dist": 140,
+  "from": 200,
+  "aim": 15
+ },
+ {
+  "id": "freixo-m",
+  "lon": -8.577,
+  "lat": 41.142,
+  "what": "Ponte do Freixo",
+  "only": "obl",
+  "up": 50,
+  "dist": 350,
+  "from": 250,
+  "aim": 20
+ },
+ {
+  "id": "leca-m",
+  "lon": -8.7,
+  "lat": 41.201,
+  "what": "Farol de Leca / Piscina das Mares",
+  "only": "obl",
+  "up": 60,
+  "dist": 200,
+  "from": 120,
+  "aim": 15
+ },
+ {
+  "id": "tunel-ribeira",
+  "lon": -8.6127,
+  "lat": 41.1413,
+  "what": "Tunel da Ribeira",
+  "only": "obl",
+  "up": 25,
+  "dist": 90,
+  "from": 250,
+  "aim": 5
+ },
+ {
+  "id": "est-trindade",
+  "lon": -8.6092,
+  "lat": 41.1522,
+  "what": "Estacao da Trindade (metro)",
+  "only": "obl",
+  "up": 40,
+  "dist": 110,
+  "from": 200,
+  "aim": 3
+ },
+ {
+  "id": "est-campanha",
+  "lon": -8.5855,
+  "lat": 41.1487,
+  "what": "Estacao de Campanha (plataformas)",
+  "only": "obl",
+  "up": 50,
+  "dist": 140,
+  "from": 200,
+  "aim": 3
+ },
+ {
+  "id": "est-sra-hora",
+  "lon": -8.654,
+  "lat": 41.188,
+  "what": "Senhora da Hora (metro de superficie)",
+  "only": "obl",
+  "up": 35,
+  "dist": 100,
+  "from": 200,
+  "aim": 3
+ }
+]

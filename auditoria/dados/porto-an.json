@@ -1,0 +1,102 @@
+[
+ {
+  "id": "lago-arca",
+  "lon": -8.61448,
+  "lat": 41.1736,
+  "what": "lago do Jardim de Arca d'Agua afundado 107 m",
+  "only": "obl",
+  "up": 90,
+  "dist": 150
+ },
+ {
+  "id": "lago-281",
+  "lon": -8.50861,
+  "lat": 41.18303,
+  "what": "agua afundada 281 m (Gondomar/Valongo)",
+  "only": "obl",
+  "up": 140,
+  "dist": 220
+ },
+ {
+  "id": "santa-helena",
+  "lon": -8.60749,
+  "lat": 41.15867,
+  "what": "Rua de Santa Helena: jogo a 20 m, real ~135 m",
+  "only": "obl",
+  "up": 120,
+  "dist": 260
+ },
+ {
+  "id": "aliados-chao",
+  "lon": -8.611,
+  "lat": 41.1485,
+  "what": "Aliados visto de baixo (crista)",
+  "only": "obl",
+  "up": 35,
+  "dist": 120,
+  "from": 200
+ },
+ {
+  "id": "lado-0",
+  "lon": -8.578354,
+  "lat": 41.169838,
+  "what": "rua inclinada de lado 1710%",
+  "only": "obl",
+  "up": 30,
+  "dist": 60
+ },
+ {
+  "id": "lado-1",
+  "lon": -8.539092,
+  "lat": 41.223453,
+  "what": "rua inclinada de lado 1226%",
+  "only": "obl",
+  "up": 30,
+  "dist": 60
+ },
+ {
+  "id": "rampa-0",
+  "lon": -8.590682,
+  "lat": 41.104634,
+  "what": "tabuleiro com rampa de 725%",
+  "only": "obl",
+  "up": 45,
+  "dist": 90
+ },
+ {
+  "id": "rampa-1",
+  "lon": -8.518299,
+  "lat": 41.138308,
+  "what": "tabuleiro com rampa de 546%",
+  "only": "obl",
+  "up": 45,
+  "dist": 90
+ },
+ {
+  "id": "predio-rua-0",
+  "lon": -8.655629,
+  "lat": 41.180382,
+  "what": "predio em cima da faixa da rua",
+  "only": "obl",
+  "up": 70,
+  "dist": 110
+ },
+ {
+  "id": "predio-rua-1",
+  "lon": -8.621365,
+  "lat": 41.118079,
+  "what": "predio em cima da faixa da rua",
+  "only": "obl",
+  "up": 70,
+  "dist": 110
+ },
+ {
+  "id": "base-0",
+  "lon": -8.588067,
+  "lat": 41.170088,
+  "what": "predio com 115 m de desnivel sob a planta",
+  "only": "obl",
+  "up": 90,
+  "dist": 160
+ }
+]

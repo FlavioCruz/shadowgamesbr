@@ -1,0 +1,18 @@
+[
+{"id":"copacabana","lon":-43.1790,"lat":-22.9685,"what":"Copacabana (Posto 3/4, Av. Atlantica)"},
+{"id":"centro","lon":-43.1790,"lat":-22.9030,"what":"Centro (Candelaria, Pres. Vargas x Rio Branco)"},
+{"id":"central","lon":-43.1915,"lat":-22.9040,"what":"Central do Brasil"},
+{"id":"maracana","lon":-43.2302,"lat":-22.9121,"what":"Maracana (estadio, linha do trem e metro)"},
+{"id":"tijolinho","lon":-43.2466,"lat":-22.9205,"what":"Condominio do Tijolinho / Boulevard Shopping"},
+{"id":"sdu","lon":-43.1640,"lat":-22.9100,"what":"Aeroporto Santos Dumont"},
+{"id":"frontin","lon":-43.2085,"lat":-22.9215,"what":"Elevado Paulo de Frontin (Rio Comprido)"},
+{"id":"vermelha","lon":-43.2145,"lat":-22.8905,"what":"Linha Vermelha x Av. Brasil (Caju/Sao Cristovao)"},
+{"id":"ponte-vao","lon":-43.1533,"lat":-22.8707,"what":"Ponte Rio-Niteroi, vao central"},
+{"id":"rocinha","lon":-43.2470,"lat":-22.9885,"what":"Rocinha"},
+{"id":"ipanema","lon":-43.2040,"lat":-22.9855,"what":"Ipanema (praia e quadras)"},
+{"id":"madureira","lon":-43.3385,"lat":-22.8745,"what":"Madureira (viaduto Negrao de Lima, estacao)"},
+{"id":"sambodromo","lon":-43.1965,"lat":-22.9115,"what":"Sambodromo"},
+{"id":"niteroi","lon":-43.1245,"lat":-22.8940,"what":"Niteroi Centro (Arariboia)"},
+{"id":"jacarezinho","lon":-43.2575,"lat":-22.8878,"what":"Jacarezinho"},
+{"id":"fundao","lon":-43.2280,"lat":-22.8590,"what":"Ilha do Fundao"}
+]

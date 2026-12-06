@@ -1,0 +1,18 @@
+[
+{"id":"aliados","lon":-8.6110,"lat":41.1485,"what":"Avenida dos Aliados"},
+{"id":"sao-bento","lon":-8.6106,"lat":41.1455,"what":"Sao Bento e Se"},
+{"id":"ribeira","lon":-8.6115,"lat":41.1405,"what":"Ribeira e Ponte Luiz I"},
+{"id":"boavista","lon":-8.6295,"lat":41.1580,"what":"Rotunda da Boavista e Casa da Musica"},
+{"id":"foz","lon":-8.6745,"lat":41.1500,"what":"Foz do Douro"},
+{"id":"leixoes","lon":-8.6980,"lat":41.1850,"what":"Porto de Leixoes"},
+{"id":"aeroporto","lon":-8.6790,"lat":41.2400,"what":"Aeroporto (pista e terminal)"},
+{"id":"vci","lon":-8.6370,"lat":41.1690,"what":"VCI (no de Francos)"},
+{"id":"arrabida","lon":-8.6405,"lat":41.1473,"what":"Ponte da Arrabida"},
+{"id":"dragao","lon":-8.5837,"lat":41.1617,"what":"Estadio do Dragao"},
+{"id":"campanha","lon":-8.5855,"lat":41.1487,"what":"Estacao de Campanha"},
+{"id":"trindade","lon":-8.6092,"lat":41.1522,"what":"Trindade"},
+{"id":"sra-hora","lon":-8.6540,"lat":41.1880,"what":"Senhora da Hora"},
+{"id":"gaia","lon":-8.6140,"lat":41.1370,"what":"Cais de Gaia e caves"},
+{"id":"parque","lon":-8.6780,"lat":41.1690,"what":"Parque da Cidade"},
+{"id":"freixo","lon":-8.5770,"lat":41.1420,"what":"Ponte do Freixo"}
+]

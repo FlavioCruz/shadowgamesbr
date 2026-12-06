@@ -1,0 +1,272 @@
+[
+ {
+  "id": "aliados",
+  "lon": -8.610868560178952,
+  "lat": 41.148122856693966,
+  "heading": 192.26421428228278,
+  "date": "2022-09",
+  "what": "Avenida dos Aliados",
+  "mly": "1152780308967803",
+  "snap": 10.2
+ },
+ {
+  "id": "sao-bento",
+  "lon": -8.610902983996436,
+  "lat": 41.14536711409413,
+  "heading": 6.447002171586993,
+  "date": "2020-10",
+  "what": "Praca de Almeida Garrett (Sao Bento)",
+  "mly": "297082175333948",
+  "snap": 2.6
+ },
+ {
+  "id": "ribeira",
+  "lon": -8.61329958706275,
+  "lat": 41.14061085138418,
+  "heading": 276.6127146387935,
+  "date": "2020-01",
+  "what": "Cais da Ribeira",
+  "mly": "519438359404993",
+  "snap": 3.3
+ },
+ {
+  "id": "luiz-sup",
+  "lon": -8.609417673360047,
+  "lat": 41.14004200777569,
+  "heading": 95.846595605008,
+  "date": "2020-07",
+  "what": "Ponte Luiz I, tabuleiro superior (metro)",
+  "mly": "143016444510049",
+  "snap": 0.9
+ },
+ {
+  "id": "gaia-cais",
+  "lon": -8.614029718615878,
+  "lat": 41.13761985696893,
+  "heading": 72.88824504742571,
+  "date": "2017-10",
+  "what": "Cais de Gaia",
+  "mly": "777437496235342",
+  "snap": 4.8
+ },
+ {
+  "id": "clerigos",
+  "lon": -8.614073613332017,
+  "lat": 41.146004022373056,
+  "heading": 72.08740460391101,
+  "date": "2021-06",
+  "what": "Rua dos Clerigos",
+  "mly": "4765666293545415",
+  "snap": 0.4
+ },
+ {
+  "id": "santa-catarina",
+  "lon": -8.606662670251282,
+  "lat": 41.148036020463756,
+  "heading": 287.594063896408,
+  "date": "2023-03",
+  "what": "Rua de Santa Catarina",
+  "mly": "221129913738741",
+  "snap": 9.9
+ },
+ {
+  "id": "flores",
+  "lon": -8.613943996827727,
+  "lat": 41.142924388993,
+  "heading": 225.87088418351675,
+  "date": "2020-10",
+  "what": "Rua das Flores",
+  "mly": "138884681595592",
+  "snap": 2.2
+ },
+ {
+  "id": "boavista-rot",
+  "lon": -8.6290174346173,
+  "lat": 41.158151282824,
+  "heading": 292.26414199982,
+  "date": "2024-08",
+  "what": "Rotunda da Boavista / Casa da Musica",
+  "mly": "1591113708286351",
+  "snap": null
+ },
+ {
+  "id": "av-boavista",
+  "lon": -8.649908228416612,
+  "lat": 41.161339359305444,
+  "heading": 103.13787403660713,
+  "date": "2021-09",
+  "what": "Avenida da Boavista",
+  "mly": "157730919967455",
+  "snap": 3.3
+ },
+ {
+  "id": "foz",
+  "lon": -8.679194221223751,
+  "lat": 41.153861614289646,
+  "heading": 146.83734052329774,
+  "date": "2019-05",
+  "what": "Avenida do Brasil (Foz)",
+  "mly": "509480383759151",
+  "snap": 0.2
+ },
+ {
+  "id": "matosinhos",
+  "lon": -8.690234670366186,
+  "lat": 41.1789716900819,
+  "heading": 1.6961853177702,
+  "date": "2025-09",
+  "what": "Matosinhos, marginal",
+  "mly": "1945299226019415",
+  "snap": 1.1
+ },
+ {
+  "id": "arrabida",
+  "lon": -8.64038883428046,
+  "lat": 41.14793608732033,
+  "heading": 349.547517581679,
+  "date": "2025-08",
+  "what": "Ponte da Arrabida",
+  "mly": "1315770363519187",
+  "snap": 2.4
+ },
+ {
+  "id": "dragao",
+  "lon": -8.585067137596031,
+  "lat": 41.160881516161226,
+  "heading": 125.65160634035351,
+  "date": "2016-05",
+  "what": "Estadio do Dragao",
+  "mly": "307352784116119",
+  "snap": 0.0
+ },
+ {
+  "id": "campanha",
+  "lon": -8.586244128118608,
+  "lat": 41.14928163108385,
+  "heading": 308.29876642769,
+  "date": "2023-11",
+  "what": "Estacao de Campanha",
+  "mly": "360757553009895",
+  "snap": 3.4
+ },
+ {
+  "id": "trindade",
+  "lon": -8.608862118342438,
+  "lat": 41.151602421981394,
+  "heading": 352.2666013159881,
+  "date": "2025-07",
+  "what": "Trindade (metro)",
+  "mly": "1136234538313087",
+  "snap": 1.8
+ },
+ {
+  "id": "sao-joao",
+  "lon": -8.601735556235962,
+  "lat": 41.18338153636097,
+  "heading": 106.62873785759186,
+  "date": "2021-09",
+  "what": "Hospital de Sao Joao (metro a superficie)",
+  "mly": "537459837693846",
+  "snap": 1.0
+ },
+ {
+  "id": "sra-hora",
+  "lon": -8.654351327672872,
+  "lat": 41.187900522843265,
+  "heading": 351.18144690661325,
+  "date": "2019-11",
+  "what": "Senhora da Hora (metro)",
+  "mly": "1198549337271055",
+  "snap": 1.1
+ },
+ {
+  "id": "aeroporto",
+  "lon": -8.6696134290305,
+  "lat": 41.237023705977,
+  "heading": 0,
+  "date": "2017-12",
+  "what": "Aeroporto",
+  "mly": "2925032184432048",
+  "snap": null
+ },
+ {
+  "id": "leixoes",
+  "lon": -8.694851028753524,
+  "lat": 41.18679428390147,
+  "heading": 48.45847986286595,
+  "date": "2025-09",
+  "what": "Leca / Porto de Leixoes",
+  "mly": "1698357877518129",
+  "snap": 0.9
+ },
+ {
+  "id": "maia",
+  "lon": -8.621145996113622,
+  "lat": 41.2350085810419,
+  "heading": 359.27729764183226,
+  "date": "2020-11",
+  "what": "Maia centro",
+  "mly": "278953043911774",
+  "snap": 0.9
+ },
+ {
+  "id": "miragaia",
+  "lon": -8.62139998473605,
+  "lat": 41.14363910727019,
+  "heading": 112.56198667378905,
+  "date": "2022-04",
+  "what": "Miragaia / Alfandega (eletrico)",
+  "mly": "720880592559681",
+  "snap": 6.3
+ },
+ {
+  "id": "rio-tinto",
+  "lon": -8.560151199819659,
+  "lat": 41.177719486412634,
+  "heading": 311.7772271245466,
+  "date": "2020-07",
+  "what": "Rio Tinto (suburbio)",
+  "mly": "130612099029784",
+  "snap": 3.4
+ },
+ {
+  "id": "constituicao",
+  "lon": -8.614683300068403,
+  "lat": 41.162130583616836,
+  "heading": 279.82923086200975,
+  "date": "2024-05",
+  "what": "Rua da Constituicao (bairro)",
+  "mly": "406567482341792",
+  "snap": 2.8
+ },
+ {
+  "id": "marques",
+  "lon": -8.604126975537518,
+  "lat": 41.16105925594034,
+  "heading": 104.66125488281,
+  "date": "2022-04",
+  "what": "Praca do Marques de Pombal",
+  "mly": "306311951680571",
+  "snap": 2.5
+ },
+ {
+  "id": "paranhos",
+  "lon": -8.605242560037722,
+  "lat": 41.17373414076197,
+  "heading": 281.81051348596407,
+  "date": "2019-03",
+  "what": "Paranhos (residencial)",
+  "mly": "787735571877073",
+  "snap": 1.1
+ },
+ {
+  "id": "gaia-centro",
+  "lon": -8.6131566218249,
+  "lat": 41.123104220346,
+  "heading": 272.56532408382,
+  "date": "2022-09",
+  "what": "Gaia centro (Santo Ovidio)",
+  "mly": "459584909555536",
+  "snap": null
+ }
+]

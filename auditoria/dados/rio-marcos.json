@@ -1,0 +1,187 @@
+[
+ {
+  "id": "arcos-lapa",
+  "lon": -43.1799,
+  "lat": -22.9131,
+  "what": "Arcos da Lapa (aqueduto, bonde em cima)",
+  "only": "obl",
+  "up": 35,
+  "dist": 120,
+  "from": 300
+ },
+ {
+  "id": "central-torre",
+  "lon": -43.191,
+  "lat": -22.904,
+  "what": "Central do Brasil (torre do relogio, 135 m)",
+  "only": "obl",
+  "up": 70,
+  "dist": 220,
+  "from": 160,
+  "aim": 40
+ },
+ {
+  "id": "candelaria",
+  "lon": -43.1777,
+  "lat": -22.9008,
+  "what": "Igreja da Candelaria",
+  "only": "obl",
+  "up": 50,
+  "dist": 140,
+  "from": 100,
+  "aim": 20
+ },
+ {
+  "id": "municipal",
+  "lon": -43.1762,
+  "lat": -22.909,
+  "what": "Theatro Municipal / Cinelandia",
+  "only": "obl",
+  "up": 45,
+  "dist": 130,
+  "from": 120,
+  "aim": 15
+ },
+ {
+  "id": "catedral",
+  "lon": -43.1808,
+  "lat": -22.9108,
+  "what": "Catedral Metropolitana (cone)",
+  "only": "obl",
+  "up": 60,
+  "dist": 170,
+  "from": 200,
+  "aim": 30
+ },
+ {
+  "id": "sambodromo-m",
+  "lon": -43.1968,
+  "lat": -22.9115,
+  "what": "Sambodromo (arquibancadas e arco)",
+  "only": "obl",
+  "up": 70,
+  "dist": 200,
+  "from": 150
+ },
+ {
+  "id": "maracana-m",
+  "lon": -43.2302,
+  "lat": -22.9121,
+  "what": "Maracana",
+  "only": "obl",
+  "up": 120,
+  "dist": 320,
+  "from": 200,
+  "aim": 15
+ },
+ {
+  "id": "cristo-m",
+  "lon": -43.2105,
+  "lat": -22.9519,
+  "what": "Cristo Redentor",
+  "only": "obl",
+  "up": 40,
+  "dist": 110,
+  "from": 90,
+  "aim": 20
+ },
+ {
+  "id": "pao-acucar",
+  "lon": -43.1566,
+  "lat": -22.9493,
+  "what": "Pao de Acucar",
+  "only": "obl",
+  "up": 150,
+  "dist": 900,
+  "from": 250,
+  "aim": 150
+ },
+ {
+  "id": "museu-amanha",
+  "lon": -43.1795,
+  "lat": -22.894,
+  "what": "Museu do Amanha (Praca Maua)",
+  "only": "obl",
+  "up": 60,
+  "dist": 190,
+  "from": 200,
+  "aim": 10
+ },
+ {
+  "id": "copa-palace",
+  "lon": -43.179,
+  "lat": -22.9672,
+  "what": "Copacabana Palace",
+  "only": "obl",
+  "up": 35,
+  "dist": 110,
+  "from": 150,
+  "aim": 15
+ },
+ {
+  "id": "penha-igreja",
+  "lon": -43.284,
+  "lat": -22.8418,
+  "what": "Igreja da Penha (no alto do penhasco)",
+  "only": "obl",
+  "up": 90,
+  "dist": 260,
+  "from": 180,
+  "aim": 50
+ },
+ {
+  "id": "tunel-reboucas",
+  "lon": -43.2079,
+  "lat": -22.966,
+  "what": "Tunel Reboucas, boca sul (Lagoa)",
+  "only": "obl",
+  "up": 25,
+  "dist": 110,
+  "from": 180,
+  "aim": 5
+ },
+ {
+  "id": "tunel-novo",
+  "lon": -43.1789,
+  "lat": -22.9612,
+  "what": "Tunel Novo (Copacabana)",
+  "only": "obl",
+  "up": 25,
+  "dist": 100,
+  "from": 180,
+  "aim": 5
+ },
+ {
+  "id": "est-triagem",
+  "lon": -43.244,
+  "lat": -22.8992,
+  "what": "Estacao Triagem (metro elevado e trem)",
+  "only": "obl",
+  "up": 45,
+  "dist": 130,
+  "from": 200,
+  "aim": 5
+ },
+ {
+  "id": "est-meier",
+  "lon": -43.2795,
+  "lat": -22.902,
+  "what": "Estacao do Meier (trem)",
+  "only": "obl",
+  "up": 40,
+  "dist": 110,
+  "from": 200,
+  "aim": 3
+ },
+ {
+  "id": "est-cidade-nova",
+  "lon": -43.2,
+  "lat": -22.9095,
+  "what": "Estacao Cidade Nova (metro de superficie, passarela)",
+  "only": "obl",
+  "up": 40,
+  "dist": 120,
+  "from": 160,
+  "aim": 5
+ }
+]

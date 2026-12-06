@@ -274,6 +274,24 @@ Notas técnicas da 0.5.0:
 5. **LOD de longe** (a cidade inteira no horizonte), outros monumentos (Clérigos, Sé, Ribeira),
    barcos rabelos, física (Rapier), rádio (Q/N) e o Grande Porto inteiro.
 
+## Auditoria de 06/12/2026 (fidelidade e gráficos)
+
+O dono pediu uma auditoria das duas cidades contra imagens reais e dados públicos e, a partir dela, um prompt para outro modelo corrigir os erros e levar os gráficos ao nível do GTA V (com transporte público, jogador, carros e pedestres). Pediu também:
+
+- usar o transporte como passageiro (no Rio: metrô, trem, VLT, ônibus e barcas; no Porto: metro, comboio, autocarro e elétrico), entrando pela entrada real. Só as barcas têm destino escolhido e viagem acelerada, e há sempre uma à espera na Praça XV, em Arariboia, Charitas, Cocotá e Paquetá; os outros modos andam na velocidade normal, param em todas as paradas e passam a menos de um minuto um do outro (mais ônibus e mais composições);
+- trânsito que obedece a semáforos de verdade, sem bater uns nos outros nem cortar o jogador;
+- linhas de ônibus e de metrô bem identificadas (no veículo, na parada e no mapa);
+- veículos modelados pelos de cada cidade e de cada empresa, nessa ordem;
+- no Rio, incluir Paquetá (ficou fora do mapa), a Zona Oeste (quase toda Santa Cruz pode ficar de fora, se ajudar no tamanho) e o resto de São Gonçalo; a Baixada e o resto da área metropolitana do Porto ficam para depois; no Porto, o terreno Lidar cobrindo toda a área já publicada;
+- empacotar melhor os blocos antes de crescer (medido: o Rio cai de 340 MB para perto de 140 MB); marcas das empresas de transporte inventadas.
+
+- **`auditoria/AUDITORIA.md`**: os erros, com a medida de cada um, a causa no código e as fontes.
+- **`PROMPT-CORRECOES.md`** (raiz): o pedido de correção, em fases, com os critérios de cada uma.
+- **`auditoria/ferramentas/`**: as medições, para repetir antes e depois de cada correção. **`auditoria/dados/`**: tabelas de estações, cruzamentos sem desnível, exemplos de malha, pontos das capturas. `auditoria/trabalho/` e as imagens de `auditoria/evidencias/` ficam fora do git.
+- **O mais grave:** o mapa publicado do Porto (0.13.1) tem o relevo desabado pelo passo `withoutBuildings` de `pipeline/cidade/terrain.ts` (o chão dos Clérigos a 7,8 m; o real, no Lidar da DGT, é 78 m); toda água em altitude foi afundada ao nível do mar; os viadutos não têm altura em terra; o metrô subterrâneo, o BRT e os aeroportos não existem.
+- **Fontes abertas achadas:** a Prefeitura do Rio em `https://pgeo3.rio.rj.gov.br/arcgis/rest/services` (terreno Lidar 2019, mosaico aéreo 2025, transporte, limites de favelas, semáforos) e as ortofotos da DGT em `https://cartografia.dgterritorio.gov.pt/ortos2021/service`. O terreno Lidar da DGT exige conta gratuita: o dono criou a conta e os blocos do Grande Porto (`MDT-2m` e `MDS-2m`) vão para `pipeline/cache/porto/lidar/`, baixados com o DGT CDD Downloader (`python pipeline/cache/dgt_baixar.py` retoma sem pedir nada; usuário e senha em arquivos locais nessa pasta, fora do git).
+- **Mapillary:** o token do dono está em `pipeline/cache/mapillary-token.txt` (fora do git).
+
 ## Onde fica o histórico da conversa com o Claude Code
 
 - **A conversa inteira**, mensagem por mensagem, é um arquivo JSONL no computador:

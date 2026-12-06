@@ -1,0 +1,292 @@
+[
+ {
+  "id": "boulevard",
+  "lon": -43.24425367572668,
+  "lat": -22.91545423750767,
+  "heading": 258.0532622372612,
+  "date": "2024-10",
+  "what": "Boulevard 28 de Setembro (Vila Isabel)",
+  "mly": "1098083298422121",
+  "snap": 5.6
+ },
+ {
+  "id": "drummond",
+  "lon": -43.25058620863328,
+  "lat": -22.91623629463372,
+  "heading": 294.9865472120273,
+  "date": "2024-10",
+  "what": "Praca Barao de Drummond",
+  "mly": "1071303374096712",
+  "snap": 0.8
+ },
+ {
+  "id": "mendes-tavares",
+  "lon": -43.24810722290444,
+  "lat": -22.92148828761075,
+  "heading": 290.58777231099,
+  "date": "2019-01",
+  "what": "Rua Mendes Tavares (Tijolinho)",
+  "mly": "648907449317563",
+  "snap": 12.3
+ },
+ {
+  "id": "maracana",
+  "lon": -43.23342462981325,
+  "lat": -22.91252245903173,
+  "heading": 299.9616841000744,
+  "date": "2018-11",
+  "what": "Av. Maracana junto ao estadio",
+  "mly": "955032305311090",
+  "snap": 17.4
+ },
+ {
+  "id": "radial-oeste",
+  "lon": -43.22915790611168,
+  "lat": -22.910530389744963,
+  "heading": 97.81096173322919,
+  "date": "2024-10",
+  "what": "Radial Oeste, linha do trem e metro junto ao Maracana",
+  "mly": "932598805377884",
+  "snap": 2.2
+ },
+ {
+  "id": "pres-vargas",
+  "lon": -43.189056253752845,
+  "lat": -22.90473897177752,
+  "heading": 70.71218755027121,
+  "date": "2024-11",
+  "what": "Av. Presidente Vargas na Central do Brasil",
+  "mly": "1477614806235488",
+  "snap": 2.2
+ },
+ {
+  "id": "rio-branco",
+  "lon": -43.1767331224818,
+  "lat": -22.90534902579444,
+  "heading": 56.189214065959675,
+  "date": "2024-11",
+  "what": "Av. Rio Branco (VLT)",
+  "mly": "2060105237781647",
+  "snap": 5.0
+ },
+ {
+  "id": "lapa",
+  "lon": -43.18004640893262,
+  "lat": -22.91321561610428,
+  "heading": 261.9373343111962,
+  "date": "2024-08",
+  "what": "Arcos da Lapa",
+  "mly": "412994444562832",
+  "snap": 0.1
+ },
+ {
+  "id": "praca-xv",
+  "lon": -43.174586290331,
+  "lat": -22.902980781896,
+  "heading": 317.35415609385,
+  "date": "2018-08",
+  "what": "Praca XV",
+  "mly": "909202133206193",
+  "snap": null
+ },
+ {
+  "id": "maua",
+  "lon": -43.180027810861,
+  "lat": -22.896969400529,
+  "heading": 277.41411112766,
+  "date": "2019-09",
+  "what": "Praca Maua",
+  "mly": "756067391757960",
+  "snap": null
+ },
+ {
+  "id": "paulo-frontin",
+  "lon": -43.2088471552715,
+  "lat": -22.922754866652035,
+  "heading": 325.7229077837379,
+  "date": "2024-10",
+  "what": "Av. Paulo de Frontin sob o elevado",
+  "mly": "8805780679456708",
+  "snap": 4.4
+ },
+ {
+  "id": "atlantica",
+  "lon": -43.17943498303853,
+  "lat": -22.968284684432373,
+  "heading": 57.206760144306585,
+  "date": "2025-05",
+  "what": "Av. Atlantica (Copacabana)",
+  "mly": "1789717435295237",
+  "snap": 0.2
+ },
+ {
+  "id": "nsc",
+  "lon": -43.18578221362786,
+  "lat": -22.968661233851456,
+  "heading": 235.82522373537302,
+  "date": "2020-10",
+  "what": "Av. N. S. de Copacabana",
+  "mly": "959545714878371",
+  "snap": 5.0
+ },
+ {
+  "id": "vieira-souto",
+  "lon": -43.20490523823217,
+  "lat": -22.986580422640632,
+  "heading": 93.4199214187692,
+  "date": "2024-10",
+  "what": "Av. Vieira Souto (Ipanema)",
+  "mly": "3768499296742240",
+  "snap": 0.7
+ },
+ {
+  "id": "lagoa",
+  "lon": -43.202289406966,
+  "lat": -22.974232611838,
+  "heading": 298.26232368209,
+  "date": "2014-07",
+  "what": "Av. Epitacio Pessoa (Lagoa)",
+  "mly": "1391826257847684",
+  "snap": null
+ },
+ {
+  "id": "botafogo",
+  "lon": -43.18099731169656,
+  "lat": -22.94388674311341,
+  "heading": 215.43452180669067,
+  "date": "2024-10",
+  "what": "Praia de Botafogo",
+  "mly": "1083654943429517",
+  "snap": 3.1
+ },
+ {
+  "id": "aterro",
+  "lon": -43.172520647607,
+  "lat": -22.929999569922,
+  "heading": 13.279539851467,
+  "date": "2024-09",
+  "what": "Aterro do Flamengo",
+  "mly": "1781701195700497",
+  "snap": null
+ },
+ {
+  "id": "rocinha",
+  "lon": -43.247058955601,
+  "lat": -22.988448549752,
+  "heading": 313.62231133718,
+  "date": "2024-08",
+  "what": "Estrada da Gavea (Rocinha)",
+  "mly": "467315139456562",
+  "snap": null
+ },
+ {
+  "id": "reboucas",
+  "lon": -43.208224988544494,
+  "lat": -22.928916965269625,
+  "heading": 38.7134900900569,
+  "date": "2020-10",
+  "what": "Tunel Reboucas, boca norte",
+  "mly": "590421488602416",
+  "snap": 2.7
+ },
+ {
+  "id": "jacarezinho",
+  "lon": -43.25725646367416,
+  "lat": -22.889713956708732,
+  "heading": 223.32554293065238,
+  "date": "2024-08",
+  "what": "Jacarezinho",
+  "mly": "494016996883639",
+  "snap": 3.2
+ },
+ {
+  "id": "meier",
+  "lon": -43.27921500492551,
+  "lat": -22.901962320888277,
+  "heading": 101.96792711269234,
+  "date": "2024-12",
+  "what": "Rua Dias da Cruz (Meier)",
+  "mly": "600682755738235",
+  "snap": 1.7
+ },
+ {
+  "id": "madureira",
+  "lon": -43.33787466284875,
+  "lat": -22.87327575080109,
+  "heading": 301.2810598141508,
+  "date": "2024-09",
+  "what": "Madureira (viaduto Negrao de Lima, BRT)",
+  "mly": "489903543919605",
+  "snap": 0.3
+ },
+ {
+  "id": "penha",
+  "lon": -43.28007245252588,
+  "lat": -22.841074203103474,
+  "heading": 302.1602241618238,
+  "date": "2024-09",
+  "what": "Penha",
+  "mly": "470541405962197",
+  "snap": 0.8
+ },
+ {
+  "id": "icarai",
+  "lon": -43.10942612484458,
+  "lat": -22.904477958352807,
+  "heading": 140.22385454498,
+  "date": "2019-01",
+  "what": "Praia de Icarai (Niteroi)",
+  "mly": "212541980333607",
+  "snap": 6.3
+ },
+ {
+  "id": "amaral-peixoto",
+  "lon": -43.11974543843926,
+  "lat": -22.893235171560267,
+  "heading": 170.8032924277013,
+  "date": "2019-01",
+  "what": "Av. Amaral Peixoto (Niteroi)",
+  "mly": "835037757139073",
+  "snap": 2.5
+ },
+ {
+  "id": "ponte",
+  "lon": -43.16979885947217,
+  "lat": -22.869889098820153,
+  "heading": 4.4131209414672,
+  "date": "2019-01",
+  "what": "Ponte Rio-Niteroi, no tabuleiro",
+  "mly": "309377557295367",
+  "snap": 2.9
+ },
+ {
+  "id": "santa-teresa",
+  "lon": -43.18853841520448,
+  "lat": -22.921107885976667,
+  "heading": 121.0119539796933,
+  "date": "2018-11",
+  "what": "Santa Teresa (Largo dos Guimaraes, bonde)",
+  "mly": "458119595473965",
+  "snap": 0.3
+ },
+ {
+  "id": "sambodromo",
+  "lon": -43.196438008548135,
+  "lat": -22.911850997888386,
+  "heading": 257.62947509952113,
+  "date": "2024-11",
+  "what": "Sambodromo / Cidade Nova",
+  "mly": "1224650758758607",
+  "snap": 2.1
+ },
+ {
+  "id": "suburbio",
+  "lon": -43.30842594049742,
+  "lat": -22.85880934928873,
+  "heading": 141.6339838950479,
+  "date": "2024-10",
+  "what": "rua residencial de suburbio (Vaz Lobo/Iraja)",
+  "mly": "1284741856272882",
+  "snap": 2.6
+ }
+]

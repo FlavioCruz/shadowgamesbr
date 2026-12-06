@@ -1,0 +1,129 @@
+[
+ {
+  "id": "acude",
+  "lon": -43.29428,
+  "lat": -22.96904,
+  "what": "acude na Floresta da Tijuca afundado 481 m",
+  "only": "obl",
+  "up": 220,
+  "dist": 300
+ },
+ {
+  "id": "barata",
+  "lon": -43.17794,
+  "lat": -22.96353,
+  "what": "Barata Ribeiro: 14 m e rampa de 22% (real 3,5 m e plano)",
+  "only": "obl",
+  "up": 40,
+  "dist": 110
+ },
+ {
+  "id": "orica",
+  "lon": -43.29761,
+  "lat": -22.83112,
+  "what": "Rua Orica: jogo 12,5 m, real 57 m (morro apagado)",
+  "only": "obl",
+  "up": 120,
+  "dist": 260
+ },
+ {
+  "id": "gasometro",
+  "lon": -43.2085,
+  "lat": -22.901,
+  "what": "Viaduto do Gasometro / Francisco Bicalho (viadutos no chao)",
+  "only": "obl",
+  "up": 90,
+  "dist": 200
+ },
+ {
+  "id": "negrao",
+  "lon": -43.3392,
+  "lat": -22.8748,
+  "what": "Viaduto Negrao de Lima sobre a ferrovia (Madureira)",
+  "only": "obl",
+  "up": 50,
+  "dist": 120,
+  "from": 230
+ },
+ {
+  "id": "ponte-niteroi",
+  "lon": -43.117,
+  "lat": -22.876,
+  "what": "chegada da Ponte em Niteroi",
+  "only": "obl",
+  "up": 100,
+  "dist": 230
+ },
+ {
+  "id": "galeao",
+  "lon": -43.25,
+  "lat": -22.81,
+  "what": "Aeroporto do Galeao",
+  "only": "obl",
+  "up": 250,
+  "dist": 500
+ },
+ {
+  "id": "alemao",
+  "lon": -43.272,
+  "lat": -22.861,
+  "what": "Complexo do Alemao (9% com estilo de favela)",
+  "only": "obl",
+  "up": 120,
+  "dist": 230
+ },
+ {
+  "id": "lado-0",
+  "lon": -43.28906,
+  "lat": -22.9624,
+  "what": "rua inclinada de lado 5187%",
+  "only": "obl",
+  "up": 30,
+  "dist": 60
+ },
+ {
+  "id": "lado-1",
+  "lon": -43.271708,
+  "lat": -22.994126,
+  "what": "rua inclinada de lado 912%",
+  "only": "obl",
+  "up": 30,
+  "dist": 60
+ },
+ {
+  "id": "rampa-0",
+  "lon": -43.283909,
+  "lat": -22.972434,
+  "what": "tabuleiro com rampa de 517%",
+  "only": "obl",
+  "up": 45,
+  "dist": 90
+ },
+ {
+  "id": "rampa-1",
+  "lon": -43.060273,
+  "lat": -22.949806,
+  "what": "tabuleiro com rampa de 462%",
+  "only": "obl",
+  "up": 45,
+  "dist": 90
+ },
+ {
+  "id": "predio-rua-0",
+  "lon": -43.245937,
+  "lat": -22.814023,
+  "what": "predio em cima da faixa da rua",
+  "only": "obl",
+  "up": 70,
+  "dist": 110
+ },
+ {
+  "id": "predio-rua-1",
+  "lon": -43.174957,
+  "lat": -22.90533,
+  "what": "predio em cima da faixa da rua",
+  "only": "obl",
+  "up": 70,
+  "dist": 110
+ }
+]
