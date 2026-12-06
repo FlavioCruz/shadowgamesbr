@@ -24,7 +24,7 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 0: cumprida e publicada (A Invicta 0.14.0).**
 
-**Fase 1: cumprida; publicação pendente (A Invicta 0.15.0, Cidade Maravilhosa 0.7.0, ver "Perguntas ao dono").**
+**Fase 1 e empacotamento: cumpridos e publicados (A Invicta 0.15.0, Cidade Maravilhosa 0.7.0).**
 
 | Emp. | Mapa do Rio (`niteroi`, já com Paquetá) | 340 MB (383 com Paquetá) | 149,1 MB | ≤ 150 MB | cumprido |
 | Emp. | Mapa do Porto (`completo`) | 127,9 MB | 51,3 MB | ≤ 60 MB | cumprido |
@@ -35,9 +35,15 @@ As fases seguintes (2 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
-- **Publicar a Fase 1 e o empacotamento (06/12).** Está tudo pronto e testado localmente: o commit 18bc227b (e os anteriores), com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0` (só locais). Os mapas em `public/` já são os do formato 5 (Porto 51 MB, Rio 149 MB). O envio forçado do ramo `mapa` (é assim que `scripts/publicar-mapas.mjs` publica) foi negado pelo modo automático, e sem os mapas novos o `main` também não pode subir: o jogo novo não abre os mapas da versão 4. Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main a-invicta-v0.15.0 cidade-maravilhosa-v0.7.0`, e `node auditoria/ferramentas/verificar-publicado.mjs`. Ou autorize o envio e eu faço.
+(nenhuma por enquanto; a publicação da Fase 1 e do empacotamento foi autorizada e feita em 06/12)
 
 ## Rodadas
+
+### 06/12 — Publicação da Fase 1 e do formato 5
+
+- O dono autorizou. O trabalho da Fase 2 em curso foi posto de lado (`git stash`), o Porto refeito com o código do commit, o ramo `mapa` enviado e depois o `main` (55778957) com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0`. O deploy correu bem.
+- `verificar-publicado.mjs` no site publicado: os dois jogos carregam com a versão nova, o jogador anda, o carro anda, sem erros no console.
+- Auditoria da Fase 1 repetida nos mapas publicados, sem regressão: degraus mar/água 0,09 km (Porto) e 0,08 km (Rio); ruas contra o Lidar com mediana 0,09 m e 0,12 m (> 2 m: 0,2% e 0,8%); ruas debaixo d'água 0,0 e 0,3 km.
 
 ### 06/12 — Empacotamento dos blocos (formato 5)
 
