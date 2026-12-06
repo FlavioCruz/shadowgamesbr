@@ -67,6 +67,13 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'Mostrar os quadros por segundo': ['Show frames per second', 'Mostrar los fotogramas por segundo', 'Afficher les images par seconde', 'Mostra i fotogrammi al secondo'],
   'Feito': ['Done', 'Hecho', 'Terminé', 'Fatto'],
   'Viagem rápida': ['Fast travel', 'Viaje rápido', 'Voyage rapide', 'Viaggio rapido'],
+  'Comparar com o mundo real': ['Compare with the real world', 'Comparar con el mundo real', 'Comparer avec le monde réel', 'Confronta con il mondo reale'],
+  'Abre este sítio noutro separador, virado para onde olha a câmara.': [
+    'Opens this spot in another tab, facing where the camera looks.',
+    'Abre este punto en otra pestaña, mirando hacia donde mira la cámara.',
+    'Ouvre cet endroit dans un autre onglet, tourné vers où regarde la caméra.',
+    'Apre questo punto in un’altra scheda, rivolto dove guarda la telecamera.'
+  ],
   'Clique num sítio do mapa ou escolha um lugar.': ['Click anywhere on the map or pick a place.', 'Haz clic en un punto del mapa o elige un lugar.', 'Cliquez n’importe où sur la carte ou choisissez un lieu.', 'Fai clic in un punto della mappa o scegli un luogo.'],
   'Fechar (M)': ['Close (M)', 'Cerrar (M)', 'Fermer (M)', 'Chiudi (M)'],
   /* a legenda do mapa */
@@ -98,6 +105,7 @@ export const BRASIL: Record<string, string> = {
   'Percebido': 'Entendi',
   'Sensibilidade do rato': 'Sensibilidade do mouse',
   'Clique num sítio do mapa ou escolha um lugar.': 'Clique em um ponto do mapa ou escolha um lugar.',
+  'Abre este sítio noutro separador, virado para onde olha a câmara.': 'Abre este lugar em outra aba, virado para onde a câmera olha.',
   'Desporto': 'Esporte',
   'Parques e miradouros': 'Parques e mirantes'
 };

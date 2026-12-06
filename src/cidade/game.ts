@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { t } from './i18n.ts';
 import type { City } from './city.ts';
 import { decodeOverview, DETAIL, type Manifest } from './data/format.ts';
-import { CHUNK, project, setOrigin } from './data/geo.ts';
+import { CHUNK, project, setOrigin, unproject } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial, waterMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
 import { loadPhotoTextures } from './render/textures.ts';
@@ -434,6 +434,45 @@ export async function boot(city: City): Promise<void> {
     $('mapPanel').hidden = false;
     const me = driving && car ? car : walker;
     bigMap.open({ x: me.pos.x, z: me.pos.z, yaw: me.yaw, driving });
+    updateReal(me.pos.x, me.pos.z);
+  };
+  // comparar com o mundo real: o sítio onde se está, noutros mapas e fotos (abrem noutro separador; nada deles entra
+  // no jogo), virados para onde olha a câmara
+  const REAL: [string, (lat: string, lon: string, hdg: number) => string][] = [
+    ['Google Maps', (la, lo) => `https://www.google.com/maps/@?api=1&map_action=map&center=${la},${lo}&zoom=19&basemap=satellite`],
+    ['Street View', (la, lo, h) => `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${la},${lo}&heading=${h}`],
+    ['Google Earth', (la, lo, h) => `https://earth.google.com/web/@${la},${lo},60a,350d,35y,${h}h,65t,0r`],
+    ['Mapillary', (la, lo) => `https://www.mapillary.com/app/?lat=${la}&lng=${lo}&z=18`],
+    ['OpenStreetMap', (la, lo) => `https://www.openstreetmap.org/?mlat=${la}&mlon=${lo}#map=19/${la}/${lo}`],
+    ['Bing Maps', (la, lo) => `https://www.bing.com/maps?cp=${la}~${lo}&lvl=19&style=a`],
+    ['Apple Maps', (la, lo) => `https://maps.apple.com/?ll=${la},${lo}&z=19&t=k`]
+  ];
+  const realBox = document.createElement('div');
+  realBox.className = 'realLinks';
+  const realTitle = document.createElement('h3');
+  realTitle.textContent = t('Comparar com o mundo real');
+  const realNote = document.createElement('p');
+  realNote.className = 'muted small';
+  realNote.textContent = t('Abre este sítio noutro separador, virado para onde olha a câmara.');
+  const realLinks = REAL.map(([name]) => {
+    const a = document.createElement('a');
+    a.className = 'btn alt sm';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = name;
+    return a;
+  });
+  const realGrid = document.createElement('div');
+  realGrid.className = 'realGrid';
+  realGrid.append(...realLinks);
+  realBox.append(realTitle, realNote, realGrid);
+  // no alto do painel (a lista dos lugares é comprida)
+  $('mapClose').parentElement!.prepend(realBox);
+  const updateReal = (x: number, z: number) => {
+    const [lon, lat] = unproject(x, z);
+    const d = camera.getWorldDirection(new THREE.Vector3());
+    const hdg = Math.round(((Math.atan2(d.x, -d.z) * 180) / Math.PI + 360) % 360);
+    REAL.forEach(([, f], i) => (realLinks[i].href = f(lat.toFixed(6), lon.toFixed(6), hdg)));
   };
   const closeMap = () => {
     $('mapPanel').hidden = true;
