@@ -31,13 +31,36 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | Emp. | Nada mudou de lugar (`construcao.ts`, emendas entre blocos) | 0 | 0 | 0 | cumprido |
 | Emp. | Site inteiro depois das áreas novas do Rio | não cabe | 200 MB de mapas hoje | ≤ 700 MB | a medir quando a Zona Oeste e São Gonçalo entrarem |
 
-As fases seguintes (2 a 6) entram na tabela quando começarem.
+| 2 | Cruzamentos em desnível com 5 m ou mais (`cruzamentos-desnivel.py`) | Rio 7%, Porto 12% | Rio 98,3% (1.592 de 1.620), Porto 98,1% (1.354 de 1.380) | ≥ 97% | cumprido |
+| 2 | Tabuleiros de rua com rampa > 12% (`construcao.ts`) | Rio 53%, Porto 48% | Rio 0,3% (9 de 3.399), Porto 0,1% (2 de 1.523) | ≤ 2% | cumprido |
+| 2 | Ponte Rio–Niterói, vão central (`pontes-altura.py rio`) | 14 m | 72,2 m (gabarito de 60 m do OSM e a viga) | 72 m | cumprido |
+| 2 | Arcos da Lapa (captura `pares/f2-rio.jpg`) | parede de dois andares com janelas | duas ordens de arcos, 17,6 m, o bonde por cima | duas ordens, 17 m, bonde | cumprido (a cor ainda é cinza claro, não o branco caiado) |
+| 2 | Pontes do Douro contra o Lidar de superfície (`pontes-mds.py`, nova) | Luiz I 53,6 contra ~63, Infante com pilares | Arrábida −2,7 m; Luiz I sup. −2,5; Maria Pia +2,7; São João −0,4; Freixo 0,0; Infante 76,2 no meio contra 76,4 (−3,3 na mediana da metade central) | a menos de 3 m | cumprido no essencial (a Infante desce um pouco cedo para as pontas) |
+| 2 | Passagens inferiores a pé | descartadas | Porto 254, Rio 134 (só onde passam por baixo de uma via) | presentes | cumprido |
+
+**Fase 2: cumprida (A Invicta 0.16.0, Cidade Maravilhosa 0.8.0).**
+
+As fases seguintes (3 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
 (nenhuma por enquanto; a publicação da Fase 1 e do empacotamento foi autorizada e feita em 06/12)
 
 ## Rodadas
+
+### 06/12 — Fase 2: viadutos, rampas, pontes e passagens
+
+- **Vão livre** (`pipeline/cidade/clearance.ts`, novo): onde uma ponte cruza outra via sem nó em comum, o topo do tabuleiro fica a pelo menos 5 m (rua), 6 m (trem) ou 3 m (caminho) do que passa por baixo, mais a espessura. As pontas sobem o que for preciso para chegar lá com a rampa do tipo de via (5% nas vias rápidas, 8% nas outras, 3% no trem) e as vias que chegam sobem em aterro. As alturas das pontas propagam-se pela rede das pontes (nenhum troço fica mais íngreme que a rampa).
+- **Perfil do tabuleiro**: o envoltório dos mínimos (chão + 0,6 m, água, vão livre) com a rampa máxima, no lugar da média móvel que fazia degraus nas pontas; a folga sobre o chão cresce desde as pontas; a ponta sobre a água fica acima dela; a folga mede-se no chão de verdade (antes de as vias aplainarem o terreno).
+- **Gabarito de navegação** (`maxheight:marine` do OSM): a Rio–Niterói sobe a 72 m no vão central.
+- **Lidar de superfície no Porto** (o MDS da DGT, com as pontes): a altura do tabuleiro medida ao longo das pontes com 60 m ou mais, só como mínimo (sobre o rio o MDS às vezes lê a água, e o eixo do OSM pode passar ao lado do tabuleiro). Nova `pontes-mds.py`.
+- **Correção da Fase 1**: o corte do Lidar debaixo das pontes passou a tirar só o que fica acima do chão dos dois lados (o tabuleiro que o MDT guardou); antes enchia as trincheiras debaixo das pontes (76.384 → 6.621 pixels cortados no Porto).
+- **Aquedutos** (`pipeline/cidade/aqueducts.ts`, novo): os Arcos da Lapa (o OSM tem o contorno com `building:part=no`, que o leitor descartava) viram arcaria em duas ordens, 17,6 m (a altura vem de `aqueducts` em `rio.ts`), e o bonde assenta no topo.
+- **Passagens inferiores** a pé e de bicicleta: só onde passam por baixo de uma via, 3,6 m abaixo dela, com as rampas de entrada abertas (sem teto à vista).
+- **Medidas** (antes → depois): cruzamentos com 5 m ou mais, Rio 7% → 98,3%, Porto 12% → 98,1%; tabuleiros com rampa > 12%, Rio 1.811 → 9, Porto 655 → 2; ruas contra o Lidar sem mudança (medianas 0,12 e 0,09 m); emendas 0. Os degraus do terreno subiram um pouco (os aterros das rampas de acesso).
+- **Sobra:** 5 tabuleiros no Porto e 1 no Rio ficam até 2,9 m abaixo do terreno final num trecho (passadiços junto ao rio e uma ponte pedonal ao lado de uma rua mais alta); o Viaduto de Ramalde fica 4,7 m acima do MDS no meio (o real desce no vale; o perfil só sobe com o MDS); a Ponte Móvel de Leça 4,6 m abaixo do MDS (o MDS tem as torres da ponte móvel).
+- **Projeto movido** para `D:\coding\shadowgames` a pedido do dono (os caminhos nos documentos atualizados).
+- **Capturas:** `trabalho/pares/f2-porto.jpg` (A28 em Leixões), `f2-rio.jpg` (Arcos da Lapa e a ponte), `f2-douro.jpg`, `f2-passagens.jpg`.
 
 ### 06/12 — Publicação da Fase 1 e do formato 5
 

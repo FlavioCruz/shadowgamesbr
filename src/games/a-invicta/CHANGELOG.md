@@ -2,6 +2,23 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.16.0] — 2026-12-06
+
+Os viadutos por cima das ruas.
+
+### Corrigido
+- **Os viadutos passam por cima do que cruzam.** A A28 em Leixões, os nós da VCI, da A4 e da Circunvalação e os
+  viadutos sobre as linhas de comboio e de metro estavam ao nível da rua; agora 98% dos cruzamentos têm pelo
+  menos 5 m por baixo do tabuleiro (eram 12%), com pilares e as rampas de acesso em aterro.
+- **Tabuleiros sem degraus**: as pontes sobem e descem com a inclinação de uma estrada, em vez de saltos de metros
+  nas pontas.
+- **As pontes do Douro à altura real**, medida no levantamento a laser com as pontes (a do Infante a 76 m, a do
+  Freixo a 41 m, a da Arrábida a 69 m).
+- As trincheiras debaixo das pontes (a linha de Leixões, a VCI) deixaram de ficar meio cheias de terra.
+
+### Novo
+- **Passagens inferiores a pé**: os túneis de peões por baixo das avenidas, com as rampas e escadas de entrada.
+
 ## [0.15.0] — 2026-12-06
 
 A água no sítio, e um mapa com menos de metade do tamanho.

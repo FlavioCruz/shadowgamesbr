@@ -268,6 +268,7 @@ O dono vai deixar você trabalhando sem responder a perguntas. Por isso:
 - **O estado fica nos arquivos, não na conversa.** No começo de cada vez, leia o `auditoria/PROGRESSO.md` e continue do primeiro critério ainda não cumprido. A conversa é longa e vai ser resumida; o que não estiver escrito lá se perde.
 - **Trabalhos longos vão para segundo plano** (gerar mapas, capturas, downloads), e você segue com outra coisa enquanto esperam.
 - **Só pare de verdade** quando todos os critérios estiverem cumpridos ou quando nada mais puder avançar sem o dono. Nos dois casos, a última mensagem diz exatamente o que falta e por quê.
+- **Publique sempre que uma cidade fechar uma fase** (autorizado pelo dono em 06/12): quando o Rio ou o Porto cumprir os critérios de uma fase, suba o que estiver pronto (o ramo `mapa`, depois o `main` com as etiquetas) antes de passar à fase seguinte, sem esperar pela outra cidade.
 - **Publicar sozinho pede cuidado dobrado.** Ninguém está olhando o site entre uma publicação e outra: publique só com os testes do projeto passando e depois de abrir o jogo publicado e conferir que carrega, anda e dirige nas duas cidades. Se uma publicação quebrar o jogo no ar, reverta primeiro e investigue depois.
 - **O que continua proibido sem o dono:** apagar ou reescrever o histórico do git, mexer em segredos, gastar dinheiro, usar material que não seja livre, e qualquer ação que um bloqueio de permissão tenha negado. Se uma ação for negada, não contorne: anote e siga por outro caminho.
 

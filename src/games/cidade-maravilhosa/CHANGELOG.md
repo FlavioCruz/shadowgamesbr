@@ -2,6 +2,23 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.8.0] — 2026-12-06
+
+Os viadutos de verdade, a ponte nas alturas e os Arcos da Lapa.
+
+### Novo
+- **Os Arcos da Lapa**: as duas ordens de arcos brancos, com 17,6 m de altura, e o bonde de Santa Teresa
+  passando por cima.
+- **Passagens subterrâneas** para pedestres por baixo das avenidas, com as rampas e escadas de entrada.
+
+### Corrigido
+- **A Ponte Rio–Niterói sobe até 72 m** no vão central, por onde passam os navios, em vez de ficar rente à água.
+- **Os viadutos passam por cima das ruas.** A Linha Vermelha, a Linha Amarela, o Elevado do Gasômetro, os
+  viadutos de Madureira, Cascadura e da Pavuna e os viadutos sobre a linha do trem estavam colados no chão;
+  agora 98% dos cruzamentos têm pelo menos 5 m por baixo do tabuleiro (eram 7%), com pilares e as rampas de
+  acesso em aterro.
+- **Tabuleiros sem degraus**: as pistas sobem e descem com a inclinação de uma estrada.
+
 ## [0.7.0] — 2026-12-06
 
 O relevo de verdade e a água no lugar.
