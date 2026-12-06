@@ -392,7 +392,10 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     for (const [p, par] of parent) if (par === b && !(num(p.tags.min_height) >= hb - 0.5)) skipPart.add(p);
   }
   let made = 0;
-  for (const b of list) {
+  // os prédios primeiro e as partes depois: a parte por cima de um prédio que subiu (o telhado acima do terreno à
+  // volta, mais abaixo) sobe o mesmo
+  const raised = new Map<Building, number>();
+  for (const b of [...list.filter(b => !b.part), ...list.filter(b => b.part)]) {
     if (covered.has(b) || skipPart.has(b)) continue;
     const raw = orient(simplify(b.outer), true);
     if (raw.length < 3 || Math.abs(ringArea(raw)) < 4) continue;
@@ -430,7 +433,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const gmin = ground.gmin,
       gmax = Math.max(ground.gmax, ...outer.map(([x, z]) => terrain.at(x, z)));
     // o "chão" do prédio (rua de baixo + meia rampa); a cobertura fica por cima do canto mais alto (os pilares descem)
-    const base = isCanopy(b.tags) && !b.part ? gmax : ground.base;
+    const base = isCanopy(b.tags) && !(num(b.tags.min_height) > 0) ? gmax : ground.base;
     const hm = heightOf(b, hw, area, informal, cx, cz);
     // a altura explícita do OSM vale por cima do mínimo e do máximo do marco: as partes dos marcos mapeados em 3D (a
     // torre dos Clérigos por andares, 40, 50, 60 e 75 m) herdam o nome do prédio, e o mínimo da torre (66 m) fazia de
@@ -442,8 +445,14 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const roof = num(b.tags['lidar:roof']);
     if (roof > 0 && !lm && b.tags['height:source'] === 'lidar') h = Math.max(roof - base, gmax + 2 - base, 2.2);
     // nenhum telhado abaixo do terreno à volta: pelo menos 2 m de parede acima do canto mais alto (os prédios no chão)
-    if (!(hm.minH > 0) && !(lm && (lm.bowl || lm.taper || lm.facet))) h = Math.max(h, gmax + 2 - base);
-    const minH = hm.minH;
+    if (!(hm.minH > 0) && !(lm && (lm.bowl || lm.taper || lm.facet))) {
+      const h0 = h;
+      h = Math.max(h, gmax + 2 - base);
+      if (h > h0) raised.set(b, h - h0);
+    }
+    let minH = hm.minH;
+    const up = b.part && minH > 0 ? raised.get(parent.get(b)!) ?? 0 : 0;
+    if (up > 0) (h += up), (minH += up);
     const rule = !lm && !b.tags.height && !b.tags['building:levels'] ? ruleAt(cx, cz) : undefined;
     const ruleBlock = rule && area >= rule.minArea && area <= (rule.maxArea ?? Infinity);
     if (rule) h = ruleBlock ? rule.floors * FLOOR + 1 : area > (rule.maxArea ?? Infinity) ? 2 * FLOOR + 1 : FLOOR + 0.6;

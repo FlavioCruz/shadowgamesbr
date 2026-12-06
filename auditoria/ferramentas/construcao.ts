@@ -118,7 +118,7 @@ for (const key of manifest.chunks) {
     const socle = !p.lm?.bowl && p.top - p.h - p.gmin > 0.8 && p.bottom < p.gmin;
     // a fundação à vista: o rés-do-chão acima do terreno mais baixo da planta (os prédios no ar, sobre pilares, e os
     // escavados na encosta não têm)
-    const exposed = p.bottom <= p.gmin + 0.5 && p.top - p.h - gmin > 0.8;
+    const exposed = !p.lm?.bowl && p.bottom <= p.gmin + 0.5 && p.top - p.h - gmin > 0.8; // (as formas próprias, como as bancadas, descem cheias até ao chão)
     if (base > 3) { S.build.base3++; if (base > 6) S.build.base6++; if (base > 10) { S.build.base10++; if (!socle && exposed) { S.build.base10sem++; push('base', base, p.cx, p.cz, { id: p.id, area: Math.round(p.area), h: p.h }); } } }
     if (p.bottom > gmin + 0.5) { S.build.floating++; push('floating', p.bottom - gmin, p.cx, p.cz, { id: p.id }); }
     if (p.top < gmax + 1.5) { S.build.buried++; push('buried', gmax - p.top, p.cx, p.cz, { id: p.id, h: p.h }); }
