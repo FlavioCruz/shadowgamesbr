@@ -320,6 +320,38 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   // os marcos de forma própria (o tronco de cone da Catedral do Rio, o poliedro da Casa da Música) desenham-se pelo
   // contorno: as partes do OSM abaixo do topo (as 200 lajes inclinadas do cone, que o jogo fazia em degraus) ficam
   // de fora; as de cima (a cruz de vidro no topo da Catedral) ficam
+  // as bancadas (building=grandstand): a frente é o lado virado para as outras bancadas à volta (o relvado de um
+  // estádio, a Passarela do Sambódromo)
+  const stands = list.filter(b => b.tags.building === 'grandstand').map(b => centroid(b.outer));
+  const standFront = (outer: Ring, cx: number, cz: number): number => {
+    let tx = 0,
+      tz = 0,
+      n = 0;
+    for (const [x, z] of stands) {
+      const d = Math.hypot(x - cx, z - cz);
+      if (d > 5 && d < 300) (tx += x), (tz += z), n++;
+    }
+    if (!n) return -1;
+    (tx /= n), (tz /= n);
+    let longest = 0;
+    for (let i = 0; i < outer.length; i++) longest = Math.max(longest, Math.hypot(outer[(i + 1) % outer.length][0] - outer[i][0], outer[(i + 1) % outer.length][1] - outer[i][1]));
+    let best = -1,
+      bestDot = 0.3;
+    for (let i = 0; i < outer.length; i++) {
+      const [ax, az] = outer[i],
+        [bx, bz] = outer[(i + 1) % outer.length];
+      const len = Math.hypot(bx - ax, bz - az);
+      if (len < longest * 0.3) continue;
+      // a normal de fora do lado (o contorno está no sentido positivo)
+      const nx = (bz - az) / len,
+        nz = -(bx - ax) / len;
+      const vx = tx - (ax + bx) / 2,
+        vz = tz - (az + bz) / 2;
+      const dot = (nx * vx + nz * vz) / (Math.hypot(vx, vz) || 1);
+      if (dot > bestDot) (bestDot = dot), (best = i);
+    }
+    return best;
+  };
   const grounds = new Map<Building, { gmin: number; gmax: number; base: number }>();
   const groundOf = (b: Building) => {
     let g = grounds.get(b);
@@ -405,6 +437,21 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
     if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
+    // as projeções do IPP numa igreja com a planta redonda ou octogonal (o tambor da cúpula, o alto das torres da
+    // Candelária) levam cúpula: a base do IPP só tem a planta e a altura do topo
+    const par = b.part ? parent.get(b) : undefined;
+    const religious = !!par && (/church|cathedral|chapel|basilica/.test(par.tags.building || '') || par.tags.amenity === 'place_of_worship');
+    if (b.tags.source === 'ipp' && religious && !st.spire) {
+      let per = 0;
+      for (let i = 0; i < outer.length; i++) per += Math.hypot(outer[(i + 1) % outer.length][0] - outer[i][0], outer[(i + 1) % outer.length][1] - outer[i][1]);
+      if ((4 * Math.PI * area) / (per * per) >= 0.7 && area < 900) {
+        const r = Math.sqrt(area / Math.PI);
+        h = Math.max(2.5, h - r * 0.8);
+        st.spire = -r;
+        st.spireCell = CELL.terraco;
+        st.roofColor = [226, 224, 216];
+      }
+    }
     // as claraboias (partes com window=skylight ou cobertura de vidro: o Pátio das Nações da Bolsa) são uma cúpula de
     // vidro a sair 2,5 m acima do prédio; antes eram uma caixa de metal acima do telhado
     if (b.part && !ownH && (b.tags.window === 'skylight' || /glass/.test(b.tags['roof:material'] || ''))) {
@@ -415,6 +462,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       st.roofColor = [200, 214, 222];
     }
     const top = base + h;
+    // a bancada em degraus, virada para a frente (lm.bowl = -(2 + o lado da frente))
+    const front = !lm && b.tags.building === 'grandstand' && !holes.length ? standFront(outer, cx, cz) : -1;
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
     // a planta (o jogo monta o prédio a partir dela, src/cidade/gen/buildings.ts)
     const street = new Uint8Array(Math.ceil(outer.length / 8));
@@ -438,7 +487,11 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       top: Math.fround(top),
       bottom: Math.fround(bottom),
       st: { ...st, spire: Math.fround(st.spire) },
-      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0), bowl: Math.fround(b.part ? (lm.bowl ?? 0) : lm.facet ? -1 : lm.taper ? -lm.taper : (lm.bowl ?? 0)) } : null,
+      lm: lm
+        ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0), bowl: Math.fround(b.part ? (lm.bowl ?? 0) : lm.facet ? -1 : lm.taper ? -lm.taper : (lm.bowl ?? 0)) }
+        : front >= 0
+          ? { mansard: 0, bay: 0, floor: 0, bowl: -(2 + front) }
+          : null,
       street,
       // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas)
       trim:

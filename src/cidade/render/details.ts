@@ -183,6 +183,43 @@ export function crane(): THREE.BufferGeometry {
   return merge(parts);
 }
 
+/**
+ * Navio de carga de 150 m amarrado (a instância escala-o pelo comprimento), com a linha de água em y = 0 e a proa para
+ * +z: o casco escuro com a proa em bico, a ponte e a chaminé brancas à popa e o convés carregado de contentores de
+ * várias cores em pilhas de alturas diferentes.
+ */
+export function ship(): THREE.BufferGeometry {
+  const hull: RGB = [0.1, 0.16, 0.28];
+  const white: RGB = [0.9, 0.9, 0.88];
+  const parts: Parameters<typeof merge>[0] = [
+    { geo: new THREE.BoxGeometry(24, 13, 132), color: hull, m: at(0, -4.5, -8) },
+    // a proa: um prisma de três lados, com o bico para +z
+    { geo: new THREE.CylinderGeometry(13.86, 13.86, 13, 3), color: hull, m: at(0, -4.5, 64.9) },
+    { geo: new THREE.BoxGeometry(24.4, 0.6, 132), color: [0.55, 0.12, 0.08], m: at(0, -1.2, -8) },
+    { geo: new THREE.BoxGeometry(20, 16, 12), color: white, m: at(0, 10, -64) },
+    { geo: new THREE.BoxGeometry(28, 3, 6), color: white, m: at(0, 19.5, -61) },
+    { geo: new THREE.BoxGeometry(18, 1.6, 0.4), color: [0.05, 0.07, 0.09], surf: 2, m: at(0, 19.6, -57.9) },
+    { geo: new THREE.BoxGeometry(5, 9, 5), color: [0.85, 0.35, 0.1], m: at(0, 22, -68) },
+    { geo: new THREE.BoxGeometry(5.2, 1.5, 5.2), color: [0.08, 0.08, 0.08], m: at(0, 27, -68) }
+  ];
+  const COLORS: RGB[] = [
+    [0.7, 0.16, 0.12],
+    [0.15, 0.3, 0.6],
+    [0.2, 0.45, 0.3],
+    [0.85, 0.85, 0.82],
+    [0.85, 0.5, 0.12],
+    [0.45, 0.45, 0.48]
+  ];
+  // nove baías de contentores de 12 m, em três filas de través, com 2 a 4 andares
+  for (let b = 0; b < 9; b++)
+    for (let r = 0; r < 3; r++) {
+      const tiers = 2 + ((b * 7 + r * 3) % 3);
+      for (let t = 0; t < tiers; t++)
+        parts.push({ geo: new THREE.BoxGeometry(7.2, 2.5, 11.6), color: COLORS[(b * 5 + r * 3 + t * 2) % COLORS.length], m: at((r - 1) * 7.4, 3.3 + t * 2.6, -48 + b * 12.5) });
+    }
+  return merge(parts);
+}
+
 /** Poste de betão de 9 m (a instância escala-o pela altura), com a travessa de través (em x) e os três isoladores
  * (POLE_WIRES: as pontas a 0,95 da altura e o topo). */
 export function pole(): THREE.BufferGeometry {

@@ -42,11 +42,11 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Área nova do Rio (Zona Oeste e São Gonçalo inteiro): medida e publicada (Cidade Maravilhosa 0.9.0).** A Fase 3 ficou para o fim (pedido do dono); a seguir vem a Fase 4.
 
-| 4 | Rio: edificações do IPP com prédio no jogo e a altura delas (`alturas-ipp.ts`, nova, 15.865 de amostra) | 62,5% presentes; altura certa em 14,6% | 95,1% presentes; altura certa em 88,9% (93,5% das presentes) | ≥ 90% com altura de dado real | quase (os 6,5% que sobram: alturas explícitas do OSM de outra importação, e casas que o IPP não tem no jogo) |
-| 4 | Rio: prédios altos de verdade (≥ 25 m) que saem com < 13 m | 27,8% | 4,2% | ≤ 20% | cumprido |
+| 4 | Rio: edificações do IPP com prédio no jogo e a altura delas (`alturas-ipp.ts`, nova, 15.865 de amostra) | 62,5% presentes; altura certa em 14,6% | 95,0% presentes; altura certa em 90,3% (com as projeções do IPP por cima dos prédios do OSM) | ≥ 90% com altura de dado real | cumprido |
+| 4 | Rio: prédios altos de verdade (≥ 25 m) que saem com < 13 m | 27,8% | 7,0% | ≤ 20% | cumprido |
 | 4 | Fachadas de azulejo no Rio (`chao.py rio`) | 7,5% | 0,0% | ≤ 0,5% | cumprido |
-| 4 | Prédios dentro de favela com estilo de favela (`favelas.py`) | 18% | 99,9% (401.443 de 401.760), com os limites oficiais no gerador | ≥ 90% | cumprido |
-| 4 | Prédios fora de favela com estilo de favela | 1,9% | 0,0% (296 de 2.387.835) só com os limites oficiais; a medir de novo com as regras de volta fora da base do IPP | ≤ 1% | cumprido |
+| 4 | Prédios dentro de favela com estilo de favela (`favelas.py`) | 18% | 99,9% (403.926 de 404.234), com os limites oficiais no gerador | ≥ 90% | cumprido |
+| 4 | Prédios fora de favela com estilo de favela | 1,9% | 0,9% (20.967 de 2.437.056; a medida apanha a Baixada a oeste da baía, onde não há limites oficiais e as regras de adivinhar voltaram) | ≤ 1% | cumprido |
 | 4 | Porto: altura pelo Lidar da DGT (superfície − terreno) nos prédios sem altura nem andares no OSM (`heights.ts`) | regra pelo tipo e pela área | 140.412 de 161.925 prédios; nos 81 prédios do OSM com altura e sem andares, 72% a menos de 1,5 m ou 15% (viés −0,3 m); os andares do OSM, onde há, acertam 83% e ficam | dado real | cumprido |
 
 As fases seguintes (3, 5 e 6) entram na tabela quando começarem; a 3 fica para o fim (pedido do dono).
@@ -75,6 +75,9 @@ As fases seguintes (3, 5 e 6) entram na tabela quando começarem; a 3 fica para 
 - **Linhas elétricas** (`pipeline/cidade/power.ts`, novo; `src/cidade/gen/wires.ts`, novo): as linhas aéreas do OSM (`power=line` e `minor_line`) com um apoio em cada vértice, torre de treliça de aço nas de alta tensão (28 a 45 m pela tensão) e poste de betão de 9 m nas de baixa, com o braço de través à linha, e os cabos de braço a braço em catenária. Os cabos vão numa secção nova e opcional dos blocos (`wires`, 18; os mapas e o jogo antigos ignoram-na), os apoios nos pormenores. Porto: 5.889 apoios, 736 km de linha (`trabalho/caps/f4/energia-torre-obl.png`).
 - **Gruas dos portos:** as `man_made=crane` do OSM (menos os pórticos de barcos) viram grua de pórtico de cais de 35 m (ou a altura da tag), laranja e branca, com a lança para o lado mais baixo à volta (a água) quando a grua é um ponto, ou de través à linha quando é linha. Porto: 28 (as de Leixões e as antigas de Miragaia no Douro; `trabalho/caps/f4/porto-gruas*.png`).
 - **Partes do IPP a flutuar** (achado na captura do Theatro): as projeções do IPP contavam como partes que cobrem o prédio, e o prédio com metade da planta coberta por elas deixava de ser desenhado; as projeções ficavam no ar. Na amostra do Centro, 1.649 de 3.193 partes elevadas sem nada por baixo. Agora não contam para a cobertura.
+- **Navios:** junto de cada grupo de três ou mais gruas (um cais de carga), um navio de carga de 150 m com contentores, amarrado ao longo do cais, do lado da água, afastado até o casco caber inteiro na água (a grelha do terreno põe às vezes o cais 50 m para dentro). As gruas desenhadas como linha apontam a lança para o lado da água (antes metade apontava para terra, conforme o sentido da linha). Porto: um navio em Leixões (`trabalho/caps/f4/porto2-navios-obl.png`).
+- **Bancadas** (`building=grandstand`): em degraus de 0,9 m, a subir da frente (1,5 m) até ao topo atrás, com a frente virada para as outras bancadas à volta (o relvado, a Passarela do Sambódromo). Eram caixas escuras.
+- **Cúpulas da Candelária:** as projeções do IPP numa igreja com a planta redonda ou octogonal levam cúpula (o tambor da Candelária era um octógono de topo plano).
 - **Marcos do Porto, como estão** (`trabalho/pares/marcos-porto.jpg`): Clérigos e Bolsa ainda são caixas; a Câmara tem a torre; São Bento tem a mansarda; o Dragão é a taça. A captura da Casa da Música caiu dentro de uma árvore.
 
 ### 06/12 — Área nova do Rio e o começo da Fase 3 (publicados: A Invicta 0.17.0, Cidade Maravilhosa 0.9.0)

@@ -27,8 +27,10 @@ export const POLE_WIRES: [number, number][] = [
 /** A altura da torre pela tensão (as de 400 kV da REN e de Furnas passam dos 40 m; as de 60 kV ficam pelos 25). */
 const pylonHeight = (kv: number): number => (kv >= 200 ? 45 : kv >= 100 ? 36 : kv > 0 ? 28 : 32);
 
-/** As gruas dos portos (DETAIL.crane: o tamanho é a altura; a malha tem 35 m, com a lança para +z). */
-export function buildCranes(cranes: { x: number; z: number; yaw: number; h: number; point?: boolean }[], terrain: Terrain, chunks: ChunkSet): number {
+/** As gruas dos portos (DETAIL.crane: o tamanho é a altura; a malha tem 35 m, com a lança para +z) e os navios
+ * amarrados junto delas (DETAIL.ship: o tamanho é o comprimento; a malha tem 150 m, a proa para +z). */
+export function buildCranes(cranes: { x: number; z: number; yaw: number; h: number; point?: boolean }[], terrain: Terrain, chunks: ChunkSet): { cranes: number; ships: number } {
+  const placed: { x: number; z: number; yaw: number }[] = [];
   const waterAt = (x: number, z: number) => {
     const i = Math.round((x - terrain.x0) / terrain.step),
       j = Math.round((z - terrain.z0) / terrain.step);
@@ -38,22 +40,61 @@ export function buildCranes(cranes: { x: number; z: number; yaw: number; h: numb
   for (const c of cranes) {
     const parts = chunks.at(c.x, c.z);
     if (!parts) continue;
-    // a grua marcada num ponto aponta a lança para a água (o lado com mais água a 10, 20 e 30 m; empatado, o mais
+    // a grua marcada num ponto aponta a lança para a água (o lado com mais água de 10 em 10 m até 80 m; empatado, o mais
     // baixo)
-    let yaw = c.yaw;
+    // (a grua desenhada como linha: dos dois lados de través, o da água)
+    const score = (a: number) => {
+      let v = -terrain.at(c.x + Math.sin(a) * 25, c.z + Math.cos(a) * 25) / 100;
+      for (let d = 10; d <= 80; d += 10) if (waterAt(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d)) v += 1;
+      return v;
+    };
+    let yaw = score(c.yaw + Math.PI) > score(c.yaw) ? c.yaw + Math.PI : c.yaw;
     if (c.point) {
       let best = -Infinity;
       for (let k = 0; k < 16; k++) {
         const a = (k / 16) * Math.PI * 2;
-        let score = -terrain.at(c.x + Math.sin(a) * 25, c.z + Math.cos(a) * 25) / 100;
-        for (const d of [10, 20, 30]) if (waterAt(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d)) score += 1;
-        if (score > best) (best = score), (yaw = a);
+        const v = score(a);
+        if (v > best) (best = v), (yaw = a);
       }
     }
     parts.details.push(c.x - parts.ox, terrain.at(c.x, c.z), c.z - parts.oz, yaw, DETAIL.crane, c.h);
+    placed.push({ x: c.x, z: c.z, yaw });
     n++;
   }
-  return n;
+  // os navios: junto de cada grupo de três ou mais gruas (um cais de carga; as duas antigas de Miragaia não contam), amarrado ao lado, ao longo do cais, do
+  // lado para onde as lanças apontam; só se o casco inteiro fica na água
+  const used = new Set<number>();
+  let ships = 0;
+  placed.forEach((c, i) => {
+    if (used.has(i)) return;
+    const group = placed.map((d, k) => [d, k] as const).filter(([d, k]) => !used.has(k) && Math.hypot(d.x - c.x, d.z - c.z) < 150);
+    if (group.length < 3) return;
+    for (const [, k] of group) used.add(k);
+    let x = 0,
+      z = 0,
+      dx = 0,
+      dz = 0;
+    for (const [d] of group) (x += d.x / group.length), (z += d.z / group.length), (dx += Math.sin(d.yaw)), (dz += Math.cos(d.yaw));
+    const l = Math.hypot(dx, dz);
+    if (l < 0.5) return;
+    (dx /= l), (dz /= l);
+    // o navio afasta-se das gruas até o casco inteiro ficar na água (o cais da grelha do terreno fica às vezes 50 m
+    // para dentro)
+    for (let off = 20; off <= 140; off += 5) {
+      const sx = x + dx * off,
+        sz = z + dz * off;
+      // o eixo do navio: de través às lanças
+      const ax = -dz,
+        az = dx;
+      if (![-75, -40, 0, 40, 75].every(t => [-13, 0, 13].every(w => waterAt(sx + ax * t + dx * w, sz + az * t + dz * w)))) continue;
+      const parts = chunks.at(sx, sz);
+      if (!parts) break;
+      parts.details.push(sx - parts.ox, 0, sz - parts.oz, Math.atan2(ax, az), DETAIL.ship, 150);
+      ships++;
+      break;
+    }
+  });
+  return { cranes: n, ships };
 }
 
 export function buildPower(lines: { pts: P2[]; minor: boolean; kv: number }[], terrain: Terrain, chunks: ChunkSet): { supports: number; spans: number; km: number } {

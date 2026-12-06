@@ -52,7 +52,8 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const m = parts.buildings;
     // os marcos de forma própria (lm.bowl < 0): o tronco de cone da Catedral do Rio, o poliedro da Casa da Música
     if (lm && lm.bowl < 0) {
-      if (lm.bowl <= -1) facetedSolid(m, id, outer, bottom, gmin, top, [236, 234, 226, blankA[3]] as const, [170, 186, 196, CELL.vidro] as const);
+      if (lm.bowl <= -2) grandstand(m, outer, -lm.bowl - 2, bottom, gmin, top, wallA, blankA);
+      else if (lm.bowl <= -1) facetedSolid(m, id, outer, bottom, gmin, top, [236, 234, 226, blankA[3]] as const, [170, 186, 196, CELL.vidro] as const);
       else taperedSolid(m, id, outer, bottom, gmin, top, -lm.bowl, wallA, floorH);
       parts.solids.push({ bottom, top, pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
       return;
@@ -400,6 +401,45 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
 }
 
 type Attr = readonly [number, number, number, number];
+
+/**
+ * Bancada em degraus (o Sambódromo, as bancadas dos estádios): na caixa da planta orientada pelo lado da frente, os
+ * degraus sobem de 1,5 m na frente até ao topo atrás (0,9 m de piso cada), com o muro de trás e os lados a toda a
+ * altura.
+ */
+function grandstand(m: MB, outer: Ring, front: number, bottom: number, gmin: number, top: number, wall: Attr, blank: Attr): void {
+  const [ax, az] = outer[front],
+    [bx, bz] = outer[(front + 1) % outer.length];
+  const L = Math.hypot(bx - ax, bz - az) || 1;
+  const ux = (bx - ax) / L,
+    uz = (bz - az) / L;
+  // para dentro (o contorno está no sentido positivo: o interior fica à esquerda do lado)
+  const ix = -uz,
+    iz = ux;
+  let s0 = Infinity,
+    s1 = -Infinity,
+    d1 = 0;
+  for (const [x, z] of outer) {
+    const s = (x - ax) * ux + (z - az) * uz,
+      d = (x - ax) * ix + (z - az) * iz;
+    (s0 = Math.min(s0, s)), (s1 = Math.max(s1, s)), (d1 = Math.max(d1, d));
+  }
+  if (d1 < 2 || s1 - s0 < 2) return;
+  const W = s1 - s0,
+    sm = (s0 + s1) / 2;
+  const front0 = gmin + 1.5;
+  const n = Math.max(1, Math.min(60, Math.round(d1 / 0.9)));
+  for (let k = 0; k < n; k++) {
+    const dA = (k * d1) / n;
+    const depth = d1 - dA;
+    const y1 = front0 + ((top - front0) * (k + 1)) / n;
+    const cx = ax + ux * sm + ix * (dA + depth / 2),
+      cz = az + uz * sm + iz * (dA + depth / 2);
+    // a caixa de cada degrau vai do piso dele até ao muro de trás (o de baixo começa no chão)
+    const y0 = k === 0 ? bottom : front0 + ((top - front0) * k) / n;
+    m.box(cx, y0, cz, ux, uz, W, depth, y1 - y0, k % 2 ? blank : wall);
+  }
+}
 
 /**
  * A vida nos terraços: filas de painéis solares (nos armazéns, um terço; nas casas e prédios baixos, alguns) e a

@@ -35,7 +35,7 @@ export const SECTION = {
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
-export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14 } as const;
+export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14, ship: 15 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
 export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;
@@ -168,7 +168,7 @@ export interface BuildingPlan {
   /** Marco (estação, igreja, estádio…): mansarda, vão e pé-direito (0 = os normais) e, nos estádios abertos, a
    * largura da bancada (do muro de fora ao relvado). O `bowl` negativo marca um sólido de forma própria: -1 o
    * poliedro de faces inclinadas (a Casa da Música); entre -1 e 0 o tronco de cone com o topo encolhido por -bowl
-   * (a Catedral do Rio). */
+   * (a Catedral do Rio); -2 ou menos a bancada em degraus, com a frente no lado -bowl - 2 do contorno (o Sambódromo). */
   lm: { mansard: number; bay: number; floor: number; bowl: number } | null;
   /** Um bit por lado do contorno: o lado dá para a rua. */
   street: Uint8Array;
