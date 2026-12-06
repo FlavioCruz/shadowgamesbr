@@ -35,7 +35,7 @@ As fases seguintes (2 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
-- **Publicar a Fase 1 (06/12).** Está tudo pronto e testado localmente, no commit 1533d3b9 com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0` (só locais). O envio forçado do ramo `mapa` foi negado pelo modo automático, e sem os mapas novos o `main` também não pode subir (o site ficaria com a versão nova sobre os mapas velhos). Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main a-invicta-v0.15.0 cidade-maravilhosa-v0.7.0`, e `node auditoria/ferramentas/verificar-publicado.mjs`. Ou autorize o envio e eu faço na próxima vez. Enquanto isso sigo com o empacotamento dos blocos, que vai pedir uma nova publicação de qualquer forma.
+- **Publicar a Fase 1 e o empacotamento (06/12).** Está tudo pronto e testado localmente: o commit 18bc227b (e os anteriores), com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0` (só locais). Os mapas em `public/` já são os do formato 5 (Porto 51 MB, Rio 149 MB). O envio forçado do ramo `mapa` (é assim que `scripts/publicar-mapas.mjs` publica) foi negado pelo modo automático, e sem os mapas novos o `main` também não pode subir: o jogo novo não abre os mapas da versão 4. Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main a-invicta-v0.15.0 cidade-maravilhosa-v0.7.0`, e `node auditoria/ferramentas/verificar-publicado.mjs`. Ou autorize o envio e eu faço.
 
 ## Rodadas
 
