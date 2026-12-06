@@ -281,8 +281,9 @@ export class FarLayer {
       const g = data.ground[k];
       const water = g === GROUND.water;
       const cov = Math.min(1, (data.cover[k] / 255) * 1.6);
-      // a água fica abaixo do plano de água do céu (que a desenha com ondas e reflexos até ao horizonte)
-      y[k] = water ? Math.min(data.height[k], WATER_LEVEL - 1.5) : data.height[k] + (data.lowH[k] / 4) * cov * 0.85;
+      // a água do mar fica abaixo do plano de água do céu (que a desenha com ondas e reflexos até ao horizonte); a
+      // água acima do mar (lagos, açudes) fica ao seu nível
+      y[k] = water ? (data.height[k] > WATER_LEVEL + 1 ? data.height[k] : Math.min(data.height[k], WATER_LEVEL - 1.5)) : data.height[k] + (data.lowH[k] / 4) * cov * 0.85;
       const a = GROUND_ALBEDO[g] ?? GROUND_ALBEDO[GROUND.urban];
       const [rr, rg, rb] = unrgb565(data.roof[k]);
       const roof = [lin(rr), lin(rg), lin(rb)];

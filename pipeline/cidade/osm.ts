@@ -88,7 +88,13 @@ export interface OsmData {
   peaks: { x: number; z: number; ele: number; name: string }[];
   /** A linha da costa (natural=coastline): o mar fica à direita do sentido da linha. */
   coastlines: P2[][];
+  /** Cursos d'água em linha a céu aberto (rios, córregos, canais, valas), com a largura (m). Os trechos em
+   * túnel ou bueiro ficam de fora. */
+  waterways: { id: number; pts: P2[]; width: number; kind: string }[];
 }
+
+/** Largura (m) de um curso d'água em linha sem a tag width. */
+const WATERWAY_WIDTH: Record<string, number> = { river: 12, canal: 8, tidal_channel: 8, stream: 3, drain: 2.5, ditch: 1.5 };
 
 const ll = (g: { lat: number; lon: number }): P2 => project(g.lon, g.lat);
 
@@ -304,7 +310,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], coastlines: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], coastlines: [], waterways: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -343,6 +349,13 @@ export function readOsm(elements: OsmElement[]): OsmData {
       if (t.natural === 'coastline') {
         out.coastlines.push(w.geometry.map(ll));
         continue;
+      }
+      if (t.waterway && WATERWAY_WIDTH[t.waterway] !== undefined && !t.building) {
+        const under = (t.tunnel && t.tunnel !== 'no') || t.covered === 'yes' || t.location === 'underground';
+        const wd = num(t.width);
+        if (!under && w.geometry.length >= 2) out.waterways.push({ id: w.id, pts: w.geometry.map(ll), width: wd > 0.5 && wd < 200 ? wd : WATERWAY_WIDTH[t.waterway], kind: t.waterway });
+        // um curso d'água também pode ser área (fechado, com natural=water): segue para baixo
+        if (!t.natural && !t.landuse) continue;
       }
       if (t.building || t['building:part']) {
         if (t.building === 'no' || t['building:part'] === 'no') continue;

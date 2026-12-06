@@ -2,6 +2,22 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.15.0] — 2026-12-06
+
+A água no sítio.
+
+### Corrigido
+- **Os lagos e os rios ficam à altura da margem.** O lago do Jardim de Arca d'Água era um poço de mais de cem
+  metros, ao nível do mar no meio do planalto; o mesmo em 538 lagos, tanques e ribeiros do mapa. Agora cada um
+  fica à cota da sua margem, e os rios que descem acompanham o vale.
+- **Os rios e ribeiros a céu aberto aparecem**: o Leça, o Tinto, o Torto, a ribeira da Granja e as outras linhas
+  de água que o mapa só tinha como linha (quase 241 km), com a largura de cada uma.
+- **Muros de cais** de cantaria na Ribeira, em Gaia, em Leixões e ao longo do Douro, em vez da rampa clara até à
+  água.
+- As ruas da Afurada, de Massarelos e da Bandeirinha já não ficam debaixo de água.
+- A Rua da Pedra do Cão e a orla de Canidelo já não têm um degrau de sete metros.
+- Por baixo das pontes e dos viadutos já não há uma crista de terra ao longo do tabuleiro.
+
 ## [0.14.0] — 2026-12-06
 
 O relevo verdadeiro.

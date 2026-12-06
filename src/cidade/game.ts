@@ -7,7 +7,7 @@ import { t } from './i18n.ts';
 import type { City } from './city.ts';
 import { decodeOverview, DETAIL, type Manifest } from './data/format.ts';
 import { CHUNK, project, setOrigin } from './data/geo.ts';
-import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial } from './render/shaders.ts';
+import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial, waterMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
 import { loadPhotoTextures } from './render/textures.ts';
 import { leafTexture, leafUniform, planeTree, stonePine, palmTree, treeMaterial, treeDepthMaterial } from './render/trees.ts';
@@ -139,6 +139,7 @@ export async function boot(city: City): Promise<void> {
   const kit: Kit = {
     building: buildingMaterial(),
     terrain: terrainMaterial(),
+    water: waterMaterial(),
     road: roadMaterial(),
     prop,
     sway: propMaterial({ sway: true }),

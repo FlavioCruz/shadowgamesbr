@@ -11,14 +11,16 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | 1 | Porto: erro mediano de cota nas ruas, contra o Lidar (`relevo-comparar.py porto`) | 9,8 m | 0,09 m | ≤ 0,5 m | cumprido |
 | 1 | Porto: pontos de rua com erro > 2 m | 78,4% | 0,2% | ≤ 3% | cumprido |
 | 1 | Porto: trechos planos com > 5% de rampa no jogo | 47,1% | 0% | ≤ 1% | cumprido |
-| 1 | Rio: erro mediano de cota nas ruas (`relevo-comparar.py rio`) | 1,75 m | | ≤ 0,5 m | |
-| 1 | Rio: pontos de rua com erro > 2 m | 47% | | ≤ 3% | |
-| 1 | Rio: trechos planos com > 5% de rampa | 7,8% | | ≤ 1% | |
-| 1 | Rio: ladeiras reais achatadas | 43% | | ≤ 5% | |
-| 1 | Blocos com água afundada (`agua-afundada.ts`) | 376 / 232 | 376 / 254 | 0 | |
-| 1 | Ruas de carro abaixo da água (`ruas-inundadas.ts`) | 67,4 km / 9,6 km | 67,4 km / 1,5 km | 0 | em curso |
-| 1 | Cursos d'água a céu aberto presentes | só os que têm área | | ≥ 95% | |
-| 1 | Paquetá no mapa | fora | | dentro | |
+| 1 | Rio: erro mediano de cota nas ruas (`relevo-comparar.py rio`) | 1,75 m | 0,12 m | ≤ 0,5 m | cumprido |
+| 1 | Rio: pontos de rua com erro > 2 m | 47% | 0,8% | ≤ 3% | cumprido |
+| 1 | Rio: trechos planos com > 5% de rampa | 7,8% | 0% | ≤ 1% | cumprido |
+| 1 | Rio: ladeiras reais achatadas | 43% | 0% | ≤ 5% | cumprido |
+| 1 | Água afundada (`agua-afundada.ts`, corpos com a superfície > 3 m abaixo da margem) | Porto 538 corpos em 211 blocos; Rio 376 blocos | Porto 3 corpos de 4 m; Rio 2 de 3 m | 0 | quase: no Porto, um é o lago da Pedreira Jaime Ribeiro (um lago de pedreira fica mesmo abaixo da borda) e dois são retalhos de rio com menos de 0,1 ha; no Rio, 0,1 ha no Maracanã e 3,1 ha em São Gonçalo, fora do Lidar. Fica como está |
+| 1 | Degraus entre o mar e a água com nível próprio (`degraus-agua.ts`, nova) | Porto 19,7 km; Rio 34,2 km (no mapa da rodada 2) | Porto 0,09 km; Rio 0,08 km | 0 | cumprido |
+| 1 | Ruas de carro abaixo da água (`ruas-inundadas.ts`) | 67,4 km / 9,6 km | Rio 0,3 km / Porto 0,0 km | 0 | cumprido no Porto; Rio 0,3 km em 10 blocos (o resto da Portuguesa e de Cocotá, na Ilha do Governador) |
+| 1 | Cursos d'água a céu aberto presentes (`cursos-agua.ts`) | só os que têm área | Porto 99,5% de 241 km; Rio 96,9% de 581 km | ≥ 95% | cumprido |
+| 1 | Paquetá no mapa | fora | dentro, com lugar na viagem rápida | dentro | cumprido |
+| 1 | Orla de Leixões, Ribeira, Gaia, Centro de Niterói, Caju, Praça XV contra a ortofoto (`pares/f1o-*-top.jpg`) | cais inundados ou barranco de grama | contorno igual ao da foto, nada inundado, muro de cais | contorno igual | cumprido (o desenho do porto de Leixões é mais simples que o real) |
 
 **Fase 0: cumprida e publicada (A Invicta 0.14.0).**
 
@@ -30,10 +32,37 @@ As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 
 ## Rodadas
 
+### 06/12 — Fase 1, rodada 3: o Rio medido, e três erros achados nas capturas
+
+- **Paquetá com uma faixa de terra no mar:** a cache do relevo Copernicus (`dem-niteroi`) era de quando o mapa acabava em -22,775; ao norte disso o terreno copiava a última fila, que corta Paquetá, e fazia uma faixa de 650 m de largura até à borda do mapa. `fetchDem` agora refaz a cache quando ela não cobre a bbox. Visto de cima (`trabalho/mapa-chao.ts`, nova): a ilha solta no mar.
+- **Linhas tracejadas no meio do Douro e das docas:** a água ligada ao mar só ficava ao nível do mar abaixo de 1,5 m, mas o Lidar mede a superfície na hora do voo (o Douro a 2,85 m em Gaia, as docas de Leixões a 2 m). Pedaços viravam lagos a 2–3 m ao lado do mar a 0. Agora a água ligada ao mar por água abaixo de 4 m é maré, e o rio que chega ao mar mais alto desce até ele em 160 m. Nova `degraus-agua.ts`: borda entre o mar e água com nível próprio com degrau > 1 m, Porto 19,7 → 0,09 km, Rio 34,2 → 0,08 km. Os degraus entre dois níveis interiores (2 km no Porto, 11 km no Rio) são córregos de serra a descer, verdadeiros.
+- **Pontes dentro do Lidar:** o MDT da DGT guarda o tabuleiro de algumas pontes (a da Arrábida é uma linha de 2 m a 68 m por cima do Douro). Fazia um muro debaixo de água e cristas ao longo dos viadutos em terra. O vão de cada ponte (sem as pontas, que assentam no aterro) sai do Lidar e é refeito a partir do chão dos lados. Porto, degraus de mais de 10 m no terreno: 16.786 → 466; de mais de 6 m: 23.704 → 6.463. Ruas contra o Lidar sem mudança (mediana 0,09 m).
+- **Cais do Caju com uma fila de árvores:** a regra que põe mata nas encostas por mapear contava o declive até ao leito como encosta; a beira da água fica de fora. Atrás dos muros de cais, 10 m de chão calçado onde o chão sem dado é mato (o Rio).
+- **Rio medido** (antes → agora): ruas contra o Lidar, mediana 1,75 → 0,12 m, > 2 m 47% → 0,8%, planos com rampa 7,8% → 0%, ladeiras achatadas 43% → 0%. Cursos d'água 96,9% de 581 km. Ruas debaixo d'água 67,4 → 0,3 km. Corpos afundados: 2 de 3 m.
+- **Construção** (`construcao.ts`), Rio: os degraus de mais de 10 m no terreno subiram de 5.612 para 11.091. Olhei o pior (33 m): é a pedreira do Morro da Providência, que o Lidar mostra a cair de 113 m para 15 m em 20 m; o Copernicus de 30 m alisava estas escarpas. Fica, mas o chão delas é "cidade" e devia ser rocha (anotado para a Fase 6). As ruas molhadas caíram de 18.061 trechos para 92.
+- **A olhar ainda (Fase 6):** no Porto a relva tem cor de areia de perto (Arca d'Água, o vale do Leça); o Rio tem `grassTint` e o Porto não.
+- **Capturas:** `trabalho/pares/f1-porto.jpg`, `f1-rio-a.jpg`, `f1-rio-b.jpg` (oblíquas) e `f1o-*-top.jpg` (de cima, ao lado da ortofoto).
+
+### 06/12 — Fase 1, rodada 2: o Porto com a água nova (e dois erros meus achados e corrigidos)
+
+- **Erro 1, os blocos recortados da costa:** os blocos v03 da DGT junto ao mar vêm recortados (só a terra, com o canto fora da grelha de 1 km). O leitor dava-lhes a chave do quadrado vizinho, que os apagava; na 0.14.0 o buraco era tapado pelo Copernicus pixel a pixel, e com a mistura nova virou uma borda de cobertura no meio da terra (a Rua da Pedra do Cão, em Gaia, a 7 m do real). Corrigido em `lidar.ts` (a chave pelo canto real, e nada fora da extensão do bloco). A transição para o Copernicus passou a valer só onde o Lidar acaba em terra (no mar não há transição), e os buracos internos do Lidar são preenchidos.
+- **Erro 2, os rios afundados:** a primeira versão dava um nível só a cada corpo d'água ligado; com os córregos em linha, a rede de rios inteira (Ferreira, Sousa, Leça) ligava-se ao Douro e ao mar e afundava até ao nível do mar a 165 m de altitude. A minha medida por corpo d'água não via, porque exclui o maior corpo ligado à borda. Refeito ponto a ponto: o nível vem do relevo nas células de água (o mínimo 5 × 5, alisado ao longo da água), abaixo de 1,5 m é maré, e os corpos de nível quase constante ficam planos. A `agua-afundada.ts` ganhou a contagem ponto a ponto (água ao nível do mar com a terra toda à volta mais de 6 m acima).
+- **Porto agora:** lugares a menos de 0,5 m; ruas contra o Lidar com mediana 0,09 m, > 2 m em 0,2%, máximo 3,3 m (num túnel). Água: 958 lagos e açudes e 304 rios e canais acima do mar; corpos afundados 538 → 2 (3 m); células afundadas ponto a ponto 298, todas no Douro ao pé das escarpas (o rio de maré está mesmo a 0 ali). Cursos d'água 99,9% de 241 km. Ruas debaixo d'água 9,6 → 0,2 km. Muros de cais: 28,6 km. Emendas entre blocos: 0.
+- **A seguir:** o Rio (a gerar), as medidas do Rio, as capturas de costa e lagos nas duas cidades, testes e publicação.
+
 ### 06/12 — Fase 1, rodada 1: o terreno Lidar do Rio
 
 - **Fonte achada:** a Prefeitura publica o MDT do Lidar 2019 (5 m, município inteiro) como serviço de blocos de elevação em LERC, `https://tiles.arcgis.com/tiles/OlP4dGNtIcnD3RYf/arcgis/rest/services/Painel_de_Monitoramento_3D_Reviver_Centro__23032022__WEL/ImageServer` (nível 15 ≈ 4,4 m no Rio; créditos: Instituto Pereira Passos). O pacote `lerc` (npm, da Esri) decodifica: um bloco sobre Copacabana dá cotas de 0 a 241 m, com os morros.
 - **Plano:** baixar os blocos do município para `pipeline/cache/rio/lidar/`, generalizar `lidar.ts` para misturar fontes (Lidar onde houver, Copernicus com a remoção de prédios fora do município, com transição), e medir com `relevo-comparar.py rio`.
+- **Feito (código):**
+  - `pipeline/baixar_mdt_rio.py`: 2.275 blocos LERC do nível 15 (o município inteiro, já com a Zona Oeste), nenhuma falha. `lerc` entrou nas dependências de desenvolvimento.
+  - `lidar.ts` lê as duas fontes (GeoTIFF da DGT e LERC da Prefeitura) e devolve NaN fora da cobertura; `terrain.ts` usa o Lidar onde há e o Copernicus no resto, com 300 m de transição (peso pela distância de chanfro até à borda da cobertura). No Copernicus, a envoltória das planícies passa a rebaixar no máximo 12 m.
+  - Água: `osm_extract.py` passa a guardar os cursos d'água em linha (e, para as fases seguintes, mangue, aeroportos, píeres, teleféricos, plataformas, rotas de transporte, guindastes, energia, cercas); `osm.ts` devolve `waterways`; `terrain.ts` rasteriza-os, separa cada corpo d'água e põe ao nível da margem os que não são de maré (um nível nos lagos; um nível que acompanha a margem nos rios que descem). Nova secção opcional `water` nos blocos (o nível por ponto, 16 bits); o jogo desenha-a com o material do mar (`chunkview.ts`), e o horizonte deixa de abrir poços nos lagos.
+  - Orla: células debaixo de prédios e de ruas (fora de pontes e túneis) nunca são água, nem pela inundação do mar a partir da costa nem pelas áreas de rio do OSM que passavam por cima da rua do cais.
+  - Muros de cais (`pipeline/cidade/quays.ts`): ao longo da costa e das margens, onde a terra urbana fica pelo menos 1,2 m acima da água, um muro do fundo até à altura do cais, com o topo largo a cobrir a rampa da grelha.
+  - Paquetá: a escala `niteroi` vai agora até -22,735 de latitude. O Overture estende-se só com a faixa nova (`pipeline/overture_estender.py`, sem repetir prédios).
+- **Ferramenta nova:** `cursos-agua.ts` (que parte dos km de rios, córregos e canais a céu aberto aparece como água).
+- **A seguir:** gerar o Porto e o Rio com o OSM novo, medir tudo, olhar, publicar.
 
 ### 06/12 — Fase 0, rodada 2: o mapa completo do Porto com o Lidar
 

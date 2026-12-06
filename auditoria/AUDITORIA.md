@@ -134,6 +134,10 @@ Piores casos (profundidade do poço; latitude, longitude):
 
 De perto, o lago de Arca d'Água é um poço de paredes verticais com a textura esticada (`evidencias/porto-lago-arca-dagua.png`). No açude da Tijuca a câmera cai num "mar" debaixo da montanha (`evidencias/rio-acude-tijuca.png`).
 
+**Achado durante a Fase 1 (06/12), depois da primeira correção:** degraus na superfície da água (`degraus-agua.ts`). A água de maré ficava ao nível do mar só abaixo de 1,5 m, mas o Lidar mede a superfície na hora do voo (o Douro a 2,85 m em Gaia, as docas de Leixões a 2 m). Pedaços do Douro e das docas viravam lagos a 2–3 m ao lado do mar a 0, e o degrau aparece de cima como uma linha tracejada no meio do rio. Porto, no mapa gerado em 06/12: 19,7 km de borda de água com degrau acima de 1 m (8,9 km de 1–2 m; 10,2 km de 2–4 m), em 116 blocos; os piores são a doca de Leixões e o Douro na Ribeira e em Gaia.
+
+**Achado durante a Fase 1 (06/12):** a cache do relevo Copernicus (`dem-<escala>`) não era refeita quando a bbox da escala crescia. O Rio passou a ir até Paquetá (-22,735), mas o relevo em cache acabava em -22,765; o terreno ao norte copiava a última fila dele, que corta Paquetá, e fazia uma faixa de terra de 650 m de largura no mar, de Paquetá até à borda do mapa (e outra a leste, de São Gonçalo para o norte).
+
 ### A4. Linha de costa, cais e portos
 
 - **Leixões**: o terminal de contêineres e os cais do lado sul estão debaixo d'água; há prédios dentro do mar. O passo que marca o mar pela linha de costa (`seaFromCoast`) inunda os cais mapeados como píer ou área portuária.
@@ -477,6 +481,9 @@ python ../ferramentas/favelas.py
 node ../ferramentas/construcao.ts cidade-maravilhosa/niteroi rio-construcao.json
 node ../ferramentas/agua-afundada.ts cidade-maravilhosa/niteroi
 node ../ferramentas/ruas-inundadas.ts cidade-maravilhosa/niteroi
+node ../ferramentas/degraus-agua.ts cidade-maravilhosa/niteroi
+node ../ferramentas/cursos-agua.ts cidade-maravilhosa/niteroi ../../pipeline/cache/rio/osm-niteroi.json
+node ../ferramentas/mapa-chao.ts cidade-maravilhosa/niteroi -43.1075 -22.7615 1600 paqueta.png
 node ../ferramentas/alturas-predios.ts
 node ../ferramentas/triangulos.ts
 

@@ -52,6 +52,7 @@ export const CITY: CityDef = {
   pbf: 'europe/portugal',
   // o terreno do levantamento Lidar da DGT (MDT de 2 m), baixado com pipeline/cache/dgt_baixar.py
   lidar: 'lidar/MDT-2m',
+  lidarCredit: 'Modelo Digital do Terreno LiDAR © Direção-Geral do Território (DGT), CC BY 4.0, reamostrado',
   arches: [
     { key: 'luiz', re: /luiz|lu[íi]s i/i, iron: true },
     { key: 'mariapia', re: /maria pia/i, iron: true },

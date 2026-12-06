@@ -110,6 +110,13 @@ export function buildFar(terrain: Terrain, chunks: ChunkSet): FarData {
       for (let k = 1; k < 8; k++) if (count[k] > count[best]) best = k;
       // à beira de água: só é água se a maior parte for
       ground[i + w * j] = best === GROUND.water && count[GROUND.water] < 13 ? (count[GROUND.urban] >= count[GROUND.grass] ? GROUND.urban : GROUND.grass) : best;
+      // a água acima do mar (lagos, açudes) fica ao seu nível, não no fundo do leito
+      if (ground[i + w * j] === GROUND.water && terrain.wl) {
+        const ti = Math.max(0, Math.min(terrain.nx - 1, Math.round((x - terrain.x0) / terrain.step))),
+          tj = Math.max(0, Math.min(terrain.nz - 1, Math.round((z - terrain.z0) / terrain.step)));
+        const lv = terrain.wl[ti + terrain.nx * tj];
+        if (!Number.isNaN(lv)) height[i + w * j] = lv;
+      }
     }
   // o casario baixo, somado no ponto mais perto; os prédios altos ou grandes, caixas
   const area = new Float32Array(n),

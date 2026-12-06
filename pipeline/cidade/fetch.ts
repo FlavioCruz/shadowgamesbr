@@ -219,8 +219,6 @@ export interface Dem {
   width: number;
   height: number;
   data: Float32Array;
-  /** Terreno já sem prédios nem árvores (Lidar): sem a remoção de prédios, a abertura e a correção dos cumes. */
-  bare?: boolean;
 }
 
 /** Ladrilho Copernicus GLO-30 que contém (lon, lat). */
@@ -239,12 +237,18 @@ export async function fetchDem(scale: string, b: BBox): Promise<Dem> {
   mkdirSync(CACHE, { recursive: true });
   const metaFile = new URL(`dem-${scale}.json`, CACHE),
     dataFile = new URL(`dem-${scale}.bin`, CACHE);
+  const m = 0.01;
   if (existsSync(metaFile) && existsSync(dataFile)) {
     const meta = JSON.parse(readFileSync(metaFile, 'utf8')) as Omit<Dem, 'data'>;
-    const raw = readFileSync(dataFile);
-    return { ...meta, data: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) };
+    // só serve se cobre a bbox toda: quando a escala cresce (o Rio até Paquetá), o relevo antigo acabava antes da
+    // borda nova e o terreno de lá copiava a última fila dele (uma faixa de terra no mar ao norte de Paquetá)
+    const covers = meta.west <= b[0] - m / 2 && meta.north >= b[3] + m / 2 && meta.west + meta.width * meta.dLon >= b[2] + m / 2 && meta.north - meta.height * meta.dLat <= b[1] - m / 2;
+    if (covers) {
+      const raw = readFileSync(dataFile);
+      return { ...meta, data: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) };
+    }
+    console.log(`  relevo: o arquivo em cache não cobre a bbox ${b.join(', ')}; baixando de novo`);
   }
-  const m = 0.01;
   const w = b[0] - m,
     s = b[1] - m,
     e = b[2] + m,
@@ -305,7 +309,16 @@ export async function fetchDem(scale: string, b: BBox): Promise<Dem> {
  */
 export async function fetchOverture(scale: string, b: BBox): Promise<URL> {
   const file = new URL(`overture-${scale}.geojsonseq`, cacheDir());
-  if (existsSync(file)) return file;
+  if (existsSync(file)) {
+    // a escala cresceu: baixa só as faixas que faltam e junta-as (pipeline/overture_estender.py)
+    const state = new URL(`overture-${scale}.geojsonseq.state`, cacheDir());
+    if (existsSync(state)) {
+      const { execFileSync } = await import('node:child_process');
+      const { fileURLToPath } = await import('node:url');
+      execFileSync('python', [fileURLToPath(new URL('../overture_estender.py', import.meta.url)), fileURLToPath(file), b.join(',')], { stdio: 'inherit' });
+    }
+    return file;
+  }
   mkdirSync(cacheDir(), { recursive: true });
   const { execFileSync } = await import('node:child_process');
   const { fileURLToPath } = await import('node:url');

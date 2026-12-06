@@ -13,6 +13,8 @@ import type { Source } from './instances.ts';
 export interface Kit {
   building: THREE.Material;
   terrain: THREE.Material;
+  /** A água interior (lagos, açudes, rios acima do mar): o mesmo material do plano do mar. */
+  water: THREE.Material;
   road: THREE.Material;
   prop: THREE.Material;
   sway: THREE.Material;
@@ -133,6 +135,45 @@ function terrainGeometry(c: ChunkData): THREE.BufferGeometry {
   return g;
 }
 
+/** A superfície da água interior: as células com os quatro cantos com água, ao nível de cada canto (os rios descem). */
+function waterGeometry(c: ChunkData): THREE.BufferGeometry | null {
+  const t = c.terrain!;
+  const W = t.water;
+  if (!W) return null;
+  const n = t.n,
+    step = t.step;
+  const pos = new Float32Array(n * n * 3);
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const k = i + n * j;
+      pos[k * 3] = i * step;
+      pos[k * 3 + 1] = Number.isNaN(W[k]) ? 0 : W[k];
+      pos[k * 3 + 2] = j * step;
+    }
+  const idx: number[] = [];
+  const has = (k: number) => !Number.isNaN(W[k]);
+  for (let j = 0; j < n - 1; j++)
+    for (let i = 0; i < n - 1; i++) {
+      const a = i + n * j,
+        b = a + 1,
+        d = a + n,
+        e = d + 1;
+      // a célula inteira, ou o triângulo que tem os três cantos com água (as margens em diagonal)
+      if (has(a) && has(b) && has(d) && has(e)) idx.push(a, d, b, b, d, e);
+      else if (has(a) && has(d) && has(b)) idx.push(a, d, b);
+      else if (has(b) && has(d) && has(e)) idx.push(b, d, e);
+      else if (has(a) && has(d) && has(e)) idx.push(a, d, e);
+      else if (has(a) && has(e) && has(b)) idx.push(a, e, b);
+    }
+  if (!idx.length) return null;
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
 function hash(a: number, b: number): number {
   let h = (Math.imul(a | 0, 374761393) + Math.imul(b | 0, 668265263)) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
@@ -197,6 +238,10 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     return m;
   };
   if (c.terrain) add(terrainGeometry(c), kit.terrain).layers.enable(PREPASS);
+  if (c.terrain?.water) {
+    const wg = waterGeometry(c);
+    if (wg) add(wg, kit.water, 0, false);
+  }
   if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1, false);
   if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building).layers.enable(PREPASS);
 

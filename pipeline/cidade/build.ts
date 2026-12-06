@@ -19,6 +19,7 @@ import { ChunkSet, encodeAll } from './chunks.ts';
 import { buildBuildings } from './buildings.ts';
 import { fillLots } from './fill.ts';
 import { buildRoads } from './roads.ts';
+import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
 import { buildProps } from './props.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
@@ -33,7 +34,9 @@ if (!scale) throw new Error(`escala desconhecida: ${id} (use ${def.scales.map(s 
 const t0 = performance.now();
 const lap = (what: string) => console.log(`  ${what} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`${def.name}: gerando ${scale.name}`);
-const dem = (def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null) ?? (await fetchDem(scale.id, scale.bbox));
+const dem = await fetchDem(scale.id, scale.bbox);
+// o terreno do Lidar, onde a cidade o tem (NaN fora da cobertura)
+const fine = def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null;
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
 if (def.overture) {
@@ -57,7 +60,7 @@ for (const s of def.statues ?? []) {
 }
 
 const range = chunkRange(scale.bbox);
-const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer));
+const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways);
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
 const chunks = new ChunkSet(range);
@@ -72,6 +75,9 @@ const filled = def.overture ? 0 : fillLots(osm.buildings, osm.roads, osm.areas, 
 if (filled) lap(`${filled} lotes sem prédio no OSM preenchidos`);
 const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, osm.areas);
 lap(`${nb} prédios`);
+const qc = def.quayColor ?? 0xb4ab9e;
+const nq = buildQuays(terrain, chunks, osm.coastlines, osm.areas, [(qc >> 16) & 255, (qc >> 8) & 255, qc & 255], def.bareGround === 'grass');
+lap(`${nq} trechos de muro de cais (${((nq * 4) / 1000).toFixed(1)} km)`);
 const pr = buildProps(osm, profiled, terrain, chunks);
 lap(`${pr.trees} árvores`);
 // nem árvores onde está um monumento (no lugar do prédio que ele substitui)
@@ -178,7 +184,7 @@ const manifest: Manifest = {
   attribution:
     '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA' +
     (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '') +
-    (dem.bare ? ' · Relevo: Modelo Digital do Terreno LiDAR © Direção-Geral do Território (DGT), CC BY 4.0, reamostrado' : '')
+    (fine && def.lidarCredit ? ` · Relevo: ${def.lidarCredit}` : '')
 };
 writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 1));
 lap(`${files.size} blocos gravados (${(bytes / 1048576).toFixed(1)} MB) em public/${def.game}/${scale.id}/`);

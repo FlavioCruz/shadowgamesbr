@@ -26,7 +26,8 @@ export const SECTION = {
   labels: 10,
   details: 11,
   plans: 12, // plantas dos prédios: o jogo monta-os (src/cidade/gen/) num worker
-  roadPlans: 13 // as vias em polilinhas (faixa, passeios, lancis, passadeiras): o jogo monta-as no worker
+  roadPlans: 13, // as vias em polilinhas (faixa, passeios, lancis, passadeiras): o jogo monta-as no worker
+  water: 14 // o nível da água interior (lagos, açudes, rios acima do mar) por ponto do terreno; opcional
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
@@ -100,6 +101,8 @@ export interface TerrainData {
   ground: Uint8Array;
   /** Um bit por célula ((n-1)²): 1 = sem terreno (boca de túnel). */
   holes: Uint8Array;
+  /** O nível da água interior em cada ponto (n × n), NaN onde não há (terra, ou o mar, que é o plano da água a 0). */
+  water?: Float32Array;
 }
 
 export interface Solid {
@@ -506,6 +509,20 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       w.u32(t.holes.length);
       w.array(t.holes);
     });
+    // a água interior: como as alturas (mínimo, passo de 1 cm ou mais, 16 bits), com 65535 = sem água
+    if (t.water && t.water.some(v => !Number.isNaN(v))) {
+      const wt = t.water;
+      section(SECTION.water, () => {
+        let lo = Infinity,
+          hi = -Infinity;
+        for (const v of wt) if (!Number.isNaN(v)) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+        const unit = Math.max(0.01, (hi - lo) / 65534);
+        w.u32(t.n);
+        w.f32(lo);
+        w.f32(unit);
+        w.array(Uint16Array.from(wt, v => (Number.isNaN(v) ? 65535 : Math.max(0, Math.min(65534, Math.round((v - lo) / unit))))));
+      });
+    }
   }
   if (c.buildings) {
     const m = c.buildings;
@@ -654,7 +671,19 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         q = (q + n * n + 3) & ~3;
         const hl = view.getUint32(q, true);
         const holes = new Uint8Array(buf, q + 4, hl);
-        out.terrain = { n, step, heights, ground, holes };
+        out.terrain = { n, step, heights, ground, holes, ...(out.terrain?.water ? { water: out.terrain.water } : {}) };
+        break;
+      }
+      case SECTION.water: {
+        const n = view.getUint32(at, true);
+        const lo = view.getFloat32(at + 4, true),
+          unit = view.getFloat32(at + 8, true);
+        const raw = new Uint16Array(buf.slice(at + 12, at + 12 + n * n * 2));
+        const water = new Float32Array(n * n);
+        for (let i = 0; i < n * n; i++) water[i] = raw[i] === 65535 ? NaN : lo + raw[i] * unit;
+        // a secção vem depois do terreno; se viesse antes, o terreno junta-a quando chega
+        if (out.terrain) out.terrain.water = water;
+        else out.terrain = { n, step: 0, heights: new Float32Array(0), ground: new Uint8Array(0), holes: new Uint8Array(0), water };
         break;
       }
       case SECTION.buildings:

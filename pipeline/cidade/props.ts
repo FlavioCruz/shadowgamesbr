@@ -125,6 +125,9 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       for (let i = 1; i < nx - 1; i++) {
         const k = i + nx * j;
         if (busy[k] || terrain.ground[k] !== GROUND.grass) continue;
+        // a beira da água não é encosta: o declive até ao leito fazia uma fila de árvores em cada cais (o Caju)
+        const g = terrain.ground;
+        if (g[k - 1] === GROUND.water || g[k + 1] === GROUND.water || g[k - nx] === GROUND.water || g[k + nx] === GROUND.water) continue;
         const slope = Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
         if (slope < cfg.hillForest) continue;
         terrain.ground[k] = GROUND.forest;

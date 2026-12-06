@@ -106,7 +106,22 @@ function terrainSlice(t: Terrain, cx: number, cz: number) {
         holes[c >> 3] |= 1 << (c & 7);
       }
     }
-  return { n, step: t.step, heights, ground, holes };
+  // a água interior (NaN onde não há)
+  let water: Float32Array | undefined;
+  if (t.wl) {
+    for (let j = 0; j < n && !water; j++)
+      for (let i = 0; i < n; i++) {
+        const k = Math.min(t.nx - 1, i0 + i) + t.nx * Math.min(t.nz - 1, j0 + j);
+        if (!Number.isNaN(t.wl[k])) {
+          water = new Float32Array(n * n);
+          break;
+        }
+      }
+    if (water)
+      for (let j = 0; j < n; j++)
+        for (let i = 0; i < n; i++) water[i + n * j] = t.wl[Math.min(t.nx - 1, i0 + i) + t.nx * Math.min(t.nz - 1, j0 + j)];
+  }
+  return { n, step: t.step, heights, ground, holes, ...(water ? { water } : {}) };
 }
 
 export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Array> {

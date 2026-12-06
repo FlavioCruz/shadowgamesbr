@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.7.0] — 2026-12-06
+
+O relevo de verdade e a água no lugar.
+
+### Novo
+- **Paquetá**, no fundo da baía, com o casario, as praias e o cais das barcas. Novo lugar na viagem rápida: Ilha
+  de Paquetá.
+
+### Corrigido
+- **O chão da cidade na altura certa.** O relevo vem agora do levantamento a laser da Prefeitura (o terreno de
+  5 em 5 metros, sem os prédios, do Instituto Pereira Passos): Copacabana deixou de ficar num degrau de 10 m com
+  rampa até a areia, os morros habitados que tinham sido rebaixados voltaram (a Rua Orica, na Penha, a 57 m), e as
+  ruas planas ficaram planas. A cota das ruas fica a 12 cm do real, no meio.
+- **Lagos, açudes e rios na altura da margem.** O açude da Floresta da Tijuca era um poço de 480 m no meio da
+  serra; agora cada lago fica na cota da margem e os rios acompanham o vale.
+- **Rios e canais a céu aberto**: o Canal do Mangue, o Maracanã, o Faria-Timbó e os rios de Niterói e São
+  Gonçalo que o mapa só tinha como linha (580 km), com a largura de cada um.
+- **Muros de cais** na Praça XV, no Caju e na orla de Niterói, em vez da rampa até a água.
+- A orla do Centro de Niterói, o Porto do Rosa, o Jardim Imbuí e as baixadas de São Gonçalo não ficam mais
+  debaixo d'água (eram 67 km de ruas alagadas).
+
 ## [0.6.0] — 2026-12-05
 
 Niterói.

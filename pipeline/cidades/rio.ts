@@ -58,8 +58,9 @@ export const CITY: CityDef = {
     { id: 'norte', name: 'Zona Norte e Centro', bbox: [-43.42, -22.955, -43.15, -22.775], mapRes: 3 },
     // mais a Zona Sul (do Flamengo e da Urca ao Leblon, à Rocinha e a São Conrado, com a Lagoa e o Corcovado)
     { id: 'sul', name: 'Zona Norte, Centro e Zona Sul', bbox: [-43.42, -23.005, -43.15, -22.775], mapRes: 3 },
-    // mais Niterói inteira (do Centro e de Icaraí à Região Oceânica), do outro lado da baía, e o oeste de São Gonçalo
-    { id: 'niteroi', name: 'Rio e Niterói', bbox: [-43.42, -23.005, -42.96, -22.775], mapRes: 3 },
+    // mais Niterói inteira (do Centro e de Icaraí à Região Oceânica), do outro lado da baía, e o oeste de São Gonçalo;
+    // desde 06/12 até -22,735 ao norte, para entrar a Ilha de Paquetá (as barcas da Praça XV vão até lá)
+    { id: 'niteroi', name: 'Rio e Niterói', bbox: [-43.42, -23.005, -42.96, -22.735], mapRes: 3 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -107,6 +108,12 @@ export const CITY: CityDef = {
   // o OSM recortado do extrato do Sudeste (Geofabrik); o OSM do Rio tem poucos prédios: os que faltam vêm do
   // Overture (contornos da Microsoft e do Google)
   pbf: 'south-america/brazil/sudeste',
+  // o terreno do Lidar 2019 da Prefeitura (5 m, o município do Rio), baixado com pipeline/baixar_mdt_rio.py; fora do
+  // município (Niterói, São Gonçalo), o Copernicus
+  lidar: { kind: 'lerc', dir: 'lidar/z15', zoom: 15 },
+  // os cais e os canais do Rio: betão e pedra clara
+  quayColor: 0xc4bfb4,
+  lidarCredit: 'Modelo Digital de Terreno do Lidar 2019 © Instituto Pereira Passos (Prefeitura do Rio), Data.Rio, CC BY 4.0, reamostrado',
   overture: true,
   // sem altura nas tags: casas de 1-3 andares nas plantas pequenas, prédios de 6 a 12 nas grandes
   // (só na Grande Tijuca, no Méier e no Centro; nos subúrbios, as plantas grandes são galpões e lojas baixas)
@@ -177,7 +184,9 @@ export const CITY: CityDef = {
     ['piratininga', 'Piratininga', -43.0810, -22.9520],
     ['itaipu', 'Praia de Itaipu', -43.0455, -22.9720],
     ['sao-goncalo', 'São Gonçalo (Centro)', -43.0540, -22.8270],
-    ['alcantara', 'Alcântara (São Gonçalo)', -42.9990, -22.8210]
+    ['alcantara', 'Alcântara (São Gonçalo)', -42.9990, -22.8210],
+    // a Ilha de Paquetá, no terminal das barcas
+    ['paqueta', 'Ilha de Paquetá', -43.1075, -22.7615]
   ],
   // a Ponte Rio–Niterói: começar no tabuleiro, por cima da baía
   deckPlaces: [['ponte', 'Ponte Rio–Niterói', /^ponte rio[ -–]niter[óo]i$/i, 2]],

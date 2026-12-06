@@ -116,10 +116,15 @@ export interface CityDef {
   /** As cantarias em relevo (cunhais e cinta): de pedra (o granito do Porto) ou de reboco (mais claro). */
   trims?: 'stone' | 'paint';
   /**
-   * Relevo de levantamento Lidar (terreno sem prédios) no lugar do Copernicus: a pasta dos blocos GeoTIFF dentro de
-   * pipeline/cache/<cidade>/ (pipeline/cidade/lidar.ts). Onde não há bloco, fica o Copernicus.
+   * Relevo de levantamento Lidar (terreno sem prédios), usado onde há dado; no resto fica o Copernicus, com uma
+   * transição (pipeline/cidade/lidar.ts). A pasta dos blocos dentro de pipeline/cache/<cidade>/: GeoTIFF em
+   * EPSG:3763 (uma string ou `kind: 'tiff'`) ou blocos LERC em Web Mercator de um nível (`kind: 'lerc'`).
    */
-  lidar?: string;
+  lidar?: string | { kind: 'tiff'; dir: string } | { kind: 'lerc'; dir: string; zoom?: number };
+  /** A cor dos muros de cais (0xRRGGBB): o granito do Porto por omissão. */
+  quayColor?: number;
+  /** O crédito do Lidar para o manifesto (a licença pede a atribuição). */
+  lidarCredit?: string;
   /** Lugares de partida e de viagem rápida. */
   places: [id: string, name: string, lon: number, lat: number][];
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */

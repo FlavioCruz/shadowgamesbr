@@ -1,21 +1,22 @@
 /**
- * Relevo de levantamento Lidar (terreno sem prédios) no lugar do Copernicus, para as cidades que o têm.
+ * Relevo de levantamento Lidar (terreno sem prédios), para as cidades que o têm. Duas fontes:
  *
- * Hoje: o Porto, com o MDT de 2 m da DGT (blocos de 1 km em GeoTIFF, ETRS89 / Portugal TM06, EPSG:3763, sem
- * dado = -999, "pixel é ponto": o ponto de amarração é o centro do primeiro pixel). Os blocos são baixados à
- * parte (pipeline/cache/dgt_baixar.py) para pipeline/cache/<cidade>/<pasta da cidade>.
+ * - `tiff`: blocos GeoTIFF em EPSG:3763 (o MDT de 2 m da DGT, no Porto: blocos de 1 km, sem dado = -999, "pixel é
+ *   ponto": o ponto de amarração é o centro do primeiro pixel). Baixados com pipeline/cache/dgt_baixar.py.
+ * - `lerc`: blocos de elevação LERC em Web Mercator, 257 × 257 com a borda partilhada (o MDT do Lidar 2019 da
+ *   Prefeitura do Rio, 5 m). Baixados com pipeline/baixar_mdt_rio.py.
  *
- * Saída: um Dem em longitude/latitude, como o do Copernicus, mas com ~4 m de passo e `bare` (já sem prédios nem
- * árvores: o gerador não lhe aplica a remoção de prédios nem a abertura). Onde não há bloco (mar alto, fora da
- * cobertura) usa o Copernicus; fica em cache (lidar-<escala>.json/.bin).
+ * Saída: uma grelha em longitude/latitude (como o Dem do Copernicus) com NaN onde não há Lidar (fora do
+ * município, mar alto). O montador do terreno (terrain.ts) usa o Lidar onde há e o Copernicus no resto, com uma
+ * transição. Fica em cache (lidar-<escala>.json/.bin), refeita quando chegam blocos novos.
  */
 import { readdirSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { fromFile } from 'geotiff';
+import * as Lerc from 'lerc';
 import type { BBox } from '../../src/cidade/data/geo.ts';
-import { cacheDir, fetchDem, type Dem } from './fetch.ts';
+import { cacheDir, type Dem } from './fetch.ts';
+import type { CityDef } from './city.ts';
 
-/** Passo da grelha de saída (m). O terreno do jogo tem 4 m. */
-const STEP_M = 4;
 /** Margem à volta da bbox (graus): os blocos de 500 m passam um pouco da borda. */
 const MARGIN = 0.012;
 
@@ -54,117 +55,151 @@ export function tm06(lon: number, lat: number): [number, number] {
   return [x, y];
 }
 
-interface Tile {
-  /** Centro do primeiro pixel (canto noroeste). */
-  cx: number;
-  cy: number;
-  sx: number;
-  sy: number;
-  w: number;
-  h: number;
-  data: Float32Array;
+/** Uma fonte: a cota (m) em longitude/latitude, NaN sem dado. */
+interface Source {
+  tiles: number;
+  /** Passo natural da fonte (m). */
+  step: number;
+  at(lon: number, lat: number): number;
 }
 
-async function readTiles(dir: string): Promise<Map<string, Tile>> {
-  const tiles = new Map<string, Tile>();
-  // a versão mais recente de cada bloco (o nome acaba em _vNN)
-  const files = readdirSync(dir)
-    .filter(f => f.endsWith('.tif'))
-    .sort();
-  for (const f of files) {
+const bilinear = (data: Float32Array, w: number, h: number, fx: number, fy: number, nodata: (v: number) => boolean): number => {
+  const i = Math.max(0, Math.min(w - 2, Math.floor(fx))),
+    j = Math.max(0, Math.min(h - 2, Math.floor(fy)));
+  const u = Math.max(0, Math.min(1, fx - i)),
+    v = Math.max(0, Math.min(1, fy - j));
+  const k = i + w * j;
+  const a = data[k],
+    b = data[k + 1],
+    c = data[k + w],
+    d = data[k + w + 1];
+  if (nodata(a) || nodata(b) || nodata(c) || nodata(d)) {
+    // na borda do que tem dado: o vizinho mais perto que tenha
+    const near = data[Math.max(0, Math.min(w - 1, Math.round(fx))) + w * Math.max(0, Math.min(h - 1, Math.round(fy)))];
+    return nodata(near) ? NaN : near;
+  }
+  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+};
+
+/** Blocos GeoTIFF de 1 km em EPSG:3763 (DGT). */
+async function tiffSource(dir: string): Promise<Source> {
+  const tiles = new Map<string, { cx: number; cy: number; sx: number; sy: number; w: number; h: number; data: Float32Array }>();
+  for (const f of readdirSync(dir).filter(f => f.endsWith('.tif')).sort()) {
     const img = await (await fromFile(`${dir}/${f}`)).getImage();
     const [tx, ty] = img.getOrigin();
     const [sx, syNeg] = img.getResolution();
     const sy = Math.abs(syNeg);
     const raster = (await img.readRasters({ interleave: true })) as unknown as Float32Array;
-    // o bloco de 1 km onde cai: chave pelo canto (múltiplo de 1000 m)
-    const key = `${Math.round((tx - sx / 2) / 1000)},${Math.round((ty + sy / 2) / 1000)}`;
-    tiles.set(key, { cx: tx, cy: ty, sx, sy, w: img.getWidth(), h: img.getHeight(), data: Float32Array.from(raster) });
+    // o quadrado de 1 km onde o bloco cai, pelo canto noroeste do primeiro pixel. Os blocos da costa vêm recortados
+    // (só a parte de terra, com o canto fora da grelha de 1 km): arredondar o canto metia-os no quadrado do vizinho, que
+    // os apagava. A versão mais recente de cada bloco (os nomes acabam em _vNN e vêm ordenados) fica por cima
+    tiles.set(`${Math.floor((tx - sx / 2 + 0.5) / 1000)},${Math.ceil((ty + sy / 2 - 0.5) / 1000)}`, { cx: tx, cy: ty, sx, sy, w: img.getWidth(), h: img.getHeight(), data: Float32Array.from(raster) });
   }
-  return tiles;
+  const nodata = (v: number) => !(v > -900);
+  return {
+    tiles: tiles.size,
+    step: 2,
+    at(lon, lat) {
+      const [x, y] = tm06(lon, lat);
+      const t = tiles.get(`${Math.floor(x / 1000)},${Math.ceil(y / 1000)}`);
+      if (!t) return NaN;
+      const fx = (x - t.cx) / t.sx,
+        fy = (t.cy - y) / t.sy;
+      // fora da extensão do bloco (a parte recortada dos blocos da costa) não há dado
+      if (fx < -0.5 || fy < -0.5 || fx > t.w - 0.5 || fy > t.h - 0.5) return NaN;
+      return bilinear(t.data, t.w, t.h, fx, fy, nodata);
+    }
+  };
 }
 
-/** Cota do terreno em (x, y) de EPSG:3763, bilinear; NaN fora dos blocos ou sem dado. */
-function sample(tiles: Map<string, Tile>, x: number, y: number): number {
-  const t = tiles.get(`${Math.floor(x / 1000)},${Math.ceil(y / 1000)}`);
-  if (!t) return NaN;
-  const fx = (x - t.cx) / t.sx,
-    fy = (t.cy - y) / t.sy;
-  const i = Math.max(0, Math.min(t.w - 2, Math.floor(fx))),
-    j = Math.max(0, Math.min(t.h - 2, Math.floor(fy)));
-  const u = Math.max(0, Math.min(1, fx - i)),
-    v = Math.max(0, Math.min(1, fy - j));
-  const k = i + t.w * j;
-  const a = t.data[k],
-    b = t.data[k + 1],
-    c = t.data[k + t.w],
-    d = t.data[k + t.w + 1];
-  if (a < -900 || b < -900 || c < -900 || d < -900) {
-    // na borda do que tem dado: o vizinho mais perto que tenha
-    const near = t.data[Math.round(fx) + t.w * Math.round(fy)];
-    return near > -900 ? near : NaN;
-  }
-  return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+const ORIGIN = 20037508.342789244;
+/** Blocos de elevação LERC em Web Mercator (<y>_<x>.lerc de um nível), 257 × 257 com a borda partilhada. */
+async function lercSource(dir: string, zoom: number): Promise<Source> {
+  await Lerc.load();
+  const files = new Set(readdirSync(dir).filter(f => f.endsWith('.lerc')));
+  const size = (2 * ORIGIN) / 2 ** zoom;
+  const cache = new Map<string, { data: Float32Array; w: number; h: number } | null>();
+  const tile = (ty: number, tx: number) => {
+    const key = `${ty}_${tx}`;
+    let t = cache.get(key);
+    if (t !== undefined) return t;
+    if (!files.has(`${key}.lerc`)) t = null;
+    else {
+      const buf = readFileSync(`${dir}/${key}.lerc`);
+      const d = Lerc.decode(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength));
+      const px = Float32Array.from(d.pixels[0] as ArrayLike<number>);
+      if (d.mask) for (let i = 0; i < px.length; i++) if (!d.mask[i]) px[i] = NaN;
+      t = { data: px, w: d.width, h: d.height };
+    }
+    // as linhas de saída percorrem a grelha de norte para sul: basta guardar umas duas filas de blocos
+    if (cache.size > 400) cache.delete(cache.keys().next().value!);
+    cache.set(key, t);
+    return t;
+  };
+  const nodata = (v: number) => Number.isNaN(v);
+  return {
+    tiles: files.size,
+    step: size / 256,
+    at(lon, lat) {
+      const mx = (lon * Math.PI * 6378137) / 180;
+      const my = 6378137 * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360));
+      const tx = Math.floor((mx + ORIGIN) / size),
+        ty = Math.floor((ORIGIN - my) / size);
+      const t = tile(ty, tx);
+      if (!t) return NaN;
+      // as amostras ficam nos cantos: 256 intervalos por bloco, 257 pontos
+      const fx = ((mx + ORIGIN - tx * size) / size) * (t.w - 1),
+        fy = ((ORIGIN - my - ty * size) / size) * (t.h - 1);
+      return bilinear(t.data, t.w, t.h, fx, fy, nodata);
+    }
+  };
 }
 
-/** O relevo Lidar da escala, em cache; null se a cidade não tem os blocos. */
-export async function lidarDem(scale: string, b: BBox, sub: string): Promise<Dem | null> {
+/** O relevo Lidar da escala (NaN onde não há), em cache; null se a cidade não o tem. */
+export async function lidarDem(scale: string, b: BBox, spec: NonNullable<CityDef['lidar']>): Promise<Dem | null> {
+  const opt = typeof spec === 'string' ? { kind: 'tiff' as const, dir: spec } : spec;
   const CACHE = cacheDir();
-  const dir = new URL(`${sub}/`, CACHE);
+  const dir = new URL(`${opt.dir}/`, CACHE);
   if (!existsSync(dir)) return null;
+  const dirPath = decodeURIComponent(dir.pathname).replace(/^\/([A-Za-z]:)/, '$1');
+  const ext = opt.kind === 'lerc' ? '.lerc' : '.tif';
+  const nTiles = readdirSync(dirPath).filter(f => f.endsWith(ext)).length;
+  if (!nTiles) return null;
   const metaFile = new URL(`lidar-${scale}.json`, CACHE),
     dataFile = new URL(`lidar-${scale}.bin`, CACHE);
-  const dirPath = decodeURIComponent(dir.pathname).replace(/^\/([A-Za-z]:)/, '$1');
-  const nTiles = readdirSync(dirPath).filter(f => f.endsWith('.tif')).length;
   if (existsSync(metaFile) && existsSync(dataFile)) {
-    const meta = JSON.parse(readFileSync(metaFile, 'utf8')) as Omit<Dem, 'data'> & { tiles?: number };
-    // refaz se chegaram blocos novos desde a última vez
-    if (meta.tiles === nTiles) {
+    const meta = JSON.parse(readFileSync(metaFile, 'utf8')) as Omit<Dem, 'data'> & { tiles?: number; version?: number };
+    // refaz se chegaram blocos novos ou se a cache é do formato antigo (sem NaN fora da cobertura)
+    if (meta.tiles === nTiles && meta.version === 3) {
       const raw = readFileSync(dataFile);
-      return { ...meta, bare: true, data: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) };
+      return { ...meta, data: new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength)) };
     }
   }
-  if (!nTiles) return null;
-  const tiles = await readTiles(dirPath);
-  const fallback = await fetchDem(scale, b);
+  const src = opt.kind === 'lerc' ? await lercSource(dirPath, opt.zoom ?? 15) : await tiffSource(dirPath);
+  // a grelha de saída: o passo natural da fonte, no mínimo 4 m (o do terreno do jogo)
+  const stepM = Math.max(4, src.step);
   const w = b[0] - MARGIN,
     s = b[1] - MARGIN,
     e = b[2] + MARGIN,
     n = b[3] + MARGIN;
   const midLat = ((s + n) / 2) * (Math.PI / 180);
-  const dLat = STEP_M / 111132,
-    dLon = STEP_M / (111320 * Math.cos(midLat));
+  const dLat = stepM / 111132,
+    dLon = stepM / (111320 * Math.cos(midLat));
   const width = Math.ceil((e - w) / dLon),
     height = Math.ceil((n - s) / dLat);
   const data = new Float32Array(width * height);
-  const cop = (lon: number, lat: number) => {
-    const fx = (lon - fallback.west) / fallback.dLon - 0.5,
-      fy = (fallback.north - lat) / fallback.dLat - 0.5;
-    const i = Math.max(0, Math.min(fallback.width - 2, Math.floor(fx))),
-      j = Math.max(0, Math.min(fallback.height - 2, Math.floor(fy)));
-    const u = Math.max(0, Math.min(1, fx - i)),
-      v = Math.max(0, Math.min(1, fy - j));
-    const k = i + fallback.width * j,
-      d = fallback.data;
-    return (d[k] * (1 - u) + d[k + 1] * u) * (1 - v) + (d[k + fallback.width] * (1 - u) + d[k + fallback.width + 1] * u) * v;
-  };
-  let missing = 0;
+  let have = 0;
   for (let y = 0; y < height; y++) {
     const lat = n - (y + 0.5) * dLat;
     for (let x = 0; x < width; x++) {
-      const lon = w + (x + 0.5) * dLon;
-      const [px, py] = tm06(lon, lat);
-      let v = sample(tiles, px, py);
-      if (Number.isNaN(v)) {
-        missing++;
-        v = cop(lon, lat);
-      }
+      const v = src.at(w + (x + 0.5) * dLon, lat);
       data[x + width * y] = v;
+      if (!Number.isNaN(v)) have++;
     }
   }
-  const meta = { west: w, north: n, dLon, dLat, width, height, tiles: nTiles };
+  const meta = { west: w, north: n, dLon, dLat, width, height, tiles: nTiles, version: 3 };
   writeFileSync(metaFile, JSON.stringify(meta));
   writeFileSync(dataFile, Buffer.from(data.buffer));
-  console.log(`  relevo Lidar: ${nTiles} blocos, ${width} × ${height} pontos de ${STEP_M} m (${((100 * missing) / (width * height)).toFixed(1)}% do Copernicus, fora dos blocos)`);
-  return { ...meta, bare: true, data };
+  console.log(`  relevo Lidar: ${nTiles} blocos, ${width} × ${height} pontos de ${stepM.toFixed(1)} m (${((100 * have) / (width * height)).toFixed(1)}% com dado)`);
+  return { ...meta, data };
 }

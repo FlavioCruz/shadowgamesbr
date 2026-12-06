@@ -30,6 +30,171 @@ export interface Terrain {
   holes: Uint8Array;
   /** Altura bilinear em (x, z) metros. */
   at(x: number, z: number): number;
+  /** O nível da água interior (lagos, açudes, rios acima do mar) em cada ponto; NaN no resto (terra e o mar, a 0). */
+  wl?: Float32Array;
+}
+
+/**
+ * O nível da água acima do mar, ponto a ponto. O relevo nas células de água (o Lidar regista a superfície da água nos
+ * rios largos e o fundo do vale nos córregos) dá o nível: o mínimo numa janela de 5 × 5 células de água, alisado ao
+ * longo da água. Abaixo de 1,5 m é maré (o plano do mar, NaN). Os corpos d'água de nível quase constante (lagos, açudes,
+ * tanques: menos de 3 m entre o mais alto e o mais baixo) ficam planos, na mediana.
+ *
+ * (A primeira versão dava a cada componente ligada um nível só; com os córregos em linha, a rede de rios inteira
+ * ligava-se ao Douro e ao mar e afundava até ao nível do mar a 165 m de altitude.)
+ */
+/** A água ligada ao mar por água mais baixa que isto (m) é de maré: fica ao nível do mar. */
+const TIDE = 4;
+/** O rio que chega ao mar desce até ele ao longo de tantas células (de 4 m), se chega a menos de FALL_MAX (m). */
+const RAMP = 40;
+const FALL_MAX = 8;
+
+function inlandWaterLevels(water: Uint8Array, sea: Uint8Array, h: Float32Array, nx: number, nz: number): { wl: Float32Array; lakes: number; rivers: number } {
+  const N = nx * nz;
+  const wl = new Float32Array(N).fill(NaN);
+  // 1. o mínimo do relevo numa janela de 5 × 5 só com células de água (fora do mar)
+  const raw = new Float32Array(N).fill(NaN);
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const k = i + nx * j;
+      if (!water[k] || sea[k]) continue;
+      let m = Infinity;
+      for (let dj = -2; dj <= 2; dj++) {
+        const jj = j + dj;
+        if (jj < 0 || jj >= nz) continue;
+        for (let di = -2; di <= 2; di++) {
+          const ii = i + di;
+          if (ii < 0 || ii >= nx) continue;
+          const q = ii + nx * jj;
+          if (water[q] && !sea[q] && h[q] < m) m = h[q];
+        }
+      }
+      raw[k] = m;
+    }
+  // 2. alisado ao longo da água (média 3 × 3 das células de água), 4 passagens
+  let lv = raw;
+  for (let pass = 0; pass < 4; pass++) {
+    const next = new Float32Array(N).fill(NaN);
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = i + nx * j;
+        if (Number.isNaN(lv[k])) continue;
+        let sum = 0,
+          c = 0;
+        for (let dj = -1; dj <= 1; dj++) {
+          const jj = j + dj;
+          if (jj < 0 || jj >= nz) continue;
+          for (let di = -1; di <= 1; di++) {
+            const ii = i + di;
+            if (ii < 0 || ii >= nx) continue;
+            const v = lv[ii + nx * jj];
+            if (!Number.isNaN(v)) (sum += v), c++;
+          }
+        }
+        next[k] = sum / c;
+      }
+    lv = next;
+  }
+  const neighbours = (k: number, f: (q: number) => void) => {
+    const i = k % nx;
+    if (i > 0) f(k - 1);
+    if (i < nx - 1) f(k + 1);
+    if (k >= nx) f(k - nx);
+    if (k + nx < N) f(k + nx);
+  };
+  // 2b. a maré: a água ligada ao mar por água abaixo de TIDE fica ao nível do mar. O Lidar mede a superfície do rio
+  // na hora do voo (o Douro a 2,85 m, a doca de Leixões a 2 m); com um limiar fixo de 1,5 m pedaços do Douro e das
+  // docas ficavam como lagos a 2–3 m ao lado do mar a 0, e o degrau entre os dois aparecia como uma linha tracejada
+  // no meio do rio
+  const tidal = new Uint8Array(N);
+  {
+    const queue = new Int32Array(N);
+    let qn = 0;
+    const push = (q: number) => {
+      if (!tidal[q] && !Number.isNaN(lv[q]) && lv[q] < TIDE) {
+        tidal[q] = 1;
+        queue[qn++] = q;
+      }
+    };
+    for (let k = 0; k < N; k++) {
+      if (Number.isNaN(lv[k])) continue;
+      if (lv[k] < 1.5) push(k);
+      else neighbours(k, q => sea[q] && push(k));
+    }
+    for (let t = 0; t < qn; t++) neighbours(queue[t], push);
+  }
+  // 3. os corpos d'água (componentes das células com nível acima da maré): os de nível quase constante ficam planos
+  const comp = new Int32Array(N);
+  const cells: number[] = [];
+  let lakes = 0,
+    rivers = 0,
+    id = 0;
+  for (let st = 0; st < N; st++) {
+    if (Number.isNaN(lv[st]) || tidal[st] || comp[st]) continue;
+    id++;
+    cells.length = 0;
+    cells.push(st);
+    comp[st] = id;
+    let lo = Infinity,
+      hi = -Infinity;
+    for (let t = 0; t < cells.length; t++) {
+      const k = cells[t];
+      lo = Math.min(lo, lv[k]);
+      hi = Math.max(hi, lv[k]);
+      const i = k % nx;
+      for (const q of [i > 0 ? k - 1 : -1, i < nx - 1 ? k + 1 : -1, k - nx, k + nx])
+        if (q >= 0 && q < N && !comp[q] && !Number.isNaN(lv[q]) && !tidal[q]) {
+          comp[q] = id;
+          cells.push(q);
+        }
+    }
+    if (hi - lo < 3) {
+      const sorted = cells.map(k => lv[k]).sort((a, b) => a - b);
+      const L = sorted[sorted.length >> 1];
+      for (const k of cells) wl[k] = L;
+      lakes++;
+    } else {
+      for (const k of cells) wl[k] = lv[k];
+      rivers++;
+    }
+  }
+  // 4. a foz: o rio que chega ao mar (ou à água de maré) acima de TIDE desce até ele ao longo de RAMP células, em vez
+  // de acabar num degrau. Acima de FALL_MAX é uma queda de verdade (um córrego que cai de uma escarpa) e fica
+  {
+    const J = new Float32Array(N).fill(NaN);
+    const dist = new Int32Array(N).fill(-1);
+    const queue = new Int32Array(N);
+    let qn = 0;
+    for (let k = 0; k < N; k++) {
+      if (Number.isNaN(wl[k]) || wl[k] > FALL_MAX) continue;
+      let mouth = false;
+      neighbours(k, q => {
+        if (sea[q] || tidal[q]) mouth = true;
+      });
+      if (!mouth) continue;
+      J[k] = wl[k];
+      dist[k] = 0;
+      queue[qn++] = k;
+    }
+    for (let t = 0; t < qn; t++) {
+      const k = queue[t];
+      if (dist[k] >= RAMP) continue;
+      neighbours(k, q => {
+        if (dist[q] < 0 && !Number.isNaN(wl[q])) {
+          dist[q] = dist[k] + 1;
+          J[q] = J[k];
+          queue[qn++] = q;
+        }
+      });
+    }
+    for (let k = 0; k < N; k++) {
+      if (dist[k] < 0) continue;
+      const f = 1 - dist[k] / RAMP;
+      const v = wl[k] - J[k] * f * f;
+      wl[k] = v < 0.3 ? NaN : v;
+    }
+  }
+  return { wl, lakes, rivers };
 }
 
 /**
@@ -37,6 +202,216 @@ export interface Terrain {
  * preenchidos a partir do chão à volta (ruas, praia, mata). A abertura de 3 × 3 só tira o que tem menos de ~60 m;
  * os quarteirões inteiros de prédios de Copacabana, do Centro ou da Tijuca ficavam como lombas de 20 a 35 m.
  */
+/** O máximo que a envoltória das planícies rebaixa o chão (m): o bastante para Copacabana (a areia a ~3 m e o
+ * preenchimento a 13), sem apagar os morros habitados de pouca inclinação, que perdiam até 45 m. */
+const ENV_MAX_DROP = 12;
+/** Largura da transição entre o Lidar e o Copernicus, na borda da cobertura (m). */
+const LIDAR_BLEND = 300;
+
+/**
+ * Os buracos sem dado no meio do Lidar (pixels de prédios, lagos mascarados): preenchidos de fora para dentro com a
+ * média dos vizinhos que têm dado. Só a região sem dado ligada à borda da grelha (o mar alto, fora do município) fica
+ * NaN; antes, cada buraquinho virava uma borda de cobertura e puxava o Copernicus num raio de 300 m.
+ */
+function fillHoles(data: Float32Array, W: number, H: number): void {
+  const N = W * H;
+  const outside = new Uint8Array(N);
+  const nan = (k: number) => Number.isNaN(data[k]);
+  for (let x = 0; x < W; x++) {
+    if (nan(x)) outside[x] = 1;
+    if (nan(x + W * (H - 1))) outside[x + W * (H - 1)] = 1;
+  }
+  for (let y = 0; y < H; y++) {
+    if (nan(W * y)) outside[W * y] = 1;
+    if (nan(W - 1 + W * y)) outside[W - 1 + W * y] = 1;
+  }
+  // o "fora" espalha-se pelos NaN ligados (varrimentos nos dois sentidos até não mudar)
+  for (let it = 0; it < 60; it++) {
+    let changed = false;
+    for (let k = 0; k < N; k++) {
+      if (outside[k] || !nan(k)) continue;
+      const x = k % W;
+      if ((x > 0 && outside[k - 1]) || (k >= W && outside[k - W])) (outside[k] = 1), (changed = true);
+    }
+    for (let k = N - 1; k >= 0; k--) {
+      if (outside[k] || !nan(k)) continue;
+      const x = k % W;
+      if ((x < W - 1 && outside[k + 1]) || (k + W < N && outside[k + W])) (outside[k] = 1), (changed = true);
+    }
+    if (!changed) break;
+  }
+  const filled = fillFront(data, W, H, k => !outside[k]);
+  if (filled) console.log(`  Lidar: ${filled} pixels de buracos internos preenchidos`);
+}
+
+/** Preenche os NaN que `target` aceita, de fora para dentro, com a média dos vizinhos que têm dado. */
+function fillFront(data: Float32Array, W: number, H: number, target: (k: number) => boolean): number {
+  const N = W * H;
+  const nan = (k: number) => Number.isNaN(data[k]);
+  let front: number[] = [];
+  for (let k = 0; k < N; k++) {
+    if (!nan(k) || !target(k)) continue;
+    const x = k % W;
+    if ((x > 0 && !nan(k - 1)) || (x < W - 1 && !nan(k + 1)) || (k >= W && !nan(k - W)) || (k + W < N && !nan(k + W))) front.push(k);
+  }
+  let filled = 0;
+  const queued = new Set<number>(front);
+  while (front.length) {
+    const vals = front.map(k => {
+      const x = k % W;
+      let s = 0,
+        c = 0;
+      for (const q of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W]) if (q >= 0 && q < N && !nan(q)) (s += data[q]), c++;
+      return c ? s / c : NaN;
+    });
+    const next: number[] = [];
+    front.forEach((k, i) => {
+      data[k] = vals[i];
+      filled++;
+    });
+    for (const k of front) {
+      const x = k % W;
+      for (const q of [x > 0 ? k - 1 : -1, x < W - 1 ? k + 1 : -1, k - W, k + W])
+        if (q >= 0 && q < N && nan(q) && target(q) && !queued.has(q)) {
+          queued.add(q);
+          next.push(q);
+        }
+    }
+    front = next;
+  }
+  return filled;
+}
+
+/**
+ * O Lidar pronto para o terreno: desfoque leve (σ ≈ 1 pixel, só com os vizinhos que têm dado) e o peso de cada
+ * ponto, que vai de 0 na borda da cobertura a 1 a LIDAR_BLEND metros dela (distância de chanfro, em pixels).
+ */
+function fineGround(dem: Dem, coarse: Dem, coarseGround: Float32Array, roads: Road[] = []): { g: Float32Array; w: Float32Array } {
+  const { width: W, height: H } = dem;
+  const data = Float32Array.from(dem.data);
+  // os tabuleiros das pontes e viadutos: o MDT da DGT guarda alguns (a Ponte da Arrábida é uma linha de 2 m a 68 m
+  // por cima do Douro), que viravam um muro debaixo de água e uma crista ao longo dos viadutos em terra. O corredor
+  // de cada ponte sai do Lidar e é preenchido a partir do chão dos lados
+  {
+    const mLat = dem.dLat * 111132,
+      mLon = dem.dLon * 111320 * Math.cos(((dem.north - (H * dem.dLat) / 2) * Math.PI) / 180);
+    const cutMask = new Uint8Array(W * H);
+    let cut = 0;
+    for (const r of roads) {
+      if (!r.bridge) continue;
+      const rad = r.width / 2 + 4;
+      // as pontas ficam (o encontro com o aterro é chão de verdade): só o vão, a mais de END metros de cada ponta
+      const END = rad + 6;
+      let total = 0;
+      for (let s = 0; s + 1 < r.pts.length; s++) total += Math.hypot(r.pts[s + 1][0] - r.pts[s][0], r.pts[s + 1][1] - r.pts[s][1]);
+      if (total < 2 * END) continue;
+      const pix = r.pts.map(([x, z]) => {
+        const [lon, lat] = unproject(x, z);
+        return [(lon - dem.west) / dem.dLon - 0.5, (dem.north - lat) / dem.dLat - 0.5];
+      });
+      let along = 0;
+      for (let s = 0; s + 1 < pix.length; s++) {
+        const [ax, ay] = pix[s],
+          [bx, by] = pix[s + 1];
+        const segLen = Math.hypot(r.pts[s + 1][0] - r.pts[s][0], r.pts[s + 1][1] - r.pts[s][1]);
+        const n = Math.max(1, Math.ceil(Math.hypot((bx - ax) * mLon, (by - ay) * mLat) / 1.5));
+        for (let k = 0; k <= n; k++) {
+          const d = along + (segLen * k) / n;
+          if (d < END || d > total - END) continue;
+          const px = ax + ((bx - ax) * k) / n,
+            py = ay + ((by - ay) * k) / n;
+          const rx = Math.ceil(rad / mLon),
+            ry = Math.ceil(rad / mLat);
+          for (let y = Math.max(0, Math.round(py) - ry); y <= Math.min(H - 1, Math.round(py) + ry); y++)
+            for (let x = Math.max(0, Math.round(px) - rx); x <= Math.min(W - 1, Math.round(px) + rx); x++) {
+              if (Math.hypot((x - px) * mLon, (y - py) * mLat) > rad) continue;
+              const q = x + W * y;
+              if (!Number.isNaN(data[q])) (data[q] = NaN), (cutMask[q] = 1), cut++;
+            }
+        }
+        along += segLen;
+      }
+    }
+    // só os pixels cortados (onde o Lidar tinha dado): a ponte que sai para o mar sem Lidar não leva o chão da
+    // margem para dentro de água
+    if (cut) console.log(`  Lidar: ${fillFront(data, W, H, k => cutMask[k] === 1)} de ${cut} pixels debaixo de pontes e viadutos refeitos a partir do chão dos lados`);
+  }
+  fillHoles(data, W, H);
+  // onde o Lidar acaba no mar (o Copernicus abaixo de 2 m), não há transição: a costa fica com o Lidar até à água.
+  // Só onde acaba em terra (a divisa do município) é que a borda conta
+  const coarseAt = (x: number, y: number) => {
+    const lon = dem.west + (x + 0.5) * dem.dLon,
+      lat = dem.north - (y + 0.5) * dem.dLat;
+    const fx = (lon - coarse.west) / coarse.dLon - 0.5,
+      fy = (coarse.north - lat) / coarse.dLat - 0.5;
+    const i = Math.max(0, Math.min(coarse.width - 1, Math.round(fx))),
+      j = Math.max(0, Math.min(coarse.height - 1, Math.round(fy)));
+    return coarseGround[i + coarse.width * j];
+  };
+  const K = [0.06, 0.24, 0.4, 0.24, 0.06];
+  const blur = (src: Float32Array, dx: number, dy: number) => {
+    const out = new Float32Array(W * H);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const k0 = x + W * y;
+        if (Number.isNaN(src[k0])) {
+          out[k0] = NaN;
+          continue;
+        }
+        let s = 0,
+          ws = 0;
+        for (let t = -2; t <= 2; t++) {
+          const xx = Math.min(W - 1, Math.max(0, x + t * dx)),
+            yy = Math.min(H - 1, Math.max(0, y + t * dy));
+          const v = src[xx + W * yy];
+          if (!Number.isNaN(v)) (s += K[t + 2] * v), (ws += K[t + 2]);
+        }
+        out[k0] = s / ws;
+      }
+    return out;
+  };
+  const g = blur(blur(data, 1, 0), 0, 1);
+  const d = new Float32Array(W * H);
+  for (let k = 0; k < W * H; k++) d[k] = Number.isNaN(data[k]) && coarseAt(k % W, Math.floor(k / W)) >= 2 ? 0 : 1e9;
+  const D = Math.SQRT2;
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const k = x + W * y;
+      if (!d[k]) continue;
+      let v = d[k];
+      if (x > 0) v = Math.min(v, d[k - 1] + 1);
+      if (y > 0) {
+        v = Math.min(v, d[k - W] + 1);
+        if (x > 0) v = Math.min(v, d[k - W - 1] + D);
+        if (x < W - 1) v = Math.min(v, d[k - W + 1] + D);
+      }
+      // a borda da grelha conta como borda da cobertura (se for terra): fora dela não se sabe o que há
+      if ((x === 0 || y === 0) && coarseAt(x, y) >= 2) v = Math.min(v, 1);
+      d[k] = v;
+    }
+  for (let y = H - 1; y >= 0; y--)
+    for (let x = W - 1; x >= 0; x--) {
+      const k = x + W * y;
+      if (!d[k]) continue;
+      let v = d[k];
+      if (x < W - 1) v = Math.min(v, d[k + 1] + 1);
+      if (y < H - 1) {
+        v = Math.min(v, d[k + W] + 1);
+        if (x < W - 1) v = Math.min(v, d[k + W + 1] + D);
+        if (x > 0) v = Math.min(v, d[k + W - 1] + D);
+      }
+      if ((x === W - 1 || y === H - 1) && coarseAt(x, y) >= 2) v = Math.min(v, 1);
+      d[k] = v;
+    }
+  const stepM = dem.dLat * 111132;
+  const w = new Float32Array(W * H);
+  for (let k = 0; k < W * H; k++) {
+    const t = Math.min(1, (d[k] * stepM) / LIDAR_BLEND);
+    w[k] = t * t * (3 - 2 * t);
+  }
+  return { g, w };
+}
+
 function withoutBuildings(dem: Dem, built: Ring[]): Float32Array {
   const { width: W, height: H, data } = dem;
   const out = Float32Array.from(data);
@@ -155,7 +530,7 @@ function withoutBuildings(dem: Dem, built: Ring[]): Float32Array {
       const x = k % W,
         y = (k - x) / W;
       const slope = Math.hypot(at(x + 2, y) - at(x - 2, y), at(x, y + 2) - at(x, y - 2)) / (4 * pxM);
-      if (slope < 0.1 && env[k] < out[k]) low.push([k, env[k]]);
+      if (slope < 0.1 && env[k] < out[k]) low.push([k, Math.max(env[k], out[k] - ENV_MAX_DROP)]);
     }
     for (const [k, v] of low) out[k] = v;
   }
@@ -169,8 +544,7 @@ function withoutBuildings(dem: Dem, built: Ring[]): Float32Array {
  * do DSM sem baixar o topo das escarpas, que a abertura devolve ao sítio. */
 function demToGround(dem: Dem, built: Ring[] = []): Float32Array {
   const { width: W, height: H } = dem;
-  // o Lidar já é o chão: só o desfoque (σ ≈ 1 pixel) para tirar os degraus de 2 m
-  const data = dem.bare ? Float32Array.from(dem.data) : withoutBuildings(dem, built);
+  const data = withoutBuildings(dem, built);
   const pass = (src: Float32Array, pick: (a: number, b: number) => number, init: number) => {
     const dst = new Float32Array(W * H);
     for (let y = 0; y < H; y++)
@@ -182,7 +556,7 @@ function demToGround(dem: Dem, built: Ring[] = []): Float32Array {
       }
     return dst;
   };
-  const min = dem.bare ? data : pass(pass(Float32Array.from(data), Math.min, Infinity), Math.max, -Infinity);
+  const min = pass(pass(Float32Array.from(data), Math.min, Infinity), Math.max, -Infinity);
   // desfoque gaussiano separável (σ ≈ 1 pixel)
   const K = [0.06, 0.24, 0.4, 0.24, 0.06];
   const tmp = new Float32Array(W * H),
@@ -294,7 +668,7 @@ function liftPeaks(h: Float32Array, nx: number, nz: number, x0: number, z0: numb
  * sentido): a linha é uma barreira na grelha, as células logo à direita dela são sementes, e o mar enche a
  * partir delas sem a atravessar e só pelo que está baixo (menos de 3 m; uma falha na linha não alaga a cidade).
  */
-function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0: number, z0: number, step: number): Uint8Array {
+function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0: number, z0: number, step: number, blocked?: Uint8Array): Uint8Array {
   const N = nx * nz;
   const sea = new Uint8Array(N);
   if (!coast.length) return sea;
@@ -330,7 +704,7 @@ function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n;
         const c = cell(ax + (bx - ax) * t + rx * step * 1.6, az + (bz - az) * t + rz * step * 1.6);
-        if (c >= 0 && !barrier[c] && !sea[c] && h[c] < LOW) {
+        if (c >= 0 && !barrier[c] && !sea[c] && h[c] < LOW && !blocked?.[c]) {
           sea[c] = 1;
           queue[qn++] = c;
         }
@@ -341,7 +715,9 @@ function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0
     const i = c % nx,
       j = (c - i) / nx;
     const visit = (d: number) => {
-      if (!barrier[d] && !sea[d] && h[d] < LOW) {
+      // onde há prédio ou rua é terra, mesmo baixa: por uma falha na linha da costa o mar entrava pela orla
+      // (o Centro de Niterói, os cais de Leixões)
+      if (!barrier[d] && !sea[d] && h[d] < LOW && !blocked?.[d]) {
         sea[d] = 1;
         queue[qn++] = d;
       }
@@ -360,7 +736,7 @@ function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0
   return sea;
 }
 
-export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[], peaks: { x: number; z: number; ele: number; name: string }[] = [], coast: P2[][] = [], built: Ring[] = []): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number> } {
+export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[], peaks: { x: number; z: number; ele: number; name: string }[] = [], coast: P2[][] = [], built: Ring[] = [], fine: Dem | null = null, waterways: { pts: P2[]; width: number }[] = []): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number> } {
   const step = TERRAIN_STEP;
   const x0 = range.x0 * CHUNK,
     z0 = range.z0 * CHUNK;
@@ -384,8 +760,38 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         d = ground[ix + 1 + dem.width * (iy + 1)];
       h[i + nx * j] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
     }
-  const lifted = dem.bare ? [] : liftPeaks(h, nx, nz, x0, z0, step, peaks);
+  const lifted = liftPeaks(h, nx, nz, x0, z0, step, peaks);
   if (lifted.length) console.log(`  cumes corrigidos: ${lifted.join(', ')}`);
+  // 1b. o Lidar (terreno sem prédios) onde a cidade o tem, com uma transição para o Copernicus na borda da cobertura
+  if (fine) {
+    const f = fineGround(fine, dem, ground, roads);
+    let n = 0;
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const [lon, lat] = unproject(x0 + i * step, z0 + j * step);
+        const fx = (lon - fine.west) / fine.dLon - 0.5,
+          fy = (fine.north - lat) / fine.dLat - 0.5;
+        if (fx < 0 || fy < 0 || fx > fine.width - 1 || fy > fine.height - 1) continue;
+        const ix = Math.min(fine.width - 2, Math.floor(fx)),
+          iy = Math.min(fine.height - 2, Math.floor(fy));
+        const tx = fx - ix,
+          ty = fy - iy;
+        const k = ix + fine.width * iy;
+        const w = (f.w[k] * (1 - tx) + f.w[k + 1] * tx) * (1 - ty) + (f.w[k + fine.width] * (1 - tx) + f.w[k + fine.width + 1] * tx) * ty;
+        if (!(w > 0)) continue;
+        // a cota: bilinear onde os quatro têm dado, senão o mais perto (a borda já tem peso perto de 0)
+        const a = f.g[k],
+          b = f.g[k + 1],
+          c = f.g[k + fine.width],
+          d = f.g[k + fine.width + 1];
+        const g = Number.isNaN(a + b + c + d) ? f.g[Math.round(fx) + fine.width * Math.round(fy)] : (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+        if (Number.isNaN(g)) continue;
+        const kk = i + nx * j;
+        h[kk] = g * w + h[kk] * (1 - w);
+        n++;
+      }
+    console.log(`  relevo Lidar em ${((100 * n) / (nx * nz)).toFixed(1)}% do terreno`);
+  }
   // 2. chão (tipo) e água
   // onde o OSM não diz nada: cidade (pavimento) ou mato, conforme a cidade
   const gnd = new Uint8Array(nx * nz).fill(city().bareGround === 'grass' ? GROUND.grass : GROUND.urban);
@@ -404,9 +810,73 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       }
     });
   }
+  // os cursos d'água em linha (rios, córregos, canais, valas): as células a meia largura do eixo (no mínimo meia
+  // célula, para os estreitos não sumirem na grelha de 4 m)
+  for (const wy of waterways) {
+    const r = wy.width / 2 + step * 0.5;
+    for (let s = 0; s + 1 < wy.pts.length; s++) {
+      const [ax, az] = wy.pts[s],
+        [bx, bz] = wy.pts[s + 1];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - r - x0) / step)),
+        i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + r - x0) / step));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - r - z0) / step)),
+        j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + r - z0) / step));
+      const vx = bx - ax,
+        vz = bz - az,
+        l2 = vx * vx + vz * vz || 1;
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const px = x0 + i * step,
+            pz = z0 + j * step;
+          const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+          if (Math.hypot(ax + vx * t - px, az + vz * t - pz) > r) continue;
+          const k = i + nx * j;
+          water[k] = 1;
+          gnd[k] = GROUND.water;
+          prio[k] = PRIORITY.water;
+        }
+    }
+  }
+  // terra firme: debaixo dos prédios e das ruas (fora das pontes e dos túneis). Nunca é água: as áreas de rio do OSM
+  // que passam por cima da rua do cais afundavam-na, e o mar entrava pela orla por uma falha na linha da costa
+  const blocked = new Uint8Array(nx * nz);
+  for (const ring of built) rasterPolygon([ring], x0, z0, step, nx, nz, (i, j) => (blocked[i + nx * j] = 1));
+  for (const r of roads) {
+    if (r.bridge || r.tunnel || r.cls > ROAD.steps) continue;
+    // a faixa e mais 2 m de cada lado (a borda e o passeio também não podem ficar na água)
+    const rr = r.width / 2 + 2;
+    for (let s = 0; s + 1 < r.pts.length; s++) {
+      const [ax, az] = r.pts[s],
+        [bx, bz] = r.pts[s + 1];
+      const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - rr - x0) / step)),
+        i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + rr - x0) / step));
+      const j0 = Math.max(0, Math.floor((Math.min(az, bz) - rr - z0) / step)),
+        j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + rr - z0) / step));
+      const vx = bx - ax,
+        vz = bz - az,
+        l2 = vx * vx + vz * vz || 1;
+      for (let j = j0; j <= j1; j++)
+        for (let i = i0; i <= i1; i++) {
+          const px = x0 + i * step,
+            pz = z0 + j * step;
+          const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+          if (Math.hypot(ax + vx * t - px, az + vz * t - pz) <= rr) blocked[i + nx * j] = 1;
+        }
+    }
+  }
+  let unflooded = 0;
+  for (let k = 0; k < nx * nz; k++)
+    if (water[k] && blocked[k]) {
+      water[k] = 0;
+      gnd[k] = city().bareGround === 'grass' ? GROUND.grass : GROUND.urban;
+      unflooded++;
+    }
+  if (unflooded) console.log(`  água tirada de debaixo de ruas e prédios: ${((unflooded * step * step) / 1e6).toFixed(2)} km²`);
   // o mar, da linha da costa
+  const seaCell = new Uint8Array(nx * nz);
   {
-    const sea = seaFromCoast(coast, h, nx, nz, x0, z0, step);
+    const sea = seaFromCoast(coast, h, nx, nz, x0, z0, step, blocked);
+    seaCell.set(sea);
     let n = 0;
     for (let k = 0; k < nx * nz; k++)
       if (sea[k] && !water[k]) {
@@ -438,8 +908,13 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       }
     shore.set(d);
   }
+  // a água acima do mar fica à altura da margem (antes descia toda até ao nível do mar e abria poços de dezenas de
+  // metros nos açudes das serras)
+  const levels = inlandWaterLevels(water, seaCell, h, nx, nz);
+  const wl = levels.wl;
+  if (levels.lakes + levels.rivers) console.log(`  água acima do mar: ${levels.lakes} lagos e açudes, ${levels.rivers} rios e canais`);
   for (let k = 0; k < nx * nz; k++) {
-    if (water[k]) h[k] = Math.min(WATER_LEVEL - 1.2 - Math.min(1, shore[k] / 6) * (WATER_LEVEL - BED - 1.2), h[k]);
+    if (water[k]) h[k] = Number.isNaN(wl[k]) ? Math.min(WATER_LEVEL - 1.2 - Math.min(1, shore[k] / 6) * (WATER_LEVEL - BED - 1.2), h[k]) : Math.min(h[k], wl[k] - 0.5 - Math.min(1, shore[k] / 6) * 2);
     else h[k] = Math.max(h[k], LAND_MIN);
   }
   const at = (x: number, z: number): number => {
@@ -574,7 +1049,7 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   }
   for (let k = 0; k < nx * nz; k++) if (weight[k] > 0) h[k] = Math.max(LAND_MIN, h[k] + (target[k] - h[k]) * weight[k]);
   const holes = new Uint8Array((nx - 1) * (nz - 1));
-  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at }, profiled, anchors };
+  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, wl }, profiled, anchors };
 }
 
 const smooth = (t: number): number => {

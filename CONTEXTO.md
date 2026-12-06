@@ -238,6 +238,16 @@ Notas técnicas da 0.13.0 (A Invicta) e 0.5.0 (Cidade Maravilhosa):
   blocos GeoTIFF do terreno sem prédios (no Porto, o MDT de 2 m da DGT em `pipeline/cache/porto/lidar/MDT-2m`,
   EPSG:3763, "pixel é ponto"), reprojeta para uma grelha de 4 m em longitude/latitude (`lidar-<escala>.json/.bin` no
   cache) e marca-a `bare`: sem `withoutBuildings`, a abertura e `liftPeaks`. Onde não há bloco, fica o Copernicus.
+  Desde A Invicta 0.15.0 / Cidade Maravilhosa 0.7.0: duas fontes (`{ kind: 'tiff' }` da DGT; `{ kind: 'lerc' }`, os
+  blocos LERC em Web Mercator do Lidar 2019 da Prefeitura do Rio, baixados com `pipeline/baixar_mdt_rio.py`), NaN fora
+  da cobertura e mistura com o Copernicus em 300 m só onde o Lidar acaba em terra. O vão das pontes sai do Lidar e é
+  refeito do chão dos lados (o MDT da DGT guarda alguns tabuleiros). A cache `dem-<escala>` é refeita se não cobre a
+  bbox (quando a escala cresce).
+- **Água interior** (desde 0.15.0 / 0.7.0): `inlandWaterLevels` em terrain.ts dá a cada ponto de água o nível da
+  margem (o mínimo 5 × 5, alisado); a água ligada ao mar por água abaixo de 4 m é maré (nível do mar), e o rio que
+  chega ao mar mais alto desce até ele em 160 m. Os rios e córregos em linha do OSM entram com a largura do tipo. A
+  secção `water` dos blocos leva o nível por ponto; `quays.ts` faz os muros de cais. Medidas: `agua-afundada.ts`,
+  `degraus-agua.ts`, `cursos-agua.ts`, `ruas-inundadas.ts` e a vista de cima `mapa-chao.ts` em `auditoria/ferramentas/`.
 - `residential=favela` conta como bairro informal; o Overture lê-se linha a linha (o da Zona Sul tem 575 MB).
 - Em `look()` de depuração os blocos carregam à volta do **alvo** da câmara, não da câmara.
 
