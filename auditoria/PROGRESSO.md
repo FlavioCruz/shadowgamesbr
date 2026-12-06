@@ -69,6 +69,12 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Rodadas
 
+### 06/12 — Comparar com o mundo real (pedido do dono)
+
+- **No jogo:** o painel do mapa (M) abre o sítio onde se está no Google Maps (satélite), no Street View e no Google Earth (virados para onde olha a câmara), no Mapillary, no OpenStreetMap, no Bing e no Apple Maps, noutro separador. Nada desses serviços entra no jogo.
+- **O dono pediu que eu compare as ruas, os prédios e os pontos turísticos com o Street View.** Escolha (a confirmar com ele): as imagens do Google não podem ser tiradas de forma automática nem usadas para corrigir outro mapa (os termos do Google Maps Platform proíbem usar o conteúdo deles para criar ou melhorar uma base de dados de mapas, e este prompt já proibia as imagens do Google); a comparação automática faz-se com o Mapillary (CC BY-SA, a mesma ideia: fotos de rua com posição e rumo), as fotos do Wikimedia Commons para os marcos e os ortofotos oficiais (DGT 2021, Rio 2025) para o aéreo. O botão do Street View no jogo serve para o dono olhar ele mesmo.
+- **Primeira volta no Porto** (27 pares Mapillary × jogo, mesma posição e rumo, `trabalho/pares/f5/porto-rua-*.jpg`): o traçado das ruas, a largura e o calçamento batem na maioria (Aliados, Clérigos com a passadeira e o semáforo, Ribeira, Flores, Matosinhos); o que não bate: as fachadas são genéricas (a Avenida dos Aliados não tem as cúpulas e os frontões dos prédios reais), a Estação de São Bento e a igreja dos Congregados não se reconhecem ao nível da rua, a cobertura de vidro da estação do Aeroporto é só uma laje, a avenida junto ao Estádio do Dragão tem rampas brancas estranhas, e na Trindade o jogo mostra uma praça onde há um caminho com um muro de granito. Isto é matéria da Fase 6 (os pares com nota de 0 a 5).
+
 ### 06/12 — Fase 5: malhas e montagem (em curso; o Porto medido)
 
 - **Arrumação final dos blocos** (`pipeline/cidade/tidy.ts`, novo): numa grelha de 1 m por bloco (a faixa das vias de carros com a conta de `construcao.ts`, os trilhos e as plantas dos prédios no chão, também dos blocos vizinhos), as árvores soltas e os objetos de rua em cima de uma célula ocupada passam para a célula livre mais perto, até 3 m (de preferência com uma célula de folga, porque as vias gravadas ficam arredondadas), ou saem; os que ficam à beira da faixa também se afastam se houver lugar com folga; as matas deixam de ter classe nos pontos cuja célula de 4 m toca uma via ou um prédio. Porto: 24 mil afastados, 4 mil tirados, 31 mil pontos de mata.
