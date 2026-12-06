@@ -99,7 +99,7 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 
   }
   // as coberturas (bombas de gasolina, portagens, cais de autocarros, garagens abertas): uma laje no alto, sobre
   // pilares (eram uma caixa cheia do chão, e os carros atravessavam-na)
-  if (isCanopy(t)) {
+  if (isCanopy(t) && !(minH > 0)) {
     h = Math.max(h, 4.5);
     return { h, minH: h - 0.6 };
   }
@@ -430,7 +430,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const gmin = ground.gmin,
       gmax = Math.max(ground.gmax, ...outer.map(([x, z]) => terrain.at(x, z)));
     // o "chão" do prédio (rua de baixo + meia rampa); a cobertura fica por cima do canto mais alto (os pilares descem)
-    const base = isCanopy(b.tags) ? gmax : ground.base;
+    const base = isCanopy(b.tags) && !b.part ? gmax : ground.base;
     const hm = heightOf(b, hw, area, informal, cx, cz);
     // a altura explícita do OSM vale por cima do mínimo e do máximo do marco: as partes dos marcos mapeados em 3D (a
     // torre dos Clérigos por andares, 40, 50, 60 e 75 m) herdam o nome do prédio, e o mínimo da torre (66 m) fazia de
