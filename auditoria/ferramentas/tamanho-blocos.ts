@@ -25,10 +25,18 @@ for (let s = 0; s < N; s++) {
   const base = gz(encodeChunk(empty(c)));
   const part = (name: string, patch: any) => add(name, Math.max(0, gz(encodeChunk({ ...empty(c), ...patch })) - base));
   part('relevo', { terrain: c.terrain });
-  part('arvores', { trees: c.trees });
+  // as árvores: as soltas e a camada das matas (que precisa do terreno para ser gravada; desconta-se o terreno)
+  {
+    const withT = gz(encodeChunk({ ...empty(c), terrain: c.terrain }));
+    add('arvores', Math.max(0, gz(encodeChunk({ ...empty(c), terrain: c.terrain, trees: c.trees, woodTrees: c.woodTrees, woods: c.woods })) - withT));
+  }
   part('predios (plantas)', { plans: c.plans });
-  part('ruas (polilinhas)', { roadPlans: c.roadPlans });
-  part('malhas prontas (pontes, tuneis, muros)', { buildings: c.buildings, roads: c.roads });
+  // as vias guardam a altura dos cantos como diferença para o terreno (versão 5): mede-se com o terreno no bloco
+  {
+    const withT = gz(encodeChunk({ ...empty(c), terrain: c.terrain }));
+    add('ruas (polilinhas)', Math.max(0, gz(encodeChunk({ ...empty(c), terrain: c.terrain, roadPlans: c.roadPlans })) - withT));
+  }
+  part('malhas prontas (pontes, tuneis, muros)', { buildings: c.buildings, roads: c.roads, boxes: c.boxes });
   part('objetos de rua', { lamps: c.lamps });
   part('grafo do transito', { graph: c.graph });
   part('colisao, tabuleiros, nomes, fachada, pormenores', { solids: c.solids, decks: c.decks, labels: c.labels, facade: c.facade, details: c.details });

@@ -4,7 +4,12 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.15.0] — 2026-12-06
 
-A água no sítio.
+A água no sítio, e um mapa com menos de metade do tamanho.
+
+### Melhorado
+- **O mapa pesa 51 MB em vez de 128**: o relevo, as matas, os muros, as ruas e os prédios vão gravados de forma
+  mais compacta (as árvores das matas e dos parques nascem no próprio jogo). Os bairros carregam mais depressa,
+  sobretudo em ligações lentas.
 
 ### Corrigido
 - **Os lagos e os rios ficam à altura da margem.** O lago do Jardim de Arca d'Água era um poço de mais de cem

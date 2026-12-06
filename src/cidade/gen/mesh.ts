@@ -17,6 +17,10 @@ export class MeshBuilder {
   idx: number[] = [];
   /** O 4.º número da normal dos vértices que se seguem (nas paredes: o código da fachada, ver gen/facade.ts). */
   tag = 0;
+  /** Se existe, as caixas simples (muros, cais, pilares) ficam aqui em vez de virar vértices: x, y0, z (do bloco),
+   * ângulo, comprimento, largura, altura, r, g, b, célula. O bloco grava-as em 20 bytes cada e o jogo monta-as
+   * (gen/chunk.ts); como malha eram 24 vértices e 36 índices, uns 800 bytes. */
+  boxes: number[] | null = null;
   constructor(ox: number, oz: number) {
     this.ox = ox;
     this.oz = oz;
@@ -56,6 +60,14 @@ export class MeshBuilder {
   }
   /** Caixa orientada: centro da base, eixo (direção no plano), largura, comprimento, altura. */
   box(cx: number, y0: number, cz: number, dirX: number, dirZ: number, len: number, wid: number, hei: number, a: readonly [number, number, number, number], uvScale = 0.25): void {
+    if (this.boxes && uvScale === 0.25 && this.tag === 0) {
+      const lx = cx - this.ox,
+        lz = cz - this.oz;
+      if (lx > -290 && lx < 1000 && lz > -290 && lz < 1000 && len < 655 && wid < 655 && hei < 655 && Math.abs(y0) < 2e7) {
+        this.boxes.push(lx, y0, lz, Math.atan2(dirZ, dirX), len, wid, hei, a[0], a[1], a[2], a[3]);
+        return;
+      }
+    }
     const l = Math.hypot(dirX, dirZ) || 1;
     const fx = (dirX / l) * (len / 2),
       fz = (dirZ / l) * (len / 2);

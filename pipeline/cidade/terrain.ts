@@ -10,7 +10,7 @@
  */
 import { unproject, TERRAIN_STEP, CHUNK, WATER_LEVEL } from '../../src/cidade/data/geo.ts';
 import { city } from './city.ts';
-import { GROUND, ROAD } from '../../src/cidade/data/format.ts';
+import { GROUND, ROAD, type WoodRule } from '../../src/cidade/data/format.ts';
 import type { Dem } from './fetch.ts';
 import type { Area, Road, Ring, P2 } from './osm.ts';
 import { ringArea } from './osm.ts';
@@ -32,6 +32,9 @@ export interface Terrain {
   at(x: number, z: number): number;
   /** O nível da água interior (lagos, açudes, rios acima do mar) em cada ponto; NaN no resto (terra e o mar, a 0). */
   wl?: Float32Array;
+  /** A classe de mata de cada ponto (props.ts) e as regras de cada classe: as árvores nascem na leitura do bloco. */
+  woods?: Uint8Array;
+  woodRules?: WoodRule[];
 }
 
 /**

@@ -92,6 +92,15 @@ for (const s of def.statues ?? []) {
     parts.trees.length = 0;
     for (const v of keep) parts.trees.push(v);
   }
+  // e as matas e parques à volta (as árvores deles nascem na leitura)
+  if (terrain.woods) {
+    const r = Math.ceil(s.clear / terrain.step);
+    const ci = Math.round((sx - terrain.x0) / terrain.step),
+      cj = Math.round((sz - terrain.z0) / terrain.step);
+    for (let j = Math.max(0, cj - r); j <= Math.min(terrain.nz - 1, cj + r); j++)
+      for (let i = Math.max(0, ci - r); i <= Math.min(terrain.nx - 1, ci + r); i++)
+        if (Math.hypot(i - ci, j - cj) * terrain.step <= s.clear) terrain.woods[i + terrain.nx * j] = 0;
+  }
 }
 
 const files = encodeAll(chunks, terrain);

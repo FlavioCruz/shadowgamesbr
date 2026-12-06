@@ -26,13 +26,32 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 1: cumprida; publicação pendente (A Invicta 0.15.0, Cidade Maravilhosa 0.7.0, ver "Perguntas ao dono").**
 
-As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
+| Emp. | Mapa do Rio (`niteroi`, já com Paquetá) | 340 MB (383 com Paquetá) | 149,1 MB | ≤ 150 MB | cumprido |
+| Emp. | Mapa do Porto (`completo`) | 127,9 MB | 51,3 MB | ≤ 60 MB | cumprido |
+| Emp. | Nada mudou de lugar (`construcao.ts`, emendas entre blocos) | 0 | 0 | 0 | cumprido |
+| Emp. | Site inteiro depois das áreas novas do Rio | não cabe | 200 MB de mapas hoje | ≤ 700 MB | a medir quando a Zona Oeste e São Gonçalo entrarem |
+
+As fases seguintes (2 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
 - **Publicar a Fase 1 (06/12).** Está tudo pronto e testado localmente, no commit 1533d3b9 com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0` (só locais). O envio forçado do ramo `mapa` foi negado pelo modo automático, e sem os mapas novos o `main` também não pode subir (o site ficaria com a versão nova sobre os mapas velhos). Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main a-invicta-v0.15.0 cidade-maravilhosa-v0.7.0`, e `node auditoria/ferramentas/verificar-publicado.mjs`. Ou autorize o envio e eu faço na próxima vez. Enquanto isso sigo com o empacotamento dos blocos, que vai pedir uma nova publicação de qualquer forma.
 
 ## Rodadas
+
+### 06/12 — Empacotamento dos blocos (formato 5)
+
+- **O que mudou no formato** (`src/cidade/data/format.ts`, versão 4 → 5; os mapas da versão 4 deixam de abrir):
+  - **Relevo:** o resto da previsão (esquerda + cima − diagonal) em 16 bits com volta, em zigue-zague, bytes baixos e altos em planos separados. Exato (o mesmo inteiro de antes).
+  - **Matas e parques:** uma classe por ponto do terreno (parque, mata, encosta) com as regras de densidade e de tipo; as árvores nascem na leitura com o sorteio estável do ponto (`woodHash`, o mesmo de `props.ts`). As árvores soltas (OSM e ruas) em 7 bytes; a altura sai do terreno.
+  - **Caixas** (muros, muros de cais, pilares): 20 bytes cada em vez de 24 vértices e 36 índices; o worker monta-as (`gen/chunk.ts`) com as mesmas faces.
+  - **Vias:** a altura de cada canto como diferença, em cm, para o terreno no mesmo canto (calculada igual dos dois lados), em planos.
+  - **Plantas dos prédios:** em colunas (semente de 32 bits no lugar do id de 8 bytes, as medidas em cm, os pontos como diferença para o anterior), cada coluna em planos de bytes.
+- **Tamanhos** (antes → depois): Porto 127,9 → 51,3 MB; Rio 383 → 149,1 MB (o publicado, sem Paquetá, tinha 340). No Rio, por parte: árvores 121 → 7,7 MB; relevo 90 → 36,8; plantas 53,5 → 36,6; malhas prontas 49 → 11,6; vias 35 → 20,1.
+- **Conferido:** as alturas das vias voltam iguais depois de gravar e ler de novo (254.206 cantos, diferença 0); `construcao.ts` sem nada fora do lugar (emendas 0; as árvores do Porto caíram 5% porque parque e mata sobrepostos já não plantam duas vezes no mesmo ponto); capturas antes e depois iguais (`trabalho/pares/emp-porto.jpg`, `emp-rio.jpg`); os dois jogos carregam, andam e conduzem sem erros (`verificar-publicado.mjs` no servidor local); `typecheck` e `test:unit` passam.
+- **Mudança visível:** a variação das fachadas e das cores dos quiosques muda (a semente é outra); as matas ficam com a mesma densidade, noutra disposição.
+- **Brotli** (mais uns 13%): não foi preciso; fica para quando o site apertar.
+- **Publicação:** junta com a da Fase 1 (as mesmas versões, ainda não publicadas). Ver "Perguntas ao dono".
 
 ### 06/12 — Fase 1, rodada 3: o Rio medido, e três erros achados nas capturas
 

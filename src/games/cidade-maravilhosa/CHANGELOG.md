@@ -10,6 +10,11 @@ O relevo de verdade e a água no lugar.
 - **Paquetá**, no fundo da baía, com o casario, as praias e o cais das barcas. Novo lugar na viagem rápida: Ilha
   de Paquetá.
 
+### Melhorado
+- **O mapa pesa 149 MB em vez de 340**, mesmo com Paquetá: o relevo, as matas, os muros, as ruas e os prédios vão
+  gravados de forma mais compacta (as árvores das matas e dos parques nascem no próprio jogo). Os bairros carregam
+  mais rápido, principalmente em conexões lentas.
+
 ### Corrigido
 - **O chão da cidade na altura certa.** O relevo vem agora do levantamento a laser da Prefeitura (o terreno de
   5 em 5 metros, sem os prédios, do Instituto Pereira Passos): Copacabana deixou de ficar num degrau de 10 m com

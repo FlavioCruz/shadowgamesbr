@@ -248,6 +248,12 @@ Notas técnicas da 0.13.0 (A Invicta) e 0.5.0 (Cidade Maravilhosa):
   chega ao mar mais alto desce até ele em 160 m. Os rios e córregos em linha do OSM entram com a largura do tipo. A
   secção `water` dos blocos leva o nível por ponto; `quays.ts` faz os muros de cais. Medidas: `agua-afundada.ts`,
   `degraus-agua.ts`, `cursos-agua.ts`, `ruas-inundadas.ts` e a vista de cima `mapa-chao.ts` em `auditoria/ferramentas/`.
+- **Formato 5 dos blocos** (desde 0.15.0 / 0.7.0; os mapas da versão 4 não abrem): relevo com previsão em planos de
+  bytes; matas e parques como classe por ponto (`woods`), com as árvores a nascer em `decodeChunk` pelo sorteio
+  `woodHash` (o mesmo de `props.ts`); árvores soltas em 7 bytes; caixas simples (`MeshBuilder.boxes`: muros, cais,
+  pilares) em 20 bytes, montadas em `gen/chunk.ts`; alturas das vias como diferença para o terreno no canto; plantas
+  dos prédios em colunas (o `id` é uma semente de 32 bits). Porto 128 → 51 MB, Rio 383 → 149 MB. Medir com
+  `auditoria/ferramentas/tamanho-blocos.ts`.
 - `residential=favela` conta como bairro informal; o Overture lê-se linha a linha (o da Zona Sul tem 575 MB).
 - Em `look()` de depuração os blocos carregam à volta do **alvo** da câmara, não da câmara.
 

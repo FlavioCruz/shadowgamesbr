@@ -7,13 +7,10 @@ import { rasterPolygon, segDist } from './terrain.ts';
 import type { OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import { city } from './city.ts';
-import { GROUND } from '../../src/cidade/data/format.ts';
+import { GROUND, woodHash as hash, type WoodRule } from '../../src/cidade/data/format.ts';
 
-function hash(i: number, j: number, s: number): number {
-  let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
-}
+/** As classes de mata por ponto (`terrain.woods`): as árvores delas nascem na leitura do bloco (format.ts). */
+const WOOD = { park: 1, forest: 2, hill: 3 } as const;
 
 export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain, chunks: ChunkSet): { trees: number } {
   const { nx, nz, x0, z0, step } = terrain;
@@ -104,18 +101,18 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       }
     }
   }
-  // parques e matas: uma árvore a cada ~2-3 células livres, com sorteio estável
+  // parques e matas: a classe de cada ponto livre; a árvore (uma a cada ~3 pontos nas matas, ~8 nos parques) nasce
+  // na leitura do bloco, com o sorteio estável do ponto (antes iam no bloco uma a uma: 6,6 milhões no Rio, um terço
+  // do mapa)
+  const woods = new Uint8Array(nx * nz);
+  const ai = Math.round(x0 / step),
+    aj = Math.round(z0 / step);
   for (const a of osm.areas) {
     if (a.kind !== 'park' && a.kind !== 'forest') continue;
-    const forest = a.kind === 'forest';
+    const c = a.kind === 'forest' ? WOOD.forest : WOOD.park;
     rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => {
-      if (busy[i + nx * j]) return;
-      const r = hash(i, j, 7);
-      if (r > (forest ? 0.32 : 0.13)) return;
-      const x = x0 + (i + hash(i, j, 8) - 0.5) * step,
-        z = z0 + (j + hash(i, j, 9) - 0.5) * step;
-      const k = forest ? (hash(i, j, 11) < (cfg.forestNeedles ?? 0.45) ? 1 : 0) : hash(i, j, 11) < (cfg.parkPalms ?? 0) ? 2 : 0;
-      plant(x, z, 0.75 + hash(i, j, 10) * 0.6, k, hash(i, j, 12) * 6.283);
+      const k = i + nx * j;
+      if (!busy[k] && c > woods[k]) woods[k] = c;
     });
   }
   // as encostas por mapear (cidades com mato onde o OSM não diz nada): mata fechada a partir de um declive
@@ -131,12 +128,22 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
         const slope = Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
         if (slope < cfg.hillForest) continue;
         terrain.ground[k] = GROUND.forest;
-        if (hash(i, j, 21) > 0.3) continue;
-        const x = x0 + (i + hash(i, j, 22) - 0.5) * step,
-          z = z0 + (j + hash(i, j, 23) - 0.5) * step;
-        plant(x, z, 0.75 + hash(i, j, 24) * 0.6, hash(i, j, 25) < (cfg.forestNeedles ?? 0.45) ? 1 : 0, hash(i, j, 26) * 6.283);
+        if (woods[k] !== WOOD.forest) woods[k] = WOOD.hill;
       }
   }
+  const rules: WoodRule[] = [
+    { density: 0.13, share: cfg.parkPalms ?? 0, alt: 2 },
+    { density: 0.32, share: cfg.forestNeedles ?? 0.45, alt: 1 },
+    { density: 0.3, share: cfg.forestNeedles ?? 0.45, alt: 1 }
+  ];
+  terrain.woods = woods;
+  terrain.woodRules = rules;
+  // quantas vão nascer (para o registo)
+  for (let j = 0; j < nz; j++)
+    for (let i = 0; i < nx; i++) {
+      const c = woods[i + nx * j];
+      if (c && hash(i + ai, j + aj, 7) <= rules[c - 1].density) trees++;
+    }
   // bairros
   for (const p of osm.places) {
     const parts = chunks.at(p.x, p.z);

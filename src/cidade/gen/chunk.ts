@@ -79,6 +79,15 @@ export function markParty(plans: BuildingPlan[]): void {
 export function generateChunk(data: ChunkData): ChunkData {
   const ox = data.cx * CHUNK,
     oz = data.cz * CHUNK;
+  // as caixas (muros, cais, pilares): as mesmas faces que o gerador fazia, nas coordenadas do mundo (o uv do topo
+  // depende delas)
+  if (data.boxes?.length) {
+    const m = new MeshBuilder(ox, oz);
+    const b = data.boxes;
+    for (let i = 0; i < b.length; i += 11) m.box(b[i] + ox, b[i + 1], b[i + 2] + oz, Math.cos(b[i + 3]), Math.sin(b[i + 3]), b[i + 4], b[i + 5], b[i + 6], [b[i + 7], b[i + 8], b[i + 9], b[i + 10]]);
+    data.buildings = mergeMesh(data.buildings, m.data());
+    data.boxes = undefined;
+  }
   if (data.roadPlans) {
     const m = new MeshBuilder(ox, oz);
     for (const p of data.roadPlans.plans) genRoad(p, m);

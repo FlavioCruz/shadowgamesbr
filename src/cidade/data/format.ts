@@ -12,7 +12,7 @@ import { ringArea, centroid } from '../gen/geom.ts';
 import type { RoadPlan, Crossing } from '../gen/roads.ts';
 
 export const MAGIC = 0x43564e49; // 'INVC'
-export const FORMAT_VERSION = 4;
+export const FORMAT_VERSION = 5;
 
 export const SECTION = {
   terrain: 1,
@@ -27,7 +27,9 @@ export const SECTION = {
   details: 11,
   plans: 12, // plantas dos prédios: o jogo monta-os (src/cidade/gen/) num worker
   roadPlans: 13, // as vias em polilinhas (faixa, passeios, lancis, passadeiras): o jogo monta-as no worker
-  water: 14 // o nível da água interior (lagos, açudes, rios acima do mar) por ponto do terreno; opcional
+  water: 14, // o nível da água interior (lagos, açudes, rios acima do mar) por ponto do terreno; opcional
+  woods: 15, // as matas e os parques por ponto do terreno: as árvores deles nascem na leitura (versão 5)
+  boxes: 16 // caixas simples (muros, cais, pilares) que o jogo monta (versão 5)
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
@@ -191,11 +193,33 @@ export interface RoadPlans {
   crossings: Crossing[];
 }
 
-function encodeRoads(r: RoadPlans, cx: number, cz: number): Uint8Array {
+/** As alturas dos cantos das vias (versão 5): a diferença, em cm, para o terreno do bloco no ponto da via, em
+ * zigue-zague, com os bytes baixos de todos os pontos primeiro e os altos depois. A via assenta no terreno, então a
+ * diferença é quase sempre de poucos centímetros (só as pontes e os túneis fogem dele) e o gzip quase a apaga. */
+/** O terreno em cada canto de uma via (0: esquerda da faixa, 1: direita, 2 e 3: a borda de fora dos passeios), pela
+ * mesma conta dos dois lados (os vetores laterais de gen/roads.ts sobre as posições já arredondadas). */
+function cornerRef(pts: Float32Array, half: number, sw: number, edge: number, hAt: (x: number, z: number) => number): Float64Array {
+  const n = pts.length / 2;
+  const off = [half, -half, half + sw, -(half + sw)][edge];
+  const ref = new Float64Array(n);
+  for (let k = 0; k < n; k++) {
+    const a = Math.max(0, k - 1),
+      b = Math.min(n - 1, k + 1);
+    let tx = pts[b * 2] - pts[a * 2],
+      tz = pts[b * 2 + 1] - pts[a * 2 + 1];
+    const l = Math.hypot(tx, tz) || 1;
+    tx /= l;
+    tz /= l;
+    ref[k] = hAt(pts[k * 2] - tz * off, pts[k * 2 + 1] + tx * off);
+  }
+  return ref;
+}
+
+function encodeRoads(r: RoadPlans, cx: number, cz: number, hAt: (x: number, z: number) => number): Uint8Array {
   let size = 8;
   for (const p of r.plans) {
     const n = p.pts.length / 2;
-    size += 4 + 1 + 1 + 2 + 1 + 2 + 4 + 4 + n * 4 + n * 2 * (p.sw ? 4 : 2) + p.skip.length;
+    size += 4 + 1 + 1 + 2 + 1 + 2 + 4 + n * 4 + n * 2 * (p.sw ? 4 : 2) + p.skip.length;
   }
   size += r.crossings.length * 38;
   const out = new Uint8Array(size);
@@ -219,14 +243,28 @@ function encodeRoads(r: RoadPlans, cx: number, cz: number): Uint8Array {
     o += 2;
     v.setFloat32(o, p.dist0, true);
     o += 4;
-    const base = p.hL[0];
-    v.setFloat32(o, base, true);
-    o += 4;
+    const qp = new Float32Array(n * 2);
     for (let k = 0; k < n; k++, o += 4) {
-      v.setInt16(o, i16((p.pts[k * 2] - mx) / QR), true);
-      v.setInt16(o + 2, i16((p.pts[k * 2 + 1] - mz) / QR), true);
+      const qx = i16((p.pts[k * 2] - mx) / QR),
+        qz = i16((p.pts[k * 2 + 1] - mz) / QR);
+      v.setInt16(o, qx, true);
+      v.setInt16(o + 2, qz, true);
+      // a posição como a leitura a vai ver (já arredondada)
+      qp[k * 2] = qx * QR + mx;
+      qp[k * 2 + 1] = qz * QR + mz;
     }
-    for (const h of p.sw ? [p.hL, p.hR, p.oL!, p.oR!] : [p.hL, p.hR]) for (let k = 0; k < n; k++, o += 2) v.setInt16(o, i16((h[k] - base) * 100), true);
+    const edges = p.sw ? [p.hL, p.hR, p.oL!, p.oR!] : [p.hL, p.hR];
+    for (let e0 = 0; e0 < edges.length; e0++) {
+      const h = edges[e0];
+      const ref = cornerRef(qp, Math.fround(Math.round(p.half * 100) / 100), Math.round(p.sw * 10) / 10, e0, hAt);
+      for (let k = 0; k < n; k++) {
+        const e = i16((h[k] - ref[k]) * 100);
+        const z = ((e << 1) ^ (e >> 31)) & 0xffff;
+        out[o + k] = z & 255;
+        out[o + n + k] = z >> 8;
+      }
+      o += 2 * n;
+    }
     out.set(p.skip, o);
     o += p.skip.length;
   }
@@ -243,7 +281,7 @@ function encodeRoads(r: RoadPlans, cx: number, cz: number): Uint8Array {
   return out.subarray(0, o);
 }
 
-function decodeRoads(bytes: Uint8Array, cx: number, cz: number): RoadPlans {
+function decodeRoads(bytes: Uint8Array, cx: number, cz: number, hAt: (x: number, z: number) => number): RoadPlans {
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   let o = 0;
   const mx = (cx + 0.5) * 500,
@@ -263,16 +301,19 @@ function decodeRoads(bytes: Uint8Array, cx: number, cz: number): RoadPlans {
     o += 2;
     const dist0 = v.getFloat32(o, true);
     o += 4;
-    const base = v.getFloat32(o, true);
-    o += 4;
     const pts = new Float32Array(n * 2);
     for (let k = 0; k < n; k++, o += 4) {
       pts[k * 2] = v.getInt16(o, true) * QR + mx;
       pts[k * 2 + 1] = v.getInt16(o + 2, true) * QR + mz;
     }
-    const hs = (fl & 4 ? [0, 1, 2, 3] : [0, 1]).map(() => {
+    const hs = (fl & 4 ? [0, 1, 2, 3] : [0, 1]).map(e0 => {
+      const ref = cornerRef(pts, Math.fround(half), sw, e0, hAt);
       const h = new Float32Array(n);
-      for (let k = 0; k < n; k++, o += 2) h[k] = base + v.getInt16(o, true) / 100;
+      for (let k = 0; k < n; k++) {
+        const z = bytes[o + k] | (bytes[o + n + k] << 8);
+        h[k] = ref[k] + ((z >>> 1) ^ -(z & 1)) / 100;
+      }
+      o += 2 * n;
       return h;
     });
     const segs = n - 1 - (fl & 1 ? 1 : 0) - (fl & 2 ? 1 : 0);
@@ -292,81 +333,135 @@ function decodeRoads(bytes: Uint8Array, cx: number, cz: number): RoadPlans {
   return { plans, crossings };
 }
 
+/**
+ * As plantas dos prédios (versão 5), em colunas: a semente de cada prédio (32 bits: o id só serve de semente aos
+ * sorteios da fachada), as nove medidas em centímetros (inteiros de 32 bits), os 13 bytes do estilo, o número de
+ * pontos de cada anel e os pontos como diferença para o anterior (com volta em 16 bits), e os bits das ruas. Cada
+ * coluna vai em planos de bytes (todos os bytes baixos, depois os seguintes): os bytes altos quase constantes e as
+ * diferenças pequenas dão ao gzip muito mais repetição do que um prédio atrás do outro.
+ */
 function encodePlans(list: BuildingPlan[], cx: number, cz: number): Uint8Array {
-  let size = 4;
-  for (const b of list) size += 8 + 4 * 9 + 13 + [b.outer, ...b.holes].reduce((s, r) => s + 2 + r.length * 4, 0) + b.street.length;
-  const out = new Uint8Array(size);
-  const v = new DataView(out.buffer);
-  let o = 0;
   const mx = (cx + 0.5) * 500,
     mz = (cz + 0.5) * 500;
-  v.setUint32(o, list.length, true);
-  o += 4;
-  for (const b of list) {
-    v.setFloat64(o, b.id, true);
-    o += 8;
-    for (const f of [b.h, b.gmin, b.top, b.bottom, b.st.spire, b.lm?.mansard ?? 0, b.lm?.bay ?? 0, b.lm?.floor ?? 0, b.lm?.bowl ?? 0]) {
-      v.setFloat32(o, f, true);
-      o += 4;
-    }
-    for (const u of [b.st.cell, ...b.st.color, b.st.roof, ...b.st.roofColor, b.st.hip ? 1 : 0, b.st.spireCell, b.lm ? 1 : 0, 1 + b.holes.length, b.trim]) out[o++] = u;
-    for (const r of [b.outer, ...b.holes]) {
-      v.setUint16(o, r.length, true);
-      o += 2;
-      for (const [x, z] of r) {
-        v.setInt16(o, Math.round((x - mx) / Q), true);
-        v.setInt16(o + 2, Math.round((z - mz) / Q), true);
-        o += 4;
+  const n = list.length;
+  const rings: P2[][] = [];
+  for (const b of list) rings.push(b.outer, ...b.holes);
+  const np = rings.reduce((s, r) => s + r.length, 0);
+  const nStreet = list.reduce((s, b) => s + b.street.length, 0);
+  const out = new Uint8Array(4 + n * 4 + n * 9 * 4 + n * 13 + rings.length * 2 + np * 4 + nStreet);
+  new DataView(out.buffer).setUint32(0, n, true);
+  let o = 4;
+  // uma coluna de inteiros de k bytes, em planos
+  const column = (vals: ArrayLike<number>, k: number) => {
+    const m = vals.length;
+    for (let i = 0; i < m; i++) {
+      let v = vals[i];
+      for (let byte = 0; byte < k; byte++) {
+        out[o + byte * m + i] = v & 255;
+        v >>= 8;
       }
     }
+    o += m * k;
+  };
+  column(Uint32Array.from(list, b => Math.floor(Math.abs(b.id)) % 4294967296), 4);
+  const fields = (b: BuildingPlan) => [b.h, b.gmin, b.top, b.bottom, b.st.spire, b.lm?.mansard ?? 0, b.lm?.bay ?? 0, b.lm?.floor ?? 0, b.lm?.bowl ?? 0];
+  for (let f = 0; f < 9; f++) column(Int32Array.from(list, b => Math.round(fields(b)[f] * 100)), 4);
+  const bytes13 = (b: BuildingPlan) => [b.st.cell, ...b.st.color, b.st.roof, ...b.st.roofColor, b.st.hip ? 1 : 0, b.st.spireCell, b.lm ? 1 : 0, 1 + b.holes.length, b.trim];
+  for (let f = 0; f < 13; f++) column(Uint8Array.from(list, b => bytes13(b)[f]), 1);
+  column(Uint16Array.from(rings, r => r.length), 2);
+  const q = (v: number) => Math.max(-32767, Math.min(32767, Math.round(v / Q)));
+  const dx = new Uint16Array(np),
+    dz = new Uint16Array(np);
+  let px = 0,
+    pz = 0,
+    k = 0;
+  for (const r of rings)
+    for (const [x, z] of r) {
+      const qx = q(x - mx),
+        qz = q(z - mz);
+      const ex = ((qx - px) << 16) >> 16,
+        ez = ((qz - pz) << 16) >> 16;
+      dx[k] = ((ex << 1) ^ (ex >> 31)) & 0xffff;
+      dz[k] = ((ez << 1) ^ (ez >> 31)) & 0xffff;
+      px = qx;
+      pz = qz;
+      k++;
+    }
+  column(dx, 2);
+  column(dz, 2);
+  for (const b of list) {
     out.set(b.street, o);
     o += b.street.length;
   }
-  return out;
+  return out.subarray(0, o);
 }
 
 function decodePlans(bytes: Uint8Array, cx: number, cz: number): BuildingPlan[] {
-  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  let o = 0;
   const mx = (cx + 0.5) * 500,
     mz = (cz + 0.5) * 500;
-  const n = v.getUint32(o, true);
-  o += 4;
-  const out: BuildingPlan[] = [];
-  for (let i = 0; i < n; i++) {
-    const id = v.getFloat64(o, true);
-    o += 8;
-    const f: number[] = [];
-    for (let k = 0; k < 9; k++, o += 4) f.push(v.getFloat32(o, true));
-    const u = bytes.subarray(o, o + 13);
-    o += 13;
-    const rings: P2[][] = [];
-    for (let r = 0; r < u[11]; r++) {
-      const len = v.getUint16(o, true);
-      o += 2;
-      const ring: P2[] = [];
-      for (let k = 0; k < len; k++, o += 4) ring.push([v.getInt16(o, true) * Q + mx, v.getInt16(o + 2, true) * Q + mz]);
-      rings.push(ring);
+  const n = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength).getUint32(0, true);
+  let o = 4;
+  const column = (m: number, k: number, signed: boolean) => {
+    const vals = new Float64Array(m);
+    for (let i = 0; i < m; i++) {
+      let v = 0;
+      for (let byte = 0; byte < k; byte++) v |= bytes[o + byte * m + i] << (8 * byte);
+      vals[i] = k === 4 ? (signed ? v | 0 : v >>> 0) : signed && k === 2 ? (v << 16) >> 16 : v;
     }
-    const outer = rings[0];
+    o += m * k;
+    return vals;
+  };
+  const seed = column(n, 4, false);
+  const f: Float64Array[] = [];
+  for (let i = 0; i < 9; i++) f.push(column(n, 4, true).map(v => v / 100));
+  const u: Float64Array[] = [];
+  for (let i = 0; i < 13; i++) u.push(column(n, 1, false));
+  let nr = 0;
+  for (let i = 0; i < n; i++) nr += u[11][i];
+  const lens = column(nr, 2, false);
+  let np = 0;
+  for (let r = 0; r < nr; r++) np += lens[r];
+  const dx = column(np, 2, false),
+    dz = column(np, 2, false);
+  const unz = (z: number) => (z >>> 1) ^ -(z & 1);
+  const rings: P2[][] = [];
+  let px = 0,
+    pz = 0,
+    k = 0;
+  for (let r = 0; r < nr; r++) {
+    const ring: P2[] = [];
+    for (let j = 0; j < lens[r]; j++, k++) {
+      px = (((px + unz(dx[k])) << 16) >> 16);
+      pz = (((pz + unz(dz[k])) << 16) >> 16);
+      ring.push([px * Q + mx, pz * Q + mz]);
+    }
+    rings.push(ring);
+  }
+  const out: BuildingPlan[] = [];
+  let ri = 0;
+  for (let i = 0; i < n; i++) {
+    const cnt = u[11][i];
+    const outer = rings[ri];
+    const holes = rings.slice(ri + 1, ri + cnt);
+    ri += cnt;
     const street = bytes.slice(o, o + Math.ceil(outer.length / 8));
     o += street.length;
     const [ccx, ccz] = centroid(outer);
     out.push({
-      id,
+      id: seed[i],
       outer,
-      holes: rings.slice(1),
+      holes,
       cx: ccx,
       cz: ccz,
       area: Math.abs(ringArea(outer)),
-      h: f[0],
-      gmin: f[1],
-      top: f[2],
-      bottom: f[3],
-      st: { cell: u[0], color: [u[1], u[2], u[3]], roof: u[4], roofColor: [u[5], u[6], u[7]], hip: u[8] === 1, spire: f[4], spireCell: u[9] },
-      lm: u[10] ? { mansard: f[5], bay: f[6], floor: f[7], bowl: f[8] } : null,
+      h: f[0][i],
+      gmin: f[1][i],
+      top: f[2][i],
+      bottom: f[3][i],
+      st: { cell: u[0][i], color: [u[1][i], u[2][i], u[3][i]], roof: u[4][i], roofColor: [u[5][i], u[6][i], u[7][i]], hip: u[8][i] === 1, spire: f[4][i], spireCell: u[9][i] },
+      lm: u[10][i] ? { mansard: f[5][i], bay: f[6][i], floor: f[7][i], bowl: f[8][i] } : null,
       street,
-      trim: u[12]
+      trim: u[12][i]
     });
   }
   return out;
@@ -378,8 +473,14 @@ export interface ChunkData {
   terrain: TerrainData | null;
   buildings: MeshData | null;
   roads: MeshData | null;
-  /** x, y, z, escala, rotação, tipo por árvore. */
+  /** x, y, z, escala, rotação, tipo por árvore. Na leitura, as das matas e parques (de `woods`) vêm no fim. */
   trees: Float32Array;
+  /** Quantas das últimas árvores de `trees` nasceram de `woods` (a escrita não as grava). */
+  woodTrees?: number;
+  /** As matas e os parques: as árvores nascem na leitura, com sorteio estável por ponto. */
+  woods?: Woods;
+  /** Caixas por montar (gen/chunk.ts): x, y0, z (do bloco), ângulo, comprimento, largura, altura, r, g, b, célula. */
+  boxes?: Float32Array;
   /** x, y, z, rotação por poste. */
   lamps: Float32Array;
   /** x, y, z, rotação, tipo (DETAIL), tamanho (largura ou altura) por pormenor. */
@@ -394,6 +495,79 @@ export interface ChunkData {
   decks: Deck[];
   graph: Graph | null;
   labels: Label[];
+}
+
+/** A regra de uma classe de mata: a fração dos pontos com árvore, e a fração delas que é do tipo `alt`. */
+export interface WoodRule {
+  density: number;
+  share: number;
+  alt: number;
+}
+
+/** As matas de um bloco: a classe de cada ponto do terreno (n × n; 0 = nenhuma, k = rules[k - 1]). */
+export interface Woods {
+  cls: Uint8Array;
+  rules: WoodRule[];
+}
+
+/** Sorteio estável por ponto (i, j absolutos na grelha de 4 m) e semente: o gerador e a leitura usam o mesmo. */
+export function woodHash(i: number, j: number, s: number): number {
+  let h = (i * 374761393 + j * 668265263 + s * 2147483647) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
+  return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
+}
+
+/** A altura do terreno do bloco em (x, z) locais (bilinear; 0 sem terreno). */
+function heightAt(t: TerrainData | null, x: number, z: number): number {
+  if (!t || !t.heights.length) return 0;
+  const fx = Math.max(0, Math.min(t.n - 1.0001, x / t.step)),
+    fz = Math.max(0, Math.min(t.n - 1.0001, z / t.step));
+  const i = Math.floor(fx),
+    j = Math.floor(fz);
+  const u = fx - i,
+    v = fz - j;
+  const k = i + t.n * j;
+  const h = t.heights;
+  return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + t.n] * (1 - u) + h[k + t.n + 1] * u) * v;
+}
+
+/** O terreno como a leitura o vai ver: as alturas com o mesmo arredondamento da escrita (para as diferenças das
+ * vias darem as mesmas alturas dos dois lados). */
+function quantizedTerrain(t: TerrainData | null): TerrainData | null {
+  if (!t || !t.heights.length) return t;
+  let lo = Infinity,
+    hi = -Infinity;
+  for (const v of t.heights) (lo = Math.min(lo, v)), (hi = Math.max(hi, v));
+  // como na escrita: o inteiro com o passo em precisão dupla; a altura com o passo gravado (32 bits)
+  const unit = Math.max(0.01, (hi - lo) / 65535);
+  const lo32 = Math.fround(lo),
+    unit32 = Math.fround(unit);
+  const heights = Float32Array.from(t.heights, v => lo32 + Math.max(0, Math.min(65535, Math.round((v - lo) / unit))) * unit32);
+  return { ...t, heights };
+}
+
+/** As árvores das matas e parques do bloco (x, y, z, escala, rotação, tipo), com a altura do terreno. */
+function woodTrees(c: ChunkData): number[] {
+  const out: number[] = [];
+  const w = c.woods,
+    t = c.terrain;
+  if (!w || !t) return out;
+  const n = t.n,
+    per = n - 1;
+  for (let lj = 0; lj < per; lj++)
+    for (let li = 0; li < per; li++) {
+      const cls = w.cls[li + n * lj];
+      if (!cls) continue;
+      const r = w.rules[cls - 1];
+      if (!r) continue;
+      const i = c.cx * per + li,
+        j = c.cz * per + lj;
+      if (woodHash(i, j, 7) > r.density) continue;
+      const x = (li + woodHash(i, j, 8) - 0.5) * t.step,
+        z = (lj + woodHash(i, j, 9) - 0.5) * t.step;
+      out.push(x, heightAt(t, x, z), z, 0.75 + woodHash(i, j, 10) * 0.6, woodHash(i, j, 12) * 6.283, woodHash(i, j, 11) < r.share ? r.alt : 0);
+    }
+  return out;
 }
 
 /* ------------------------------------------------------------------ escrita */
@@ -502,7 +676,21 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       const unit = Math.max(0.01, (hi - lo) / 65535);
       w.f32(lo);
       w.f32(unit);
-      w.array(Uint16Array.from(t.heights, v => Math.max(0, Math.min(65535, Math.round((v - lo) / unit)))));
+      // versão 5: o resto da previsão (esquerda + cima - diagonal), em 16 bits com volta e zigue-zague, com os bytes
+      // baixos de todos os pontos primeiro e os altos depois (o relevo liso dá quase só zeros nos altos)
+      const qv = Uint16Array.from(t.heights, v => Math.max(0, Math.min(65535, Math.round((v - lo) / unit))));
+      const nn = t.n * t.n;
+      const planes = new Uint8Array(nn * 2);
+      for (let j = 0; j < t.n; j++)
+        for (let i = 0; i < t.n; i++) {
+          const k = i + t.n * j;
+          const pred = i && j ? qv[k - 1] + qv[k - t.n] - qv[k - t.n - 1] : i ? qv[k - 1] : j ? qv[k - t.n] : 0;
+          const e = ((qv[k] - pred) << 16) >> 16;
+          const z = ((e << 1) ^ (e >> 31)) & 0xffff;
+          planes[k] = z & 255;
+          planes[nn + k] = z >> 8;
+        }
+      w.array(planes);
       w.align(4);
       w.array(t.ground);
       w.align(4);
@@ -532,11 +720,81 @@ export function encodeChunk(c: ChunkData): Uint8Array {
     const m = c.roads;
     section(SECTION.roads, () => writeMesh(w, m));
   }
-  if (c.trees.length)
+  // as árvores soltas (as do OSM e as das ruas): x e z em 2 cm, escala em 2%, rotação e tipo num byte cada, em
+  // planos; a altura sai do terreno na leitura. As que nasceram das matas na leitura não se gravam
+  const nTrees = c.trees.length / 6 - (c.woodTrees ?? 0);
+  if (nTrees > 0)
     section(SECTION.trees, () => {
-      w.u32(c.trees.length / 6);
-      w.array(c.trees);
+      w.u32(nTrees);
+      const b = new Uint8Array(nTrees * 7);
+      for (let i = 0; i < nTrees; i++) {
+        const x = Math.max(0, Math.min(65535, Math.round(c.trees[i * 6] * 50))),
+          z = Math.max(0, Math.min(65535, Math.round(c.trees[i * 6 + 2] * 50)));
+        b[i] = x & 255;
+        b[nTrees + i] = x >> 8;
+        b[2 * nTrees + i] = z & 255;
+        b[3 * nTrees + i] = z >> 8;
+        b[4 * nTrees + i] = Math.max(1, Math.min(255, Math.round(c.trees[i * 6 + 3] * 50)));
+        b[5 * nTrees + i] = Math.round(((((c.trees[i * 6 + 4] % 6.283185307) + 6.283185307) % 6.283185307) / 6.283185307) * 256) & 255;
+        b[6 * nTrees + i] = c.trees[i * 6 + 5];
+      }
+      w.array(b);
     });
+  // as caixas: x, z em 2 cm a partir de -300 m, y0 em cm, ângulo em 1/65536 de volta, medidas em cm, cor e célula,
+  // em planos de bytes
+  if (c.boxes?.length) {
+    const bx = c.boxes;
+    const nb = bx.length / 11;
+    section(SECTION.boxes, () => {
+      w.u32(nb);
+      const b = new Uint8Array(nb * 20);
+      const put = (plane: number, i: number, v: number) => (b[plane * nb + i] = v & 255);
+      for (let i = 0; i < nb; i++) {
+        const o = i * 11;
+        const x = Math.max(0, Math.min(65535, Math.round((bx[o] + 300) * 50))),
+          z = Math.max(0, Math.min(65535, Math.round((bx[o + 2] + 300) * 50)));
+        const y = Math.round(bx[o + 1] * 100) | 0;
+        const a = Math.round(((((bx[o + 3] / 6.283185307) % 1) + 1) % 1) * 65536) & 0xffff;
+        const len = Math.min(65535, Math.round(bx[o + 4] * 100)),
+          wid = Math.min(65535, Math.round(bx[o + 5] * 100)),
+          hei = Math.min(65535, Math.round(bx[o + 6] * 100));
+        put(0, i, x);
+        put(1, i, x >> 8);
+        put(2, i, z);
+        put(3, i, z >> 8);
+        put(4, i, y);
+        put(5, i, y >> 8);
+        put(6, i, y >> 16);
+        put(7, i, y >> 24);
+        put(8, i, a);
+        put(9, i, a >> 8);
+        put(10, i, len);
+        put(11, i, len >> 8);
+        put(12, i, wid);
+        put(13, i, wid >> 8);
+        put(14, i, hei);
+        put(15, i, hei >> 8);
+        put(16, i, bx[o + 7]);
+        put(17, i, bx[o + 8]);
+        put(18, i, bx[o + 9]);
+        put(19, i, bx[o + 10]);
+      }
+      w.array(b);
+    });
+  }
+  if (c.woods && c.terrain && c.woods.cls.some(v => v)) {
+    const wd = c.woods;
+    section(SECTION.woods, () => {
+      w.u16(c.terrain!.n);
+      w.u8(wd.rules.length);
+      for (const r of wd.rules) {
+        w.u8(Math.round(r.density * 255));
+        w.u8(Math.round(r.share * 255));
+        w.u8(r.alt);
+      }
+      w.array(wd.cls);
+    });
+  }
   if (c.lamps.length)
     section(SECTION.lamps, () => {
       w.u32(c.lamps.length / 4);
@@ -554,7 +812,8 @@ export function encodeChunk(c: ChunkData): Uint8Array {
     section(SECTION.plans, () => w.array(bytes));
   }
   if (c.roadPlans && (c.roadPlans.plans.length || c.roadPlans.crossings.length)) {
-    const bytes = encodeRoads(c.roadPlans, c.cx, c.cz);
+    const tq = quantizedTerrain(c.terrain);
+    const bytes = encodeRoads(c.roadPlans, c.cx, c.cz, (x, z) => heightAt(tq, x - c.cx * 500, z - c.cz * 500));
     section(SECTION.roadPlans, () => w.array(bytes));
   }
   if (c.solids.length)
@@ -663,10 +922,19 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         const lo = view.getFloat32(at + 8, true),
           unit = view.getFloat32(at + 12, true);
         let q = at + 16;
-        const raw = new Uint16Array(buf, q, n * n);
-        const heights = new Float32Array(n * n);
-        for (let i = 0; i < n * n; i++) heights[i] = lo + raw[i] * unit;
-        q = (q + n * n * 2 + 3) & ~3;
+        const nn = n * n;
+        const pl = new Uint8Array(buf, q, nn * 2);
+        const qv = new Uint16Array(nn);
+        const heights = new Float32Array(nn);
+        for (let j = 0; j < n; j++)
+          for (let i = 0; i < n; i++) {
+            const k = i + n * j;
+            const pred = i && j ? qv[k - 1] + qv[k - n] - qv[k - n - 1] : i ? qv[k - 1] : j ? qv[k - n] : 0;
+            const z = pl[k] | (pl[nn + k] << 8);
+            qv[k] = (pred + ((z >>> 1) ^ -(z & 1))) & 0xffff;
+            heights[k] = lo + qv[k] * unit;
+          }
+        q = (q + nn * 2 + 3) & ~3;
         const ground = new Uint8Array(buf, q, n * n);
         q = (q + n * n + 3) & ~3;
         const hl = view.getUint32(q, true);
@@ -692,9 +960,50 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
       case SECTION.roads:
         out.roads = readMesh(buf, view, at);
         break;
-      case SECTION.trees:
-        out.trees = new Float32Array(buf, at + 4, view.getUint32(at, true) * 6);
+      case SECTION.trees: {
+        const nt = view.getUint32(at, true);
+        const b = new Uint8Array(buf, at + 4, nt * 7);
+        const tr = new Float32Array(nt * 6);
+        for (let i = 0; i < nt; i++) {
+          tr[i * 6] = (b[i] | (b[nt + i] << 8)) / 50;
+          tr[i * 6 + 2] = (b[2 * nt + i] | (b[3 * nt + i] << 8)) / 50;
+          tr[i * 6 + 3] = b[4 * nt + i] / 50;
+          tr[i * 6 + 4] = (b[5 * nt + i] / 256) * 6.283185307;
+          tr[i * 6 + 5] = b[6 * nt + i];
+        }
+        out.trees = tr;
         break;
+      }
+      case SECTION.boxes: {
+        const nb = view.getUint32(at, true);
+        const b = new Uint8Array(buf, at + 4, nb * 20);
+        const g = (plane: number, i: number) => b[plane * nb + i];
+        const out2 = new Float32Array(nb * 11);
+        for (let i = 0; i < nb; i++) {
+          const o = i * 11;
+          out2[o] = (g(0, i) | (g(1, i) << 8)) / 50 - 300;
+          out2[o + 1] = (g(4, i) | (g(5, i) << 8) | (g(6, i) << 16) | (g(7, i) << 24)) / 100;
+          out2[o + 2] = (g(2, i) | (g(3, i) << 8)) / 50 - 300;
+          out2[o + 3] = ((g(8, i) | (g(9, i) << 8)) / 65536) * 6.283185307;
+          out2[o + 4] = (g(10, i) | (g(11, i) << 8)) / 100;
+          out2[o + 5] = (g(12, i) | (g(13, i) << 8)) / 100;
+          out2[o + 6] = (g(14, i) | (g(15, i) << 8)) / 100;
+          out2[o + 7] = g(16, i);
+          out2[o + 8] = g(17, i);
+          out2[o + 9] = g(18, i);
+          out2[o + 10] = g(19, i);
+        }
+        out.boxes = out2;
+        break;
+      }
+      case SECTION.woods: {
+        const n = view.getUint16(at, true),
+          nr = view.getUint8(at + 2);
+        const rules: WoodRule[] = [];
+        for (let r = 0; r < nr; r++) rules.push({ density: view.getUint8(at + 3 + r * 3) / 255, share: view.getUint8(at + 4 + r * 3) / 255, alt: view.getUint8(at + 5 + r * 3) });
+        out.woods = { cls: new Uint8Array(buf, at + 3 + nr * 3, n * n), rules };
+        break;
+      }
       case SECTION.lamps:
         out.lamps = new Float32Array(buf, at + 4, view.getUint32(at, true) * 4);
         break;
@@ -705,7 +1014,7 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         out.plans = decodePlans(new Uint8Array(buf, at, size), out.cx, out.cz);
         break;
       case SECTION.roadPlans:
-        out.roadPlans = decodeRoads(new Uint8Array(buf, at, size), out.cx, out.cz);
+        out.roadPlans = decodeRoads(new Uint8Array(buf, at, size), out.cx, out.cz, (x, z) => heightAt(out.terrain, x - out.cx * 500, z - out.cz * 500));
         break;
       case SECTION.solids: {
         const n = view.getUint32(at, true);
@@ -765,6 +1074,16 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         break; // secção de uma versão mais nova: pula
     }
     p = at + size;
+  }
+  // a altura das árvores soltas sai do terreno; as das matas nascem agora
+  for (let i = 0; i < out.trees.length; i += 6) out.trees[i + 1] = heightAt(out.terrain, out.trees[i], out.trees[i + 2]);
+  const wt = woodTrees(out);
+  if (wt.length) {
+    const all = new Float32Array(out.trees.length + wt.length);
+    all.set(out.trees);
+    all.set(wt, out.trees.length);
+    out.trees = all;
+    out.woodTrees = wt.length / 6;
   }
   return out;
 }

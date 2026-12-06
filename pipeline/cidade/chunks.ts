@@ -51,7 +51,7 @@ export class ChunkSet {
         cz,
         ox,
         oz,
-        buildings: new MeshBuilder(ox, oz),
+        buildings: Object.assign(new MeshBuilder(ox, oz), { boxes: [] as number[] }),
         roads: new MeshBuilder(ox, oz),
         trees: [],
         lamps: [],
@@ -124,6 +124,23 @@ function terrainSlice(t: Terrain, cx: number, cz: number) {
   return { n, step: t.step, heights, ground, holes, ...(water ? { water } : {}) };
 }
 
+/** As classes de mata do bloco (os mesmos pontos da fatia do terreno), ou nada se não tem mata. */
+function woodsSlice(t: Terrain, cx: number, cz: number) {
+  if (!t.woods || !t.woodRules) return undefined;
+  const n = TERRAIN_N;
+  const i0 = Math.round((cx * CHUNK - t.x0) / t.step),
+    j0 = Math.round((cz * CHUNK - t.z0) / t.step);
+  const cls = new Uint8Array(n * n);
+  let any = false;
+  for (let j = 0; j < n; j++)
+    for (let i = 0; i < n; i++) {
+      const v = t.woods[Math.min(t.nx - 1, i0 + i) + t.nx * Math.min(t.nz - 1, j0 + j)];
+      cls[i + n * j] = v;
+      if (v) any = true;
+    }
+  return any ? { cls, rules: t.woodRules } : undefined;
+}
+
 export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Array> {
   const out = new Map<string, Uint8Array>();
   for (let cz = set.range.z0; cz <= set.range.z1; cz++)
@@ -133,7 +150,9 @@ export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Arr
         cx,
         cz,
         terrain: terrainSlice(terrain, cx, cz),
+        woods: woodsSlice(terrain, cx, cz),
         buildings: p.buildings.data(),
+        boxes: p.buildings.boxes?.length ? Float32Array.from(p.buildings.boxes) : undefined,
         roads: p.roads.data(),
         trees: Float32Array.from(p.trees),
         lamps: Float32Array.from(p.lamps),
