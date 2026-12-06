@@ -2,6 +2,30 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.10.0] — 2026-12-06
+
+Os prédios na altura real, as favelas pelos limites oficiais e os marcos do Centro.
+
+### Novo
+- **A altura de cada prédio do município** vem da base de edificações da Prefeitura (Instituto Pereira Passos):
+  90% dos prédios ficam a menos de 1,5 m ou 15% da altura real (eram 15%). Os andares recuados no alto dos prédios
+  aparecem por cima deles.
+- **As favelas pelos limites oficiais da Prefeitura**: 99,9% das casas dentro delas com o estilo de favela, e menos
+  de 1% fora.
+- **Linhas de transmissão** com as torres e os cabos, e a rede de postes (1.037 km).
+- **O porto**: gruas e um navio no cais; os tanques, os silos, as chaminés e os faróis do mapa, com a altura certa.
+- **Coberturas com vida**: piscinas nos prédios altos, painéis solares e telhas de várias idades.
+- **Arquibancadas em degraus**: o Sambódromo e os campos de futebol.
+
+### Corrigido
+- **Catedral Metropolitana**: o tronco de cone de concreto de 75 m com os quatro vitrais, em vez de um cone em
+  degraus.
+- **Igreja da Candelária**: as torres e a cúpula.
+- **Central do Brasil**: a estação deixou de ser uma caixa da altura da torre do relógio.
+- **Theatro Municipal**: a cúpula, sem os blocos soltos no ar em volta.
+- **Azulejo português** só em alguns sobrados do Centro (estava em 7,5% dos prédios baixos da cidade inteira).
+- **Nada de casa na areia**: na praia, só quiosques.
+
 ## [0.9.0] — 2026-12-06
 
 A Zona Oeste e São Gonçalo inteiro.

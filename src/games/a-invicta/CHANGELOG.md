@@ -2,6 +2,29 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.18.0] — 2026-12-06
+
+Os prédios à altura real, os marcos reconhecíveis e o porto.
+
+### Novo
+- **A altura de cada prédio medida do ar**: onde o OpenStreetMap não diz a altura nem os andares, ela vem do
+  levantamento a laser da Direção-Geral do Território (a superfície com os prédios menos o terreno), em 140 mil
+  prédios. Nas encostas, o telhado fica à cota medida, sem casas enterradas no terreno de cima.
+- **Linhas elétricas**: as de alta tensão com as torres de treliça e os cabos, e as de baixa tensão com os postes de
+  betão (736 km).
+- **O porto**: gruas nos cais de Leixões e de Miragaia e um navio de contentores amarrado em Leixões; os tanques, os
+  silos, as chaminés e os faróis do mapa, com a altura certa.
+- **Telhados com vida**: painéis solares nos armazéns e em algumas casas, e a telha de várias idades (nova, antiga,
+  desbotada, com musgo).
+- **Bancadas em degraus** nos campos de futebol, viradas para o relvado.
+
+### Corrigido
+- **Torre dos Clérigos**: sobe por andares até à pirâmide, como está no OpenStreetMap (a igreja inteira era uma
+  caixa de 66 m).
+- **Casa da Música**: o poliedro branco de faces inclinadas, em vez de uma caixa.
+- **Palácio da Bolsa**: a cúpula de vidro do Pátio das Nações por cima do telhado.
+- **Cúpulas e pirâmides** com a altura do telhado do mapa: as torres da Sé, a igreja da Serra do Pilar.
+
 ## [0.17.0] — 2026-12-06
 
 Semáforos.
