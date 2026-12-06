@@ -33,6 +33,7 @@ const commit = git(['commit-tree', tree, '-m', `Mapas das cidades: ${dirs.join('
 git(['update-ref', 'refs/heads/mapa', commit]);
 console.log(`ramo mapa → ${commit.slice(0, 10)}`);
 if (process.argv.includes('--push')) {
-  git(['push', '--force', 'origin', 'mapa']);
+  // em HTTP/1.1 e com um buffer grande: com os mapas de centenas de MB, o envio padrão (HTTP/2) dava 408 no GitHub
+  git(['-c', 'http.version=HTTP/1.1', '-c', 'http.postBuffer=2147483648', 'push', '--force', 'origin', 'mapa']);
   console.log('enviado (origin/mapa)');
 }
