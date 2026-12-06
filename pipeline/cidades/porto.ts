@@ -53,7 +53,7 @@ export const CITY: CityDef = {
   // o terreno do levantamento Lidar da DGT (MDT de 2 m), baixado com pipeline/cache/dgt_baixar.py
   lidar: 'lidar/MDT-2m',
   lidarSurface: 'lidar/MDS-2m',
-  lidarCredit: 'Modelo Digital do Terreno LiDAR © Direção-Geral do Território (DGT), CC BY 4.0, reamostrado',
+  lidarCredit: 'Modelos Digitais do Terreno e de Superfície LiDAR © Direção-Geral do Território (DGT), CC BY 4.0, reamostrados (o relevo e a altura dos prédios)',
   arches: [
     { key: 'luiz', re: /luiz|lu[íi]s i/i, iron: true },
     { key: 'mariapia', re: /maria pia/i, iron: true },

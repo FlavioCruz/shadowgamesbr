@@ -90,6 +90,9 @@ export function overtureBuildings(file: URL, osm: Building[], roads: Road[], are
   }
   const openAt = (x: number, z: number) => (agrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).find(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
   const inOsm = (x: number, z: number) => (bgrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).some(b => pointInRing(x, z, b.outer));
+  // as edificações da Prefeitura (IPP) são a base no município: o contorno do Overture que encosta numa delas é
+  // repetido (o Overture junta várias casas num polígono só, com o centro no vão entre elas, e ficava por cima)
+  const inIpp = (x: number, z: number) => (bgrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).some(b => b.tags.source === 'ipp' && pointInRing(x, z, b.outer));
   const added: Building[] = [];
   let skipped = 0;
   let id = 7e12;
@@ -117,7 +120,7 @@ export function overtureBuildings(file: URL, osm: Building[], roads: Road[], are
       cx /= outer.length;
       cz /= outer.length;
       const probes: [number, number][] = [[cx, cz], ...outer.map(([x, z]) => [x * 0.8 + cx * 0.2, z * 0.8 + cz * 0.2] as [number, number])];
-      if (probes.filter(([x, z]) => inOsm(x, z)).length >= 2 || inOsm(cx, cz) || probes.some(([x, z]) => onRoad(x, z))) {
+      if (probes.filter(([x, z]) => inOsm(x, z)).length >= 2 || inOsm(cx, cz) || probes.some(([x, z]) => onRoad(x, z) || inIpp(x, z))) {
         skipped++;
         continue;
       }

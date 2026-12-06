@@ -5,7 +5,7 @@
  * Baixa (ou lê do cache) o OSM e o relevo, monta o terreno, as ruas, os prédios, as pontes, os túneis e as
  * árvores, e grava em public/<jogo>/<escala>/: um chunk_X_Z.bin por bloco de 500 m e o manifest.json.
  */
-import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { ORIGIN, CHUNK, chunkRange, project } from '../../src/cidade/data/geo.ts';
 import type { Manifest } from '../../src/cidade/data/format.ts';
@@ -14,6 +14,7 @@ import { fetchOsm, fetchDem, fetchOverture, cacheDir } from './fetch.ts';
 import { lidarDem } from './lidar.ts';
 import { overtureBuildings } from './overture.ts';
 import { ippBuildings } from './ipp.ts';
+import { lidarHeights } from './heights.ts';
 import { readOsm } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
 import { ChunkSet, encodeAll } from './chunks.ts';
@@ -43,6 +44,20 @@ const fine = def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null;
 const surface = def.lidarSurface ? await lidarDem(`${scale.id}-mds`, scale.bbox, def.lidarSurface) : null;
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
+// os limites oficiais das favelas: áreas de favela que mandam no estilo dos prédios de dentro
+if (def.favelaLimits) {
+  const file = new URL(def.favelaLimits, cacheDir());
+  if (existsSync(file)) {
+    const fav = JSON.parse(readFileSync(file, 'utf8')) as { nome: string; rings: number[][][] }[];
+    let id = 9e12;
+    for (const f of fav)
+      for (const ring of f.rings) {
+        const outer = ring.map(([lon, lat]) => project(lon, lat) as [number, number]);
+        if (outer.length >= 3) osm.areas.push({ id: id++, kind: 'informal', outer, holes: [], name: f.nome ?? '', official: true });
+      }
+    lap(`favelas: ${fav.length} limites oficiais`);
+  }
+}
 // a base de edificações da Prefeitura (Rio): a altura de cada prédio e as novas, antes do Overture
 let ippUsed = false;
 if (def.ipp) {
@@ -75,6 +90,11 @@ for (const s of def.statues ?? []) {
 }
 
 const range = chunkRange(scale.bbox);
+// a altura dos prédios pelo Lidar (a superfície menos o terreno), onde a cidade tem as duas coleções (o Porto)
+if (fine && surface) {
+  const lh = lidarHeights(osm.buildings, fine, surface);
+  lap(`altura pelo Lidar: ${lh.given} prédios`);
+}
 // os aquedutos de arcos saem dos prédios (aqueducts.ts)
 const aqueducts = osm.buildings.filter(isAqueduct).map(aqueductOf);
 osm.buildings = osm.buildings.filter(b => !isAqueduct(b));

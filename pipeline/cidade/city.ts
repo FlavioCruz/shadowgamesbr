@@ -137,6 +137,8 @@ export interface CityDef {
   cables?: { name: string; a: [number, number]; b: [number, number] }[];
   /** A base de edificações da Prefeitura (o arquivo no cache da cidade; Rio: ipp-edificacoes.geojsonseq). */
   ipp?: string;
+  /** Os limites oficiais das favelas (o arquivo no cache da cidade; Rio: favelas.json, de baixar_favelas_rio.py). */
+  favelaLimits?: string;
   /** Aquedutos de arcos com a altura conhecida (o OSM não a dá): o nome e a altura do topo acima do chão (m). */
   aqueducts?: { re: RegExp; height: number }[];
 }

@@ -42,7 +42,14 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Área nova do Rio (Zona Oeste e São Gonçalo inteiro): medida e publicada (Cidade Maravilhosa 0.9.0).** A Fase 3 ficou para o fim (pedido do dono); a seguir vem a Fase 4.
 
-As fases seguintes (3 a 6) entram na tabela quando começarem.
+| 4 | Rio: edificações do IPP com prédio no jogo e a altura delas (`alturas-ipp.ts`, nova, 15.865 de amostra) | 62,5% presentes; altura certa em 14,6% | 95,1% presentes; altura certa em 88,9% (93,5% das presentes) | ≥ 90% com altura de dado real | quase (os 6,5% que sobram: alturas explícitas do OSM de outra importação, e casas que o IPP não tem no jogo) |
+| 4 | Rio: prédios altos de verdade (≥ 25 m) que saem com < 13 m | 27,8% | 4,2% | ≤ 20% | cumprido |
+| 4 | Fachadas de azulejo no Rio (`chao.py rio`) | 7,5% | 0,0% | ≤ 0,5% | cumprido |
+| 4 | Prédios dentro de favela com estilo de favela (`favelas.py`) | 18% | 100,0% (433.145 de 433.332), com os limites oficiais no gerador | ≥ 90% | cumprido |
+| 4 | Prédios fora de favela com estilo de favela | 1,9% | 1,0% com a marca do IPP fora dos limites; desde então só os limites oficiais decidem (a medir) | ≤ 1% | quase |
+| 4 | Porto: altura pelo Lidar da DGT (superfície − terreno) nos prédios sem altura nem andares no OSM (`heights.ts`) | regra pelo tipo e pela área | 140.412 de 161.925 prédios; nos 81 prédios do OSM com altura e sem andares, 72% a menos de 1,5 m ou 15% (viés −0,3 m); os andares do OSM, onde há, acertam 83% e ficam | dado real | cumprido |
+
+As fases seguintes (3, 5 e 6) entram na tabela quando começarem; a 3 fica para o fim (pedido do dono).
 
 ## Perguntas ao dono
 
@@ -57,6 +64,9 @@ As fases seguintes (3 a 6) entram na tabela quando começarem.
 - **Nada na areia**: na praia, o que é pequeno e sem nome vira quiosque; o que passa de 120 m² some.
 - **Infraestrutura**: tanques, silos, chaminés, faróis e caixas d'água do OSM (área ou ponto) viram estruturas redondas com a altura da tag ou a típica (no Porto eram 60 tanques e 99 chaminés que não existiam).
 - **Cúpulas**: `roof:shape=dome`/`onion` deixam de ser cone e viram cúpula (a altura negativa do campo da agulha marca a cúpula; o formato dos blocos não muda). As torres da Sé e a igreja da Serra do Pilar ficam com as cúpulas (`trabalho/pares/marcos-teste.jpg`).
+- **Favelas:** novo `pipeline/baixar_favelas_rio.py` (os 1.010 limites oficiais da Prefeitura, `Hosted/Limites_de_Favelas`, para o cache) e `favelaLimits` em `rio.ts`: dentro deles o estilo é de favela; onde a cidade tem os limites oficiais, as regras de adivinhar e a marca do IPP deixam de decidir.
+- **Erros do IPP achados nas capturas dos marcos do Rio** (`trabalho/pares/marcos-rio.jpg`): (1) o prédio do OSM ficava com a altura mais alta dos polígonos do IPP dentro dele, e a estação da Central do Brasil inteira virou uma caixa da altura da torre; agora vale a do maior polígono. (2) As projeções do IPP (os andares de cima recuados) subiam do chão e faziam agulhas e lajes no ar em volta do Theatro Municipal; agora ficam por cima da base onde caem (`min_height`), e as que mal passam dela (casas de máquinas) saem.
+- **Altura pelo Lidar no Porto** (`pipeline/cidade/heights.ts`, novo): o MDS e o MDT da DGT dentro de cada planta, a cada 2 m, a 1 m das paredes; vale o percentil 60 da diferença, só nos prédios sem altura e sem andares no OSM. Escolhido contra os 616 prédios do Porto com altura explícita: o percentil 80 ficava 1,2 m acima (58% bons), o 50 e o 60 sem viés; os andares (3,2 m cada) acertam 83% e o Lidar 66% nos mesmos prédios, por isso os andares ficam onde há (muitas alturas do OSM vêm dos andares, a referência favorece-os). Na encosta, o topo vai para a cota do telhado medida (`lidar:roof`), com 2 m de parede acima do canto mais alto: com a altura acima do "chão" do prédio, 2.150 telhados ficavam abaixo do terreno de cima; agora 101 (eram 260 antes do Lidar). As leituras de agulha (mais de 20 m numa planta estreita) ficam de fora. As agulhas do `construcao.ts` subiram de 125 para 219 com as chaminés e os tanques da infraestrutura (só 17 vêm do Lidar ou das regras). Capturas: `trabalho/caps/f4/porto-*.png`.
 - **Marcos do Porto, como estão** (`trabalho/pares/marcos-porto.jpg`): Clérigos e Bolsa ainda são caixas; a Câmara tem a torre; São Bento tem a mansarda; o Dragão é a taça. A captura da Casa da Música caiu dentro de uma árvore.
 
 ### 06/12 — Área nova do Rio e o começo da Fase 3 (publicados: A Invicta 0.17.0, Cidade Maravilhosa 0.9.0)

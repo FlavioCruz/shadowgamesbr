@@ -144,6 +144,8 @@ export const CITY: CityDef = {
   arches: [],
   // a base de edificações do IPP (pipeline/baixar_ipp_edificacoes.py): a altura e as favelas no município
   ipp: 'ipp-edificacoes.geojsonseq',
+  // os limites oficiais das favelas (pipeline/baixar_favelas_rio.py): dentro deles, estilo de favela
+  favelaLimits: 'favelas.json',
   // os Arcos da Lapa (Aqueduto da Carioca): 270 m, duas ordens de arcos, 17,6 m de altura
   aqueducts: [{ re: /Arcos da Lapa|Aqueduto da Carioca/, height: 17.6 }],
   places: [

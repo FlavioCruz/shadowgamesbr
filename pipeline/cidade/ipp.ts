@@ -94,10 +94,11 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
     }
     return false;
   };
-  const added: Building[] = [];
-  const given = new Map<Building, { h: number; favela: boolean }>();
-  let skipped = 0;
-  let id = 8e12;
+  // duas passagens: primeiro as edificações (a base de cada prédio), depois as projeções (os andares de cima,
+  // recuados), que ficam por cima da base onde caem (min_height = a altura dela); antes subiam do chão e faziam
+  // agulhas e lajes soltas no ar (as casas de máquinas, as caixas d'água em cima dos prédios)
+  type F = { outer: Ring; holes: Ring[]; h: number; favela: boolean; proj: boolean; area: number; c: [number, number] };
+  const feats: F[] = [];
   for (const line of lines(file)) {
     if (!line.trim()) continue;
     const f = JSON.parse(line) as { geometry: { type: string; coordinates: number[][][] | number[][][][] } | null; properties: { ALTURA?: number; Tipo?: string } };
@@ -105,7 +106,6 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
     if (!f.geometry || !KEEP.test(tipo)) continue;
     const alt = f.properties.ALTURA ?? 0;
     const h = alt > 1.5 && alt < 400 ? alt : 0;
-    const favela = tipo.includes('FAVELA');
     const polys = (f.geometry.type === 'Polygon' ? [f.geometry.coordinates] : f.geometry.type === 'MultiPolygon' ? f.geometry.coordinates : []) as number[][][][];
     for (const poly of polys) {
       const rings = poly.map(r => {
@@ -114,30 +114,61 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
         return pts;
       });
       const outer = rings[0];
-      if (!outer || outer.length < 3 || Math.abs(ringArea(outer)) < 6) continue;
-      const [cx, cz] = centroid(outer);
-      // já está no OSM (a importação de 2016-2020 veio desta base): só lhe passa a altura e a marca de favela
-      const o = osmAt(cx, cz);
-      if (o) {
-        const g = given.get(o);
-        if (h > 0 && (!g || h > g.h)) given.set(o, { h, favela });
-        else if (!g) given.set(o, { h: 0, favela });
-        skipped++;
-        continue;
-      }
-      if (onRoad(cx, cz)) {
-        skipped++;
-        continue;
-      }
-      const tags: Record<string, string> = { building: 'yes', source: 'ipp', 'ipp:favela': favela ? 'yes' : 'no' };
-      if (h > 0) tags.height = h.toFixed(1);
-      added.push({ id: id++, outer, holes: rings.slice(1).filter(r => r.length >= 3), tags, part: false });
+      if (!outer || outer.length < 3) continue;
+      const area = Math.abs(ringArea(outer));
+      if (area < 6) continue;
+      feats.push({ outer, holes: rings.slice(1).filter(r => r.length >= 3), h, favela: tipo.includes('FAVELA'), proj: tipo.includes('PROJECAO'), area, c: centroid(outer) });
     }
+  }
+  // as bases, numa grelha, para achar debaixo de que base cai cada projeção
+  const baseGrid = new Map<string, F[]>();
+  for (const f of feats) {
+    if (f.proj) continue;
+    const [x0, z0, x1, z1] = bbox(f.outer);
+    add(baseGrid, x0, z0, x1, z1, f);
+  }
+  const baseAt = (x: number, z: number) => (baseGrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).find(f => pointInRing(x, z, f.outer));
+  const added: Building[] = [];
+  // a altura que cada prédio do OSM recebe: a do maior polígono do IPP que cai nele (não a mais alta: a estação da
+  // Central do Brasil inteira ficava com a altura da torre do relógio)
+  const given = new Map<Building, { h: number; favela: boolean; area: number }>();
+  let skipped = 0;
+  let id = 8e12;
+  for (const f of feats) {
+    const [cx, cz] = f.c;
+    // já está no OSM (a importação de 2016-2020 veio desta base): só lhe passa a altura e a marca de favela
+    const o = osmAt(cx, cz);
+    if (o) {
+      if (!f.proj) {
+        const g = given.get(o);
+        if (!g || f.area > g.area) given.set(o, { h: f.h, favela: f.favela, area: f.area });
+      }
+      skipped++;
+      continue;
+    }
+    if (onRoad(cx, cz)) {
+      skipped++;
+      continue;
+    }
+    const tags: Record<string, string> = { building: 'yes', source: 'ipp', 'ipp:favela': f.favela ? 'yes' : 'no' };
+    if (f.proj) {
+      const base = baseAt(cx, cz);
+      if (base && base.h > 0) {
+        // a projeção que mal passa da base (uma casa de máquinas, uma caixa d'água) não entra: os pormenores do telhado
+        // já fazem esse papel
+        if (f.h < base.h + 1.5 || (f.area < 30 && f.h < base.h + 4)) continue;
+        tags.min_height = base.h.toFixed(1);
+      }
+    }
+    if (f.h > 0) tags.height = f.h.toFixed(1);
+    added.push({ id: id++, outer: f.outer, holes: f.holes, tags, part: false });
   }
   let heights = 0;
   for (const [b, g] of given) {
-    if (g.h > 0 && !b.tags.height && !b.tags['building:levels']) {
-      b.tags.height = g.h.toFixed(1);
+    // a altura medida pelo IPP vale mais que os andares do OSM (que viram altura pela regra dos 3,2 m por andar);
+    // a altura explícita do OSM fica
+    if (g.h > 0 && !b.tags.height) {
+      b.tags = { ...b.tags, height: g.h.toFixed(1) };
       heights++;
     }
     if (!b.tags['ipp:favela']) b.tags['ipp:favela'] = g.favela ? 'yes' : 'no';

@@ -202,6 +202,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   // as áreas com regra própria (condomínios): os polígonos do OSM com o nome
   const ruled = (city().zones ?? []).flatMap(zr => areas.filter(a => zr.area.test(a.name)).map(a => ({ rule: zr, a })));
   const ruleAt = (x: number, z: number) => ruled.find(({ a }) => pointInRing(x, z, a.outer))?.rule;
+  const hasOfficial = areas.some(a => a.official);
+  const inOfficial = (x: number, z: number): boolean =>
+    hasOfficial && (informalGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => a.official && pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
   const inArea = (x: number, z: number): boolean =>
     (informalGrid.get(`${Math.floor(x / IG)},${Math.floor(z / IG)}`) ?? []).some(a => pointInRing(x, z, a.outer) && !a.holes.some(h => pointInRing(x, z, h)));
   const inZone = (x: number, z: number, area: number): boolean => area < 220 && zones.some(zn => Math.hypot(x - zn.c[0], z - zn.c[1]) < zn.r);
@@ -316,17 +319,10 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const lm0 = city().landmarks.find(l => l.re.test(lmName));
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
-    // a base do IPP marca as edificações em favela (o Tipo "..._FAVELA"): é o dado, vale antes das regras
-    const informal = b.tags['ipp:favela'] === 'yes' || (b.tags['ipp:favela'] !== 'no' && (inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)))));
-    const hm = heightOf(b, hw, area, informal, cx, cz);
-    let h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
-    const minH = hm.minH;
-    const rule = !lm && !b.tags.height && !b.tags['building:levels'] ? ruleAt(cx, cz) : undefined;
-    const ruleBlock = rule && area >= rule.minArea && area <= (rule.maxArea ?? Infinity);
-    if (rule) h = ruleBlock ? rule.floors * FLOOR + 1 : area > (rule.maxArea ?? Infinity) ? 2 * FLOOR + 1 : FLOOR + 0.6;
-    const st = styleOf(b, hw, h, area, informal, cx, cz);
-    if (lm) st.cell = lm.cell;
-    if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
+    // os limites oficiais das favelas e a marca da base do IPP (o Tipo "..._FAVELA") são dados e valem antes das
+    // regras; onde a cidade tem os limites oficiais, as regras de adivinhar (zonas, casas pequenas juntas na encosta)
+    // não se usam
+    const informal = hasOfficial ? inOfficial(cx, cz) : b.tags['ipp:favela'] === 'yes' || (b.tags['ipp:favela'] !== 'no' && (inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)))));
     let gmin = Infinity,
       gmax = -Infinity;
     for (const [x, z] of outer) {
@@ -338,6 +334,19 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     gmin = Math.min(gmin, g0);
     gmax = Math.max(gmax, g0);
     const base = gmin + Math.min(gmax - gmin, 6) * 0.5; // o "chão" do prédio (rua de baixo + meia rampa)
+    const hm = heightOf(b, hw, area, informal, cx, cz);
+    let h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
+    // a altura medida pelo Lidar (heights.ts): o topo na cota do telhado medida, com pelo menos 2 m de parede acima
+    // do canto mais alto do terreno
+    const roof = num(b.tags['lidar:roof']);
+    if (roof > 0 && !lm && b.tags['height:source'] === 'lidar') h = Math.max(roof - base, gmax + 2 - base, 2.2);
+    const minH = hm.minH;
+    const rule = !lm && !b.tags.height && !b.tags['building:levels'] ? ruleAt(cx, cz) : undefined;
+    const ruleBlock = rule && area >= rule.minArea && area <= (rule.maxArea ?? Infinity);
+    if (rule) h = ruleBlock ? rule.floors * FLOOR + 1 : area > (rule.maxArea ?? Infinity) ? 2 * FLOOR + 1 : FLOOR + 0.6;
+    const st = styleOf(b, hw, h, area, informal, cx, cz);
+    if (lm) st.cell = lm.cell;
+    if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
     const top = base + h;
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
     // a planta (o jogo monta o prédio a partir dela, src/cidade/gen/buildings.ts)

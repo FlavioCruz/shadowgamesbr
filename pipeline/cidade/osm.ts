@@ -59,6 +59,8 @@ export interface Area {
   outer: Ring;
   holes: Ring[];
   name: string;
+  /** Limite oficial (as favelas da Prefeitura do Rio): manda no estilo dos prédios de dentro. */
+  official?: boolean;
 }
 
 export interface Wall {
