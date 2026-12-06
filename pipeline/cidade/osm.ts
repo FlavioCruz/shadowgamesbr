@@ -94,6 +94,9 @@ export interface OsmData {
   furniture: (PointFeature & { kind: 'bench' | 'bin' | 'bollard' | 'bus' })[];
   /** Cumes com altitude (natural=peak com ele): corrigem o relevo do satélite, que corta os morros a pique. */
   peaks: { x: number; z: number; ele: number; name: string }[];
+  /** As gruas dos portos e estaleiros (man_made=crane, menos os pórticos de barcos): onde e para onde aponta a lança
+   * (o rumo da linha, se a grua está desenhada como linha), com a altura. */
+  cranes: { x: number; z: number; yaw: number; h: number; point?: boolean }[];
   /** As linhas elétricas aéreas (power=line e minor_line), com a tensão em kV (0 se não se sabe). */
   power: { pts: P2[]; minor: boolean; kv: number }[];
   /** A linha da costa (natural=coastline): o mar fica à direita do sentido da linha. */
@@ -334,7 +337,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], power: [], coastlines: [], waterways: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], cranes: [], power: [], coastlines: [], waterways: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -360,6 +363,7 @@ export function readOsm(elements: OsmElement[]): OsmData {
         const ring: Ring = Array.from({ length: 12 }, (_, k) => [x + r * Math.cos((k * Math.PI) / 6), z + r * Math.sin((k * Math.PI) / 6)] as P2);
         out.buildings.push({ id: n.id, outer: ring, holes: [], tags: { ...t, building: t.man_made, height: t.height || String(INFRA[t.man_made]) }, part: false });
       }
+      else if (t.man_made === 'crane' && t['crane:type'] !== 'travel_lift') out.cranes.push({ x, z, yaw: 0, h: num(t.height) > 8 && num(t.height) < 120 ? num(t.height) : 35, point: true });
       else if (t.highway === 'traffic_signals') {
         out.signals.push({ x, z, tags: t });
         // os semáforos de peões têm passadeira
@@ -389,6 +393,17 @@ export function readOsm(elements: OsmElement[]): OsmData {
       }
       // tanques, silos, chaminés e faróis desenhados como área sem tag de prédio: viram prédio (redondos, como o
       // contorno), com a altura da tag ou a típica
+      if (t.man_made === 'crane' && t['crane:type'] !== 'travel_lift' && !t.building) {
+        // a grua desenhada como linha (o carril ou a lança): no meio, com a lança de través
+        const g = w.geometry.map(ll);
+        let cx = 0,
+          cz = 0;
+        for (const [x, z] of g) (cx += x), (cz += z);
+        const [ax, az] = g[0],
+          [bx, bz] = g[g.length - 1];
+        out.cranes.push({ x: cx / g.length, z: cz / g.length, yaw: Math.atan2(bx - ax, bz - az) + Math.PI / 2, h: num(t.height) > 8 && num(t.height) < 120 ? num(t.height) : 35 });
+        continue;
+      }
       if (!t.building && INFRA[t.man_made]) {
         const ring = closedRing(w);
         if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: { ...t, building: t.man_made, height: t.height || String(INFRA[t.man_made]) }, part: false });

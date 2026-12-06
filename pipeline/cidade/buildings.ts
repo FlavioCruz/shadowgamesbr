@@ -310,7 +310,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     for (const { p, c, a } of near) {
       if (seenP.has(p) || !pointInRing(c[0], c[1], b.outer) || a >= area * 1.01) continue;
       seenP.add(p);
-      partArea += a;
+      // as projeções do IPP (os andares recuados por cima) não substituem o prédio: sem ele ficavam a flutuar
+      if (p.tags.source !== 'ipp') partArea += a;
       const cur = parent.get(p);
       if (!cur || Math.abs(ringArea(cur.outer)) > area) parent.set(p, b);
     }

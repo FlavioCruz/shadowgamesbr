@@ -4,7 +4,7 @@
  * flecha. Os apoios vão para os pormenores do bloco (DETAIL.pylon e DETAIL.pole; o tamanho é a altura) e os cabos
  * para a secção `wires` do bloco do meio do vão (o jogo monta-os no worker, src/cidade/gen/wires.ts).
  */
-import { DETAIL } from '../../src/cidade/data/format.ts';
+import { DETAIL, GROUND } from '../../src/cidade/data/format.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { P2 } from './osm.ts';
 import type { Terrain } from './terrain.ts';
@@ -26,6 +26,35 @@ export const POLE_WIRES: [number, number][] = [
 
 /** A altura da torre pela tensão (as de 400 kV da REN e de Furnas passam dos 40 m; as de 60 kV ficam pelos 25). */
 const pylonHeight = (kv: number): number => (kv >= 200 ? 45 : kv >= 100 ? 36 : kv > 0 ? 28 : 32);
+
+/** As gruas dos portos (DETAIL.crane: o tamanho é a altura; a malha tem 35 m, com a lança para +z). */
+export function buildCranes(cranes: { x: number; z: number; yaw: number; h: number; point?: boolean }[], terrain: Terrain, chunks: ChunkSet): number {
+  const waterAt = (x: number, z: number) => {
+    const i = Math.round((x - terrain.x0) / terrain.step),
+      j = Math.round((z - terrain.z0) / terrain.step);
+    return i >= 0 && j >= 0 && i < terrain.nx && j < terrain.nz && terrain.ground[i + j * terrain.nx] === GROUND.water;
+  };
+  let n = 0;
+  for (const c of cranes) {
+    const parts = chunks.at(c.x, c.z);
+    if (!parts) continue;
+    // a grua marcada num ponto aponta a lança para a água (o lado com mais água a 10, 20 e 30 m; empatado, o mais
+    // baixo)
+    let yaw = c.yaw;
+    if (c.point) {
+      let best = -Infinity;
+      for (let k = 0; k < 16; k++) {
+        const a = (k / 16) * Math.PI * 2;
+        let score = -terrain.at(c.x + Math.sin(a) * 25, c.z + Math.cos(a) * 25) / 100;
+        for (const d of [10, 20, 30]) if (waterAt(c.x + Math.sin(a) * d, c.z + Math.cos(a) * d)) score += 1;
+        if (score > best) (best = score), (yaw = a);
+      }
+    }
+    parts.details.push(c.x - parts.ox, terrain.at(c.x, c.z), c.z - parts.oz, yaw, DETAIL.crane, c.h);
+    n++;
+  }
+  return n;
+}
 
 export function buildPower(lines: { pts: P2[]; minor: boolean; kv: number }[], terrain: Terrain, chunks: ChunkSet): { supports: number; spans: number; km: number } {
   const placed = new Set<string>();

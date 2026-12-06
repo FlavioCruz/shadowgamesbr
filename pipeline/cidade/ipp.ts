@@ -138,6 +138,9 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
   const over: { f: F; o: Building }[] = [];
   let skipped = 0;
   let id = 8e12;
+  const dropped = new Set<F>();
+  const later: F[] = [];
+  const tagsOf = (f: F): Record<string, string> => ({ building: 'yes', source: 'ipp', 'ipp:favela': f.favela ? 'yes' : 'no' });
   for (const f of feats) {
     const [cx, cz] = f.c;
     // já está no OSM (a importação de 2016-2020 veio desta base): só lhe passa a altura e a marca de favela
@@ -151,18 +154,28 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
       continue;
     }
     if (onRoad(cx, cz)) {
+      if (!f.proj) dropped.add(f);
       skipped++;
       continue;
     }
-    const tags: Record<string, string> = { building: 'yes', source: 'ipp', 'ipp:favela': f.favela ? 'yes' : 'no' };
+    // as projeções fora do OSM: depois de todas as bases (para saber se a base entrou)
     if (f.proj) {
-      const base = baseAt(cx, cz);
-      if (base && base.h > 0) {
-        // a projeção que mal passa da base (uma casa de máquinas, uma caixa d'água) não entra: os pormenores do telhado
-        // já fazem esse papel
-        if (f.h < base.h + 1.5 || (f.area < 30 && f.h < base.h + 4)) continue;
-        tags.min_height = base.h.toFixed(1);
-      }
+      later.push(f);
+      continue;
+    }
+    const tags = tagsOf(f);
+    if (f.h > 0) tags.height = f.h.toFixed(1);
+    added.push({ id: id++, outer: f.outer, holes: f.holes, tags, part: false });
+  }
+  for (const f of later) {
+    const tags = tagsOf(f);
+    const base = baseAt(f.c[0], f.c[1]);
+    // a base que ficou de fora (o centro dela caía numa rua): a projeção sobe do chão, em vez de flutuar no lugar dela
+    if (base && base.h > 0 && !dropped.has(base)) {
+      // a projeção que mal passa da base (uma casa de máquinas, uma caixa d'água) não entra: os pormenores do telhado
+      // já fazem esse papel
+      if (f.h < base.h + 1.5 || (f.area < 30 && f.h < base.h + 4)) continue;
+      tags.min_height = base.h.toFixed(1);
     }
     if (f.h > 0) tags.height = f.h.toFixed(1);
     added.push({ id: id++, outer: f.outer, holes: f.holes, tags, part: false });

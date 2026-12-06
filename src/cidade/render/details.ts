@@ -152,6 +152,37 @@ export function pylon(): THREE.BufferGeometry {
   return merge(parts);
 }
 
+/**
+ * Grua de pórtico de cais, de 35 m (a instância escala-a pela altura): o pórtico de quatro pernas sobre os carris, a
+ * plataforma giratória com a casa das máquinas, a torre, a lança inclinada para +z com o tirante, o contrapeso
+ * atrás e o cabo do gancho. Cor de laranja e branca, como as de Leixões e do Caju.
+ */
+export function crane(): THREE.BufferGeometry {
+  const paint: RGB = [0.78, 0.32, 0.1];
+  const white: RGB = [0.88, 0.88, 0.85];
+  const dark: RGB = [0.2, 0.2, 0.21];
+  const parts: Parameters<typeof merge>[0] = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(strut([sx * 5, 0, sz * 5], [sx * 3.2, 9.5, sz * 3.2], 0.8, paint, 0));
+  for (const s of [-1, 1]) {
+    parts.push(strut([-3.6, 9.6, s * 3.2], [3.6, 9.6, s * 3.2], 0.9, paint, 0));
+    parts.push(strut([s * 3.2, 9.6, -3.6], [s * 3.2, 9.6, 3.6], 0.9, paint, 0));
+  }
+  parts.push({ geo: new THREE.BoxGeometry(7, 1.2, 7), color: paint, m: at(0, 10.6, 0) });
+  parts.push({ geo: new THREE.BoxGeometry(5.5, 4, 6), color: white, m: at(0, 13.2, -1.2) });
+  parts.push({ geo: new THREE.BoxGeometry(2.2, 2, 2), color: dark, surf: 2, m: at(0, 14.2, 2.6) });
+  parts.push(strut([0, 11, 1], [0, 28, 0.6], 1.8, paint, 0));
+  // a lança, o tirante e o contrapeso
+  parts.push(strut([0, 15, 2.2], [0, 31, 28], 1.1, paint, 0));
+  parts.push(strut([0, 28, 0.6], [0, 31, 28], 0.18, dark));
+  parts.push(strut([0, 28, 0.6], [0, 22, -6], 0.5, paint, 0));
+  parts.push({ geo: new THREE.BoxGeometry(3, 3, 2.4), color: [0.45, 0.45, 0.45], m: at(0, 20.5, -6.5) });
+  parts.push({ geo: new THREE.BoxGeometry(1.4, 1.2, 1.4), color: white, m: at(0, 35, 0.6) });
+  // o cabo e o gancho
+  parts.push(strut([0, 30.4, 28], [0, 14, 28], 0.08, dark));
+  parts.push({ geo: new THREE.BoxGeometry(0.8, 1, 0.5), color: [0.85, 0.7, 0.1], surf: 3, m: at(0, 13.5, 28) });
+  return merge(parts);
+}
+
 /** Poste de betão de 9 m (a instância escala-o pela altura), com a travessa de través (em x) e os três isoladores
  * (POLE_WIRES: as pontas a 0,95 da altura e o topo). */
 export function pole(): THREE.BufferGeometry {
