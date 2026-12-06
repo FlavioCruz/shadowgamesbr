@@ -1,6 +1,6 @@
 # Gráficos de nível GTA nas cidades (a barra é o Sete Colinas)
 
-Você vai trabalhar nos gráficos dos jogos de cidade do shadowgames, na pasta `C:\Users\Admin\shadowgames`: A Invicta (Porto) e Cidade Maravilhosa (Rio de Janeiro). São mundos abertos no estilo GTA que rodam no navegador (só computador), em three.js r128 e TypeScript, gerados a partir do OpenStreetMap. Os dois usam o mesmo motor, em `src/cidade/`. O objetivo é que pareçam um GTA de verdade (4 ou 5), e hoje parecem uma maquete de blocos.
+Você vai trabalhar nos gráficos dos jogos de cidade do shadowgames, na pasta `D:\coding\shadowgames`: A Invicta (Porto) e Cidade Maravilhosa (Rio de Janeiro). São mundos abertos no estilo GTA que rodam no navegador (só computador), em three.js r128 e TypeScript, gerados a partir do OpenStreetMap. Os dois usam o mesmo motor, em `src/cidade/`. O objetivo é que pareçam um GTA de verdade (4 ou 5), e hoje parecem uma maquete de blocos.
 
 Leia primeiro o `CONTEXTO.md`, na raiz. Ele explica o motor, o gerador dos mapas e as regras do projeto (commits, push, traduções, testes, capturas de tela).
 

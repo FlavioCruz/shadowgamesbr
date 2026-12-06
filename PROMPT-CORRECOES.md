@@ -1,6 +1,6 @@
 # Corrigir as cidades e levá-las ao nível do GTA V
 
-Você vai trabalhar nos dois jogos de cidade do shadowgames, na pasta `C:\Users\Admin\shadowgames`: **A Invicta** (Porto) e **Cidade Maravilhosa** (Rio de Janeiro e Niterói). São mundos abertos no estilo GTA que rodam no navegador (só computador), em three.js r128 e TypeScript, gerados a partir de dados públicos. Os dois usam o mesmo motor (`src/cidade/`) e o mesmo gerador de mapas (`pipeline/cidade/`).
+Você vai trabalhar nos dois jogos de cidade do shadowgames, na pasta `D:\coding\shadowgames`: **A Invicta** (Porto) e **Cidade Maravilhosa** (Rio de Janeiro e Niterói). São mundos abertos no estilo GTA que rodam no navegador (só computador), em three.js r128 e TypeScript, gerados a partir de dados públicos. Os dois usam o mesmo motor (`src/cidade/`) e o mesmo gerador de mapas (`pipeline/cidade/`).
 
 O trabalho tem duas metades, nesta ordem:
 

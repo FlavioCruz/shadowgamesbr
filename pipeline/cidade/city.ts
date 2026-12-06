@@ -125,6 +125,8 @@ export interface CityDef {
   quayColor?: number;
   /** O crédito do Lidar para o manifesto (a licença pede a atribuição). */
   lidarCredit?: string;
+  /** A superfície Lidar com pontes e prédios (o MDS da DGT no Porto): a altura verdadeira dos tabuleiros. */
+  lidarSurface?: string | { kind: 'tiff'; dir: string } | { kind: 'lerc'; dir: string; zoom?: number };
   /** Lugares de partida e de viagem rápida. */
   places: [id: string, name: string, lon: number, lat: number][];
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */
@@ -133,6 +135,8 @@ export interface CityDef {
   statues?: { kind: string; lon: number; lat: number; heading: number; /** Raio (m) onde os prédios do OSM e do Overture saem: o modelo substitui-os. */ clear?: number }[];
   /** Teleféricos: as duas estações (lon, lat); os cabos saem 9 m acima do chão. */
   cables?: { name: string; a: [number, number]; b: [number, number] }[];
+  /** Aquedutos de arcos com a altura conhecida (o OSM não a dá): o nome e a altura do topo acima do chão (m). */
+  aqueducts?: { re: RegExp; height: number }[];
 }
 
 let current: CityDef | null = null;

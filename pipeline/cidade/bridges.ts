@@ -22,6 +22,7 @@ import type { Road, P2 } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { MeshBuilder, V3 } from '../../src/cidade/gen/mesh.ts';
 import { liftOf, ribbon, sideWall, flagsOf, onGraph, addGraph } from './roads.ts';
+import { maxGrade, type Need } from './clearance.ts';
 
 interface Chain {
   roads: Road[];
@@ -87,6 +88,40 @@ function chainsOf(list: Road[], tunnel: boolean): Chain[] {
     }
   }
   return chains;
+}
+
+function inRing(x: number, z: number, r: P2[]): boolean {
+  let inside = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, zi] = r[i],
+      [xj, zj] = r[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/** O ponto onde os segmentos p-q e a-b se cruzam, ou null. */
+function segCross(p: P2, q: P2, a: P2, b: P2): P2 | null {
+  const d1x = q[0] - p[0],
+    d1z = q[1] - p[1],
+    d2x = b[0] - a[0],
+    d2z = b[1] - a[1];
+  const den = d1x * d2z - d1z * d2x;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((a[0] - p[0]) * d2z - (a[1] - p[1]) * d2x) / den,
+    u = ((a[0] - p[0]) * d1z - (a[1] - p[1]) * d1x) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? [p[0] + d1x * t, p[1] + d1z * t] : null;
+}
+
+/** Distância ao quadrado de (x, z) ao segmento a-b. */
+function segDist2(x: number, z: number, a: P2, b: P2): number {
+  const vx = b[0] - a[0],
+    vz = b[1] - a[1];
+  const l2 = vx * vx + vz * vz || 1;
+  const t = Math.max(0, Math.min(1, ((x - a[0]) * vx + (z - a[1]) * vz) / l2));
+  const dx = a[0] + vx * t - x,
+    dz = a[1] + vz * t - z;
+  return dx * dx + dz * dz;
 }
 
 /** Comprimento acumulado de uma lista de pontos. */
@@ -172,7 +207,10 @@ export function buildBridges(
   roads: Road[],
   terrain: Terrain,
   chunks: ChunkSet,
-  anchors: Map<number, number>
+  anchors: Map<number, number>,
+  needs: Map<Road, Need[]> = new Map(),
+  /** Contornos dos aquedutos: o tabuleiro assenta neles, sem pilares. */
+  carriers: P2[][] = []
 ): { bridges: number; tunnels: number; arches: number; decks: { name: string; layer: number; maxY: number; midY: number; x: number; z: number }[]; luiz: LuizData | null } {
   const bridgeChains = chainsOf(
     roads.filter(r => r.bridge && !r.tunnel),
@@ -192,31 +230,66 @@ export function buildBridges(
     );
     const s = cumulative(dense.map(([x, z]) => ({ x, z })));
     const L = s[s.length - 1] || 1;
-    const hA = anchors.get(c.orig[0].id) ?? terrain.at(dense[0][0], dense[0][1]),
-      hB = anchors.get(c.orig[c.orig.length - 1].id) ?? terrain.at(dense[dense.length - 1][0], dense[dense.length - 1][1]);
     const clear = WATER_LEVEL + (c.layer >= 2 ? 9 : 7);
-    let y = dense.map(([x, z], i) => {
-      const lin = hA + ((hB - hA) * s[i]) / L;
+    // a ponta que fica sobre a água (um troço de ponte partido no meio do rio, um pontão) não desce ao leito: fica à
+    // altura de passar sobre a água
+    const endH = (id: number, x: number, z: number) => {
       const g = terrain.at(x, z);
-      const overWater = g < WATER_LEVEL + 0.2;
-      return Math.max(lin, overWater ? clear : g + 0.6);
-    });
-    // suaviza o envelope (rampas), mantendo as pontas nas margens
-    for (let pass = 0; pass < 4; pass++) {
-      const next = y.slice();
-      for (let i = 1; i < y.length - 1; i++) {
-        let sum = 0,
-          n = 0;
-        for (let k = -4; k <= 4; k++) {
-          const v = y[i + k];
-          if (v !== undefined) ((sum += v), n++);
-        }
-        next[i] = Math.max(y[i], sum / n);
+      const h = anchors.get(id) ?? g;
+      return g < WATER_LEVEL + 0.2 ? Math.max(h, clear) : h;
+    };
+    const hA = endH(c.orig[0].id, dense[0][0], dense[0][1]),
+      hB = endH(c.orig[c.orig.length - 1].id, dense[dense.length - 1][0], dense[dense.length - 1][1]);
+    // o vão livre sobre o que passa por baixo (clearance.ts): em cada cruzamento, a altura exigida, e daí para os
+    // lados a descer com a rampa máxima
+    const grade = maxGrade(c.cls);
+    const marks: { s: number; y: number }[] = [];
+    for (const r of c.roads)
+      for (const n of needs.get(r) ?? []) {
+        let bi = 0,
+          bd = Infinity;
+        dense.forEach(([x, z], i) => {
+          const d = Math.hypot(x - n.x, z - n.z);
+          if (d < bd) (bd = d), (bi = i);
+        });
+        marks.push({ s: s[bi], y: n.y - liftOf(c.cls, c.roads[0].id) });
       }
-      y = next;
+    // o perfil: a reta entre as pontas, levantada pelo envoltório dos mínimos (o chão + 0,6 m, a água, o vão livre
+    // sobre o que passa por baixo), cada mínimo a descer para os lados com a rampa máxima. Assim o tabuleiro passa por
+    // cima de tudo com a menor subida possível e nunca é mais íngreme que a rampa do tipo de via (a não ser que o
+    // próprio chão seja). A folga sobre o chão cresce desde as pontas, que assentam no chão
+    // o gabarito de navegação do OSM (o vão central da Rio–Niterói: 60 m), mais a altura da viga (um quinto do vão
+    // livre nas pontes de navegação: a viga-caixão de aço do vão central tem 7 a 13 m)
+    const marineRoads = c.roads.filter(r => (r.marine ?? 0) > 0);
+    const marineAt = (x: number, z: number): number => {
+      let best = 0;
+      for (const r of marineRoads)
+        for (let k = 0; k + 1 < r.pts.length; k++)
+          if (segDist2(x, z, r.pts[k], r.pts[k + 1]) < 9) best = Math.max(best, r.marine! * 1.2);
+      return best;
+    };
+    const lb = dense.map(([x, z], i) => {
+      const g = (terrain.at0 ?? terrain.at)(x, z);
+      if (g < WATER_LEVEL + 0.2) return Math.max(clear, WATER_LEVEL + (marineRoads.length ? marineAt(x, z) : 0));
+      // e nunca mais de 1 m abaixo do terreno final (o aterro de uma via vizinha pode subir debaixo dele)
+      return Math.max(g + 0.6 * Math.min(1, Math.min(s[i], L - s[i]) / 8), terrain.at(x, z) - 1);
+    });
+    for (const m of marks) {
+      let bi = 0;
+      while (bi + 1 < s.length && s[bi + 1] <= m.s) bi++;
+      lb[bi] = Math.max(lb[bi], m.y);
     }
+    const y = dense.map((_, i) => hA + ((hB - hA) * s[i]) / L);
+    // o envoltório em duas varridas (para a frente e para trás), O(n)
+    const env = lb.slice();
+    for (let i = 1; i < env.length; i++) env[i] = Math.max(env[i], env[i - 1] - grade * (s[i] - s[i - 1]));
+    for (let i = env.length - 2; i >= 0; i--) env[i] = Math.max(env[i], env[i + 1] - grade * (s[i + 1] - s[i]));
+    for (let i = 1; i < y.length - 1; i++) y[i] = Math.max(y[i], env[i]);
     y[0] = hA;
     y[y.length - 1] = hB;
+    const dbg = process.env.DEBUG_BRIDGE?.split(',').map(Number);
+    if (dbg && dense.some(([x, z]) => Math.hypot(x - dbg[0], z - dbg[1]) < 30))
+      console.log('PONTE', c.name, 'camada', c.layer, 'nós', c.orig[0].id, c.orig.at(-1)!.id, 'âncoras', anchors.get(c.orig[0].id), anchors.get(c.orig.at(-1)!.id), 'pontas', hA.toFixed(1), hB.toFixed(1), 'marcas', marks.map(m => `${m.s.toFixed(0)}:${m.y.toFixed(1)}`).join(' '), 'y', y.slice(0, 4).map(v => v.toFixed(1)).join(' '), '…', y.slice(-3).map(v => v.toFixed(1)).join(' '));
     profiles.set(c, { dense, s, y });
   }
   // arcos: um por ponte com nome, no tabuleiro mais alto
@@ -314,6 +387,7 @@ export function buildBridges(
         const g = terrain.at(x, z);
         if (yy - thick - g < 3) continue;
         if (arch && archY(arch, x, z) !== null) continue;
+        if (carriers.some(r => inRing(x, z, r))) continue;
         acc = 0;
         const parts = chunks.at(x, z);
         if (!parts) continue;
@@ -398,6 +472,14 @@ export function buildBridges(
     }
   }
   // túneis
+  // as vias que podem passar por cima de uma passagem inferior (em terra ou em ponte, de carro ou de comboio)
+  const overRoads = roads.filter(r => !r.tunnel && (r.cls <= ROAD.service || r.cls === ROAD.rail || r.cls === ROAD.tram));
+  const box = (pts: P2[]) => {
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of pts) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    return [x0, z0, x1, z1];
+  };
+  const overBox = overRoads.map(r => box(r.pts));
   for (const c of tunnelChains) {
     const dense = densify(
       c.orig.map(p => [p.x, p.z] as P2),
@@ -408,15 +490,38 @@ export function buildBridges(
     const hA = terrain.at(dense[0][0], dense[0][1]),
       hB = terrain.at(dense[dense.length - 1][0], dense[dense.length - 1][1]);
     const y = dense.map((_, i) => hA + ((hB - hA) * s[i]) / L);
+    // passagem inferior a pé ou de bicicleta: o chão fica 3,6 m abaixo da via que passa por cima (2,8 m de pé-direito,
+    // a laje e o pavimento), descendo das bocas com 15% no máximo (rampa ou escada); sem via por cima não se faz
+    const foot = c.cls === ROAD.footway || c.cls === ROAD.pedestrian || c.cls === ROAD.steps || c.cls === ROAD.cycleway;
+    if (foot) {
+      const mine = new Set(c.roads.flatMap(r => r.nodes));
+      const marks: { s: number; y: number }[] = [];
+      const [cx0, cz0, cx1, cz1] = box(dense);
+      for (let oi = 0; oi < overRoads.length; oi++) {
+        const o = overRoads[oi],
+          ob = overBox[oi];
+        if (ob[2] < cx0 || ob[0] > cx1 || ob[3] < cz0 || ob[1] > cz1) continue;
+        if (o.nodes.some(n => mine.has(n))) continue;
+        for (let k = 0; k + 1 < o.pts.length; k++)
+          for (let i = 0; i + 1 < dense.length; i++) {
+            const x = segCross(dense[i], dense[i + 1], o.pts[k], o.pts[k + 1]);
+            if (x) marks.push({ s: s[i] + Math.hypot(x[0] - dense[i][0], x[1] - dense[i][1]), y: terrain.at(x[0], x[1]) - 3.6 });
+          }
+      }
+      if (!marks.length) continue;
+      for (let i = 0; i < y.length; i++) for (const m of marks) y[i] = Math.min(y[i], m.y + 0.15 * Math.abs(s[i] - m.s));
+    }
     const pts: V3[] = dense.map(([x, z], i) => [x, y[i], z]);
     const half = c.width / 2;
     const road = c.roads[0];
     const lift = liftOf(c.cls, c.roads[0].id);
-    const H = 5.5;
+    const H = foot ? 2.8 : 5.5;
     ribbon(chunks, 'roads', pts, -half, half, (_x, _z, i) => y[i] + lift, [c.cls, flagsOf(road), Math.min(8, road.lanes), Math.min(255, Math.round(c.width * 4))] as const);
     const wallA = [200, 196, 188, CELL.betao] as const;
+    // nas passagens a pé, onde o teto ficaria acima do chão é rampa aberta: os muros só até ao chão, mais o guarda-corpo
     const wallTop = (x: number, z: number, i: number) => {
       const g = terrain.at(x, z);
+      if (foot) return g > y[i] + H + 0.6 ? y[i] + H : Math.max(y[i] + 1.1, g + 1);
       return g > y[i] + H + 1.5 ? y[i] + H : Math.max(y[i] + H, g + 0.4);
     };
     const floor = (_x: number, _z: number, i: number) => y[i];
@@ -430,6 +535,8 @@ export function buildBridges(
         q = pts[i + 1];
       const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
       if (!parts) continue;
+      // passagem a pé: sem teto onde ele ficaria à vista (acima do chão)
+      if (foot && Math.min(terrain.at(p[0], p[2]) - p[1], terrain.at(q[0], q[2]) - q[1]) < H + 0.6) continue;
       const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
       const sx = (-(q[2] - p[2]) / len) * (half + 0.9),
         sz = ((q[0] - p[0]) / len) * (half + 0.9);
@@ -458,7 +565,8 @@ export function buildBridges(
     for (let i = 0; i < pts.length; i++) {
       const [x, yy, z] = pts[i];
       const g = terrain.at(x, z);
-      if (g > yy + H + 2.5) continue;
+      // nas passagens a pé só abre onde o teto já está acima do chão (as rampas de entrada), nunca por baixo da rua
+      if (g > yy + H + (foot ? -0.3 : 2.5)) continue;
       const r = half + 1;
       const i0 = Math.floor((x - r - terrain.x0) / terrain.step),
         i1 = Math.ceil((x + r - terrain.x0) / terrain.step);

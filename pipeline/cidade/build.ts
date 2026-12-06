@@ -21,6 +21,7 @@ import { fillLots } from './fill.ts';
 import { buildRoads } from './roads.ts';
 import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
+import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildProps } from './props.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
 import { buildFar } from './far.ts';
@@ -37,6 +38,8 @@ console.log(`${def.name}: gerando ${scale.name}`);
 const dem = await fetchDem(scale.id, scale.bbox);
 // o terreno do Lidar, onde a cidade o tem (NaN fora da cobertura)
 const fine = def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null;
+// a superfície (com as pontes): só para a altura dos tabuleiros
+const surface = def.lidarSurface ? await lidarDem(`${scale.id}-mds`, scale.bbox, def.lidarSurface) : null;
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
 if (def.overture) {
@@ -60,11 +63,15 @@ for (const s of def.statues ?? []) {
 }
 
 const range = chunkRange(scale.bbox);
-const { terrain, profiled, anchors } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways);
+// os aquedutos de arcos saem dos prédios (aqueducts.ts)
+const aqueducts = osm.buildings.filter(isAqueduct).map(aqueductOf);
+osm.buildings = osm.buildings.filter(b => !isAqueduct(b));
+const { terrain, profiled, anchors, needs } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways, aqueducts, surface);
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
 const chunks = new ChunkSet(range);
-const br = buildBridges(osm.roads, terrain, chunks, anchors);
+const br = buildBridges(osm.roads, terrain, chunks, anchors, needs, aqueducts.map(a => a.ring));
+if (aqueducts.length) lap(`${buildAqueducts(aqueducts, terrain.at, chunks)} arcos em ${aqueducts.length} aqueduto(s) (${aqueducts.map(a => `${a.name || '?'} ${a.top.toFixed(1)} m`).join(', ')})`);
 lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`);
 for (const d of br.decks.filter(d => def.reportBridges?.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);

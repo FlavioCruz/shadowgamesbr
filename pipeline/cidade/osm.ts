@@ -27,6 +27,8 @@ export interface Road {
   layer: number;
   name: string;
   bridgeName: string;
+  /** Gabarito de navegação sob a ponte (m), do OSM (`maxheight:marine`, `seamark:bridge:clearance_height`); 0 sem. */
+  marine?: number;
   maxspeed: number;
   /** Paralelepípedo (granito), comum na Ribeira. */
   cobble: boolean;
@@ -176,8 +178,10 @@ function roadOf(w: OsmWay): Road | null {
   const tunnel = !!t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage' && t.tunnel !== 'culvert';
   // o metro corre em túnel fundo: não aparece à superfície e não abre bocas no terreno
   if (tunnel && (cls === ROAD.rail || cls === ROAD.tram) && (t.railway === 'subway' || t.railway === 'light_rail' || (num(t.layer) || 0) <= -2)) return null;
-  // passagens a pé e garagens subterrâneas não se veem de fora: só túneis de estrada e de comboio
-  if (tunnel && cls > ROAD.residential && cls !== ROAD.rail) return null;
+  // garagens e corredores subterrâneos não se veem de fora; as passagens inferiores a pé e de bicicleta sim
+  // (bridges.ts só as faz onde passam por baixo de uma via, com as rampas de entrada abertas)
+  const footTunnel = tunnel && (cls === ROAD.footway || cls === ROAD.pedestrian || cls === ROAD.steps || cls === ROAD.cycleway) && (num(t.layer) || -1) > -2 && t.indoor !== 'yes' && t.location !== 'underground';
+  if (tunnel && cls > ROAD.residential && cls !== ROAD.rail && !footTunnel) return null;
   const lanes = Math.max(1, num(t.lanes) || (cls <= ROAD.primary ? 2 : 1));
   let width = num(t.width);
   if (!(width > 1 && width < 40)) width = t.lanes && cls <= ROAD.service ? Math.max(DEFAULT_WIDTH[cls], lanes * 3.2) : DEFAULT_WIDTH[cls];
@@ -197,6 +201,7 @@ function roadOf(w: OsmWay): Road | null {
     layer: Math.max(-5, Math.min(5, Math.round(num(t.layer) || 0))),
     name: t.name || '',
     bridgeName: t['bridge:name'] || (t.bridge && t.name && /ponte|viaduto/i.test(t.name) ? t.name : ''),
+    marine: parseFloat(t['maxheight:marine'] || t['seamark:bridge:clearance_height'] || t['seamark:bridge:clearance_height_closed'] || '') || 0,
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
     street,
@@ -358,7 +363,8 @@ export function readOsm(elements: OsmElement[]): OsmData {
         if (!t.natural && !t.landuse) continue;
       }
       if (t.building || t['building:part']) {
-        if (t.building === 'no' || t['building:part'] === 'no') continue;
+        // building:part=no num prédio (building=yes) quer dizer "não é uma parte": os Arcos da Lapa ficavam de fora
+        if (t.building === 'no' || (!t.building && t['building:part'] === 'no')) continue;
         // debaixo do chão (estações de metro, garagens): o telhado ficaria no plano do terreno
         if (t.location === 'underground' || t.building === 'underground' || t.parking === 'underground' || (num(t.layer) < 0 && !t.height && !t['building:levels'])) continue;
         const ring = closedRing(w);

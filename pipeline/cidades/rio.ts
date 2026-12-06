@@ -135,6 +135,8 @@ export const CITY: CityDef = {
   informalZones: [{ name: 'Jacarezinho', lon: -43.2575, lat: -22.8878, r: 430 }],
   fibroRoofs: 0.45,
   arches: [],
+  // os Arcos da Lapa (Aqueduto da Carioca): 270 m, duas ordens de arcos, 17,6 m de altura
+  aqueducts: [{ re: /Arcos da Lapa|Aqueduto da Carioca/, height: 17.6 }],
   places: [
     ['drummond', 'Praça Barão de Drummond', -43.2508, -22.9167],
     ['boulevard', 'Boulevard 28 de Setembro', -43.2445, -22.9147],

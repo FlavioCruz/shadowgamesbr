@@ -10,7 +10,7 @@ um assistente de IA que não viu o histórico. Cole-o no começo da conversa ou 
 - **shadowgames**: site estático com jogos de navegador (Vite, JavaScript/TypeScript, Three.js 0.128).
 - **Publicação**: GitHub Pages, repositório `FlavioCruz/shadowgamesbr`, endereço
   https://flaviocruz.github.io/shadowgamesbr/. O deploy é automático a cada push em `main` (`.github/workflows/deploy.yml`).
-- **Pasta local**: `C:\Users\Admin\shadowgames`.
+- **Pasta local**: `D:\coding\shadowgames`.
 - **Jogos** (em `games.config.js`, cada um com versão própria e `src/games/<slug>/CHANGELOG.md`):
   - A Invicta (o projeto atual)
   - Continente Nevado

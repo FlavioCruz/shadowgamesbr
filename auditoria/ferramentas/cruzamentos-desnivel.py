@@ -60,11 +60,13 @@ for wid, (w, pts, k) in proj_ways.items():
             it, dist = dg.near(x[0], x[1], 12)
             if it is None: nodeck += 1; bins['sem tabuleiro no jogo'] += 1; continue
             sep = it[0] - max(0, it[1])
-            bn = '<1.5 m' if sep < 1.5 else '1.5-4.5 m' if sep < 4.5 else '>=4.5 m (passa)'
+            bn = '<1.5 m' if sep < 1.5 else '1.5-5 m' if sep < 5 else '>=5 m (passa)'
             bins[f"{k} sobre {proj_ways[oid][2]}: {bn}"] += 1
-            if sep < 4.5: worst.append((sep, t.get('bridge:name') or t.get('name') or t.get('ref') or '?', ow['tags'].get('name') or ow['tags'].get('ref') or ow['tags'].get('highway') or ow['tags'].get('railway'), unproj(*x)))
+            if sep < 5: worst.append((sep, t.get('bridge:name') or t.get('name') or t.get('ref') or '?', ow['tags'].get('name') or ow['tags'].get('ref') or ow['tags'].get('highway') or ow['tags'].get('railway'), unproj(*x)))
 print('cruzamentos desnivelados no OSM (ponte por cima de via em terra):', total)
 for k in sorted(bins): print('  ', k, bins[k])
+ok = sum(v for k, v in bins.items() if 'passa' in k)
+print(f'  com 5 m ou mais (o topo do tabuleiro acima do chao): {ok} de {total} ({100 * ok / max(1, total):.1f}%)')
 c = collections.Counter((a[1], a[2]) for a in worst)
 print('== exemplos onde o jogo nao tem desnivel (ponte | via de baixo | n cruzamentos)')
 for (n1, n2), v in c.most_common(45): print('   ', n1, '|', n2, '|', v)

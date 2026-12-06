@@ -21,7 +21,7 @@ const load = (key: string) => {
   return c;
 };
 const S: any = { chunks: 0, terrain: { step3: 0, step6: 0, step10: 0, cells: 0, seam: 0, seamMax: 0, waterHigh: 0, urbanBelowSea: 0 }, build: { n: 0, overlapPairs: 0, onRoad: 0, onRail: 0, base3: 0, base6: 0, base10: 0, floating: 0, buried: 0, tiny: 0, needle: 0, thin: 0, huge: 0, h3: 0 }, road: { segs: 0, lenKm: 0, grade15: 0, grade25: 0, grade40: 0, cross8: 0, cross15: 0, wet: 0, kmGrade15: 0, kmCross8: 0 }, tree: { n: 0, inBuilding: 0, onRoad: 0, onRail: 0, inWater: 0 }, prop: { n: 0, onRoad: 0, inBuilding: 0 }, deck: { n: 0, grade12: 0, grade20: 0, buried: 0 } };
-const EX: any = { step: [], overlap: [], onRoad: [], base: [], floating: [], needle: [], grade: [], cross: [], deckGrade: [], treeRoad: [], buried: [] };
+const EX: any = { step: [], overlap: [], onRoad: [], base: [], floating: [], needle: [], grade: [], cross: [], deckGrade: [], treeRoad: [], buried: [], deckBuried: [] };
 const push = (k: string, score: number, x: number, z: number, extra: any = {}) => { EX[k].push({ s: Math.round(score * 10) / 10, ll: ll(x, z), ...extra }); if (EX[k].length > 400) { EX[k].sort((a: any, b: any) => b.s - a.s); EX[k].length = 200; } };
 const N = 500;
 let done = 0;
@@ -133,13 +133,14 @@ for (const key of manifest.chunks) {
   for (const d of c.decks) {
     if (d.kind === 2) continue;
     S.deck.n++;
-    let worst = 0, bur = 0;
+    let worst = 0, bur = 0, bx = 0, bz = 0;
     for (let i = 0; i + 3 < d.pts.length; i += 3) {
       const L = Math.hypot(d.pts[i + 3] - d.pts[i], d.pts[i + 5] - d.pts[i + 2]);
       if (L > 2) worst = Math.max(worst, Math.abs(d.pts[i + 4] - d.pts[i + 1]) / L);
       const g = hAt(ox + d.pts[i], oz + d.pts[i + 2]);
-      if (d.pts[i + 1] < g - 1.5) bur = Math.max(bur, g - d.pts[i + 1]);
+      if (d.pts[i + 1] < g - 1.5 && g - d.pts[i + 1] > bur) (bur = g - d.pts[i + 1]), (bx = ox + d.pts[i]), (bz = oz + d.pts[i + 2]);
     }
+    if (bur > 0) push('deckBuried', bur, bx, bz, { kind: d.kind });
     if (d.kind === 0 && worst > 0.12) { S.deck.grade12++; if (worst > 0.2) { S.deck.grade20++; push('deckGrade', worst * 100, ox + d.pts[0], oz + d.pts[2]); } }
     if (bur > 0) S.deck.buried++;
   }

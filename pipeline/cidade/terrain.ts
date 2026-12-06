@@ -14,6 +14,8 @@ import { GROUND, ROAD, type WoodRule } from '../../src/cidade/data/format.ts';
 import type { Dem } from './fetch.ts';
 import type { Area, Road, Ring, P2 } from './osm.ts';
 import { ringArea } from './osm.ts';
+import { clearanceNeeds, deckTargets, maxGrade, type Need } from './clearance.ts';
+import type { Aqueduct } from './aqueducts.ts';
 
 export const BED = -5; // leito do rio (m)
 const LAND_MIN = 0.8;
@@ -30,6 +32,8 @@ export interface Terrain {
   holes: Uint8Array;
   /** Altura bilinear em (x, z) metros. */
   at(x: number, z: number): number;
+  /** A altura antes de as vias aplainarem o terreno (o chão de verdade debaixo das pontes). */
+  at0?(x: number, z: number): number;
   /** O nível da água interior (lagos, açudes, rios acima do mar) em cada ponto; NaN no resto (terra e o mar, a 0). */
   wl?: Float32Array;
   /** A classe de mata de cada ponto (props.ts) e as regras de cada classe: as árvores nascem na leitura do bloco. */
@@ -304,10 +308,10 @@ function fineGround(dem: Dem, coarse: Dem, coarseGround: Float32Array, roads: Ro
       if (!r.bridge) continue;
       const rad = r.width / 2 + 4;
       // as pontas ficam (o encontro com o aterro é chão de verdade): só o vão, a mais de END metros de cada ponta
-      const END = rad + 6;
       let total = 0;
       for (let s = 0; s + 1 < r.pts.length; s++) total += Math.hypot(r.pts[s + 1][0] - r.pts[s][0], r.pts[s + 1][1] - r.pts[s][1]);
-      if (total < 2 * END) continue;
+      // nas pontes curtas (um viaduto de 20 m sobre uma rua) fica um quarto de cada lado
+      const END = Math.min(rad + 6, total / 4);
       const pix = r.pts.map(([x, z]) => {
         const [lon, lat] = unproject(x, z);
         return [(lon - dem.west) / dem.dLon - 0.5, (dem.north - lat) / dem.dLat - 0.5];
@@ -325,11 +329,24 @@ function fineGround(dem: Dem, coarse: Dem, coarseGround: Float32Array, roads: Ro
             py = ay + ((by - ay) * k) / n;
           const rx = Math.ceil(rad / mLon),
             ry = Math.ceil(rad / mLat);
+          // só sai o que fica acima do chão dos dois lados (o tabuleiro que o MDT guardou): a trincheira ou o vale
+          // por baixo da ponte ficam (refeitos dos lados, enchiam a trincheira da linha de Leixões debaixo do
+          // Viaduto de Ramalde, e a via de baixo subia)
+          const dl = Math.hypot((bx - ax) * mLon, (by - ay) * mLat) || 1;
+          const qx = (-(by - ay) * mLat) / dl,
+            qy = ((bx - ax) * mLon) / dl;
+          const side = (o: number) => {
+            const sx = Math.round(px + (qx * o) / mLon),
+              sy = Math.round(py + (qy * o) / mLat);
+            return sx < 0 || sy < 0 || sx >= W || sy >= H ? NaN : dem.data[sx + W * sy];
+          };
+          const sides = [side(rad + 3), side(-(rad + 3))].filter(v => !Number.isNaN(v));
+          const limit = sides.length ? Math.max(...sides) + 2 : -Infinity;
           for (let y = Math.max(0, Math.round(py) - ry); y <= Math.min(H - 1, Math.round(py) + ry); y++)
             for (let x = Math.max(0, Math.round(px) - rx); x <= Math.min(W - 1, Math.round(px) + rx); x++) {
               if (Math.hypot((x - px) * mLon, (y - py) * mLat) > rad) continue;
               const q = x + W * y;
-              if (!Number.isNaN(data[q])) (data[q] = NaN), (cutMask[q] = 1), cut++;
+              if (!Number.isNaN(data[q]) && dem.data[q] > limit) (data[q] = NaN), (cutMask[q] = 1), cut++;
             }
         }
         along += segLen;
@@ -739,7 +756,7 @@ function seaFromCoast(coast: P2[][], h: Float32Array, nx: number, nz: number, x0
   return sea;
 }
 
-export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[], peaks: { x: number; z: number; ele: number; name: string }[] = [], coast: P2[][] = [], built: Ring[] = [], fine: Dem | null = null, waterways: { pts: P2[]; width: number }[] = []): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number> } {
+export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: number; z1: number }, areas: Area[], roads: Road[], peaks: { x: number; z: number; ele: number; name: string }[] = [], coast: P2[][] = [], built: Ring[] = [], fine: Dem | null = null, waterways: { pts: P2[]; width: number }[] = [], aqueducts: Aqueduct[] = [], surface: Dem | null = null): { terrain: Terrain; profiled: Profiled[]; anchors: Map<number, number>; needs: Map<Road, Need[]>; targets: Map<Road, Need[]> } {
   const step = TERRAIN_STEP;
   const x0 = range.x0 * CHUNK,
     z0 = range.z0 * CHUNK;
@@ -934,6 +951,8 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   // tabuleiro vai à altura do chão logo adiante dela (no prolongamento da ponte), e as vias que chegam ali
   // sobem ou descem até ela
   const anchors = new Map<number, number>();
+  let needs = new Map<Road, Need[]>();
+  let targets = new Map<Road, Need[]>();
   {
     const br = roads.filter(r => r.bridge && !r.tunnel);
     const parent = br.map((_, i) => i);
@@ -967,19 +986,102 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
           }
       }
     });
+    // o vão livre sobre o que passa por baixo (clearance.ts): a ponta da ponte sobe o bastante para o tabuleiro
+    // chegar à altura exigida com a rampa máxima, e as vias que chegam sobem com ela (em aterro)
+    needs = clearanceNeeds(roads, at, aqueducts);
+    // a altura verdadeira dos tabuleiros, da superfície Lidar (onde há)
+    if (surface) {
+      const S = surface;
+      const surfAt = (x: number, z: number): number => {
+        const [lon, lat] = unproject(x, z);
+        const fx = (lon - S.west) / S.dLon - 0.5,
+          fy = (S.north - lat) / S.dLat - 0.5;
+        const i = Math.floor(fx),
+          j = Math.floor(fy);
+        if (i < 0 || j < 0 || i >= S.width - 1 || j >= S.height - 1) return NaN;
+        const u = fx - i,
+          v = fy - j;
+        const k = i + S.width * j;
+        return (S.data[k] * (1 - u) + S.data[k + 1] * u) * (1 - v) + (S.data[k + S.width] * (1 - u) + S.data[k + S.width + 1] * u) * v;
+      };
+      // só como mínimo: sobre o rio o MDS às vezes não tem o tabuleiro (lê a água), e o eixo do OSM pode passar ao
+      // lado dele; as correções que contam são para cima (a Ponte do Infante, a do Freixo, a das Andresas)
+      targets = deckTargets(roads, (x, z) => Math.max(at(x, z), WATER_LEVEL), surfAt);
+      for (const [r, t] of targets) needs.set(r, [...(needs.get(r) ?? []), ...t]);
+      if (targets.size) console.log(`  tabuleiros com a altura mínima do Lidar de superfície: ${targets.size} troços de ponte`);
+    }
+    const groupNeeds = new Map<number, Need[]>();
+    br.forEach((r, i) => {
+      const n = needs.get(r);
+      if (!n) return;
+      const g = find(i);
+      const l = groupNeeds.get(g);
+      if (l) l.push(...n);
+      else groupNeeds.set(g, [...n]);
+    });
+    // todas as pontas de troços de ponte: as soltas (onde chega a via em terra) e as junções entre troços (onde um
+    // viaduto se divide): as duas pontas da junção ficam à mesma altura, e o tabuleiro não salta lá
+    const height = new Map<number, { h: number }>();
     for (const [node, list] of byNode) {
-      if (list.length !== 1 || !wet.has(find(list[0])) || under.has(find(list[0]))) continue;
       const r = br[list[0]];
       const first = node === r.nodes[0];
       const p = first ? r.pts[0] : r.pts[r.pts.length - 1],
         q = first ? r.pts[1] : r.pts[r.pts.length - 2];
-      const len = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
-      const dx = (p[0] - q[0]) / len,
-        dz = (p[1] - q[1]) / len;
-      let m = at(p[0], p[1]);
-      for (const d of [8, 16, 24]) m = Math.max(m, at(p[0] + dx * d, p[1] + dz * d));
-      anchors.set(node, m);
+      const ground = at(p[0], p[1]);
+      let m = ground;
+      let anchored = false;
+      if (list.length === 1 && wet.has(find(list[0])) && !under.has(find(list[0]))) {
+        const len = Math.hypot(p[0] - q[0], p[1] - q[1]) || 1;
+        const dx = (p[0] - q[0]) / len,
+          dz = (p[1] - q[1]) / len;
+        for (const d of [8, 16, 24]) m = Math.max(m, at(p[0] + dx * d, p[1] + dz * d));
+        anchored = true;
+      }
+      for (const g of new Set(list.map(find)))
+        for (const n of groupNeeds.get(g) ?? []) {
+          const need = n.y - maxGrade(r.cls) * Math.hypot(n.x - p[0], n.z - p[1]);
+          if (need > m) m = need;
+        }
+      // a ponta sobre a água (um troço partido no meio do rio) fica à altura de passar sobre ela
+      if (ground < WATER_LEVEL + 0.2) m = Math.max(m, WATER_LEVEL + (r.layer >= 2 ? 9 : 7));
+      // e o próprio tabuleiro: o chão por baixo dele (+0,6 m) e a água (o vão de navegação) a descer até à ponta com
+      // a rampa máxima. Sem isto a ponta ficava no pé de um muro de suporte (o Lidar tem-nos a prumo) ou na borda do
+      // cais, e o tabuleiro subia 3 a 6 m nos primeiros 4 m
+      for (const i of list) {
+        const rr = br[i];
+        const g = find(i);
+        const pts = densify(rr.nodes[0] === node ? rr.pts : [...rr.pts].reverse(), 4);
+        const G = maxGrade(rr.cls);
+        let d = 0;
+        for (let k = 1; k < pts.length - 1; k++) {
+          d += Math.hypot(pts[k][0] - pts[k - 1][0], pts[k][1] - pts[k - 1][1]);
+          const gy = at(pts[k][0], pts[k][1]);
+          const lb = gy < WATER_LEVEL + 0.2 ? (under.has(g) ? gy : WATER_LEVEL + Math.max(rr.layer >= 2 ? 9 : 7, (rr.marine ?? 0) * 1.2)) : gy + 0.6 * Math.min(1, d / 8);
+          m = Math.max(m, lb - G * d);
+        }
+      }
+      height.set(node, { h: m });
+      void anchored;
     }
+    // as alturas propagam-se pela rede das pontes: nenhum troço pode subir mais do que a rampa máxima do tipo de via
+    // (um ramal de 12 m que liga o chão a um viaduto 5 m acima era uma rampa de 45%). Só sobe: a ponta mais baixa
+    // vai ao encontro da mais alta, e a via em terra que chega a ela sobe em aterro
+    for (let pass = 0, changed = true; changed && pass < 200; pass++) {
+      changed = false;
+      for (const r of br) {
+        const a = height.get(r.nodes[0]),
+          b = height.get(r.nodes[r.nodes.length - 1]);
+        if (!a || !b) continue;
+        let len = 0;
+        for (let k = 0; k + 1 < r.pts.length; k++) len += Math.hypot(r.pts[k + 1][0] - r.pts[k][0], r.pts[k + 1][1] - r.pts[k][1]);
+        const drop = maxGrade(r.cls) * len;
+        if (a.h < b.h - drop - 0.01) (a.h = b.h - drop), (changed = true);
+        if (b.h < a.h - drop - 0.01) (b.h = a.h - drop), (changed = true);
+      }
+    }
+    // todas as pontas ficam com a altura daqui: o terreno final (depois das vias em terra, que o aplainam e levantam
+    // aterros) já não é o mesmo, e a ponta lida dele saía metros acima ou abaixo da do outro lado
+    for (const [node, v] of height) anchors.set(node, v.h);
   }
   // 3. perfis das vias em terra
   const profiled: Profiled[] = [];
@@ -1009,7 +1111,8 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       if (hEnd === undefined) continue;
       const n = ys.length;
       const e = end ? n - 1 : 0;
-      const reach = Math.min(160, Math.max(24, Math.abs(hEnd - ys[e]) * 7));
+      // a rampa de acesso com a inclinação de estrada do tipo da via (5% nas vias rápidas, 8% nas outras)
+      const reach = Math.min(400, Math.max(24, Math.abs(hEnd - ys[e]) / maxGrade(road.cls)));
       for (let i = 0; i < n; i++) {
         const dist = Math.abs(i - e) * 4;
         if (dist >= reach) continue;
@@ -1018,6 +1121,19 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
     }
     profiled.push({ road, pts: dense.map(([x, z], i) => [x, ys[i], z]) });
   }
+  // o chão antes de as vias o aplainarem (o das pontes: o tabuleiro passa a 0,6 m do chão de verdade, não dos
+  // aterros das rampas de acesso, que vêm depois e invadem o começo do tabuleiro)
+  const h0 = Float32Array.from(h);
+  const at0 = (x: number, z: number): number => {
+    const fx = (x - x0) / step,
+      fz = (z - z0) / step;
+    const i = Math.max(0, Math.min(nx - 2, Math.floor(fx))),
+      j = Math.max(0, Math.min(nz - 2, Math.floor(fz)));
+    const tx = Math.max(0, Math.min(1, fx - i)),
+      tz = Math.max(0, Math.min(1, fz - j));
+    const k = i + nx * j;
+    return (h0[k] * (1 - tx) + h0[k + 1] * tx) * (1 - tz) + (h0[k + nx] * (1 - tx) + h0[k + nx + 1] * tx) * tz;
+  };
   // 4. aplaina o terreno embaixo das vias (a via mais perto de cada vértice manda)
   const best = new Float32Array(nx * nz).fill(Infinity);
   const target = new Float32Array(nx * nz);
@@ -1052,7 +1168,7 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   }
   for (let k = 0; k < nx * nz; k++) if (weight[k] > 0) h[k] = Math.max(LAND_MIN, h[k] + (target[k] - h[k]) * weight[k]);
   const holes = new Uint8Array((nx - 1) * (nz - 1));
-  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, wl }, profiled, anchors };
+  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, at0, wl }, profiled, anchors, needs, targets };
 }
 
 const smooth = (t: number): number => {
