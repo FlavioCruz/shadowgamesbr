@@ -29,7 +29,8 @@ export const SECTION = {
   roadPlans: 13, // as vias em polilinhas (faixa, passeios, lancis, passadeiras): o jogo monta-as no worker
   water: 14, // o nível da água interior (lagos, açudes, rios acima do mar) por ponto do terreno; opcional
   woods: 15, // as matas e os parques por ponto do terreno: as árvores deles nascem na leitura (versão 5)
-  boxes: 16 // caixas simples (muros, cais, pilares) que o jogo monta (versão 5)
+  boxes: 16, // caixas simples (muros, cais, pilares) que o jogo monta (versão 5)
+  signals: 17 // os semáforos (x, z do bloco), para o trânsito; opcional
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
@@ -495,6 +496,8 @@ export interface ChunkData {
   decks: Deck[];
   graph: Graph | null;
   labels: Label[];
+  /** Os semáforos do OSM: x, z (do bloco) por semáforo. */
+  signals?: Float32Array;
 }
 
 /** A regra de uma classe de mata: a fração dos pontos com árvore, e a fração delas que é do tipo `alt`. */
@@ -849,6 +852,13 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       w.array(g.info);
     });
   }
+  if (c.signals?.length) {
+    const sg = c.signals;
+    section(SECTION.signals, () => {
+      w.u32(sg.length / 2);
+      w.array(sg);
+    });
+  }
   if (c.labels.length)
     section(SECTION.labels, () => {
       const enc = new TextEncoder();
@@ -974,6 +984,9 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         out.trees = tr;
         break;
       }
+      case SECTION.signals:
+        out.signals = new Float32Array(buf, at + 4, view.getUint32(at, true) * 2);
+        break;
       case SECTION.boxes: {
         const nb = view.getUint32(at, true);
         const b = new Uint8Array(buf, at + 4, nb * 20);

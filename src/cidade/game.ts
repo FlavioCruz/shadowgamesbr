@@ -859,6 +859,10 @@ export async function boot(city: City): Promise<void> {
     get mode() {
       return mode;
     },
+    /** O trânsito, para as medidas da auditoria: carros, batidas entre eles e cruzamentos com semáforo. */
+    traffic: () => ({ cars: traffic.count, collisions: traffic.collisions, signals: traffic.signals, ...traffic.flow() }),
+    trafficPairs: () => traffic.closePairs(),
+    trafficStuck: () => traffic.stuckInfo(),
     get driving() {
       return driving;
     },

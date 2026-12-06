@@ -112,6 +112,9 @@ export default defineConfig({
   appType: 'mpa',
   plugins: [siteHtml, sentryUpload].filter(Boolean),
   define: { __APP_VERSION__: JSON.stringify(version) },
+  // os mapas das cidades (dezenas de milhares de arquivos, regravados a cada geração), o cache e o trabalho da
+  // auditoria não são vigiados: sem isso o servidor de desenvolvimento travava quando o gerador regravava um mapa
+  server: { watch: { ignored: ['**/public/a-invicta/**', '**/public/cidade-maravilhosa/**', '**/pipeline/cache/**', '**/auditoria/trabalho/**', '**/dist/**'] } },
   build: {
     sourcemap: sentryUpload ? 'hidden' : false,
     // three r128 inteiro tem ~600 kB minificado; o aviso padrão (500 kB) não ajuda aqui.

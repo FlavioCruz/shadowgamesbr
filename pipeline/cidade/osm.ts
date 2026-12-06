@@ -29,6 +29,10 @@ export interface Road {
   bridgeName: string;
   /** Gabarito de navegação sob a ponte (m), do OSM (`maxheight:marine`, `seamark:bridge:clearance_height`); 0 sem. */
   marine?: number;
+  /** Só ônibus (os corredores do BRT): os carros não entram. */
+  bus?: boolean;
+  /** Pista ou caminho de circulação de aeroporto: asfalto, fora do trânsito e sem passeios nem candeeiros. */
+  air?: boolean;
   maxspeed: number;
   /** Paralelepípedo (granito), comum na Ribeira. */
   cobble: boolean;
@@ -128,7 +132,9 @@ const HIGHWAY: Record<string, RoadClass> = {
   bridleway: ROAD.footway,
   steps: ROAD.steps,
   cycleway: ROAD.cycleway,
-  track: ROAD.track
+  track: ROAD.track,
+  // os corredores do BRT do Rio (TransOeste, TransCarioca, TransOlímpica, TransBrasil): só ônibus
+  busway: ROAD.primary
 };
 
 /** Largura de uma via de cada classe (m) quando o OSM não diz. */
@@ -164,6 +170,7 @@ function roadOf(w: OsmWay): Road | null {
   let cls: RoadClass | undefined;
   let street = false;
   if (t.highway) cls = HIGHWAY[t.highway];
+  else if (t.aeroway === 'runway' || t.aeroway === 'taxiway') cls = t.aeroway === 'runway' ? ROAD.motorway : ROAD.service;
   else if (t.railway) {
     const bridge = !!t.bridge && t.bridge !== 'no';
     if (t.railway === 'tram' || t.railway === 'light_rail' || t.railway === 'funicular') cls = ROAD.tram;
@@ -173,7 +180,8 @@ function roadOf(w: OsmWay): Road | null {
   }
   if (cls === undefined) return null;
   if (t.area === 'yes' && t.highway === 'pedestrian') return null; // praça: vai como área
-  const opened = ['bus', 'psv', 'taxi', 'foot', 'bicycle'].some(k => t[k] === 'yes') || !!t['access:conditional'];
+  // num corredor de ônibus, access=no quer dizer "nenhum outro"; designated e permissive também abrem
+  const opened = ['bus', 'psv', 'taxi', 'foot', 'bicycle'].some(k => t[k] === 'yes' || t[k] === 'designated' || t[k] === 'permissive') || !!t['access:conditional'] || t.highway === 'busway';
   if (t.access === 'no' && cls <= ROAD.service && t.highway !== 'service' && !opened) return null;
   const tunnel = !!t.tunnel && t.tunnel !== 'no' && t.tunnel !== 'building_passage' && t.tunnel !== 'culvert';
   // o metro corre em túnel fundo: não aparece à superfície e não abre bocas no terreno
@@ -183,8 +191,10 @@ function roadOf(w: OsmWay): Road | null {
   const footTunnel = tunnel && (cls === ROAD.footway || cls === ROAD.pedestrian || cls === ROAD.steps || cls === ROAD.cycleway) && (num(t.layer) || -1) > -2 && t.indoor !== 'yes' && t.location !== 'underground';
   if (tunnel && cls > ROAD.residential && cls !== ROAD.rail && !footTunnel) return null;
   const lanes = Math.max(1, num(t.lanes) || (cls <= ROAD.primary ? 2 : 1));
+  const air = t.aeroway === 'runway' || t.aeroway === 'taxiway';
   let width = num(t.width);
-  if (!(width > 1 && width < 40)) width = t.lanes && cls <= ROAD.service ? Math.max(DEFAULT_WIDTH[cls], lanes * 3.2) : DEFAULT_WIDTH[cls];
+  if (air) width = width > 8 && width < 100 ? width : t.aeroway === 'runway' ? 45 : 23;
+  else if (!(width > 1 && width < 40)) width = t.highway === 'busway' ? Math.max(7, (num(t.lanes) || 2) * 3.5) : t.lanes && cls <= ROAD.service ? Math.max(DEFAULT_WIDTH[cls], lanes * 3.2) : DEFAULT_WIDTH[cls];
   const ow = t.oneway === 'yes' || t.oneway === '1' || t.junction === 'roundabout' || t.highway === 'motorway' ? 1 : t.oneway === '-1' ? -1 : 0;
   const pts = w.geometry.map(ll);
   if (pts.length < 2) return null;
@@ -202,6 +212,8 @@ function roadOf(w: OsmWay): Road | null {
     name: t.name || '',
     bridgeName: t['bridge:name'] || (t.bridge && t.name && /ponte|viaduto/i.test(t.name) ? t.name : ''),
     marine: parseFloat(t['maxheight:marine'] || t['seamark:bridge:clearance_height'] || t['seamark:bridge:clearance_height_closed'] || '') || 0,
+    bus: t.highway === 'busway',
+    air,
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
     street,
@@ -377,7 +389,13 @@ export function readOsm(elements: OsmElement[]): OsmData {
         out.walls.push({ id: w.id, pts: w.geometry.map(ll), height: h > 0 ? h : city ? 9 : 1.8, thick: city ? 2.6 : 0.4, kind: city ? 'city' : 'wall' });
         continue;
       }
-      if (t.highway || t.railway) {
+      // os pátios dos aeroportos: chão calçado
+      if (t.aeroway === 'apron') {
+        const ring = closedRing(w);
+        if (ring) out.areas.push({ id: w.id, kind: 'urban', outer: ring, holes: [], name: '' });
+        continue;
+      }
+      if (t.highway || t.railway || t.aeroway === 'runway' || t.aeroway === 'taxiway') {
         const isArea = t.area === 'yes' && (t.highway === 'pedestrian' || t.highway === 'footway');
         if (isArea) {
           const ring = closedRing(w);

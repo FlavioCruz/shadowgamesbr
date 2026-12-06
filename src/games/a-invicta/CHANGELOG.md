@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.17.0] — 2026-12-06
+
+Semáforos.
+
+### Novo
+- **Os semáforos funcionam**: nos cruzamentos onde há semáforos de verdade, os carros param na linha no vermelho
+  e no amarelo e arrancam no verde, com os dois sentidos do cruzamento a alternar.
+- **A pista do Aeroporto Francisco Sá Carneiro**, com os caminhos de circulação e as placas de estacionamento dos
+  aviões.
+
+### Corrigido
+- **O trânsito bate muito menos**: cada carro trava para quem está no seu caminho, também depois da curva e dentro
+  do cruzamento, mantém a distância (maior atrás dos autocarros) e cede a passagem à via maior e a quem vem pela
+  direita. Os engarrafamentos sem saída numa rotunda desfazem-se.
+
 ## [0.16.0] — 2026-12-06
 
 Os viadutos por cima das ruas.

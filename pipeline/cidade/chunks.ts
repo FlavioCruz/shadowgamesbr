@@ -28,6 +28,8 @@ export interface Parts {
   decks: Deck[];
   graph: { ids: number[]; nodes: number[]; edges: number[]; info: number[]; index: Map<number, number> };
   labels: Label[];
+  /** Semáforos do OSM: x, z (do bloco) por nó (o jogo liga-os ao cruzamento mais perto). */
+  signals: number[];
 }
 
 export class ChunkSet {
@@ -62,7 +64,8 @@ export class ChunkSet {
         solids: [],
         decks: [],
         graph: { ids: [], nodes: [], edges: [], info: [], index: new Map() },
-        labels: []
+        labels: [],
+        signals: []
       };
       this.map.set(key, p);
     }
@@ -162,7 +165,8 @@ export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Arr
         solids: p.solids,
         decks: p.decks,
         graph: { ids: Float64Array.from(p.graph.ids), nodes: Float32Array.from(p.graph.nodes), edges: Uint32Array.from(p.graph.edges), info: Uint8Array.from(p.graph.info) },
-        labels: p.labels
+        labels: p.labels,
+        signals: p.signals.length ? Float32Array.from(p.signals) : undefined
       };
       out.set(chunkKey(cx, cz), encodeChunk(data));
     }

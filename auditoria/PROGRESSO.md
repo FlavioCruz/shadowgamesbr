@@ -40,6 +40,8 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 2: cumprida e publicada (A Invicta 0.16.0, Cidade Maravilhosa 0.8.0).**
 
+**Área nova do Rio (Zona Oeste e São Gonçalo inteiro): medida e publicada (Cidade Maravilhosa 0.9.0).** A Fase 3 ficou para o fim (pedido do dono); a seguir vem a Fase 4.
+
 As fases seguintes (3 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
@@ -47,6 +49,19 @@ As fases seguintes (3 a 6) entram na tabela quando começarem.
 (nenhuma por enquanto; a publicação da Fase 1 e do empacotamento foi autorizada e feita em 06/12)
 
 ## Rodadas
+
+### 06/12 — Área nova do Rio e o começo da Fase 3 (publicados: A Invicta 0.17.0, Cidade Maravilhosa 0.9.0)
+
+- **A escala `metropole`** (`pipeline/cidades/rio.ts`): o município inteiro (a Zona Oeste com Santa Cruz e Guaratiba: o tamanho deu, não foi preciso cortar), Niterói e São Gonçalo inteiros, até -22,735 ao norte; bbox [-43,80, -23,09, -42,89, -22,735], mapa a 4 m/pixel. Novos lugares: Barra, Recreio, Grumari, Freguesia, Realengo, Bangu, Campo Grande, Barra de Guaratiba, Santa Cruz. O jogo do Rio passa a ler `cidade-maravilhosa/metropole` (`src/games/cidade-maravilhosa/cidade.ts`); a descrição do site com as traduções já foi atualizada.
+- **Tamanho e memória:** 262 MB (15.040 blocos), pico de 13,7 GB, 18 min (25 com o recorte do OSM). Mapas do site: ~315 MB (limite 700).
+- **Medidas na área nova** (antes de publicar, como pede o prompt): relevo da Zona Oeste contra o Lidar (`rio-oeste`, 273 pontos) mediana 0,10 m, > 2 m 0%, planos com rampa 0%, ladeiras achatadas 5% (1 de 20); no mapa todo: degraus mar/água 0,08 km, corpos afundados 5 pequenos, ruas debaixo d'água 0,4 km, cursos d'água 97,7% de 1.420 km, tabuleiros com rampa > 12% 10 de 5.310, emendas 0. Capturas: `trabalho/pares/metropole.jpg`.
+- **BRT e aeroportos** (Fase 3): `highway=busway` vira via só de ônibus (bit 128 das flags da via e do grafo; os carros não entram nem nascem lá); pistas e caminhos de circulação de aeroporto como faixas largas fora do trânsito, pátios calçados. Nova `vias-presentes.ts`: pistas 100% no Rio (17,4 km) e no Porto (3,1 km); BRT 94,4% de 262 km (faltavam os corredores com `access=no` sem `bus=yes`, que o leitor descartava; corrigido, a medir no próximo mapa).
+- **Semáforos e trânsito** (Fase 3): nova secção `signals` nos blocos (os semáforos do OSM, ligados no jogo ao cruzamento mais perto); ciclo de 60 s por eixo, os carros param na linha no vermelho e no amarelo; preferência nos cruzamentos sem semáforo (via maior, depois quem vem pela direita); cada carro olha 20 m da rota de verdade (atravessando os troços de 1 m dos cruzamentos do OSM) e não avança mais que o espaço até quem está nela; dois que se bloqueiam, passa o de número menor; sem meia-volta nos becos. Nova `transito.mjs` (batidas pela planta dos veículos, fração a andar, parados há mais de 30 s). Porto, em 2 lugares: de 51 batidas em 90 s (a lógica antiga) para 0 e 6.
+- **O dono tirou** os critérios "veículos que cortam o jogador" e "tipos de veículo" (06/12).
+- **Servidor de desenvolvimento:** `vite.config.js` deixa de vigiar os mapas e o cache (travava com os 15 mil arquivos novos).
+- **BRT depois da correção do leitor:** 100% dos 262 km (as pontes do BRT, 14,5 km, contam pelo tabuleiro de rua; a medida aceita qualquer tabuleiro de rua ali, então é um pouco generosa nas pontes).
+- **Trânsito, a última medida** (`transito.mjs`, 5 lugares do Porto, 120 s cada): 0, 7, 0, 11 e 15 batidas (33 em 10 min; com a lógica antiga eram ~25 por minuto); 51% a 74% dos carros a andar, 14 a 20 km/h de média, nenhum parado no fim (os anéis engarrafados desfazem-se: quem está parado há mais de 25 s longe da câmara sai, e não nascem carros enquanto mais de 30% estiverem parados). A distância de seguimento depende do comprimento dos dois (carro 4,4 m, ônibus 12 m).
+- **O dono (06/12): a Fase 3 inteira fica para o fim, depois da 6, e as batidas zero ficam para depois.** O que já foi feito dela segue publicado. A seguir: a Fase 4 (construções).
 
 ### 06/12 — Fase 2: viadutos, rampas, pontes e passagens
 

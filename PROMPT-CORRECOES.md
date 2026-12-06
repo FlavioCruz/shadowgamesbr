@@ -125,6 +125,8 @@ Hoje o tabuleiro só ganha altura sobre a água; em terra fica a 0,6 m do chão 
 
 ## Fase 3: transporte público e trânsito
 
+**Ordem (o dono, 06/12):** esta fase é menos importante que as outras e fica para o fim, depois da 6; as batidas zero no trânsito também ficam para depois. O que já foi feito dela (BRT, pistas de aeroporto, semáforos, trânsito com muito menos batidas) está publicado; o resto espera.
+
 Seções D e E da auditoria. As tabelas de linhas e estações, com o nível de cada uma, estão em `auditoria/dados/`.
 
 - **Metrô subterrâneo:** túneis, estações com plataforma e mezanino, e os acessos na rua (102 no Rio, 99 no Porto), por onde o jogador desce. A profundidade vem da camada do OSM e das poucas cotas publicadas (seção D); marque no código o que é estimativa.

@@ -61,6 +61,8 @@ export const CITY: CityDef = {
     // mais Niterói inteira (do Centro e de Icaraí à Região Oceânica), do outro lado da baía, e o oeste de São Gonçalo;
     // desde 06/12 até -22,735 ao norte, para entrar a Ilha de Paquetá (as barcas da Praça XV vão até lá)
     { id: 'niteroi', name: 'Rio e Niterói', bbox: [-43.42, -23.005, -42.96, -22.735], mapRes: 3 },
+    // o município inteiro (a Zona Oeste até Santa Cruz e Guaratiba), Niterói e São Gonçalo inteiros (06/12)
+    { id: 'metropole', name: 'Rio, Niterói e São Gonçalo', bbox: [-43.8, -23.09, -42.89, -22.735], mapRes: 4 },
     // a seguir: a Grande Tijuca inteira, São Cristóvão, o Centro e a Zona Sul (até Ipanema e à Urca)
     { id: 'grande', name: 'Grande Tijuca, Centro e Zona Sul', bbox: [-43.3, -22.99, -43.15, -22.88], mapRes: 4 }
   ],
@@ -188,7 +190,17 @@ export const CITY: CityDef = {
     ['sao-goncalo', 'São Gonçalo (Centro)', -43.0540, -22.8270],
     ['alcantara', 'Alcântara (São Gonçalo)', -42.9990, -22.8210],
     // a Ilha de Paquetá, no terminal das barcas
-    ['paqueta', 'Ilha de Paquetá', -43.1075, -22.7615]
+    ['paqueta', 'Ilha de Paquetá', -43.1075, -22.7615],
+    // a Zona Oeste
+    ['barra', 'Barra da Tijuca (Jardim Oceânico)', -43.3115, -23.0085],
+    ['recreio', 'Recreio dos Bandeirantes', -43.4665, -23.0170],
+    ['grumari', 'Praia de Grumari', -43.5245, -23.0480],
+    ['jacarepagua', 'Freguesia (Jacarepaguá)', -43.3425, -22.9395],
+    ['realengo', 'Realengo', -43.4330, -22.8775],
+    ['bangu', 'Bangu', -43.4655, -22.8755],
+    ['campo-grande', 'Campo Grande', -43.5605, -22.9025],
+    ['guaratiba', 'Barra de Guaratiba', -43.5660, -23.0675],
+    ['santa-cruz', 'Santa Cruz', -43.6865, -22.9195]
   ],
   // a Ponte Rio–Niterói: começar no tabuleiro, por cima da baía
   deckPlaces: [['ponte', 'Ponte Rio–Niterói', /^ponte rio[ -–]niter[óo]i$/i, 2]],

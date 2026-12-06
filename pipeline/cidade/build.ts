@@ -203,4 +203,4 @@ const manifest: Manifest = {
     (fine && def.lidarCredit ? ` · Relevo: ${def.lidarCredit}` : '')
 };
 writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 1));
-lap(`${files.size} blocos gravados (${(bytes / 1048576).toFixed(1)} MB) em public/${def.game}/${scale.id}/`);
+lap(`${files.size} blocos gravados (${(bytes / 1048576).toFixed(1)} MB) em public/${def.game}/${scale.id}/; memória no pico ${(process.resourceUsage().maxRSS / 1048576).toFixed(1)} GB`);

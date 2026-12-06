@@ -16,7 +16,7 @@ export const WALL_LAMP = 100;
 /** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
 export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700 } as const;
 
-export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64 } as const;
+export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64, bus: 128 } as const;
 
 /** Altura da faixa acima do terreno, por classe (as maiores por cima nos cruzamentos). */
 export const LIFT: Record<number, number> = {
@@ -43,13 +43,13 @@ export const LIFT: Record<number, number> = {
  */
 export const liftOf = (cls: number, id: number): number => (LIFT[cls] ?? 0.08) + ((Math.imul(id | 0, 2654435761 | 0) >>> 0) % 4096) / 4096 * 0.024;
 
-export const drivable = (r: Road): boolean => r.cls <= ROAD.service;
+export const drivable = (r: Road): boolean => r.cls <= ROAD.service && !r.air;
 /** Vias que entram no grafo: as de carros e as linhas de carril (metro, elétrico, comboio, funicular). */
 export const onGraph = (r: Road): boolean => drivable(r) || r.rail > 0;
-const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble;
+const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble && !r.bus && !r.air;
 
 export function flagsOf(r: Road): number {
-  return (r.oneway ? FLAG.oneway : 0) | (r.cobble ? FLAG.cobble : 0) | (r.bridge ? FLAG.bridge : 0) | (r.tunnel ? FLAG.tunnel : 0) | (r.street ? FLAG.street : 0);
+  return (r.oneway ? FLAG.oneway : 0) | (r.cobble ? FLAG.cobble : 0) | (r.bridge ? FLAG.bridge : 0) | (r.tunnel ? FLAG.tunnel : 0) | (r.street ? FLAG.street : 0) | (r.bus ? FLAG.bus : 0);
 }
 
 /** Normal de uma faixa: perpendicular ao comprimento e à largura, para cima. */
@@ -444,6 +444,9 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
     return best < 6 ? out : null;
   };
   for (const s of osm.signals) {
+    // o ponto do semáforo, para o trânsito (o jogo liga-o ao cruzamento mais perto)
+    const sp = chunks.at(s.x, s.z);
+    if (sp) sp.signals.push(s.x - sp.ox, s.z - sp.oz);
     const r = near(s.x, s.z);
     if (!r) continue;
     for (const sgn of [-1, 1]) {
@@ -485,6 +488,7 @@ export function addGraph(chunks: ChunkSet, road: Road, ys: number[]): void {
     // (bits 0-1), se há passeio (bit 2) e a meia largura da faixa em meios metros (bits 3-7: os peões)
     const sw = urbanStreet(road) && !road.bridge && !road.tunnel ? 4 : 0;
     const half = Math.min(31, Math.round(road.width));
-    parts.graph.info.push(road.cls, road.rail ? 0 : ow | sw | (half << 3), road.rail ? road.rail : Math.min(255, road.lanes), Math.min(255, Math.round(road.maxspeed / 2)));
+    // o quarto byte: a velocidade máxima em km/h / 2 (até 127) e, no bit 7, só ônibus (o BRT)
+    parts.graph.info.push(road.cls, road.rail ? 0 : ow | sw | (half << 3), road.rail ? road.rail : Math.min(255, road.lanes), Math.min(127, Math.round(road.maxspeed / 2)) | (road.bus ? 128 : 0));
   }
 }

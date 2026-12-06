@@ -2,6 +2,26 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.9.0] — 2026-12-06
+
+A Zona Oeste e São Gonçalo inteiro.
+
+### Novo
+- **A Zona Oeste inteira**: a Barra da Tijuca, o Recreio, Grumari, Jacarepaguá, Realengo, Bangu, Campo Grande,
+  Guaratiba e Santa Cruz, com o relevo do levantamento a laser da Prefeitura. Novos lugares na viagem rápida:
+  Barra da Tijuca, Recreio, Praia de Grumari, Freguesia, Realengo, Bangu, Campo Grande, Barra de Guaratiba e
+  Santa Cruz.
+- **São Gonçalo inteiro**, até a divisa com Itaboraí.
+- **Os corredores do BRT** (TransOeste, TransCarioca, TransOlímpica e TransBrasil), só para ônibus.
+- **As pistas dos aeroportos**: o Galeão, o Santos Dumont e Jacarepaguá, com os caminhos de circulação e os
+  pátios.
+- **Os semáforos funcionam**: nos cruzamentos com semáforo de verdade, os carros param no vermelho e no amarelo e
+  arrancam no verde.
+
+### Corrigido
+- **O trânsito bate muito menos**: cada carro freia para quem está no caminho dele, também depois da curva e dentro
+  do cruzamento, guarda distância (maior atrás dos ônibus) e dá a vez para a via maior e para quem vem da direita.
+
 ## [0.8.0] — 2026-12-06
 
 Os viadutos de verdade, a ponte nas alturas e os Arcos da Lapa.
