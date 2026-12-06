@@ -97,8 +97,17 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 
     const ml = num(t['building:min_level']);
     minH = ml > 0 ? ml * FLOOR : 0;
   }
+  // as coberturas (bombas de gasolina, portagens, cais de autocarros, garagens abertas): uma laje no alto, sobre
+  // pilares (eram uma caixa cheia do chão, e os carros atravessavam-na)
+  if (isCanopy(t)) {
+    h = Math.max(h, 4.5);
+    return { h, minH: h - 0.6 };
+  }
   return { h: Math.min(200, Math.max(2.5, h)), minH: Math.max(0, Math.min(minH, h - 1)) };
 }
+
+/** Cobertura sem paredes (building=roof, carport, canopy). */
+export const isCanopy = (t: Record<string, string>): boolean => t.building === 'roof' || t.building === 'carport' || t.building === 'canopy' || t['building:part'] === 'roof';
 
 /** A telha conforme a idade: nova (laranja vivo), antiga (mais escura), acastanhada, desbotada (acinzentada) e com
  * musgo (esverdeada); cada uma com o brilho a variar. */
@@ -367,7 +376,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       const t0 = terrain.at(cx, cz);
       gmin = Math.min(gmin, t0);
       gmax = Math.max(gmax, t0);
-      grounds.set(b, (g = { gmin, gmax, base: gmin + Math.min(gmax - gmin, 6) * 0.5 }));
+      // o chão do prédio: a meio da encosta (até 6 m acima do canto mais baixo; por baixo, o embasamento de pedra)
+      grounds.set(b, (g = { gmin, gmax, base: gmin + Math.min(gmax - gmin, 12) * 0.5 }));
     }
     return g;
   };
@@ -419,7 +429,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const ground = groundOf(b.part ? (parent.get(b) ?? b) : b);
     const gmin = ground.gmin,
       gmax = Math.max(ground.gmax, ...outer.map(([x, z]) => terrain.at(x, z)));
-    const base = ground.base; // o "chão" do prédio (rua de baixo + meia rampa)
+    // o "chão" do prédio (rua de baixo + meia rampa); a cobertura fica por cima do canto mais alto (os pilares descem)
+    const base = isCanopy(b.tags) ? gmax : ground.base;
     const hm = heightOf(b, hw, area, informal, cx, cz);
     // a altura explícita do OSM vale por cima do mínimo e do máximo do marco: as partes dos marcos mapeados em 3D (a
     // torre dos Clérigos por andares, 40, 50, 60 e 75 m) herdam o nome do prédio, e o mínimo da torre (66 m) fazia de
@@ -430,6 +441,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     // do canto mais alto do terreno
     const roof = num(b.tags['lidar:roof']);
     if (roof > 0 && !lm && b.tags['height:source'] === 'lidar') h = Math.max(roof - base, gmax + 2 - base, 2.2);
+    // nenhum telhado abaixo do terreno à volta: pelo menos 2 m de parede acima do canto mais alto (os prédios no chão)
+    if (!(hm.minH > 0) && !(lm && (lm.bowl || lm.taper || lm.facet))) h = Math.max(h, gmax + 2 - base);
     const minH = hm.minH;
     const rule = !lm && !b.tags.height && !b.tags['building:levels'] ? ruleAt(cx, cz) : undefined;
     const ruleBlock = rule && area >= rule.minArea && area <= (rule.maxArea ?? Infinity);
@@ -437,6 +450,13 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
     if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
+    // a cobertura é uma laje lisa de betão (sem telha nem águas)
+    if (isCanopy(b.tags) && !lm) {
+      st.roof = CELL.terraco;
+      st.hip = false;
+      st.cell = CELL.betao;
+      st.roofColor = tint(0xffffff, 0.9);
+    }
     // as projeções do IPP numa igreja com a planta redonda ou octogonal (o tambor da cúpula, o alto das torres da
     // Candelária) levam cúpula: a base do IPP só tem a planta e a altura do topo
     const par = b.part ? parent.get(b) : undefined;
@@ -498,6 +518,18 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito) && !lm && rnd(b.id, 151) < 0.8 + hw * 0.2 ? (city().trims === 'paint' && st.cell !== CELL.granito ? 2 : 1) << 2 : 0)
     });
+    // os pilares da cobertura: nos cantos do contorno (no máximo 12, os mais afastados entre si), um pouco para dentro
+    if (isCanopy(b.tags) && area > 12 && minH > 2) {
+      const step = Math.max(1, Math.ceil(outer.length / 12));
+      for (let i = 0; i < outer.length; i += step) {
+        const [x, z] = outer[i];
+        const l = Math.hypot(cx - x, cz - z) || 1;
+        const px = x + ((cx - x) / l) * 0.5,
+          pz = z + ((cz - z) / l) * 0.5;
+        const g = terrain.at(px, pz);
+        if (base + minH - g > 0.5) parts.buildings.box(px, g - 0.3, pz, 1, 0, 0.35, 0.35, base + minH - g + 0.3, [...tint(0xd8d8d4, 1), CELL.betao] as const);
+      }
+    }
     made++;
   }
   // muralhas e muros

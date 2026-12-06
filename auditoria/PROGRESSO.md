@@ -53,13 +53,31 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 4: cumprida e publicada (A Invicta 0.18.0, Cidade Maravilhosa 0.10.0).** A seguir: a Fase 5 (malhas e montagem); a 3 fica para o fim.
 
-As fases seguintes (5 e 6, e a 3 no fim) entram na tabela quando começarem.
+| 5 | Porto: prédios no chão com a faixa por dentro (`construcao.ts`; a medida passou a contar só os prédios no chão: as coberturas e os prédios sobre passagens ficam por cima da via) | 8.149 (5,0%) | 331 (0,20%) | até 0,2% | quase (as esquinas dos cruzamentos e as vias com o eixo dentro de um prédio) |
+| 5 | Porto: telhados abaixo do terreno vizinho | 17.466 | 0 | 0 | cumprido |
+| 5 | Porto: prédios com mais de 10 m de desnível sem embasamento (a medida conta a fundação à vista sem o soco de pedra) | 26.492 | 0 (os 740 com mais de 10 m têm embasamento em degraus) | 0 | cumprido |
+| 5 | Porto: árvores na pista, no trilho ou dentro de prédio | 8.345 | 127 de 1.256.148 (0,010%) | até 0,05% | cumprido |
+| 5 | Porto: objetos de rua na pista ou dentro de prédio | 16.361 | 75 de 130.361 (0,058%) | até 0,1% | cumprido |
+| 5 | Porto: trechos de rua com mais de 8% de inclinação de través | 151.226 | 0 | até 0,5% | cumprido |
+| 5 | Porto: degraus nas emendas entre blocos | 0 | 0 | 0 | cumprido |
+
+As fases seguintes (6, e a 3 no fim) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
 (nenhuma por enquanto; a publicação da Fase 1 e do empacotamento foi autorizada e feita em 06/12)
 
 ## Rodadas
+
+### 06/12 — Fase 5: malhas e montagem (em curso; o Porto medido)
+
+- **Arrumação final dos blocos** (`pipeline/cidade/tidy.ts`, novo): numa grelha de 1 m por bloco (a faixa das vias de carros com a conta de `construcao.ts`, os trilhos e as plantas dos prédios no chão, também dos blocos vizinhos), as árvores soltas e os objetos de rua em cima de uma célula ocupada passam para a célula livre mais perto, até 3 m (de preferência com uma célula de folga, porque as vias gravadas ficam arredondadas), ou saem; os que ficam à beira da faixa também se afastam se houver lugar com folga; as matas deixam de ter classe nos pontos cuja célula de 4 m toca uma via ou um prédio. Porto: 24 mil afastados, 4 mil tirados, 31 mil pontos de mata.
+- **As vias cabem entre as fachadas** (`pipeline/cidade/fit.ts`, novo, antes do relevo): cada troço entre dois vértices do OSM fica com a largura do ponto mais apertado entre as paredes dos dois lados (menos 0,8 m), com mínimos por classe (2,4 m nas vielas, 2 m nos acessos), e a via divide-se onde a largura muda; os acessos que entram nos prédios param na parede (pontos a cada 2 m, com nós próprios); as pontas sem saída recuam até a faixa ficar fora do prédio, sem passar de um cruzamento. Porto: 11.368 vias estreitadas, 5.796 cortadas ou recuadas.
+- **Coberturas** (`building=roof`, carport, canopy: bombas de gasolina, portagens, cais de autocarros): laje de betão de 0,6 m no alto, sobre pilares nos cantos, por cima do canto mais alto do terreno; eram caixas cheias do chão que os carros atravessavam.
+- **Encosta:** o chão do prédio fica a meio do desnível (até 6 m acima do canto mais baixo) e por baixo dele há um embasamento de pedra (acima de 3 m, em dois degraus); a fachada conta os andares a partir do rés-do-chão. Nenhum telhado abaixo do terreno à volta: pelo menos 2 m de parede acima do canto mais alto.
+- **Inclinação de través:** os cantos da faixa ficam no máximo a 6% do eixo (com a grelha de 4 m, a borda das ruas estreitas lia o vértice de fora, na encosta); os passeios ficam com a diferença. Tentei antes alargar o aplanamento do terreno 3 m para fora da faixa: o través caiu pouco (25.000 → 23.100) e os degraus do relevo quase dobraram; desfeito.
+- **A medida (`construcao.ts`)** passou a: contar só os prédios no chão como ocupando o chão e como "com a faixa por dentro" (as coberturas e os prédios sobre uma passagem estão por cima da via); separar os prédios com mais de 10 m de desnível sem embasamento à vista (`base10sem`); ler o terreno dos blocos vizinhos para os prédios que passam a borda (antes ficava preso à borda e dava 4 telhados enterrados que não existiam).
+- **Capturas:** `trabalho/caps/f5/rua-*.png` (as ruas do Porto ao nível do chão, sem terreno a sair da faixa), `porto-ribeira-obl.png`, `porto-cobertura-obl.png`.
 
 ### 06/12 — Fase 4: construções (publicada: A Invicta 0.18.0, Cidade Maravilhosa 0.10.0)
 

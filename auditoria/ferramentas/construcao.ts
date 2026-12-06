@@ -20,7 +20,7 @@ const load = (key: string) => {
   if (cache.size > 6) cache.delete(cache.keys().next().value);
   return c;
 };
-const S: any = { chunks: 0, terrain: { step3: 0, step6: 0, step10: 0, cells: 0, seam: 0, seamMax: 0, waterHigh: 0, urbanBelowSea: 0 }, build: { n: 0, overlapPairs: 0, onRoad: 0, onRail: 0, base3: 0, base6: 0, base10: 0, floating: 0, buried: 0, tiny: 0, needle: 0, thin: 0, huge: 0, h3: 0 }, road: { segs: 0, lenKm: 0, grade15: 0, grade25: 0, grade40: 0, cross8: 0, cross15: 0, wet: 0, kmGrade15: 0, kmCross8: 0 }, tree: { n: 0, inBuilding: 0, onRoad: 0, onRail: 0, inWater: 0 }, prop: { n: 0, onRoad: 0, inBuilding: 0 }, deck: { n: 0, grade12: 0, grade20: 0, buried: 0 } };
+const S: any = { chunks: 0, terrain: { step3: 0, step6: 0, step10: 0, cells: 0, seam: 0, seamMax: 0, waterHigh: 0, urbanBelowSea: 0 }, build: { n: 0, overlapPairs: 0, onRoad: 0, onRail: 0, base3: 0, base6: 0, base10: 0, base10sem: 0, floating: 0, buried: 0, tiny: 0, needle: 0, thin: 0, huge: 0, h3: 0 }, road: { segs: 0, lenKm: 0, grade15: 0, grade25: 0, grade40: 0, cross8: 0, cross15: 0, wet: 0, kmGrade15: 0, kmCross8: 0 }, tree: { n: 0, inBuilding: 0, onRoad: 0, onRail: 0, inWater: 0 }, prop: { n: 0, onRoad: 0, inBuilding: 0 }, deck: { n: 0, grade12: 0, grade20: 0, buried: 0 } };
 const EX: any = { step: [], overlap: [], onRoad: [], base: [], floating: [], needle: [], grade: [], cross: [], deckGrade: [], treeRoad: [], buried: [], deckBuried: [] };
 const push = (k: string, score: number, x: number, z: number, extra: any = {}) => { EX[k].push({ s: Math.round(score * 10) / 10, ll: ll(x, z), ...extra }); if (EX[k].length > 400) { EX[k].sort((a: any, b: any) => b.s - a.s); EX[k].length = 200; } };
 const N = 500;
@@ -31,6 +31,17 @@ for (const key of manifest.chunks) {
   const ox = c.cx * 500, oz = c.cz * 500;
   const t = c.terrain;
   const hAt = (x: number, z: number): number => {
+    // fora do bloco (os prédios que passam a borda), o terreno do bloco vizinho (antes ficava preso à borda)
+    const kx = Math.floor(x / 500), kz = Math.floor(z / 500);
+    if (kx !== c.cx || kz !== c.cz) {
+      const e = load(`${kx}_${kz}`);
+      const te = e?.terrain;
+      if (te) {
+        const fx = Math.max(0, Math.min(te.n - 1.001, (x - kx * 500) / te.step)), fz = Math.max(0, Math.min(te.n - 1.001, (z - kz * 500) / te.step));
+        const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i + te.n * j, h = te.heights;
+        return (h[k] * (1 - u) + h[k + 1] * u) * (1 - v) + (h[k + te.n] * (1 - u) + h[k + te.n + 1] * u) * v;
+      }
+    }
     if (!t) return 0;
     const fx = Math.max(0, Math.min(t.n - 1.001, (x - ox) / t.step)), fz = Math.max(0, Math.min(t.n - 1.001, (z - oz) / t.step));
     const i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, k = i + t.n * j, h = t.heights;
@@ -92,15 +103,23 @@ for (const key of manifest.chunks) {
       cells++;
       const k = i + N * j;
       if (road[k] === 1) onRoad++; else if (road[k] === 2) onRail++;
+      // só os prédios no chão ocupam o chão (as coberturas e as partes no ar não: debaixo delas há via, bancos, árvores)
+      if (p.bottom > p.gmin + 0.5) continue;
       if (bld[k]) { const pk = `${bld[k] - 1}|${pi}`; pairs.set(pk, (pairs.get(pk) || 0) + 1); } else bld[k] = pi + 1;
     }
-    if (onRoad > 4 && onRoad > cells * 0.06) { S.build.onRoad++; push('onRoad', onRoad, p.cx, p.cz, { id: p.id, area: Math.round(p.area), h: p.h }); }
+    // só os prédios no chão: as coberturas e os prédios sobre uma passagem ficam por cima da via
+    if (onRoad > 4 && onRoad > cells * 0.06 && p.bottom <= p.gmin + 0.5) { S.build.onRoad++; push('onRoad', onRoad, p.cx, p.cz, { id: p.id, area: Math.round(p.area), h: p.h }); }
     if (onRail > 4 && onRail > cells * 0.06) S.build.onRail++;
     // a base no terreno
     let gmin = Infinity, gmax = -Infinity;
     for (const [x, z] of p.outer) { const g = hAt(x, z); gmin = Math.min(gmin, g); gmax = Math.max(gmax, g); }
     const base = gmax - gmin;
-    if (base > 3) { S.build.base3++; if (base > 6) S.build.base6++; if (base > 10) { S.build.base10++; push('base', base, p.cx, p.cz, { id: p.id, area: Math.round(p.area), h: p.h }); } }
+    // o embasamento de pedra (gen/buildings.ts): o rés-do-chão (top - h) mais de 0,8 m acima do canto mais baixo
+    const socle = !p.lm?.bowl && p.top - p.h - p.gmin > 0.8 && p.bottom < p.gmin;
+    // a fundação à vista: o rés-do-chão acima do terreno mais baixo da planta (os prédios no ar, sobre pilares, e os
+    // escavados na encosta não têm)
+    const exposed = p.bottom <= p.gmin + 0.5 && p.top - p.h - gmin > 0.8;
+    if (base > 3) { S.build.base3++; if (base > 6) S.build.base6++; if (base > 10) { S.build.base10++; if (!socle && exposed) { S.build.base10sem++; push('base', base, p.cx, p.cz, { id: p.id, area: Math.round(p.area), h: p.h }); } } }
     if (p.bottom > gmin + 0.5) { S.build.floating++; push('floating', p.bottom - gmin, p.cx, p.cz, { id: p.id }); }
     if (p.top < gmax + 1.5) { S.build.buried++; push('buried', gmax - p.top, p.cx, p.cz, { id: p.id, h: p.h }); }
     if (p.area < 6) S.build.tiny++;

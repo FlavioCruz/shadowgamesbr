@@ -26,6 +26,8 @@ import { buildBridges } from './bridges.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildProps } from './props.ts';
 import { buildPower, buildCranes } from './power.ts';
+import { tidyChunks } from './tidy.ts';
+import { fitRoads } from './fit.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
 import { buildFar } from './far.ts';
 import { encodeFar, FAR_BOX } from '../../src/cidade/data/far.ts';
@@ -99,6 +101,10 @@ if (fine && surface) {
 // os aquedutos de arcos saem dos prédios (aqueducts.ts)
 const aqueducts = osm.buildings.filter(isAqueduct).map(aqueductOf);
 osm.buildings = osm.buildings.filter(b => !isAqueduct(b));
+// as vias cabem entre as fachadas; os acessos param na parede dos prédios
+const fit = fitRoads(osm.roads, osm.buildings);
+osm.roads = fit.roads;
+lap(`vias: ${fit.narrowed} estreitadas entre as fachadas, ${fit.cut} acessos cortados na parede`);
 const { terrain, profiled, anchors, needs } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways, aqueducts, surface);
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
@@ -145,6 +151,10 @@ for (const s of def.statues ?? []) {
         if (Math.hypot(i - ci, j - cj) * terrain.step <= s.clear) terrain.woods[i + terrain.nx * j] = 0;
   }
 }
+
+// a arrumação final: nada de árvore ou objeto de rua na faixa, nos trilhos ou dentro de um prédio
+const td = tidyChunks(chunks, terrain);
+lap(`arrumação: ${td.moved} árvores e objetos de rua afastados, ${td.removed} tirados, ${td.woods} pontos de mata sem árvores`);
 
 const files = encodeAll(chunks, terrain);
 const dir = new URL(`../../public/${def.game}/${scale.id}/`, import.meta.url);

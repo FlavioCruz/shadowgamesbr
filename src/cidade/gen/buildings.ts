@@ -27,6 +27,11 @@ export interface BuildingSink {
 
 export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
   const { id, outer, holes, cx, cz, area, h, gmin, top, bottom, st, lm } = plan;
+  // na encosta, o rés-do-chão fica no chão do prédio (top - h) e por baixo dele há um soco de pedra (o embasamento):
+  // a fachada (janelas, portas, lojas, varandas) conta os andares a partir dele
+  const floor0 = top - h;
+  const steep = !lm?.bowl && floor0 - gmin > 0.8 && bottom < gmin;
+  const g0 = steep ? floor0 : gmin;
   const bayW = lm?.bay || BAY,
     floorH = lm?.floor || FLOOR;
   const streetEdge = (i: number) => ((plan.street[i >> 3] >> (i & 7)) & 1) === 1;
@@ -42,11 +47,11 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const code = facadeCode(id);
     // os andares com janela inteira; acima, até ao topo, a parede é lisa (sem meias janelas debaixo do beiral)
     const winTop = st.cell === CELL.tijolo ? 2.2 : apartmentCell(st.cell) ? 2.5 : 2.7;
-    const floorsW = floorsWithWindows(gmin, top, floorH, winTop);
-    const yWin = Math.min(top, gmin + floorsW * floorH);
-    const floorsUp = Math.floor((top - gmin) / floorH);
+    const floorsW = floorsWithWindows(g0, top, floorH, winTop);
+    const yWin = Math.min(top, g0 + floorsW * floorH);
+    const floorsUp = Math.floor((top - g0) / floorH);
     const surround = (plan.trim >> 2) & 3;
-    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin, floorH, floors: floorsW, surround, color: st.color };
+    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color };
     const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
     const shopSign = facade || apartmentCell(st.cell);
     const m = parts.buildings;
@@ -67,8 +72,8 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         if (len < 0.01) continue;
         const n: V3 = [bz - az, 0, -(bx - ax)];
         // rés-do-chão a partir da rua de baixo; o andar fica inteiro (o shader desenha a porta embaixo)
-        const v0 = (bottom - gmin) / floorH,
-          v1 = (top - gmin) / floorH;
+        const v0 = (bottom - g0) / floorH,
+          v1 = (top - g0) / floorH;
         // cada parede tem um número inteiro de vãos (as janelas ficam centradas e nunca dobram a esquina);
         // as paredes curtas ficam com u < 0,28: só parede, sem janela
         const bays = Math.round(len / bayW);
@@ -92,19 +97,19 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
               z = az + (bz - az) * t;
             // varandas de sacada nos andares de cima
             if (french && st.cell !== CELL.vidro)
-              for (let fl = 1; fl < floorsW; fl++) if (gmin + fl * floorH + 2.7 < top - 0.5) detail(parts, x, gmin + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
+              for (let fl = 1; fl < floorsW; fl++) if (g0 + fl * floorH + 2.7 < top - 0.5) detail(parts, x, g0 + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
             // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
             if (shopBay(base + k) && shopSign) {
               const r = rnd(id, 100 + i * 37 + k);
-              if (r < 0.65) detail(parts, x + nx * proud, gmin + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
-              if (r > 0.55) detail(parts, x + nx * (proud - 0.02), gmin + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
+              if (r < 0.65) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
+              if (r > 0.55) detail(parts, x + nx * (proud - 0.02), g0 + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
             }
           }
         }
         const quadWall = (y0: number, y1: number, a: readonly [number, number, number, number]) => {
           if (y1 - y0 < 0.01) return;
-          const va = (y0 - gmin) / floorH,
-            vb = (y1 - gmin) / floorH;
+          const va = (y0 - g0) / floorH,
+            vb = (y1 - g0) / floorH;
           m.quad(
             [
               [ax, y0, az],
@@ -123,10 +128,25 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           );
         };
         m.tag = code;
-        if (party) quadWall(bottom, top, blankA);
+        // o embasamento de pedra debaixo do rés-do-chão; acima de 3 m, em dois degraus (o de baixo sai 25 cm)
+        const wallFrom = steep ? g0 : bottom;
+        if (steep) {
+          const stone = [176, 168, 156, CELL.granito + 128] as const;
+          const tall = g0 - gmin > 3;
+          const mid = tall ? gmin + (g0 - gmin) * 0.5 : bottom;
+          if (tall) {
+            const o = 0.25;
+            const pa: V3 = [ax + nx * o, bottom, az + nz * o],
+              pb: V3 = [bx + nx * o, bottom, bz + nz * o];
+            m.quad([pa, pb, [pb[0], mid, pb[2]], [pa[0], mid, pa[2]]], n, [[0, 0], [len / 2, 0], [len / 2, (mid - bottom) / 2], [0, (mid - bottom) / 2]], stone);
+            m.quad([[pa[0], mid, pa[2]], [pb[0], mid, pb[2]], [bx, mid, bz], [ax, mid, az]], [0, 1, 0], [[0, 0], [len / 2, 0], [len / 2, 0.1], [0, 0.1]], stone);
+          }
+          quadWall(mid, g0, stone);
+        }
+        if (party) quadWall(wallFrom, top, blankA);
         else {
-          quadWall(bottom, Math.max(bottom, yWin), wallA);
-          quadWall(Math.max(bottom, yWin), top, blankA);
+          quadWall(wallFrom, Math.max(wallFrom, yWin), wallA);
+          quadWall(Math.max(wallFrom, yWin), top, blankA);
         }
         m.tag = 0;
         void v0;
@@ -136,7 +156,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const dx = (bx - ax) / len,
             dz = (bz - az) / len;
           facadeWall(kitB, { ax, az, dx, dz, nx, nz, bays, bayLen: len / bays, base, street }, parts.facade, parts.ox, parts.oz);
-          if (street && (facade || apartmentCell(st.cell)) && bottom < gmin + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
+          if (street && (facade || apartmentCell(st.cell)) && bottom < g0 + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
         }
       }
     }
@@ -212,7 +232,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         if (convex((i + 1) % n)) corner(bx, bz, -dx, -dz, ox, oz);
         // a cinta: 22 cm de altura, saliente 8 cm, com o topo à vista (apanha a luz)
         if (floorsUp >= 2) {
-          const y0 = gmin + floorH - 0.02,
+          const y0 = g0 + floorH - 0.02,
             y1 = y0 + 0.22,
             o = 0.08;
           const pa: V3 = [ax + ox * o, y0, az + oz * o],

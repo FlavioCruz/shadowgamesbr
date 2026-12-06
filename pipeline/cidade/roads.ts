@@ -210,6 +210,15 @@ function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, 
   pts.forEach((p, i) => ((flat[i * 2] = p[0]), (flat[i * 2 + 1] = p[2])));
   const side = sideVectors(flat);
   const at = (k: number, off: number) => terrainAt(flat[k * 2] - side[k][0] * off, flat[k * 2 + 1] - side[k][1] * off);
+  // os cantos da faixa: no máximo 6% de inclinação de través a partir do eixo (com a grelha de 4 m, a borda de uma
+  // rua estreita na encosta lia o vértice de fora, e a faixa saía torta); os passeios, que vão até ao terreno de
+  // verdade, ficam com a diferença
+  const edge = (k: number, off: number) => {
+    const c = at(k, 0),
+      e = at(k, off),
+      lim = 0.06 * Math.abs(off);
+    return c + Math.max(-lim, Math.min(lim, e - c));
+  };
   let dist = 0;
   let i = 0;
   while (i < n - 1) {
@@ -243,8 +252,8 @@ function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, 
       ctxPrev,
       ctxNext,
       pts: Float32Array.from(idx.flatMap(k => [flat[k * 2], flat[k * 2 + 1]])),
-      hL: take(k => at(k, -half)),
-      hR: take(k => at(k, half)),
+      hL: take(k => edge(k, -half)),
+      hR: take(k => edge(k, half)),
       oL: sw ? take(k => at(k, -(half + sw))) : null,
       oR: sw ? take(k => at(k, half + sw)) : null,
       skip: skipBits
