@@ -61,7 +61,7 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | 5 | Porto: trechos de rua com mais de 8% de inclinação de través | 151.226 | 0 | até 0,5% | cumprido |
 | 5 | Porto: degraus nas emendas entre blocos | 0 | 0 | 0 | cumprido |
 
-As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):** depois da Fase 6, uma auditoria nova e uma segunda volta do protocolo (fases 0, 1, 2, 4, 5 e 6 com os números novos); a Fase 3 fica para o fim de tudo, "quando existir modelos em condições" (ver `PROMPT-CORRECOES.md`, "Depois da Fase 6").
+As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):** depois da Fase 6, uma auditoria nova e uma segunda volta do protocolo (fases 0, 1, 2, 4, 5 e 6 com os números novos); a Fase 3 fica para o fim de tudo, quando houver modelos 3D em condições (ver `PROMPT-CORRECOES.md`, "Depois da Fase 6").
 
 ## Perguntas ao dono
 
