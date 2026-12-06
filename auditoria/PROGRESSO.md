@@ -24,11 +24,13 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 0: cumprida e publicada (A Invicta 0.14.0).**
 
+**Fase 1: cumprida; publicação pendente (A Invicta 0.15.0, Cidade Maravilhosa 0.7.0, ver "Perguntas ao dono").**
+
 As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 
 ## Perguntas ao dono
 
-(nenhuma por enquanto)
+- **Publicar a Fase 1 (06/12).** Está tudo pronto e testado localmente, no commit 1533d3b9 com as etiquetas `a-invicta-v0.15.0` e `cidade-maravilhosa-v0.7.0` (só locais). O envio forçado do ramo `mapa` foi negado pelo modo automático, e sem os mapas novos o `main` também não pode subir (o site ficaria com a versão nova sobre os mapas velhos). Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main a-invicta-v0.15.0 cidade-maravilhosa-v0.7.0`, e `node auditoria/ferramentas/verificar-publicado.mjs`. Ou autorize o envio e eu faço na próxima vez. Enquanto isso sigo com o empacotamento dos blocos, que vai pedir uma nova publicação de qualquer forma.
 
 ## Rodadas
 
@@ -42,6 +44,8 @@ As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 - **Construção** (`construcao.ts`), Rio: os degraus de mais de 10 m no terreno subiram de 5.612 para 11.091. Olhei o pior (33 m): é a pedreira do Morro da Providência, que o Lidar mostra a cair de 113 m para 15 m em 20 m; o Copernicus de 30 m alisava estas escarpas. Fica, mas o chão delas é "cidade" e devia ser rocha (anotado para a Fase 6). As ruas molhadas caíram de 18.061 trechos para 92.
 - **A olhar ainda (Fase 6):** no Porto a relva tem cor de areia de perto (Arca d'Água, o vale do Leça); o Rio tem `grassTint` e o Porto não.
 - **Capturas:** `trabalho/pares/f1-porto.jpg`, `f1-rio-a.jpg`, `f1-rio-b.jpg` (oblíquas) e `f1o-*-top.jpg` (de cima, ao lado da ortofoto).
+- **Testes:** `typecheck`, `test:unit` e `build` passam; o teste de fumaça passou nas 396 verificações que correu (A Invicta incluída) e foi cortado pelo meu limite de 25 min na última secção (Continente, que não mudou); `verificar-publicado.mjs` contra o servidor local: os dois jogos carregam com a versão nova, o jogador anda e o carro anda, sem erros.
+- **Publicação:** negada (ver "Perguntas ao dono"). Commit 1533d3b9 e etiquetas só locais.
 
 ### 06/12 — Fase 1, rodada 2: o Porto com a água nova (e dois erros meus achados e corrigidos)
 
