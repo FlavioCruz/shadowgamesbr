@@ -23,6 +23,14 @@ export interface Landmark {
   maxH?: number;
   /** Estádio aberto: a largura da bancada (do muro de fora ao relvado), coberta em boa parte pelo anel do telhado. */
   bowl?: number;
+  /** Tronco de cone ou de pirâmide: o topo é a planta encolhida para o centro por este fator (a Catedral do Rio, 0,31).
+   * As partes do OSM abaixo do topo ficam de fora (o jogo desenha o marco pelo contorno). */
+  taper?: number;
+  /** Poliedro de faces inclinadas (a Casa da Música). As partes do OSM abaixo do topo ficam de fora. */
+  facet?: boolean;
+  /** Tipos de prédio (building=*) que não são o marco, mesmo com o nome dele (a cobertura da estação de autocarros
+   * chamada Casa da Música). */
+  skip?: RegExp;
   spire?: number;
   spireCell?: number;
   mansard?: number;

@@ -79,6 +79,30 @@ export function tank(): THREE.BufferGeometry {
   ]);
 }
 
+/** Fila de painéis solares inclinados no terraço, com a armação de alumínio (1 m de largura: a instância estica em x). */
+export function solar(): THREE.BufferGeometry {
+  const alu: RGB = [0.7, 0.71, 0.72];
+  return merge([
+    // o painel, a subir para +z
+    { geo: new THREE.BoxGeometry(1, 0.04, 1.6), color: [0.07, 0.1, 0.2], surf: 2, m: at(0, 0.55, 0, -0.42, 0, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.05, 0.06), color: alu, surf: 3, m: at(0, 0.22, -0.74) },
+    { geo: new THREE.BoxGeometry(1, 0.05, 0.06), color: alu, surf: 3, m: at(0, 0.88, 0.74) },
+    // a armação de trás e os pés
+    { geo: new THREE.BoxGeometry(1, 0.86, 0.03), color: alu, surf: 3, m: at(0, 0.43, 0.76) },
+    { geo: new THREE.BoxGeometry(1, 0.04, 1.6), color: alu, surf: 3, m: at(0, 0.02, 0) }
+  ]);
+}
+
+/** Piscina de cobertura: o tanque de borda branca com a água e o deque de madeira à volta (1 × 1 m: a instância
+ * estica em x e em z). */
+export function pool(): THREE.BufferGeometry {
+  return merge([
+    { geo: new THREE.BoxGeometry(1.3, 0.05, 1.3), color: [0.58, 0.43, 0.3], m: at(0, 0.025, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.35, 1), color: [0.93, 0.93, 0.91], m: at(0, 0.2, 0) },
+    { geo: new THREE.BoxGeometry(0.92, 0.02, 0.88), color: [0.1, 0.52, 0.66], surf: 2, m: at(0, 0.38, 0) }
+  ]);
+}
+
 /** Trapeira: janela no telhado com as faces de lado, o frontão e duas águas de telha (o fundo estica com a
  * instância, até entrar no telhado). Frente em +z, base à frente na água do telhado. */
 export function dormer(): THREE.BufferGeometry {

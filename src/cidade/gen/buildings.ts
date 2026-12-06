@@ -50,6 +50,13 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
     const shopSign = facade || apartmentCell(st.cell);
     const m = parts.buildings;
+    // os marcos de forma própria (lm.bowl < 0): o tronco de cone da Catedral do Rio, o poliedro da Casa da Música
+    if (lm && lm.bowl < 0) {
+      if (lm.bowl <= -1) facetedSolid(m, id, outer, bottom, gmin, top, [236, 234, 226, blankA[3]] as const, [170, 186, 196, CELL.vidro] as const);
+      else taperedSolid(m, id, outer, bottom, gmin, top, -lm.bowl, wallA, floorH);
+      parts.solids.push({ bottom, top, pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
+      return;
+    }
     // paredes
     for (const [ri, ring] of [outer, ...holes].entries()) {
       for (let i = 0; i < ring.length; i++) {
@@ -386,9 +393,182 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const r = rnd(id, 110 + k);
           detail(parts, x, top, z, rnd(id, 120 + k) * Math.PI * 2, r < 0.6 ? DETAIL.aircon : r < 0.8 ? DETAIL.antenna : DETAIL.tank, 1);
         }
+        rooftopExtras(parts, id, outer, holes, cx, cz, top, h, area, st.cell, detail);
       }
     }
     parts.solids.push({ bottom, top: top + (Math.abs(st.spire) || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
+}
+
+type Attr = readonly [number, number, number, number];
+
+/**
+ * A vida nos terraços: filas de painéis solares (nos armazéns, um terço; nas casas e prédios baixos, alguns) e a
+ * piscina na cobertura de parte dos prédios de apartamentos altos (ao lado da casa das máquinas). Cada peça só entra
+ * se os cantos ficam dentro da planta.
+ */
+function rooftopExtras(
+  parts: BuildingSink,
+  id: number,
+  outer: Ring,
+  holes: Ring[],
+  cx: number,
+  cz: number,
+  top: number,
+  h: number,
+  area: number,
+  cell: number,
+  detail: (p: BuildingSink, x: number, y: number, z: number, yaw: number, kind: number, size: number) => void
+): void {
+  if (holes.length || !pointInRing(cx, cz, outer)) return;
+  // o lado mais comprido dá a direção das filas
+  let best = 0,
+    dx = 1,
+    dz = 0;
+  for (let i = 0; i < outer.length; i++) {
+    const j = (i + 1) % outer.length;
+    const l = Math.hypot(outer[j][0] - outer[i][0], outer[j][1] - outer[i][1]);
+    if (l > best) (best = l), (dx = (outer[j][0] - outer[i][0]) / l), (dz = (outer[j][1] - outer[i][1]) / l);
+  }
+  const px = -dz,
+    pz = dx;
+  // a meia extensão da planta ao longo das filas e de través
+  let ea = 0,
+    eb = 0;
+  for (const [x, z] of outer) (ea = Math.max(ea, Math.abs((x - cx) * dx + (z - cz) * dz))), (eb = Math.max(eb, Math.abs((x - cx) * px + (z - cz) * pz)));
+  const inside = (x: number, z: number) => pointInRing(x, z, outer);
+  const yaw = Math.atan2(-dz, dx);
+  const solarShare = cell === CELL.industrial ? 0.35 : h < 14 ? 0.08 : 0;
+  if (area > 80 && rnd(id, 200) < solarShare) {
+    const L = Math.min(40, ea * 1.5);
+    const rows = Math.min(12, Math.floor((eb * 1.4) / 2.6));
+    for (let k = 0; k < rows; k++) {
+      const o = (k - (rows - 1) / 2) * 2.6;
+      const x = cx + px * o,
+        z = cz + pz * o;
+      const hx = dx * (L / 2 + 0.4),
+        hz = dz * (L / 2 + 0.4);
+      if (L < 2 || !inside(x - hx + px, z - hz + pz) || !inside(x + hx + px, z + hz + pz) || !inside(x - hx - px, z - hz - pz) || !inside(x + hx - px, z + hz - pz)) continue;
+      detail(parts, x, top, z, yaw, DETAIL.solar, L);
+    }
+  }
+  if (apartmentCell(cell) && h > 20 && area > 250 && rnd(id, 210) < 0.25) {
+    const size = 5 + rnd(id, 211) * 5;
+    for (const side of [1, -1]) {
+      const off = side * (4.5 + size / 2);
+      const x = cx + dx * off,
+        z = cz + dz * off;
+      const a = size / 2 + 0.6,
+        b = size / 4 + 0.6;
+      if (![-1, 1].every(s => [-1, 1].every(t => inside(x + dx * a * s + px * b * t, z + dz * a * s + pz * b * t)))) continue;
+      detail(parts, x, top, z, yaw, DETAIL.pool, size);
+      break;
+    }
+  }
+}
+
+/** A normal de fora de uma face com a base p→q (no sentido do contorno) e r por cima. */
+function faceNormal(p: V3, q: V3, r: V3): V3 {
+  const ax = r[0] - p[0],
+    ay = r[1] - p[1],
+    az = r[2] - p[2];
+  const bx = q[0] - p[0],
+    by = q[1] - p[1],
+    bz = q[2] - p[2];
+  return [ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx];
+}
+
+/** Triângulo de faces planas (vértices próprios, a normal da face). */
+function flatTri(m: MB, p: V3, q: V3, r: V3, n: V3, uv: [number, number][], a: Attr): void {
+  const ids = [p, q, r].map((v, k) => m.vert(v, n, uv[k][0], uv[k][1], a));
+  m.tri(ids[0], ids[1], ids[2], n);
+}
+
+/**
+ * Tronco de cone (a Catedral do Rio): as paredes sobem inclinadas da planta até ela encolhida por k no topo, que é
+ * plano. Quatro faces opostas são os vitrais que sobem da base ao topo (verde, vermelho, azul e amarelo).
+ */
+function taperedSolid(m: MB, id: number, outer: Ring, bottom: number, gmin: number, top: number, k: number, wall: Attr, floorH: number): void {
+  const [cx, cz] = centroid(outer);
+  const up: Ring = outer.map(([x, z]) => [cx + (x - cx) * k, cz + (z - cz) * k]);
+  const n = outer.length;
+  const glass = [0, 1, 2, 3].map(q => Math.round((q * n) / 4) % n);
+  const tint4: Attr[] = [
+    [70, 140, 90, CELL.vidro],
+    [170, 60, 50, CELL.vidro],
+    [60, 90, 170, CELL.vidro],
+    [210, 170, 60, CELL.vidro]
+  ];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const a0: V3 = [outer[i][0], bottom, outer[i][1]],
+      b0: V3 = [outer[j][0], bottom, outer[j][1]],
+      a1: V3 = [up[i][0], top, up[i][1]],
+      b1: V3 = [up[j][0], top, up[j][1]];
+    const nn = faceNormal(a0, b0, a1);
+    const len = Math.hypot(b0[0] - a0[0], b0[2] - a0[2]);
+    const bays = Math.max(1, Math.round(len / BAY));
+    const u = 64 * ((id * 31 + i * 7) % 200);
+    const v0 = (bottom - gmin) / floorH,
+      v1 = (top - gmin) / floorH;
+    const g = glass.indexOf(i);
+    m.quad([a0, b0, b1, a1], nn, [[u, v0], [u + bays, v0], [u + bays * k, v1], [u, v1]], g >= 0 ? tint4[g] : wall);
+  }
+  roofFlat(m, up, [], top, [200, 198, 190, CELL.terraco]);
+}
+
+/**
+ * Poliedro de faces inclinadas (a Casa da Música): a planta reduzida a 8 cantos; da base (mais estreita) sobe até a
+ * cintura (a planta, cada canto à sua altura) e daí até ao topo (mais estreito, deslocado e inclinado). Cada face é
+ * um triângulo plano; duas faces opostas de cima são as vidraças das salas.
+ */
+function facetedSolid(m: MB, id: number, outer: Ring, bottom: number, gmin: number, top: number, wall: Attr, glass: Attr): void {
+  const r: Ring = outer.slice();
+  const tri = (a: [number, number], b: [number, number], c: [number, number]) => Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]));
+  while (r.length > 8) {
+    let best = 0,
+      bestA = Infinity;
+    for (let i = 0; i < r.length; i++) {
+      const a = tri(r[(i + r.length - 1) % r.length], r[i], r[(i + 1) % r.length]);
+      if (a < bestA) (bestA = a), (best = i);
+    }
+    r.splice(best, 1);
+  }
+  const [cx, cz] = centroid(r);
+  const H = top - gmin;
+  const n = r.length;
+  const sh = [(rnd(id, 380) - 0.5) * 0.1, (rnd(id, 381) - 0.5) * 0.1];
+  const ring0: V3[] = r.map(([x, z]) => [cx + (x - cx) * 0.78, bottom, cz + (z - cz) * 0.78]);
+  const ring1: V3[] = r.map(([x, z], i) => {
+    const s = 0.97 + rnd(id, 300 + i) * 0.06;
+    return [cx + (x - cx) * s, gmin + H * (0.3 + rnd(id, 320 + i) * 0.25), cz + (z - cz) * s];
+  });
+  const ring2: V3[] = r.map(([x, z], i) => {
+    const s = 0.72 + rnd(id, 340 + i) * 0.12;
+    return [cx + (x - cx) * s + sh[0] * (x - cx), top - rnd(id, 360 + i) * H * 0.14, cz + (z - cz) * s + sh[1] * (z - cz)];
+  });
+  const band = (lo: V3[], hi: V3[], glassAt: number[]) => {
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      const a = glassAt.includes(i) ? glass : wall;
+      const w = Math.hypot(lo[j][0] - lo[i][0], lo[j][2] - lo[i][2]) / 4;
+      const v0 = (lo[i][1] - gmin) / 4,
+        v1 = (hi[i][1] - gmin) / 4;
+      flatTri(m, lo[i], lo[j], hi[j], faceNormal(lo[i], lo[j], hi[j]), [[0, v0], [w, v0], [w, v1]], a);
+      flatTri(m, lo[i], hi[j], hi[i], faceNormal(lo[i], hi[j], hi[i]), [[0, v0], [w, v1], [0, v1]], a);
+    }
+  };
+  band(ring0, ring1, []);
+  band(ring1, ring2, [1, (1 + n / 2) % n]);
+  // o topo, inclinado: um leque a partir do centro
+  let ym = 0;
+  for (const p of ring2) ym += p[1];
+  const c: V3 = [cx + sh[0], ym / n, cz + sh[1]];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const nn = faceNormal(ring2[i], ring2[j], c);
+    const up: V3 = nn[1] < 0 ? [-nn[0], -nn[1], -nn[2]] : nn;
+    flatTri(m, ring2[i], ring2[j], c, up, [[ring2[i][0] / 4, ring2[i][2] / 4], [ring2[j][0] / 4, ring2[j][2] / 4], [c[0] / 4, c[2] / 4]], wall);
+  }
 }
 
 /** Contorno deslocado d metros (para fora se d > 0), com os cantos em mitra. */

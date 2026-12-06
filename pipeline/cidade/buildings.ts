@@ -44,6 +44,9 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 
   let h = num(t.height);
   const lv = num(t['building:levels']),
     rl = num(t['roof:levels']);
+  // a altura do OSM conta até ao cimo do telhado; a pirâmide e a cúpula desenham-se por cima das paredes
+  const rh = num(t['roof:height']);
+  if (h > 0 && rh > 0 && rh < h - 2 && /^(pyramidal|spire|dome|onion)$/.test(t['roof:shape'] || '')) h -= rh;
   if (!(h > 0)) h = lv > 0 ? lv * FLOOR + (rl > 0 ? rl * 2.5 : 1) : NaN;
   if (!(h > 0) && informal && (t.building === 'yes' || t.building === 'house' || t.building === 'residential' || !t.building)) {
     // casas das favelas: de 1 a 4 lajes, com o último andar às vezes por acabar
@@ -97,6 +100,22 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 
   return { h: Math.min(200, Math.max(2.5, h)), minH: Math.max(0, Math.min(minH, h - 1)) };
 }
 
+/** A telha conforme a idade: nova (laranja vivo), antiga (mais escura), acastanhada, desbotada (acinzentada) e com
+ * musgo (esverdeada); cada uma com o brilho a variar. */
+const TILE_AGE: [number, number, number][] = [
+  [1.05, 1.0, 0.95],
+  [1.0, 0.96, 0.92],
+  [0.86, 0.8, 0.76],
+  [0.95, 0.84, 0.76],
+  [0.92, 0.9, 0.88],
+  [0.84, 0.86, 0.78]
+];
+const tileAge = (id: number): [number, number, number] => {
+  const v = TILE_AGE[Math.floor(rnd(id, 18) * TILE_AGE.length)];
+  const k = 0.9 + rnd(id, 14) * 0.16;
+  return v.map(c => Math.max(0, Math.min(255, Math.round(255 * c * k)))) as [number, number, number];
+};
+
 /** As cores da pastilha dos prédios dos anos 50 a 70: bege, azul, verde, castanho, salmão, branco, cinzento. */
 const PASTILHA = [0xd0b88e, 0x7f9fc0, 0x8fb89a, 0x9c7a5c, 0xc0785a, 0xe0d8c8, 0x9aa4ac, 0xd8b860, 0x8a9aa8, 0xb89a78, 0x6f8fa0, 0xc8a070];
 
@@ -115,12 +134,15 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   let spire = 0,
     spireCell: number = CELL.ardosia;
   for (const lm of city().landmarks)
-    if (lm.re.test(name)) {
+    if (lm.re.test(name) && !lm.skip?.test(kind)) {
       cell = lm.cell;
       if (lm.spire) (spire = lm.spire), (spireCell = lm.spireCell ?? CELL.ardosia);
       break;
     }
-  if (!spire && (t['roof:shape'] === 'pyramidal' || t['roof:shape'] === 'spire') && area < 400) spire = Math.min(14, Math.sqrt(area) * 1.2);
+  if (!spire && (t['roof:shape'] === 'pyramidal' || t['roof:shape'] === 'spire') && area < 400) {
+    const rh = num(t['roof:height']);
+    spire = rh > 0.5 && rh < 40 ? rh : Math.min(14, Math.sqrt(area) * 1.2);
+  }
   // cúpula (semiesfera) e bolbo: a altura negativa marca a cúpula (o jogo desenha-a redonda, não em cone); a altura
   // é o raio da planta (a da tag roof:height se houver), um pouco mais no bolbo
   if (!spire && (t['roof:shape'] === 'dome' || t['roof:shape'] === 'onion') && area < 2500) {
@@ -145,7 +167,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
     cell,
     color,
     roof: tileRoof ? CELL.telha : fibro ? CELL.fibro : CELL.terraco,
-    roofColor: tileRoof ? tint(0xffffff, 0.88 + rnd(b.id, 14) * 0.2) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
+    roofColor: tileRoof ? tileAge(b.id) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
     hip: (tileRoof || fibro) && area < 900,
     spire,
     spireCell
@@ -294,9 +316,41 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     }
     if (partArea >= area * 0.5) covered.add(b);
   }
+  // os marcos de forma própria (o tronco de cone da Catedral do Rio, o poliedro da Casa da Música) desenham-se pelo
+  // contorno: as partes do OSM abaixo do topo (as 200 lajes inclinadas do cone, que o jogo fazia em degraus) ficam
+  // de fora; as de cima (a cruz de vidro no topo da Catedral) ficam
+  const grounds = new Map<Building, { gmin: number; gmax: number; base: number }>();
+  const groundOf = (b: Building) => {
+    let g = grounds.get(b);
+    if (!g) {
+      let gmin = Infinity,
+        gmax = -Infinity;
+      for (const [x, z] of b.outer) {
+        const t = terrain.at(x, z);
+        gmin = Math.min(gmin, t);
+        gmax = Math.max(gmax, t);
+      }
+      const [cx, cz] = centroid(b.outer);
+      const t0 = terrain.at(cx, cz);
+      gmin = Math.min(gmin, t0);
+      gmax = Math.max(gmax, t0);
+      grounds.set(b, (g = { gmin, gmax, base: gmin + Math.min(gmax - gmin, 6) * 0.5 }));
+    }
+    return g;
+  };
+  const landmarkOf = (b: Building, name: string) => city().landmarks.find(l => l.re.test(name) && !l.skip?.test(b.tags.building || b.tags['building:part'] || 'yes'));
+  const skipPart = new Set<Building>();
+  for (const b of list) {
+    if (b.part) continue;
+    const lmB = landmarkOf(b, b.tags.name || '');
+    if (!lmB?.taper && !lmB?.facet) continue;
+    covered.delete(b);
+    const hb = num(b.tags.height) || 0;
+    for (const [p, par] of parent) if (par === b && !(num(p.tags.min_height) >= hb - 0.5)) skipPart.add(p);
+  }
   let made = 0;
   for (const b of list) {
-    if (covered.has(b)) continue;
+    if (covered.has(b) || skipPart.has(b)) continue;
     const raw = orient(simplify(b.outer), true);
     if (raw.length < 3 || Math.abs(ringArea(raw)) < 4) continue;
     const parts = chunks.at(...centroid(raw));
@@ -316,26 +370,29 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     }
     const hw = historicWeight(cx, cz);
     const lmName = b.tags.name || (b.part ? parent.get(b)?.tags.name : '') || '';
-    const lm0 = city().landmarks.find(l => l.re.test(lmName));
+    const lm0 = landmarkOf(b, lmName);
     // os torreões dos marcos sobem mais
     const lm = lm0 && lm0.mansard && /torre[ãa]o/i.test(b.tags.name || '') ? { ...lm0, minH: (lm0.minH ?? 0) + 4, mansard: lm0.mansard + 2.5 } : lm0;
     // os limites oficiais das favelas e a marca da base do IPP (o Tipo "..._FAVELA") são dados e valem antes das
-    // regras; onde a cidade tem os limites oficiais, as regras de adivinhar (zonas, casas pequenas juntas na encosta)
-    // não se usam
-    const informal = hasOfficial ? inOfficial(cx, cz) : b.tags['ipp:favela'] === 'yes' || (b.tags['ipp:favela'] !== 'no' && (inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)))));
-    let gmin = Infinity,
-      gmax = -Infinity;
-    for (const [x, z] of outer) {
-      const g = terrain.at(x, z);
-      gmin = Math.min(gmin, g);
-      gmax = Math.max(gmax, g);
-    }
-    const g0 = terrain.at(cx, cz);
-    gmin = Math.min(gmin, g0);
-    gmax = Math.max(gmax, g0);
-    const base = gmin + Math.min(gmax - gmin, 6) * 0.5; // o "chão" do prédio (rua de baixo + meia rampa)
+    // regras; onde há os limites oficiais e a base do IPP (o município do Rio: o prédio tem a marca), as regras de
+    // adivinhar (zonas, casas pequenas juntas na encosta) não se usam; fora dele (Niterói, São Gonçalo, a Baixada)
+    // continuam
+    const guess = () => inArea(cx, cz) || (!b.tags.name && (inZone(cx, cz, area) || autoInformal(cx, cz, area)));
+    const informal = hasOfficial
+      ? inOfficial(cx, cz) || (b.tags['ipp:favela'] === undefined && guess())
+      : b.tags['ipp:favela'] === 'yes' || (b.tags['ipp:favela'] !== 'no' && guess());
+    // a parte de um prédio assenta no chão dele (na encosta, com o chão da própria planta, a parte de cima ficava a
+    // flutuar acima do telhado do prédio)
+    const ground = groundOf(b.part ? (parent.get(b) ?? b) : b);
+    const gmin = ground.gmin,
+      gmax = Math.max(ground.gmax, ...outer.map(([x, z]) => terrain.at(x, z)));
+    const base = ground.base; // o "chão" do prédio (rua de baixo + meia rampa)
     const hm = heightOf(b, hw, area, informal, cx, cz);
-    let h = Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
+    // a altura explícita do OSM vale por cima do mínimo e do máximo do marco: as partes dos marcos mapeados em 3D (a
+    // torre dos Clérigos por andares, 40, 50, 60 e 75 m) herdam o nome do prédio, e o mínimo da torre (66 m) fazia de
+    // todas elas, da igreja inteira, uma caixa de 66 m
+    const ownH = num(b.tags.height) > 0 && !b.tags['height:source'];
+    let h = ownH ? hm.h : Math.min(Math.max(hm.h, lm?.minH ?? 0), lm?.maxH ?? Infinity);
     // a altura medida pelo Lidar (heights.ts): o topo na cota do telhado medida, com pelo menos 2 m de parede acima
     // do canto mais alto do terreno
     const roof = num(b.tags['lidar:roof']);
@@ -347,6 +404,15 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
     if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
+    // as claraboias (partes com window=skylight ou cobertura de vidro: o Pátio das Nações da Bolsa) são uma cúpula de
+    // vidro a sair 2,5 m acima do prédio; antes eram uma caixa de metal acima do telhado
+    if (b.part && !ownH && (b.tags.window === 'skylight' || /glass/.test(b.tags['roof:material'] || ''))) {
+      h += 2.5;
+      st.cell = CELL.vidro;
+      st.spire = -Math.min(8, Math.sqrt(area / Math.PI) * 0.6);
+      st.spireCell = CELL.vidro;
+      st.roofColor = [200, 214, 222];
+    }
     const top = base + h;
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
     // a planta (o jogo monta o prédio a partir dela, src/cidade/gen/buildings.ts)
@@ -371,7 +437,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       top: Math.fround(top),
       bottom: Math.fround(bottom),
       st: { ...st, spire: Math.fround(st.spire) },
-      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0), bowl: Math.fround(lm.bowl ?? 0) } : null,
+      lm: lm ? { mansard: Math.fround(lm.mansard ?? 0), bay: Math.fround(lm.bay ?? 0), floor: Math.fround(lm.floor ?? 0), bowl: Math.fround(b.part ? (lm.bowl ?? 0) : lm.facet ? -1 : lm.taper ? -lm.taper : (lm.bowl ?? 0)) } : null,
       street,
       // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas)
       trim:

@@ -3,7 +3,9 @@
  * 1:2.000, CC BY 4.0, Instituto Pereira Passos), baixada por pipeline/baixar_ipp_edificacoes.py. Cobre o município
  * inteiro, com a altura de cada edificação (ALTURA) e a marca das que ficam em favela.
  *
- * - Os prédios do OSM sem altura ganham a do polígono do IPP onde está o centro deles (e a marca de favela).
+ * - Os prédios do OSM sem altura ganham a do polígono do IPP onde está o centro deles (e a marca de favela); as
+ *   projeções do IPP dentro deles (as torres e a cúpula da Candelária, as coberturas recuadas) entram como partes por
+ *   cima, se o OSM não tiver já as partes.
  * - Os polígonos do IPP que não repetem um prédio do OSM entram como prédios, com a altura e a marca; as projeções
  *   (os andares de cima, recuados, com o topo mais alto) entram como prédios próprios por cima da base.
  * - Ficam de fora as ruínas, fundações, telheiros, marquises, prismas de ventilação e barracos de obra.
@@ -132,6 +134,8 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
   // a altura que cada prédio do OSM recebe: a do maior polígono do IPP que cai nele (não a mais alta: a estação da
   // Central do Brasil inteira ficava com a altura da torre do relógio)
   const given = new Map<Building, { h: number; favela: boolean; area: number }>();
+  // as projeções que caem num prédio do OSM: depois de todos os prédios terem a altura, entram como partes por cima
+  const over: { f: F; o: Building }[] = [];
   let skipped = 0;
   let id = 8e12;
   for (const f of feats) {
@@ -142,7 +146,7 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
       if (!f.proj) {
         const g = given.get(o);
         if (!g || f.area > g.area) given.set(o, { h: f.h, favela: f.favela, area: f.area });
-      }
+      } else if (!o.part && f.h > 0) over.push({ f, o });
       skipped++;
       continue;
     }
@@ -168,10 +172,15 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
     // a altura medida pelo IPP vale mais que os andares do OSM (que viram altura pela regra dos 3,2 m por andar);
     // a altura explícita do OSM fica
     if (g.h > 0 && !b.tags.height) {
-      b.tags = { ...b.tags, height: g.h.toFixed(1) };
+      b.tags = { ...b.tags, height: g.h.toFixed(1), 'height:source': 'ipp' };
       heights++;
     }
     if (!b.tags['ipp:favela']) b.tags['ipp:favela'] = g.favela ? 'yes' : 'no';
+  }
+  for (const { f, o } of over) {
+    const base = parseFloat(o.tags.height ?? '') || given.get(o)?.h || 0;
+    if (!(base > 0) || f.h < base + 1.5 || (f.area < 30 && f.h < base + 4)) continue;
+    added.push({ id: id++, outer: f.outer, holes: f.holes, tags: { 'building:part': 'yes', height: f.h.toFixed(1), min_height: base.toFixed(1), 'height:source': 'ipp', source: 'ipp', 'ipp:favela': f.favela ? 'yes' : 'no' }, part: true });
   }
   return { added, heights, skipped };
 }

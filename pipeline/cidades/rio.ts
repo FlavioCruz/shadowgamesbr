@@ -83,8 +83,9 @@ export const CITY: CityDef = {
     { re: /shopping|norte shopping|nova am[ée]rica/i, cell: CELL.betao, minH: 14 },
     { re: /gilberto cardoso|maracan[ãa]zinho/i, cell: CELL.betao, minH: 28 },
     { re: /j[úu]lio delamare/i, cell: CELL.betao, minH: 14 },
-    // a Catedral Metropolitana: um cone de betão de 75 m
-    { re: /catedral metropolitana/i, cell: CELL.betao, maxH: 8, spire: 67, spireCell: CELL.betao },
+    // a Catedral Metropolitana (no OSM, "Catedral de São Sebastião"): o tronco de cone de betão de 75 m, com o topo de
+    // 16,5 m de raio sobre a base de 54 m (as medidas das partes do OSM)
+    { re: /catedral metropolitana|catedral de s[ãa]o sebasti[ãa]o/i, cell: CELL.betao, minH: 74, taper: 0.31 },
     { re: /igreja|par[óo]quia|capela|santu[áa]rio|bas[íi]lica|candel[áa]ria|mosteiro|convento/i, cell: CELL.reboco, minH: 14 },
     // o casario e os palácios do Centro antigo
     { re: /theatro municipal|pal[áa]cio|pa[çc]o imperial|biblioteca nacional|museu nacional de belas/i, cell: CELL.granito, minH: 18 }

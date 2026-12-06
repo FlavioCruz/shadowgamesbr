@@ -285,8 +285,11 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   }
   // os pormenores dos prédios (varandas, letreiros, toldos, chaminés, terraços, outdoors)
   const dt = c.details ?? new Float32Array(0);
-  const byKind: number[][] = Array.from({ length: 10 }, () => []);
-  for (let i = 0; i < dt.length / 6; i++) byKind[Math.min(9, dt[i * 6 + 4] | 0)].push(i);
+  // um grupo por tipo de pormenor (os tipos novos entram sozinhos: antes eram 10 fixos, e os painéis solares viravam
+  // trapeiras de 40 m)
+  const KINDS = Object.keys(DETAIL).length;
+  const byKind: number[][] = Array.from({ length: KINDS }, () => []);
+  for (let i = 0; i < dt.length / 6; i++) byKind[Math.min(KINDS - 1, dt[i * 6 + 4] | 0)].push(i);
   const AWNING = [0x8a1c1c, 0x1f4a2a, 0x1c2a5a, 0x5a1a3a, 0xb89a5a, 0x2a2a2a];
   const col = new THREE.Color();
   byKind.forEach((list, kind) =>
@@ -300,7 +303,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         dummy.rotation.set(0, dt[i * 6 + 3], 0);
         if (kind === DETAIL.chimney || kind === DETAIL.rebar) dummy.scale.set(1, size, 1);
         else if (kind === DETAIL.dormer) dummy.scale.set(1, 1, size);
-        else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign) dummy.scale.set(size, 1, 1);
+        else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign || kind === DETAIL.solar) dummy.scale.set(size, 1, 1);
+        else if (kind === DETAIL.pool) dummy.scale.set(size, 1, size * 0.5);
         else dummy.scale.set(1, 1, 1);
       },
       kind === DETAIL.awning

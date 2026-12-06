@@ -33,7 +33,8 @@ const plansAt = (cx: number, cz: number) => {
     if (existsSync(f)) {
       const raw = gunzipSync(readFileSync(f));
       const c = decodeChunk(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength));
-      v = (c.plans ?? []).map((p: { outer: [number, number][]; h: number }) => ({ outer: p.outer, h: p.h }));
+      // só os prédios que assentam no chão (as partes por cima, as projeções do IPP sobre o telhado, ficam de fora)
+      v = (c.plans ?? []).filter((p: { bottom: number; gmin: number }) => p.bottom <= p.gmin + 0.5).map((p: { outer: [number, number][]; h: number }) => ({ outer: p.outer, h: p.h }));
     }
     if (cache.size > 300) cache.delete(cache.keys().next().value!);
     cache.set(key, v);

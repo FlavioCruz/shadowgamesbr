@@ -25,7 +25,8 @@ export const CITY: CityDef = {
     { re: /pal[áa]cio da bolsa/i, cell: CELL.granito, minH: 20 },
     { re: /esta[çc][ãa]o (ferrovi[áa]ria )?de s[ãa]o bento/i, cell: CELL.estacao, minH: 17, mansard: 5, bay: ESTACAO_BAY, floor: ESTACAO_FLOOR },
     { re: /serra do pilar/i, cell: CELL.granito, minH: 20 },
-    { re: /casa da m[úu]sica/i, cell: CELL.betao, minH: 26 },
+    // a Casa da Música: o poliedro branco de faces inclinadas (não a cobertura da estação de autocarros com o mesmo nome)
+    { re: /casa da m[úu]sica/i, cell: CELL.betao, minH: 26, facet: true, skip: /^roof$/ },
     { re: /est[áa]dio do drag[ãa]o|est[áa]dio do bessa/i, cell: CELL.betao, minH: 30 },
     { re: /igreja|capela|convento|mosteiro|bas[íi]lica/i, cell: CELL.granito },
     { re: /mercado do bolh[ãa]o|teatro|museu|pal[áa]cio/i, cell: CELL.granito }
