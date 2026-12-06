@@ -152,9 +152,7 @@ Seções D e E da auditoria. As tabelas de linhas e estações, com o nível de 
   - semáforos de verdade nos cruzamentos onde existem (os dados têm 3.431 no Rio e 1.506 no Porto), com as fases coordenadas entre as vias que se cruzam e com tempo de pedestre; todos os veículos e os pedestres obedecem, e param na linha de retenção;
   - nos cruzamentos sem semáforo, preferência (a via maior, a rotatória, quem vem pela direita) e parada antes de entrar;
   - nenhum veículo do trânsito bate em outro: distância de seguimento, freio antes do carro parado, reserva do cruzamento antes de entrar, sem dois carros na mesma faixa lado a lado;
-  - nenhum veículo entra na frente do jogador: antes de sair de uma transversal, de mudar de faixa ou de arrancar, confere se o carro do jogador vem vindo e espera; se o jogador parar atravessado, os outros freiam e desviam ou esperam;
-  - densidade proporcional à via e à hora, faixas respeitadas, carros estacionados;
-  - pelo menos dez tipos de veículo por cidade (compacto, sedã, SUV, picape, táxi, van, moto, caminhão, ônibus, viatura).
+  - densidade proporcional à via e à hora, faixas respeitadas, carros estacionados.
 
 **Critérios:**
 
@@ -173,8 +171,8 @@ Seções D e E da auditoria. As tabelas de linhas e estações, com o nível de 
 | Linhas identificadas | captura do letreiro, da placa da parada e do mapa | o ônibus tem um retângulo aceso sem texto; o mapa não mostra linhas | número, nome e destino legíveis nos três |
 | Semáforos obedecidos | observar 10 cruzamentos com semáforo por cidade durante dois ciclos | não há semáforo funcionando | nenhum veículo nem pedestre avança no vermelho |
 | Batidas entre veículos do trânsito | contador no jogo, 20 minutos de observação em 5 lugares movimentados por cidade | batem com frequência | zero |
-| Veículos que cortam o jogador | dirigir 20 minutos por cidade em avenidas e cruzamentos, com contador de batidas causadas pelo trânsito | acontece | zero batidas causadas por eles |
-| Tipos de veículo no trânsito | contagem no código e captura | 1 | pelo menos 10 |
+
+(O dono tirou em 06/12 os critérios "veículos que cortam o jogador" e "tipos de veículo no trânsito": não importam.)
 
 ## Fase 4: construções
 
