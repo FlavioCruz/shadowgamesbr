@@ -125,7 +125,7 @@ Hoje o tabuleiro só ganha altura sobre a água; em terra fica a 0,6 m do chão 
 
 ## Fase 3: transporte público e trânsito
 
-**Ordem (o dono, 06/12):** esta fase é menos importante que as outras e fica para o fim, depois da 6; as batidas zero no trânsito também ficam para depois. O que já foi feito dela (BRT, pistas de aeroporto, semáforos, trânsito com muito menos batidas) está publicado; o resto espera.
+**Ordem (o dono, 06/12):** esta fase é menos importante que as outras e fica para o fim de tudo: depois da 6, da nova auditoria e da segunda volta deste protocolo (ver "Depois da Fase 6"), "quando existir modelos em condições" (palavras do dono). As batidas zero no trânsito também ficam para depois. O que já foi feito dela (BRT, pistas de aeroporto, semáforos, trânsito com muito menos batidas) está publicado; o resto espera.
 
 Seções D e E da auditoria. As tabelas de linhas e estações, com o nível de cada uma, estão em `auditoria/dados/`.
 
@@ -241,6 +241,14 @@ Use só material livre (CC0 ou equivalente, com a licença anotada) ou feito por
 - **Fotos aéreas:** os 16 pares por cidade de `auditoria/dados/*-a1.json`, com a mesma régua para telhados, chão, vegetação e água.
 - **Modelos de perto** (`captura-modelos.mjs`): o carro, o jogador, um pedestre, um ônibus e uma composição de cada tipo a 3 m de distância, sem que se veja uma caixa, um cilindro liso ou um rosto vazio.
 - **Ninguém que veja as capturas pode descrevê-las como maquete ou low poly.** Se você mesmo descreveria assim, não está pronto.
+
+## Depois da Fase 6: nova auditoria e segunda volta
+
+Pedido do dono (06/12): quando a Fase 6 estiver cumprida e publicada nas duas cidades,
+
+1. **Faça uma auditoria nova**, do mesmo jeito que a primeira (`auditoria/AUDITORIA.md`): as duas cidades contra os dados públicos e as imagens reais, com as ferramentas de `auditoria/ferramentas/` e as que forem precisas, os erros medidos um a um e a causa no código. Guarde-a ao lado da primeira (por exemplo `auditoria/AUDITORIA-2.md`), sem apagar a antiga.
+2. **Percorra este protocolo de novo** com os achados dela: as fases 0, 1, 2, 4, 5 e 6, com os critérios atualizados pelos números novos (no `PROGRESSO.md`, uma tabela nova para a segunda volta), publicando quando cada cidade fechar uma fase, como na primeira volta.
+3. **A Fase 3 fica para o fim de tudo**, depois da segunda volta, "quando existir modelos em condições" (palavras do dono).
 
 ## Limites que não podem ser quebrados
 
