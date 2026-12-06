@@ -38,7 +38,7 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | 2 | Pontes do Douro contra o Lidar de superfície (`pontes-mds.py`, nova) | Luiz I 53,6 contra ~63, Infante com pilares | Arrábida −2,7 m; Luiz I sup. −2,5; Maria Pia +2,7; São João −0,4; Freixo 0,0; Infante 76,2 no meio contra 76,4 (−3,3 na mediana da metade central) | a menos de 3 m | cumprido no essencial (a Infante desce um pouco cedo para as pontas) |
 | 2 | Passagens inferiores a pé | descartadas | Porto 254, Rio 134 (só onde passam por baixo de uma via) | presentes | cumprido |
 
-**Fase 2: cumprida (A Invicta 0.16.0, Cidade Maravilhosa 0.8.0).**
+**Fase 2: cumprida e publicada (A Invicta 0.16.0, Cidade Maravilhosa 0.8.0).**
 
 As fases seguintes (3 a 6) entram na tabela quando começarem.
 
@@ -60,6 +60,7 @@ As fases seguintes (3 a 6) entram na tabela quando começarem.
 - **Medidas** (antes → depois): cruzamentos com 5 m ou mais, Rio 7% → 98,3%, Porto 12% → 98,1%; tabuleiros com rampa > 12%, Rio 1.811 → 9, Porto 655 → 2; ruas contra o Lidar sem mudança (medianas 0,12 e 0,09 m); emendas 0. Os degraus do terreno subiram um pouco (os aterros das rampas de acesso).
 - **Sobra:** 5 tabuleiros no Porto e 1 no Rio ficam até 2,9 m abaixo do terreno final num trecho (passadiços junto ao rio e uma ponte pedonal ao lado de uma rua mais alta); o Viaduto de Ramalde fica 4,7 m acima do MDS no meio (o real desce no vale; o perfil só sobe com o MDS); a Ponte Móvel de Leça 4,6 m abaixo do MDS (o MDS tem as torres da ponte móvel).
 - **Projeto movido** para `D:\coding\shadowgames` a pedido do dono (os caminhos nos documentos atualizados).
+- **Publicado** em 06/12 (commit 5292a138, etiquetas `a-invicta-v0.16.0` e `cidade-maravilhosa-v0.8.0`), pela regra nova de publicar quando uma cidade fecha uma fase. `verificar-publicado.mjs` no site: as duas versões novas carregam, o jogador anda e o carro anda. Os mapas publicados são os mesmos que foram medidos acima.
 - **Capturas:** `trabalho/pares/f2-porto.jpg` (A28 em Leixões), `f2-rio.jpg` (Arcos da Lapa e a ponte), `f2-douro.jpg`, `f2-passagens.jpg`.
 
 ### 06/12 — Publicação da Fase 1 e do formato 5
