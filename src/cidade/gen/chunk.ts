@@ -7,6 +7,7 @@ import { CHUNK } from '../data/geo.ts';
 import type { ChunkData, MeshData, BuildingPlan } from '../data/format.ts';
 import { MeshBuilder } from './mesh.ts';
 import { genBuilding, type BuildingSink } from './buildings.ts';
+import { genWires } from './wires.ts';
 import { pointInRing } from './geom.ts';
 import { genRoad, genCrossing } from './roads.ts';
 
@@ -94,6 +95,13 @@ export function generateChunk(data: ChunkData): ChunkData {
     for (const c of data.roadPlans.crossings) genCrossing(c, m);
     data.roads = mergeMesh(data.roads, m.data());
     data.roadPlans = undefined;
+  }
+  // os cabos das linhas elétricas
+  if (data.wires?.length) {
+    const m = new MeshBuilder(ox, oz);
+    genWires(data.wires, m, ox, oz);
+    data.buildings = mergeMesh(data.buildings, m.data());
+    data.wires = undefined;
   }
   const plans = data.plans;
   if (!plans?.length) return data;

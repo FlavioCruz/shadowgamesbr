@@ -94,6 +94,8 @@ export interface OsmData {
   furniture: (PointFeature & { kind: 'bench' | 'bin' | 'bollard' | 'bus' })[];
   /** Cumes com altitude (natural=peak com ele): corrigem o relevo do satélite, que corta os morros a pique. */
   peaks: { x: number; z: number; ele: number; name: string }[];
+  /** As linhas elétricas aéreas (power=line e minor_line), com a tensão em kV (0 se não se sabe). */
+  power: { pts: P2[]; minor: boolean; kv: number }[];
   /** A linha da costa (natural=coastline): o mar fica à direita do sentido da linha. */
   coastlines: P2[][];
   /** Cursos d'água em linha a céu aberto (rios, córregos, canais, valas), com a largura (m). Os trechos em
@@ -332,7 +334,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], coastlines: [], waterways: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], power: [], coastlines: [], waterways: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -401,6 +403,12 @@ export function readOsm(elements: OsmElement[]): OsmData {
         // tanques, silos e chaminés mapeados como prédio sem altura: a típica (a regra dos andares não serve)
         const tt = INFRA[t.building] && !t.height && !t['building:levels'] ? { ...t, height: String(INFRA[t.building]) } : t;
         if (ring) out.buildings.push({ id: w.id, outer: ring, holes: [], tags: tt, part: !t.building });
+        continue;
+      }
+      // as linhas elétricas aéreas (as enterradas e as submarinas ficam de fora)
+      if ((t.power === 'line' || t.power === 'minor_line') && t.location !== 'underground' && t.location !== 'underwater' && w.geometry.length >= 2) {
+        const kv = Math.max(0, ...String(t.voltage ?? '').split(/[;,]/).map(v => Number(v) / 1000).filter(v => v > 0 && v < 2000));
+        out.power.push({ pts: w.geometry.map(ll), minor: t.power === 'minor_line', kv });
         continue;
       }
       if (t.barrier === 'city_wall' || t.barrier === 'wall') {

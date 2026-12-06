@@ -30,11 +30,12 @@ export const SECTION = {
   water: 14, // o nível da água interior (lagos, açudes, rios acima do mar) por ponto do terreno; opcional
   woods: 15, // as matas e os parques por ponto do terreno: as árvores deles nascem na leitura (versão 5)
   boxes: 16, // caixas simples (muros, cais, pilares) que o jogo monta (versão 5)
-  signals: 17 // os semáforos (x, z do bloco), para o trânsito; opcional
+  signals: 17, // os semáforos (x, z do bloco), para o trânsito; opcional
+  wires: 18 // os cabos das linhas elétricas (do bloco do meio do vão), que o jogo monta; opcional
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
-export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11 } as const;
+export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
 export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;
@@ -488,6 +489,8 @@ export interface ChunkData {
   lamps: Float32Array;
   /** x, y, z, rotação, tipo (DETAIL), tamanho (largura ou altura) por pormenor. */
   details?: Float32Array;
+  /** Os cabos das linhas elétricas: x0, y0, z0, x1, y1, z1 (do bloco), flecha e espessura por cabo. */
+  wires?: Float32Array;
   /** Prédios por montar (o worker monta-os e junta-os a buildings, details e solids). */
   plans?: BuildingPlan[];
   /** As peças das fachadas em relevo, montadas com os prédios (gen/facade.ts, PIECE números cada). */
@@ -854,6 +857,13 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       w.array(g.info);
     });
   }
+  if (c.wires?.length) {
+    const wr = c.wires;
+    section(SECTION.wires, () => {
+      w.u32(wr.length / 8);
+      w.array(wr);
+    });
+  }
   if (c.signals?.length) {
     const sg = c.signals;
     section(SECTION.signals, () => {
@@ -988,6 +998,9 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
       }
       case SECTION.signals:
         out.signals = new Float32Array(buf, at + 4, view.getUint32(at, true) * 2);
+        break;
+      case SECTION.wires:
+        out.wires = new Float32Array(buf, at + 4, view.getUint32(at, true) * 8);
         break;
       case SECTION.boxes: {
         const nb = view.getUint32(at, true);

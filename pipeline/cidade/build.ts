@@ -25,6 +25,7 @@ import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildProps } from './props.ts';
+import { buildPower } from './power.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
 import { buildFar } from './far.ts';
 import { encodeFar, FAR_BOX } from '../../src/cidade/data/far.ts';
@@ -114,6 +115,8 @@ const filled = def.overture ? 0 : fillLots(osm.buildings, osm.roads, osm.areas, 
 if (filled) lap(`${filled} lotes sem prédio no OSM preenchidos`);
 const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, osm.areas);
 lap(`${nb} prédios`);
+const pw = buildPower(osm.power, terrain, chunks);
+lap(`linhas elétricas: ${pw.supports} apoios, ${pw.spans} vãos, ${pw.km.toFixed(0)} km`);
 const qc = def.quayColor ?? 0xb4ab9e;
 const nq = buildQuays(terrain, chunks, osm.coastlines, osm.areas, [(qc >> 16) & 255, (qc >> 8) & 255, qc & 255], def.bareGround === 'grass');
 lap(`${nq} trechos de muro de cais (${((nq * 4) / 1000).toFixed(1)} km)`);

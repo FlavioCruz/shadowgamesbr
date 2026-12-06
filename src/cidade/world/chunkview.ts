@@ -305,6 +305,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         else if (kind === DETAIL.dormer) dummy.scale.set(1, 1, size);
         else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign || kind === DETAIL.solar) dummy.scale.set(size, 1, 1);
         else if (kind === DETAIL.pool) dummy.scale.set(size, 1, size * 0.5);
+        else if (kind === DETAIL.pylon) dummy.scale.setScalar(size / 30);
+        else if (kind === DETAIL.pole) dummy.scale.setScalar(size / 9);
         else dummy.scale.set(1, 1, 1);
       },
       kind === DETAIL.awning

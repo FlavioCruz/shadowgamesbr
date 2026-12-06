@@ -16,7 +16,7 @@ import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, person } from './render/props.ts';
-import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
@@ -153,7 +153,7 @@ export async function boot(city: City): Promise<void> {
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi()],
-    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool()],
+    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole()],
     propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
     signMat: Object.assign(adMaterial(0), { name: 'sign' }),
     adMat: Object.assign(adMaterial(1), { name: 'ad' }),
@@ -597,7 +597,7 @@ export async function boot(city: City): Promise<void> {
   });
   instancesRef = instances;
   applyQuality();
-  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500];
+  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500, 1600, 450];
   kit.details.forEach((geo, k) => {
     const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning || k === DETAIL.tank ? kit.propTinted : kit.prop;
     // varandas, letreiros e toldos: sombra só nas duas cascatas de perto

@@ -93,6 +93,79 @@ export function solar(): THREE.BufferGeometry {
   ]);
 }
 
+/** Uma barra da treliça de a até b (caixa fina ao longo do segmento). */
+const strut = (a: [number, number, number], b: [number, number, number], w: number, color: RGB, surf = 3): Parameters<typeof merge>[0][number] => {
+  const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+  const len = d.length();
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+  const m = new THREE.Matrix4().compose(new THREE.Vector3((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2), q, new THREE.Vector3(1, 1, 1));
+  return { geo: new THREE.BoxGeometry(w, len, w), color, surf, m };
+};
+
+/**
+ * Torre de alta tensão em treliça de aço galvanizado, de 30 m (a instância escala-a pela altura): as quatro pernas a
+ * afunilar, os anéis e as diagonais em X de cada face, os dois braços de través (em x: a linha corre em z) com as
+ * cadeias de isoladores a pender e o pico do cabo de guarda. Os cabos prendem-se onde diz PYLON_WIRES
+ * (pipeline/cidade/power.ts): pontas dos braços a 0,68 e 0,82 da altura e o pico.
+ */
+export function pylon(): THREE.BufferGeometry {
+  const steel: RGB = [0.5, 0.52, 0.53];
+  const parts: Parameters<typeof merge>[0] = [];
+  const hw = (y: number) => 3 - (2.2 * Math.min(y, 26)) / 26;
+  const C: [number, number][] = [
+    [-1, -1],
+    [1, -1],
+    [1, 1],
+    [-1, 1]
+  ];
+  const rings = [0, 5.5, 11, 16, 21.6, 25.8];
+  for (const [sx, sz] of C) parts.push(strut([sx * hw(0), 0, sz * hw(0)], [sx * hw(26), 26, sz * hw(26)], 0.28, steel));
+  for (let r = 0; r < rings.length; r++) {
+    const y = rings[r];
+    for (let k = 0; k < 4; k++) {
+      const [ax, az] = C[k],
+        [bx, bz] = C[(k + 1) % 4];
+      if (r > 0) parts.push(strut([ax * hw(y), y, az * hw(y)], [bx * hw(y), y, bz * hw(y)], 0.14, steel));
+      if (r + 1 < rings.length) {
+        const y1 = rings[r + 1];
+        parts.push(strut([ax * hw(y), y, az * hw(y)], [bx * hw(y1), y1, bz * hw(y1)], 0.1, steel));
+        parts.push(strut([bx * hw(y), y, bz * hw(y)], [ax * hw(y1), y1, az * hw(y1)], 0.1, steel));
+      }
+    }
+  }
+  // os braços (em x): o banzo de baixo e os dois de cima, que sobem para a torre
+  for (const [y, tip] of [
+    [21.6, 7.2],
+    [25.8, 5.4]
+  ] as const)
+    for (const s of [-1, 1]) {
+      const w = hw(y);
+      for (const z of [-w, w]) {
+        parts.push(strut([s * w, y, z], [s * tip, y, 0], 0.16, steel));
+        parts.push(strut([s * w, y + 1.6, z * 0.8], [s * tip, y, 0], 0.12, steel));
+      }
+      // a cadeia de isoladores (vidro esverdeado)
+      parts.push({ geo: new THREE.CylinderGeometry(0.14, 0.14, 1.2, 6), color: [0.32, 0.42, 0.4], surf: 2, m: at(s * tip, y - 0.6, 0) });
+    }
+  // o pico do cabo de guarda
+  for (const [sx, sz] of C) parts.push(strut([sx * hw(26), 26, sz * hw(26)], [0, 30, 0], 0.14, steel));
+  return merge(parts);
+}
+
+/** Poste de betão de 9 m (a instância escala-o pela altura), com a travessa de través (em x) e os três isoladores
+ * (POLE_WIRES: as pontas a 0,95 da altura e o topo). */
+export function pole(): THREE.BufferGeometry {
+  const concrete: RGB = [0.62, 0.61, 0.58];
+  const porcelain: RGB = [0.85, 0.85, 0.82];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.1, 0.17, 8.8, 8), color: concrete, m: at(0, 4.4, 0) },
+    { geo: new THREE.BoxGeometry(1.9, 0.1, 0.1), color: [0.35, 0.36, 0.37], surf: 3, m: at(0, 8.3, 0) },
+    { geo: new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6), color: porcelain, m: at(-0.81, 8.45, 0) },
+    { geo: new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6), color: porcelain, m: at(0.81, 8.45, 0) },
+    { geo: new THREE.CylinderGeometry(0.05, 0.06, 0.2, 6), color: porcelain, m: at(0, 8.9, 0) }
+  ]);
+}
+
 /** Piscina de cobertura: o tanque de borda branca com a água e o deque de madeira à volta (1 × 1 m: a instância
  * estica em x e em z). */
 export function pool(): THREE.BufferGeometry {
