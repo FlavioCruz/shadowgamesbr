@@ -248,7 +248,14 @@ Pedido do dono (06/12): quando a Fase 6 estiver cumprida e publicada nas duas ci
 
 1. **Faça uma auditoria nova**, do mesmo jeito que a primeira (`auditoria/AUDITORIA.md`): as duas cidades contra os dados públicos e as imagens reais, com as ferramentas de `auditoria/ferramentas/` e as que forem precisas, os erros medidos um a um e a causa no código. Guarde-a ao lado da primeira (por exemplo `auditoria/AUDITORIA-2.md`), sem apagar a antiga.
 2. **Percorra este protocolo de novo** com os achados dela: as fases 0, 1, 2, 4, 5 e 6, com os critérios atualizados pelos números novos (no `PROGRESSO.md`, uma tabela nova para a segunda volta), publicando quando cada cidade fechar uma fase, como na primeira volta.
-3. **A Fase 3 fica para o fim de tudo**, depois da segunda volta, quando houver modelos 3D em condições (os veículos de cada cidade e de cada empresa, as pessoas; o dono confirmou que são os modelos 3D).
+3. **Na segunda volta, mecânicas novas** (pedido do dono, 06/12), depois das fases 1, 2, 4, 5 e 6 dela:
+   - **Armas de fogo**, com **mira em primeira e em terceira pessoa** (trocar entre as duas), recuo, recarga, munição e o impacto onde a bala acerta.
+   - **Entrar e sair do carro com animação**: abrir a porta, sentar, fechar; sair pelo lado certo.
+   - **Física dos veículos parecida com a do GTA**: peso, transferência de carga nas curvas e na travagem, derrapagem controlável, travão de mão, suspensão, batidas com dano e capotamento.
+   - **Pedestres**: atropelar (com a reação e a física do corpo), **brigar no soco** com eles e com o jogador (golpes, defesa, queda), e os pedestres reagem (fogem, revidam, chamam atenção).
+   - **Interiores** de todos os pontos turísticos e de interesse (estações, museus, igrejas, estádios, mercados, centros comerciais...) e **casas seguras**: o esconderijo do jogador, onde se guarda o jogo e se descansa.
+   - Os critérios de cada mecânica entram no `PROGRESSO.md` quando ela começar, com capturas e um teste de jogo (o que se faz, o que acontece). Os modelos (armas, corpos, interiores) seguem a regra de sempre: só material livre (CC0 ou equivalente, com a licença anotada) ou feito por você; marcas inventadas; todo texto novo traduzido.
+4. **A Fase 3 fica para o fim de tudo**, depois da segunda volta, quando houver modelos 3D em condições (os veículos de cada cidade e de cada empresa, as pessoas; o dono confirmou que são os modelos 3D).
 
 ## Limites que não podem ser quebrados
 
