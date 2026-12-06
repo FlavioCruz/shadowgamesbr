@@ -254,6 +254,8 @@ Pedido do dono (06/12): quando a Fase 6 estiver cumprida e publicada nas duas ci
    - **Física dos veículos parecida com a do GTA**: peso, transferência de carga nas curvas e na travagem, derrapagem controlável, travão de mão, suspensão, batidas com dano e capotamento.
    - **Pedestres**: atropelar (com a reação e a física do corpo), **brigar no soco** com eles e com o jogador (golpes, defesa, queda), e os pedestres reagem (fogem, revidam, chamam atenção).
    - **Interiores** de todos os pontos turísticos e de interesse (estações, museus, igrejas, estádios, mercados, centros comerciais...) e **casas seguras**: o esconderijo do jogador, onde se guarda o jogo e se descansa.
+   - **Aviões nos aeroportos, só para ver** (o jogador não os pilota): a taxiar entre a placa e a pista, a descolar, a voar por cima da cidade e a aterrar, nas pistas e nos caminhos de circulação que o mapa já tem (Francisco Sá Carneiro, Galeão, Santos Dumont).
+   - **Helicóptero para usar**: o jogador pega num (um heliporto, uma base) e voa por cima da cidade, com controlos simples e a física de um helicóptero (subir, descer, inclinar, rodar), para ver o mapa do alto.
    - Os critérios de cada mecânica entram no `PROGRESSO.md` quando ela começar, com capturas e um teste de jogo (o que se faz, o que acontece). Os modelos (armas, corpos, interiores) seguem a regra de sempre: só material livre (CC0 ou equivalente, com a licença anotada) ou feito por você; marcas inventadas; todo texto novo traduzido.
 4. **A Fase 3 fica para o fim de tudo**, depois da segunda volta, quando houver modelos 3D em condições (os veículos de cada cidade e de cada empresa, as pessoas; o dono confirmou que são os modelos 3D).
 

@@ -61,7 +61,7 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 | 5 | Porto: trechos de rua com mais de 8% de inclinação de través | 151.226 | 0 | até 0,5% | cumprido |
 | 5 | Porto: degraus nas emendas entre blocos | 0 | 0 | 0 | cumprido |
 
-As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):** depois da Fase 6, uma auditoria nova e uma segunda volta do protocolo (fases 0, 1, 2, 4, 5 e 6 com os números novos); na segunda volta, depois das fases 1, 2, 4, 5 e 6 dela, mecânicas novas (armas de fogo com mira em primeira e terceira pessoa, entrar e sair do carro com animação, física dos veículos parecida com a do GTA, atropelar e brigar no soco com pedestres, interiores de todos os pontos turísticos e de interesse, casas seguras); a Fase 3 fica para o fim de tudo, quando houver modelos 3D em condições (ver `PROMPT-CORRECOES.md`, "Depois da Fase 6").
+As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):** depois da Fase 6, uma auditoria nova e uma segunda volta do protocolo (fases 0, 1, 2, 4, 5 e 6 com os números novos); na segunda volta, depois das fases 1, 2, 4, 5 e 6 dela, mecânicas novas (armas de fogo com mira em primeira e terceira pessoa, entrar e sair do carro com animação, física dos veículos parecida com a do GTA, atropelar e brigar no soco com pedestres, interiores de todos os pontos turísticos e de interesse, casas seguras, aviões nos aeroportos só para ver a taxiar, descolar, voar e aterrar, e um helicóptero para o jogador voar por cima da cidade); a Fase 3 fica para o fim de tudo, quando houver modelos 3D em condições (ver `PROMPT-CORRECOES.md`, "Depois da Fase 6").
 
 ## Perguntas ao dono
 
