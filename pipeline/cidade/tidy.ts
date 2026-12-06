@@ -13,6 +13,7 @@ import { CHUNK, chunkKey } from '../../src/cidade/data/geo.ts';
 import type { ChunkSet, Parts } from './chunks.ts';
 import { WALL_LAMP } from './roads.ts';
 import type { Terrain } from './terrain.ts';
+import { pointInRing } from './osm.ts';
 
 const FREE = 0,
   ROAD = 1,
@@ -85,11 +86,12 @@ function raster(list: Parts[], ox: number, oz: number): Uint8Array {
   return g;
 }
 
-export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number; removed: number; woods: number } {
+export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number; removed: number; woods: number; hidden: number } {
   const N = CHUNK;
   let moved = 0,
     removed = 0,
-    woods = 0;
+    woods = 0,
+    hidden = 0;
   // a célula livre mais perto (até 3 m), em anéis
   const RING: [number, number][] = [];
   for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if ((di || dj) && Math.hypot(di, dj) <= 3) RING.push([di, dj]);
@@ -103,6 +105,35 @@ export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number;
       }
     if (!near.includes(p)) near.push(p);
     const g = raster(near, p.ox, p.oz);
+    // as partes no ar que ficam inteiras dentro de um prédio no chão mais alto (as projeções e os andares do IPP
+    // dentro do prédio que subiu para ficar acima do terreno de cima): não se veem, saem
+    {
+      const ground = near.flatMap(q => q.plans.filter(b => b.bottom <= b.gmin + 0.5));
+      const box = (r: [number, number][]) => {
+        let x0 = Infinity,
+          z0 = Infinity,
+          x1 = -Infinity,
+          z1 = -Infinity;
+        for (const [x, z] of r) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+        return [x0, z0, x1, z1];
+      };
+      const gb = ground.map(b => box(b.outer));
+      const keep = p.plans.filter(b => {
+        if (b.bottom <= b.gmin + 0.5) return true;
+        const [x0, z0, x1, z1] = box(b.outer);
+        for (let k = 0; k < ground.length; k++) {
+          const q = ground[k],
+            [a0, c0, a1, c1] = gb[k];
+          if (q.top < b.top - 0.05 || a0 > x0 + 0.5 || c0 > z0 + 0.5 || a1 < x1 - 0.5 || c1 < z1 - 0.5) continue;
+          const inside = b.outer.filter(([x, z]) => pointInRing(x, z, q.outer)).length;
+          if (inside >= b.outer.length * 0.8) return false;
+        }
+        return true;
+      });
+      hidden += p.plans.length - keep.length;
+      p.plans.length = 0;
+      p.plans.push(...keep);
+    }
     const busy = (x: number, z: number) => {
       const i = Math.floor(x),
         j = Math.floor(z);
@@ -192,5 +223,5 @@ export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number;
         }
     }
   }
-  return { moved, removed, woods };
+  return { moved, removed, woods, hidden };
 }

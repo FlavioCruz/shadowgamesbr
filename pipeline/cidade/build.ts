@@ -154,7 +154,7 @@ for (const s of def.statues ?? []) {
 
 // a arrumação final: nada de árvore ou objeto de rua na faixa, nos trilhos ou dentro de um prédio
 const td = tidyChunks(chunks, terrain);
-lap(`arrumação: ${td.moved} árvores e objetos de rua afastados, ${td.removed} tirados, ${td.woods} pontos de mata sem árvores`);
+lap(`arrumação: ${td.moved} árvores e objetos de rua afastados, ${td.removed} tirados, ${td.woods} pontos de mata sem árvores, ${td.hidden} partes escondidas dentro de prédios`);
 
 const files = encodeAll(chunks, terrain);
 const dir = new URL(`../../public/${def.game}/${scale.id}/`, import.meta.url);
