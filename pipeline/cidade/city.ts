@@ -115,6 +115,11 @@ export interface CityDef {
   fibroRoofs?: number;
   /** As cantarias em relevo (cunhais e cinta): de pedra (o granito do Porto) ou de reboco (mais claro). */
   trims?: 'stone' | 'paint';
+  /**
+   * Relevo de levantamento Lidar (terreno sem prédios) no lugar do Copernicus: a pasta dos blocos GeoTIFF dentro de
+   * pipeline/cache/<cidade>/ (pipeline/cidade/lidar.ts). Onde não há bloco, fica o Copernicus.
+   */
+  lidar?: string;
   /** Lugares de partida e de viagem rápida. */
   places: [id: string, name: string, lon: number, lat: number][];
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */

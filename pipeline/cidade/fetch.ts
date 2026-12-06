@@ -219,6 +219,8 @@ export interface Dem {
   width: number;
   height: number;
   data: Float32Array;
+  /** Terreno já sem prédios nem árvores (Lidar): sem a remoção de prédios, a abertura e a correção dos cumes. */
+  bare?: boolean;
 }
 
 /** Ladrilho Copernicus GLO-30 que contém (lon, lat). */

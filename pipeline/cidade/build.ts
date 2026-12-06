@@ -11,6 +11,7 @@ import { ORIGIN, CHUNK, chunkRange, project } from '../../src/cidade/data/geo.ts
 import type { Manifest } from '../../src/cidade/data/format.ts';
 import { useCity } from './city.ts';
 import { fetchOsm, fetchDem, fetchOverture } from './fetch.ts';
+import { lidarDem } from './lidar.ts';
 import { overtureBuildings } from './overture.ts';
 import { readOsm } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
@@ -32,7 +33,7 @@ if (!scale) throw new Error(`escala desconhecida: ${id} (use ${def.scales.map(s 
 const t0 = performance.now();
 const lap = (what: string) => console.log(`  ${what} (${((performance.now() - t0) / 1000).toFixed(1)} s)`);
 console.log(`${def.name}: gerando ${scale.name}`);
-const dem = await fetchDem(scale.id, scale.bbox);
+const dem = (def.lidar ? await lidarDem(scale.id, scale.bbox, def.lidar) : null) ?? (await fetchDem(scale.id, scale.bbox));
 const osm = readOsm(await fetchOsm(scale.id, scale.bbox));
 lap(`dados: ${osm.roads.length} vias, ${osm.buildings.length} prédios, ${osm.areas.length} áreas, ${osm.trees.length} árvores`);
 if (def.overture) {
@@ -176,7 +177,8 @@ const manifest: Manifest = {
   })(),
   attribution:
     '© contribuidores do OpenStreetMap (ODbL) · Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA' +
-    (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '')
+    (def.overture ? ' · Overture Maps Foundation (ODbL; prédios da Microsoft e do Google Open Buildings)' : '') +
+    (dem.bare ? ' · Relevo: Modelo Digital do Terreno LiDAR © Direção-Geral do Território (DGT), CC BY 4.0, reamostrado' : '')
 };
 writeFileSync(new URL('manifest.json', dir), JSON.stringify(manifest, null, 1));
 lap(`${files.size} blocos gravados (${(bytes / 1048576).toFixed(1)} MB) em public/${def.game}/${scale.id}/`);

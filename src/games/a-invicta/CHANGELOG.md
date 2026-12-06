@@ -2,6 +2,18 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.14.0] — 2026-12-06
+
+O relevo verdadeiro.
+
+### Corrigido
+- **O Porto voltou à sua altura.** Na versão anterior o chão dos quarteirões tinha afundado dezenas de metros
+  (os Clérigos estavam a 8 m de altitude, a Casa da Música a 22 m), as avenidas tinham virado cristas entre
+  quarteirões no fundo e o centro estava cercado de morros nus que não existem. O relevo vem agora do
+  levantamento LiDAR da Direção-Geral do Território (o terreno de 2 em 2 metros, já sem prédios): os Clérigos
+  a 78 m, a Sé a 76 m, São Bento a 57 m, a Casa da Música a 86 m, cada um a menos de um metro do real.
+- As pontes do Douro ficam à altura certa por cima do rio (o tabuleiro de cima da Ponte Luiz I a 60 m).
+
 ## [0.13.1] — 2026-12-05
 
 ### Corrigido

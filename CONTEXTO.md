@@ -234,6 +234,10 @@ Notas técnicas da 0.13.0 (A Invicta) e 0.5.0 (Cidade Maravilhosa):
   Cristo Redentor, sempre na cena.
 - **Relevo**: o Copernicus vem em ladrilhos de 1° (vários colados em `fetchDem`); os cumes que o radar corta
   sobem até ao `ele` dos `natural=peak` do OSM (`liftPeaks` em terrain.ts).
+- **Relevo Lidar** (desde A Invicta 0.14.0): com `lidar` na definição da cidade, `pipeline/cidade/lidar.ts` lê os
+  blocos GeoTIFF do terreno sem prédios (no Porto, o MDT de 2 m da DGT em `pipeline/cache/porto/lidar/MDT-2m`,
+  EPSG:3763, "pixel é ponto"), reprojeta para uma grelha de 4 m em longitude/latitude (`lidar-<escala>.json/.bin` no
+  cache) e marca-a `bare`: sem `withoutBuildings`, a abertura e `liftPeaks`. Onde não há bloco, fica o Copernicus.
 - `residential=favela` conta como bairro informal; o Overture lê-se linha a linha (o da Zona Sul tem 575 MB).
 - Em `look()` de depuração os blocos carregam à volta do **alvo** da câmara, não da câmara.
 

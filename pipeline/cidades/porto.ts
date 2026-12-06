@@ -50,6 +50,8 @@ export const CITY: CityDef = {
   trees: { street: 0.15, avenue: 0.7 },
   // o OSM recortado do extrato de Portugal (Geofabrik)
   pbf: 'europe/portugal',
+  // o terreno do levantamento Lidar da DGT (MDT de 2 m), baixado com pipeline/cache/dgt_baixar.py
+  lidar: 'lidar/MDT-2m',
   arches: [
     { key: 'luiz', re: /luiz|lu[íi]s i/i, iron: true },
     { key: 'mariapia', re: /maria pia/i, iron: true },

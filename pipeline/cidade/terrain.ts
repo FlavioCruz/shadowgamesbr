@@ -169,7 +169,8 @@ function withoutBuildings(dem: Dem, built: Ring[]): Float32Array {
  * do DSM sem baixar o topo das escarpas, que a abertura devolve ao sítio. */
 function demToGround(dem: Dem, built: Ring[] = []): Float32Array {
   const { width: W, height: H } = dem;
-  const data = withoutBuildings(dem, built);
+  // o Lidar já é o chão: só o desfoque (σ ≈ 1 pixel) para tirar os degraus de 2 m
+  const data = dem.bare ? Float32Array.from(dem.data) : withoutBuildings(dem, built);
   const pass = (src: Float32Array, pick: (a: number, b: number) => number, init: number) => {
     const dst = new Float32Array(W * H);
     for (let y = 0; y < H; y++)
@@ -181,7 +182,7 @@ function demToGround(dem: Dem, built: Ring[] = []): Float32Array {
       }
     return dst;
   };
-  const min = pass(pass(Float32Array.from(data), Math.min, Infinity), Math.max, -Infinity);
+  const min = dem.bare ? data : pass(pass(Float32Array.from(data), Math.min, Infinity), Math.max, -Infinity);
   // desfoque gaussiano separável (σ ≈ 1 pixel)
   const K = [0.06, 0.24, 0.4, 0.24, 0.06];
   const tmp = new Float32Array(W * H),
@@ -383,7 +384,7 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         d = ground[ix + 1 + dem.width * (iy + 1)];
       h[i + nx * j] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
     }
-  const lifted = liftPeaks(h, nx, nz, x0, z0, step, peaks);
+  const lifted = dem.bare ? [] : liftPeaks(h, nx, nz, x0, z0, step, peaks);
   if (lifted.length) console.log(`  cumes corrigidos: ${lifted.join(', ')}`);
   // 2. chão (tipo) e água
   // onde o OSM não diz nada: cidade (pavimento) ou mato, conforme a cidade

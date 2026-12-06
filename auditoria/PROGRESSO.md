@@ -6,17 +6,17 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 | Fase | Critério | Antes | Agora | Meta | Estado |
 |---|---|---|---|---|---|
-| 0 | Porto: cota dos lugares contra o real (Lidar DGT) | até 70 m abaixo | | < 5 m | em curso |
-| 0 | Porto: pontos de rua > 10 m abaixo do satélite (`relevo-dsm.py porto`) | 52% | | 0% | em curso |
-| 1 | Porto: erro mediano de cota nas ruas, contra o Lidar (`relevo-comparar.py porto`) | 9,8 m | | ≤ 0,5 m | em curso |
-| 1 | Porto: pontos de rua com erro > 2 m | 78,4% | | ≤ 3% | em curso |
-| 1 | Porto: trechos planos com > 5% de rampa no jogo | 47,1% | | ≤ 1% | |
+| 0 | Porto: cota dos lugares contra o real (Lidar DGT) | até 70 m abaixo | máx. 0,5 m | < 5 m | cumprido |
+| 0 | Porto: pontos de rua > 10 m abaixo do satélite (`relevo-dsm.py porto`) | 52% | 0,3% (2 pontos; o Lidar mostra que o jogo está certo e o satélite mede a superfície) | 0% | cumprido |
+| 1 | Porto: erro mediano de cota nas ruas, contra o Lidar (`relevo-comparar.py porto`) | 9,8 m | 0,09 m | ≤ 0,5 m | cumprido |
+| 1 | Porto: pontos de rua com erro > 2 m | 78,4% | 0,2% | ≤ 3% | cumprido |
+| 1 | Porto: trechos planos com > 5% de rampa no jogo | 47,1% | 0% | ≤ 1% | cumprido |
 | 1 | Rio: erro mediano de cota nas ruas (`relevo-comparar.py rio`) | 1,75 m | | ≤ 0,5 m | |
 | 1 | Rio: pontos de rua com erro > 2 m | 47% | | ≤ 3% | |
 | 1 | Rio: trechos planos com > 5% de rampa | 7,8% | | ≤ 1% | |
 | 1 | Rio: ladeiras reais achatadas | 43% | | ≤ 5% | |
-| 1 | Blocos com água afundada (`agua-afundada.ts`) | 376 / 232 | | 0 | |
-| 1 | Ruas de carro abaixo da água (`ruas-inundadas.ts`) | 67,4 km / 9,6 km | | 0 | |
+| 1 | Blocos com água afundada (`agua-afundada.ts`) | 376 / 232 | 376 / 254 | 0 | |
+| 1 | Ruas de carro abaixo da água (`ruas-inundadas.ts`) | 67,4 km / 9,6 km | 67,4 km / 1,5 km | 0 | em curso |
 | 1 | Cursos d'água a céu aberto presentes | só os que têm área | | ≥ 95% | |
 | 1 | Paquetá no mapa | fora | | dentro | |
 
@@ -27,6 +27,17 @@ As fases seguintes (empacotamento, 2 a 6) entram na tabela quando começarem.
 (nenhuma por enquanto)
 
 ## Rodadas
+
+### 06/12 — Fase 0, rodada 2: o mapa completo do Porto com o Lidar
+
+- **Gerado** o `completo` com os 458 blocos do MDT (a margem incluída): 5112 × 5668 pontos de 4 m; 12,5% da grelha vem do Copernicus, quase tudo mar alto a oeste. Os dois avisos do leitor de TIFF ("ran off the end of the buffer") são inofensivos: os 458 blocos lidos pelo gerador são idênticos aos lidos pelo Python.
+- **Lugares** (`cotas-lugares.py`): os 17 a menos de 0,5 m do real (Dragão 102,1 contra 102,1; São João 115,3 contra 115,2; Gondomar 119,6 contra 119,2).
+- **Ruas contra o Lidar** (597 pontos): erro mediano 0,09 m (era 9,8); > 2 m em 0,2% (era 78,4%); trechos planos com rampa: 0% (era 47%); ladeiras achatadas 1,7%.
+- **Contra o satélite:** > 10 m abaixo em 0,3% (era 52%). Os dois pontos que sobram (A4 em Valongo, Rua Doutor António Granjo em Gaia) estão certos no jogo (215,6 contra 215,7 do Lidar; 37,2 contra 36,1): o satélite mede a superfície e ali há uma trincheira e árvores.
+- **Construção** (`construcao.ts`, antes → depois): degraus > 3 m no terreno 981.020 → 87.086; prédios com > 10 m de desnível sob a planta 26.492 → 763; telhados abaixo do terreno 17.466 → 312; ruas inclinadas de lado 537 km → 78 km; tabuleiros com rampa > 20% 508 → 330; emendas entre blocos 0 → 0. Ruas debaixo d'água 9,6 km → 1,5 km (Afurada, Bandeirinha, Massarelos).
+- **Não mudou** (é da Fase 1): os lagos afundados ao nível do mar, 254 blocos.
+- **Capturas:** `auditoria/trabalho/pares/fase0-antes-depois.jpg` (Aliados, São Bento e VCI do alto, antes e depois) e `fase0-partida.jpg` (o ponto de partida nos Aliados). Sumiram os morros falsos em volta do centro; os Aliados deixaram de ser uma crista; São Bento assenta plana; o jogador nasce na praça em vez de numa colina facetada.
+- **Testes:** `typecheck` e `test:unit` passam. A Invicta 0.14.0.
 
 ### 06/12 — Fase 0, rodada 1: o Porto passa a usar o terreno Lidar
 
