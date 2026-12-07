@@ -2,6 +2,16 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.14.0] — 2026-12-07
+
+Os Arcos da Lapa e menos palmeiras.
+
+### Corrigido
+- **Arcos da Lapa**: sem as janelas e a casa que apareciam por cima e dentro dos arcos; agora brancos, como os reais.
+- **Palmeiras** só perto do mar: a Zona Norte e o interior quase não têm mais (a Penha tinha a avenida cheia delas).
+- **A praia ao sol** não escurece mais o céu.
+- **Coberturas e passarelas no alto**: vistas de baixo, só apareciam as bordas, como barras soltas no céu.
+
 ## [0.13.0] — 2026-12-07
 
 Campos de jogos, camelôs nas ruas de comércio e capim.

@@ -2,6 +2,16 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.22.0] — 2026-12-07
+
+As praias do Atlântico com areia clara.
+
+### Corrigido
+- **As praias de Matosinhos, da Foz e de Gaia** com areia clara até à água (eram castanhas e gretadas, como o lodo
+  das margens do Douro).
+- **A praia ao sol** já não escurece o céu.
+- **Coberturas e passadiços no alto**: vistos de baixo, só se viam as bordas, como barras soltas no céu.
+
 ## [0.21.0] — 2026-12-07
 
 A Baixa em granito, campos de jogos e capim.
