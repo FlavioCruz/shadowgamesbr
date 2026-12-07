@@ -4,9 +4,12 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.12.0] — 2026-12-07
 
-Quintais, fiação e as árvores do Rio.
+Quintais, fiação, as árvores do Rio e chuva.
 
 ### Novo
+- **Chuva**: o tempo muda sozinho (sol, céu nublado, chuva) e a tecla **Y** muda o tempo; com chuva o chão fica
+  molhado, aparecem poças e a rua espelha as luzes dos carros e dos postes.
+- **Grades e cercas** do OpenStreetMap: alambrados, gradis de ferro, guard-rails nas vias expressas e cercas vivas.
 - **Quintais e lotes**: dentro das quadras, o chão que não é rua, praça nem jardim vira quintal de cimento, terra
   batida, mato, lajota e calçada (era tudo gramado); junto às ruas, calçada.
 - **A fiação aérea**: postes de concreto com os cabos de energia, de telefone e de internet e os transformadores, em
@@ -21,7 +24,7 @@ Quintais, fiação e as árvores do Rio.
 ### Corrigido
 - **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, cinzenta e com as
   listras escuras da água que escorre, sem mata por cima.
-- **O mar** azul-esverdeado (era o verde-escuro do Douro), com a espuma da rebentação na areia das praias.
+- **O mar** azul-esverdeado (era o verde-escuro do Douro), com a espuma da arrebentação na areia das praias.
 
 ### Mudado
 - **O céu de dia** mais claro, com a névoa de calor; a cidade ao longe se desfaz na cor do céu, sem a faixa cinza

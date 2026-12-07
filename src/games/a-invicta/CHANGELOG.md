@@ -4,9 +4,12 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.20.0] — 2026-12-07
 
-Quintais, cabos e árvores.
+Quintais, cabos, árvores e chuva.
 
 ### Novo
+- **Chuva**: o tempo muda sozinho (sol, céu nublado, chuva) e a tecla **Y** muda-o; com chuva o chão molha-se,
+  formam-se poças e a rua espelha as luzes dos carros e dos candeeiros.
+- **Cercas** do OpenStreetMap: redes de arame, gradis de ferro, rails de proteção nas estradas e sebes.
 - **Quintais e lotes**: dentro dos quarteirões, o chão que não é rua, praça nem jardim é um mosaico de quintais de
   cimento, terra batida, mato, ladrilho e calçada (era um cinza liso); junto às ruas, calçada.
 - **Fiação aérea** nos bairros de fora do centro: postes de betão com os cabos e os transformadores.
