@@ -65,8 +65,10 @@ export function aqueductOf(b: Building): Aqueduct {
 
 /** A arcaria no bloco certo (cada tramo no bloco do seu meio). Devolve o número de arcos. */
 export function buildAqueducts(list: Aqueduct[], ground: (x: number, z: number) => number, chunks: ChunkSet): number {
-  const tone = [236, 232, 222] as const;
-  const A = [...tone, CELL.betao] as const;
+  // caiado: o reboco branco, parede cega (+128: sem vãos); com o betão, a fotografia cinzenta da textura deixava-o
+  // cinzento-claro
+  const tone = [246, 244, 236] as const;
+  const A = [...tone, CELL.reboco + 128] as const;
   let arches = 0;
   for (const aq of list) {
     const L = aq.s1 - aq.s0;

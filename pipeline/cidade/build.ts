@@ -15,7 +15,7 @@ import { lidarDem } from './lidar.ts';
 import { overtureBuildings } from './overture.ts';
 import { ippBuildings } from './ipp.ts';
 import { lidarHeights } from './heights.ts';
-import { readOsm } from './osm.ts';
+import { readOsm, pointInRing } from './osm.ts';
 import { buildTerrain } from './terrain.ts';
 import { ChunkSet, encodeAll } from './chunks.ts';
 import { buildBuildings } from './buildings.ts';
@@ -104,7 +104,24 @@ if (fine && surface) {
 }
 // os aquedutos de arcos saem dos prédios (aqueducts.ts)
 const aqueducts = osm.buildings.filter(isAqueduct).map(aqueductOf);
-osm.buildings = osm.buildings.filter(b => !isAqueduct(b));
+// e com eles as partes do modelo 3D do OSM (os Arcos da Lapa têm os pilares e as ordens como building:part): sem
+// isto saíam como prédios com janelas por cima da arcaria e dentro dos arcos
+const inAqueduct = (b: (typeof osm.buildings)[number]): boolean => {
+  let x = 0,
+    z = 0;
+  for (const [px, pz] of b.outer) (x += px), (z += pz);
+  (x /= b.outer.length), (z /= b.outer.length);
+  return aqueducts.some(a => {
+    if (pointInRing(x, z, a.ring)) return true;
+    if (!b.part) return false;
+    const s = (x - a.cx) * a.ux + (z - a.cz) * a.uz,
+      w = -(x - a.cx) * a.uz + (z - a.cz) * a.ux;
+    return s > a.s0 - 1 && s < a.s1 + 1 && w > a.w0 - 1 && w < a.w1 + 1;
+  });
+};
+const aqueductParts = aqueducts.length ? osm.buildings.filter(b => !isAqueduct(b) && inAqueduct(b)).length : 0;
+osm.buildings = osm.buildings.filter(b => !isAqueduct(b) && !(aqueducts.length && inAqueduct(b)));
+if (aqueductParts) lap(`${aqueductParts} partes de prédio dentro dos aquedutos tiradas`);
 // as vias cabem entre as fachadas; os acessos param na parede dos prédios
 const fit = fitRoads(osm.roads, osm.buildings);
 osm.roads = fit.roads;
