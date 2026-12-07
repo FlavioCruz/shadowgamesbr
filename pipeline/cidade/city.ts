@@ -84,7 +84,7 @@ export interface CityDef {
    * sem nada a partir deste declive e árvores de alinhamento nos passeios (`street`: a parte das ruas que as
    * têm; `avenue`: a das avenidas; uma a cada ~11 m).
    */
-  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number; avenuePalms?: number };
+  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number; avenuePalms?: number; streetScale?: number };
   /** A parte das ruas de pedestres com camelôs (bancas com guarda-sol). */
   vendors?: number;
   /** A parte dos muros da frente com pichação ou grafite (o Rio muito mais que o Porto). */

@@ -95,7 +95,8 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
             const bx2 = Math.round((x - tz * side * 3 - x0) / step),
               bz2 = Math.round((z + tx * side * 3 - z0) / step);
             const tight = bx2 >= 0 && bz2 >= 0 && bx2 < nx && bz2 < nz && bld[bx2 + nx * bz2] === 1;
-            const sc = (tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35;
+            // a escala da cidade (City.trees.streetScale): as árvores de rua do Rio são grandes (oitis, amendoeiras, figueiras)
+            const sc = ((tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35) * (tight ? 1 : (cfg.streetScale ?? 1));
             plant(x, z, palmRoad ? sc * 1.25 : sc, palmRoad ? 2 : 0, hash(Math.round(x), Math.round(z), 36) * 6.283);
           }
           acc -= len;
