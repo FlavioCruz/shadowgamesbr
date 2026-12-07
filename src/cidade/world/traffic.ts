@@ -127,6 +127,10 @@ export class Traffic {
   get count(): number {
     return this.cars.length;
   }
+  /** Os autocarros que andam (posição e rumo), para as capturas de perto. */
+  buses(): { x: number; y: number; z: number; yaw: number }[] {
+    return this.cars.filter(c => c.bus).map(c => ({ x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw }));
+  }
   /** A fração dos carros a andar (mais de 1 m/s) e a velocidade média (m/s): para ver se o trânsito flui. */
   flow(): { moving: number; speed: number; stuck: number } {
     if (!this.cars.length) return { moving: 0, speed: 0, stuck: 0 };
@@ -364,7 +368,10 @@ export class Traffic {
     return Math.atan2(-(b.x - a.x), -(b.z - a.z));
   }
 
+  /** Para as capturas: o trânsito parado onde está. */
+  paused = false;
   update(dt: number, cam: THREE.Vector3, player: PlayerCar | null, time: number): void {
+    if (this.paused) dt = 0;
     dt = Math.min(dt, 0.05);
     this.updateRoad(dt, cam, player);
     this.updateRail(dt, cam);

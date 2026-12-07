@@ -29,10 +29,11 @@ import { FacadeLayer } from './world/facade.ts';
 import { People } from './world/people.ts';
 import { personGeometry, peopleMaterial, peopleDepthMaterial } from './render/people.ts';
 import { Crowd } from './render/crowd.ts';
+import { busGeometry as busModel, busMaterial } from './render/bus.ts';
 import { facadeKits, facadeMaterial, facadeDepthMaterial } from './render/facade.ts';
 import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
-import { busGeometry, metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
+import { metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { FarLayer } from './render/far.ts';
 import { monumentGeometry, CableCar } from './render/monuments.ts';
@@ -640,7 +641,7 @@ export async function boot(city: City): Promise<void> {
   };
   const traffic = new Traffic({
     car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
-    bus: fleet(busGeometry(), vehicleMat, 6, 0x1c5a9a),
+    bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
     metroNose: fleet(metroModule(true), vehicleMat, 8, city.rail?.metro ?? 0xf2b200),
     metroMid: fleet(metroModule(false), vehicleMat, 12, city.rail?.metro ?? 0xf2b200),
     tram: fleet(tramGeometry(), vehicleMat, 4, 0xffffff),
@@ -960,6 +961,8 @@ export async function boot(city: City): Promise<void> {
     /** O trânsito, para as medidas da auditoria: carros, batidas entre eles e cruzamentos com semáforo. */
     traffic: () => ({ cars: traffic.count, collisions: traffic.collisions, signals: traffic.signals, ...traffic.flow() }),
     trafficPairs: () => traffic.closePairs(),
+    buses: () => traffic.buses(),
+    trafficPause: (on: boolean) => (traffic.paused = on),
     trafficStuck: () => traffic.stuckInfo(),
     get driving() {
       return driving;
