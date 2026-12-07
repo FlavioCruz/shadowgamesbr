@@ -4,12 +4,15 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.23.0] — 2026-12-07
 
-Os túneis de volta, degraus de verdade e o autocarro novo.
+Os túneis de volta, degraus de verdade, o autocarro novo e o metro, o elétrico e o comboio novos.
 
 ### Novo
 - **Autocarro novo**: carroçaria arredondada, janelas com caixilhos, portas, letreiro aceso e, pelos vidros, os bancos
   e os varões amarelos.
 - **Crianças** entre os peões.
+- **Metro, elétrico e comboio novos**: o metro amarelo e branco com o nariz arredondado, o pantógrafo e as portas;
+  o elétrico histórico grená e creme, com caixilhos de madeira, a caixa do destino e o trólei; as carruagens do comboio
+  com as portas e o salão à vista pelas janelas.
 
 ### Corrigido
 - **Túneis**: o de Ceuta e os outros estavam partidos (por cima do terreno, a fechar as ruas de cima, e com um degrau

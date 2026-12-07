@@ -33,7 +33,6 @@ import { busGeometry as busModel, busMaterial } from './render/bus.ts';
 import { facadeKits, facadeMaterial, facadeDepthMaterial } from './render/facade.ts';
 import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
-import { tramGeometry } from './render/vehicles.ts';
 import { RAIL, railGeometry, railMaterial } from './render/rail.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { FarLayer } from './render/far.ts';
@@ -631,7 +630,6 @@ export async function boot(city: City): Promise<void> {
 
   // o trânsito e os transportes (malhas em instâncias; o carro e os veículos têm materiais próprios por
   // causa da cor por instância)
-  const vehicleMat = propMaterial({ dynamic: true });
   const trafficCarMat = carMaterial({ instanced: true, dynamic: true });
   const fleet = (geo: THREE.BufferGeometry, mat: THREE.Material, n: number, color: number) => {
     const im = new THREE.InstancedMesh(geo, mat, n);
@@ -645,7 +643,7 @@ export async function boot(city: City): Promise<void> {
     bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
     metroNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.metro ?? 0xf2b200),
     metroMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.metro ?? 0xf2b200),
-    tram: fleet(tramGeometry(), vehicleMat, 4, 0xffffff),
+    tram: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 4, 0x5e0f12),
     vltNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.tram ?? 0xffffff),
     vltMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.tram ?? 0xffffff),
     trainCab: fleet(railGeometry(RAIL.trainCab), railMaterial(RAIL.trainCab), 4, city.rail?.train ?? 0xc8102e),

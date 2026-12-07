@@ -4,12 +4,14 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.15.0] — 2026-12-07
 
-Os túneis de volta, a Escadaria Selarón, degraus de verdade e o ônibus novo.
+Os túneis de volta, a Escadaria Selarón, degraus de verdade, o ônibus novo e o metrô, o VLT e o trem novos.
 
 ### Novo
 - **Ônibus novo**: carroceria arredondada, janelas com caixilhos, portas, letreiro aceso e, pelos vidros, os bancos e
   os balaústres amarelos.
 - **Crianças** entre os pedestres.
+- **Metrô, VLT e trem novos**: os carros com a frente arredondada, o pantógrafo, as portas e o salão à vista pelas
+  janelas, nas cores de cada linha.
 
 ### Corrigido
 - **Túneis**: o Marcello Alencar, o Rebouças, o Santa Bárbara e os outros estavam quebrados (por cima do terreno,

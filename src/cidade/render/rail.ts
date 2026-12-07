@@ -33,13 +33,20 @@ export interface RailSpec {
   pantograph: boolean;
   /** A cor de cima da caixa (a de baixo é a da instância). */
   upper: [number, number, number];
+  /** O passo das janelas (m) e a cor dos caixilhos (preto por omissão; madeira no elétrico histórico). */
+  pitch?: number;
+  frame?: [number, number, number];
+  /** O elétrico histórico: as duas pontas arredondadas e direitas, a lanterna no tejadilho e o trólei. */
+  heritage?: boolean;
 }
 
-export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab', RailSpec> = {
+export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritage', RailSpec> = {
   metro: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: false, bellows: true, doors: [0], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-2.3, 2.3], wheelR: 0.36, pantograph: false, upper: [0.93, 0.93, 0.92] },
   metroCab: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: true, bellows: true, doors: [1.2], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-1.6, 2.6], wheelR: 0.36, pantograph: true, upper: [0.93, 0.93, 0.92] },
   train: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: false, bellows: false, doors: [-8.2, 0, 8.2], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: false, upper: [0.8, 0.81, 0.83] },
-  trainCab: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: true, bellows: false, doors: [-6.5, 2, 9.5], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: true, upper: [0.8, 0.81, 0.83] }
+  trainCab: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: true, bellows: false, doors: [-6.5, 2, 9.5], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: true, upper: [0.8, 0.81, 0.83] },
+  // o elétrico histórico do Porto (8,5 m): grená e creme, caixilhos de madeira, a lanterna no tejadilho, o trólei
+  heritage: { L: 8.5, W: 2.2, roof: 3.05, floor: 0.55, cab: false, bellows: false, doors: [-3.6, 3.6], doorW: 0.9, winLo: 1.5, winHi: 2.45, bogies: [-1.5, 1.5], wheelR: 0.4, pantograph: false, upper: [0.88, 0.83, 0.68], pitch: 1.02, frame: [0.33, 0.19, 0.09], heritage: true }
 };
 
 /** A caixa por secções. */
@@ -51,7 +58,9 @@ function body(s: RailSpec, lod: boolean): THREE.BufferGeometry {
   const section = (z: number): [number, number][] => {
     // a cabina: o nariz recolhe no alto (para-brisas inclinado) e estreita na ponta (planta arredondada)
     const nose = s.cab ? Math.max(0, Math.min(1, (z + HL) / 1.6)) : 1;
-    const w = HW * (0.78 + 0.22 * Math.sqrt(nose));
+    // o elétrico histórico: as duas plataformas arredondadas na planta, o tejadilho direito até à ponta
+    const end = s.heritage ? Math.min(1, Math.min(z + HL, HL - z) / 0.9) : 1;
+    const w = HW * (0.78 + 0.22 * Math.sqrt(nose)) * (0.62 + 0.38 * Math.sqrt(end));
     const top = s.roof - (1 - nose) * 0.55;
     const yb = s.floor + (1 - nose) * 0.15;
     const rTop = 0.32,
@@ -75,7 +84,7 @@ function body(s: RailSpec, lod: boolean): THREE.BufferGeometry {
   for (let i = 0; i < S; i++) {
     const u = i / (S - 1);
     // mais estações no nariz
-    zs.push(-HL + s.L * (s.cab ? Math.pow(u, 1.25) : u));
+    zs.push(-HL + s.L * (s.cab ? Math.pow(u, 1.25) : s.heritage ? u - Math.sin(u * Math.PI * 2) * 0.06 : u));
   }
   const pos: number[] = [];
   const tri = (a: number[], b: number[], c: number[]) => pos.push(...a, ...b, ...c);
@@ -175,6 +184,19 @@ export function railGeometry(s: RailSpec, lod = false): THREE.BufferGeometry {
       head.translate(0, s.roof + 1.4, s.cab ? -0.8 : -0.2);
       parts.push([head, 3]);
     }
+    if (s.heritage) {
+      // a lanterna (o tejadilho elevado ao meio, com as janelinhas) e o trólei com a base
+      const cl = new RoundedBoxGeometry(s.W * 0.5, 0.32, s.L - 2.4, 3, 0.08);
+      cl.translate(0, s.roof + 0.12, 0);
+      parts.push([cl, 5]);
+      const tb = new THREE.BoxGeometry(0.45, 0.16, 0.6);
+      tb.translate(0, s.roof + 0.36, 0.8);
+      parts.push([tb, 3]);
+      const pole = new THREE.CylinderGeometry(0.025, 0.035, 4.2, 6);
+      pole.rotateX(Math.PI / 2 - 0.42);
+      pole.translate(0, s.roof + 0.36 + Math.sin(0.42) * 2.1, 0.8 + Math.cos(0.42) * 2.1);
+      parts.push([pole, 3]);
+    }
     if (s.bellows) {
       const b = new THREE.BoxGeometry(s.W * 0.86, s.roof - s.floor - 0.4, 0.42);
       b.translate(0, (s.roof + s.floor) / 2, HL + 0.18);
@@ -257,6 +279,9 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
       const float DOORW = ${(s.doorW / 2).toFixed(2)};
       const float CAB = ${s.cab ? '1.0' : '0.0'};
       const vec3 UPPER = vec3(${s.upper.map(v => v.toFixed(3)).join(', ')});
+      const float PITCH = ${(s.pitch ?? 1.8).toFixed(2)};
+      const vec3 FRAME = vec3(${(s.frame ?? [0.02, 0.02, 0.02]).map(v => v.toFixed(3)).join(', ')});
+      const float HERITAGE = ${s.heritage ? '1.0' : '0.0'};
       varying vec3 vNormal;
       varying vec3 vLocal;
       varying vec3 vLN;
@@ -290,11 +315,11 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
         }
         vec3 c;
         if (best > 50.0) {
-          c = rd.y > 0.0 ? vec3(0.66, 0.66, 0.64) : vec3(0.22, 0.22, 0.23);
+          c = rd.y > 0.0 ? (HERITAGE > 0.5 ? vec3(0.62, 0.55, 0.42) : vec3(0.66, 0.66, 0.64)) : (HERITAGE > 0.5 ? vec3(0.3, 0.2, 0.11) : vec3(0.22, 0.22, 0.23));
           nb = rd.y > 0.0 ? vec3(0.0, -1.0, 0.0) : vec3(0.0, 1.0, 0.0);
         } else if (kind == 1.0) {
           vec3 hp = ro + rd * best;
-          c = vec3(0.12, 0.13, 0.2) * (0.75 + 0.5 * hash12(floor(hp.xz * 30.0 + hp.y * 7.0)));
+          c = (HERITAGE > 0.5 ? vec3(0.42, 0.25, 0.11) : vec3(0.12, 0.13, 0.2)) * (0.75 + 0.5 * hash12(floor(hp.xz * 30.0 + hp.y * 7.0)));
         } else c = vec3(0.7, 0.72, 0.74);
         vec3 amb = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * (0.75 + 0.35 * nb.y);
         // de noite o salão está aceso
@@ -317,24 +342,29 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
         else if (part == 2.0) { albedo = vec3(0.5, 0.5, 0.52); rough = 0.35; metal = 1.0; }
         else if (part == 3.0) { albedo = vec3(0.05); rough = 0.5; }
         else if (part == 4.0) { albedo = vec3(0.78, 0.79, 0.8); rough = 0.5; }
+        else if (part == 5.0) {
+          // a lanterna: os lados com as janelinhas, o tejadilho cinzento
+          albedo = vec3(0.42, 0.42, 0.4); rough = 0.7;
+          if (abs(normalize(vLN).x) > 0.6 && fract((Lc.z + 50.0) / 0.5) > 0.2) { albedo = vec3(0.03); rough = 0.2; }
+        }
         else {
           coat = true;
           // a libré: a cor da instância por baixo das janelas e numa faixa por cima delas
           albedo = Lc.y < WLO - 0.05 || (Lc.y > WHI + 0.12 && Lc.y < WHI + 0.3) ? vPaint : UPPER;
           bool side = abs(ln.x) > 0.6;
-          bool frontF = ln.z < -0.5 && Lc.z < -HL + 1.8;
+          bool frontF = HERITAGE < 0.5 && ln.z < -0.5 && Lc.z < -HL + 1.8;
           // as janelas dos lados: montantes a cada 1,8 m, caixilho preto
           if (side && Lc.y > WLO && Lc.y < WHI && abs(Lc.z) < HL - (CAB > 0.5 && Lc.z < 0.0 ? 1.7 : 0.4)) {
-            float m = fract((Lc.z + 50.0) / 1.8) * 1.8;
-            float frame = min(min(m, 1.8 - m), min(Lc.y - WLO, WHI - Lc.y));
-            if (frame < 0.07) { albedo = vec3(0.02); coat = false; rough = 0.5; }
+            float m = fract((Lc.z + 50.0) / PITCH) * PITCH;
+            float frame = min(min(m, PITCH - m), min(Lc.y - WLO, WHI - Lc.y));
+            if (frame < (HERITAGE > 0.5 ? 0.09 : 0.07)) { albedo = FRAME; coat = HERITAGE > 0.5; rough = 0.45; }
             else { glass = true; seeIn = true; coat = false; }
           }
           // as portas de correr (dos dois lados): vidro alto, caixilho, a junta a meio e o friso
           float dd = ${doorsGLSL};
           if (side && dd < DOORW && Lc.y > FLOOR + 0.1 && Lc.y < WHI + 0.08) {
-            coat = false;
-            albedo = vPaint * 0.85;
+            coat = HERITAGE > 0.5;
+            albedo = HERITAGE > 0.5 ? FRAME * 1.25 : vPaint * 0.85;
             bool gl = Lc.y > FLOOR + 0.9 && Lc.y < WHI - 0.05 && abs(dd - DOORW * 0.5) < DOORW * 0.5 - 0.1 && dd > 0.06;
             if (gl) { glass = true; seeIn = true; }
             if (dd < 0.015 || abs(dd - DOORW) < 0.03) { albedo = vec3(0.01); glass = false; seeIn = false; }
@@ -355,6 +385,31 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
               emissive = vec3(1.0, 0.96, 0.9) * 4.0;
             }
           }
+          // o elétrico histórico: nas plataformas das pontas, o vidro da frente, o farol e o número
+          // (as pontas arredondadas: três vidros com caixilho de madeira, a caixa do destino por cima, o farol redondo)
+          if (HERITAGE > 0.5 && abs(Lc.z) > HL - 0.75 && abs(ln.z) > 0.35) {
+            coat = true; glass = false; seeIn = false; emissive = vec3(0.0);
+            albedo = Lc.y < WLO - 0.05 || (Lc.y > WHI + 0.12 && Lc.y < WHI + 0.3) ? vPaint : UPPER;
+            float aw = abs(ax - 0.42);
+            if (Lc.y > WLO && Lc.y < WHI) {
+              float fr = min(min(Lc.y - WLO, WHI - Lc.y), aw);
+              if (fr < 0.06) albedo = FRAME;
+              else { glass = true; coat = false; seeIn = true; }
+            }
+            // a caixa do destino: preta, letras brancas
+            if (Lc.y > WHI + 0.08 && Lc.y < WHI + 0.34 && ax < 0.5) {
+              coat = false; albedo = vec3(0.02); rough = 0.4;
+              // letras de 5x7 pontos em células de 9 cm, com um ponto de folga entre elas
+              vec2 q = vec2((Lc.x + 0.4) / 0.015, (Lc.y - WHI - 0.155) / 0.016);
+              vec2 ch = floor(q / vec2(6.0, 8.0)), dt = mod(floor(q), vec2(6.0, 8.0));
+              float on = step(0.42, hash12(ch * 7.13 + dt * vec2(1.37, 2.71) + vSeed * 31.0)) * step(dt.x, 4.0) * step(dt.y, 6.0);
+              float txt = on * step(0.0, q.y) * step(q.y, 7.0) * step(ax, 0.4) * step(0.3, hash12(vec2(ch.x, vSeed * 9.0)));
+              emissive = vec3(1.0, 0.97, 0.9) * txt * 1.4;
+            }
+            if (length(vec2(Lc.x, Lc.y - 1.12)) < 0.1) { glass = true; coat = false; seeIn = false; albedo = vec3(0.05); emissive = vec3(1.0, 0.92, 0.75) * 3.0; }
+          }
+          // o tejadilho do elétrico histórico: lona cinzenta
+          if (HERITAGE > 0.5 && ln.y > 0.55) { albedo = vec3(0.33, 0.33, 0.32); coat = false; rough = 0.8; glass = false; emissive = vec3(0.0); }
           // a saia e os para-choques em baixo
           if (Lc.y < FLOOR + 0.1) { albedo = vec3(0.04); rough = 0.6; coat = false; }
         }
