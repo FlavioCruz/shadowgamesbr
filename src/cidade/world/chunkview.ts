@@ -70,6 +70,8 @@ export interface ChunkView {
   origin: [number, number];
   /** O grafo das vias do bloco (nós em coordenadas locais). */
   graph: ChunkData['graph'];
+  /** As ruas de peões e os caminhos (ChunkData.walks, no mundo). */
+  walks?: Float32Array;
   /** Os semáforos do OSM (x, z locais). */
   signals?: Float32Array;
   triangles: number;
@@ -472,6 +474,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     facade: c.facade,
     origin: [ox, oz],
     graph: c.graph,
+    walks: c.walks,
     signals: c.signals,
     triangles,
     dispose() {

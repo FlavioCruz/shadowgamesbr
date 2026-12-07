@@ -26,7 +26,7 @@ function transferables(d: ChunkData): ArrayBuffer[] {
   const add = (a?: ArrayBufferView | null) => a && set.add(a.buffer as ArrayBuffer);
   for (const m of [d.buildings, d.roads]) if (m) [m.pos, m.nor, m.uv, m.attr, m.idx].forEach(add);
   if (d.terrain) [d.terrain.heights, d.terrain.ground, d.terrain.holes].forEach(add);
-  [d.trees, d.lamps, d.details, d.facade].forEach(add);
+  [d.trees, d.lamps, d.details, d.facade, d.walks].forEach(add);
   for (const s of d.solids) add(s.pts);
   for (const k of d.decks) add(k.pts);
   if (d.graph) [d.graph.ids, d.graph.nodes, d.graph.edges, d.graph.info].forEach(add);

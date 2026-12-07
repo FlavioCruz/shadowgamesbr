@@ -497,6 +497,9 @@ export interface ChunkData {
   facade?: Float32Array;
   /** As vias por montar (o worker monta-as e junta-as a roads). */
   roadPlans?: RoadPlans;
+  /** As ruas de peões e os caminhos (tirados das vias pelo worker, para os peões): por linha, o número de pontos, a
+   * classe, a meia largura e x, y, z de cada ponto (no mundo). */
+  walks?: Float32Array;
   solids: Solid[];
   decks: Deck[];
   graph: Graph | null;

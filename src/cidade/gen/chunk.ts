@@ -91,6 +91,19 @@ export function generateChunk(data: ChunkData): ChunkData {
   }
   if (data.roadPlans) {
     const m = new MeshBuilder(ox, oz);
+    // as ruas de peões (7) e os caminhos (8), sem os pontos de contexto das pontas (são do bloco vizinho)
+    const walks: number[] = [];
+    for (const p of data.roadPlans.plans) {
+      const cls = p.attr[0];
+      if (cls !== 7 && cls !== 8) continue;
+      const n = p.pts.length / 2;
+      const a = p.ctxPrev ? 1 : 0,
+        b = p.ctxNext ? n - 2 : n - 1;
+      if (b - a < 1) continue;
+      walks.push(b - a + 1, cls, p.half);
+      for (let k = a; k <= b; k++) walks.push(p.pts[k * 2], (p.hL[k] + p.hR[k]) / 2 + p.lift, p.pts[k * 2 + 1]);
+    }
+    if (walks.length) data.walks = Float32Array.from(walks);
     for (const p of data.roadPlans.plans) genRoad(p, m);
     for (const c of data.roadPlans.crossings) genCrossing(c, m);
     data.roads = mergeMesh(data.roads, m.data());

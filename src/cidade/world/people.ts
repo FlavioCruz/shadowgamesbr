@@ -23,6 +23,11 @@ interface WalkEdge {
   off: number;
   a: number;
   b: number;
+  /** A largura em que as pessoas se espalham (de través) e a altura acima do chão (o passeio tem lancil). */
+  spread: number;
+  curb: number;
+  /** O peso no sorteio de quem entra (por metro): as ruas de peões cheias, os caminhos dos parques mais vazios. */
+  busy: number;
 }
 
 interface Walker {
@@ -53,6 +58,7 @@ export class People {
   private edges: WalkEdge[] = [];
   private byNode = new Map<number, WalkEdge[]>();
   private near: WalkEdge[] = [];
+  private nearSum: number[] = [];
   private nearAt = new THREE.Vector3(Infinity, 0, 0);
   private walkers: Walker[] = [];
   private key = '';
@@ -119,12 +125,39 @@ export class People {
         if (len < 4) continue;
         const half = (b1 >> 3) / 2;
         const sw = cls <= 3 ? 3 : 2.2;
-        const edge: WalkEdge = { ax, ay: g.nodes[ia * 3 + 1], az, bx, by: g.nodes[ib * 3 + 1], bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, off: half + sw * 0.5, a: g.ids[ia], b: g.ids[ib] };
-        this.edges.push(edge);
-        for (const id of [edge.a, edge.b]) {
-          let l = this.byNode.get(id);
-          if (!l) this.byNode.set(id, (l = []));
-          l.push(edge);
+        const edge: WalkEdge = { ax, ay: g.nodes[ia * 3 + 1], az, bx, by: g.nodes[ib * 3 + 1], bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, off: half + sw * 0.5, a: g.ids[ia], b: g.ids[ib], spread: 0.9, curb: 0.25, busy: cls <= 3 ? 1.4 : 1 };
+        this.addEdge(edge);
+      }
+    }
+    // as ruas de peões e os caminhos (fora do grafo dos carros): cada troço é uma aresta; os nós são os pontos
+    // arredondados a 0,5 m (o mesmo ponto nos dois blocos vizinhos, e onde os caminhos se cruzam)
+    const ids = new Map<string, number>();
+    const idOf = (x: number, z: number) => {
+      const k = `${Math.round(x * 2)},${Math.round(z * 2)}`;
+      let v = ids.get(k);
+      if (v === undefined) ids.set(k, (v = -1 - ids.size));
+      return v;
+    };
+    for (const v of views) {
+      const W = v.walks;
+      if (!W) continue;
+      for (let o = 0; o < W.length; ) {
+        const n = W[o],
+          cls = W[o + 1],
+          half = W[o + 2];
+        const P = o + 3;
+        o = P + n * 3;
+        for (let k = 0; k + 1 < n; k++) {
+          const ax = W[P + k * 3],
+            ay = W[P + k * 3 + 1],
+            az = W[P + k * 3 + 2],
+            bx = W[P + k * 3 + 3],
+            by = W[P + k * 3 + 4],
+            bz = W[P + k * 3 + 5];
+          const len = Math.hypot(bx - ax, bz - az);
+          if (len < 0.5) continue;
+          const street = cls === 7;
+          this.addEdge({ ax, ay, az, bx, by, bz, len, dx: (bx - ax) / len, dz: (bz - az) / len, off: 0, a: idOf(ax, az), b: idOf(bx, bz), spread: Math.max(0.4, half * (street ? 1.6 : 1.2)), curb: 0.02, busy: street ? 3 : 0.45 });
         }
       }
     }
@@ -140,6 +173,14 @@ export class People {
     });
     this.nearAt.set(Infinity, 0, 0);
   }
+  private addEdge(edge: WalkEdge): void {
+    this.edges.push(edge);
+    for (const id of [edge.a, edge.b]) {
+      let l = this.byNode.get(id);
+      if (!l) this.byNode.set(id, (l = []));
+      l.push(edge);
+    }
+  }
   private place(w: Walker): void {
     const e = w.e;
     const t = w.s / e.len;
@@ -148,14 +189,24 @@ export class People {
     const o = e.off + w.lat;
     w.x = e.ax + (e.bx - e.ax) * t + nx * o;
     w.z = e.az + (e.bz - e.az) * t + nz * o;
-    // no passeio (25 cm acima do terreno aplainado da rua)
-    w.y = this.height(w.x, w.z, e.ay + (e.by - e.ay) * t + 1.5) + 0.25;
+    // no passeio (25 cm acima do terreno aplainado da rua) ou no chão da rua de peões ou do caminho
+    w.y = this.height(w.x, w.z, e.ay + (e.by - e.ay) * t + 1.5) + e.curb;
     w.yaw = Math.atan2(e.dx * w.dir, e.dz * w.dir);
   }
   private spawn(cam: THREE.Vector3): Walker | null {
     if (!this.near.length) return null;
     for (let tries = 0; tries < 6; tries++) {
-      const e = this.near[Math.floor(this.rand() * this.near.length)];
+      // a aresta sorteada pelo comprimento e pelo movimento da rua (antes cada aresta valia o mesmo, e as curtas
+      // dos cruzamentos ficavam com quase toda a gente)
+      const r = this.rand() * this.nearSum[this.nearSum.length - 1];
+      let lo = 0,
+        hi = this.nearSum.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.nearSum[mid] < r) lo = mid + 1;
+        else hi = mid;
+      }
+      const e = this.near[lo];
       const s = this.rand() * e.len;
       const x = e.ax + e.dx * s,
         z = e.az + e.dz * s;
@@ -167,7 +218,7 @@ export class People {
         s,
         dir: this.rand() < 0.5 ? 1 : -1,
         side: this.rand() < 0.5 ? 1 : -1,
-        lat: (this.rand() - 0.5) * 0.9,
+        lat: (this.rand() - 0.5) * e.spread,
         speed: standing ? 0 : 1.05 + this.rand() * 0.55,
         phase: this.rand() * 100,
         shirt: SHIRTS[Math.floor(this.rand() * SHIRTS.length)],
@@ -193,6 +244,8 @@ export class People {
       this.nearAt.copy(cam);
       const r = this.radius + 40;
       this.near = this.edges.filter(e => Math.hypot((e.ax + e.bx) / 2 - cam.x, (e.az + e.bz) / 2 - cam.z) < r);
+      let acc = 0;
+      this.nearSum = this.near.map(e => (acc += e.len * e.busy));
     }
     // os que ficaram longe saem; entram novos (no máximo alguns por quadro)
     this.walkers = this.walkers.filter(w => Math.hypot(w.x - cam.x, w.z - cam.z) < this.radius + 30);
