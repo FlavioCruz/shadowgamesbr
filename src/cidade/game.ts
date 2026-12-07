@@ -33,7 +33,8 @@ import { busGeometry as busModel, busMaterial } from './render/bus.ts';
 import { facadeKits, facadeMaterial, facadeDepthMaterial } from './render/facade.ts';
 import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
-import { metroModule, tramGeometry, trainCar } from './render/vehicles.ts';
+import { tramGeometry } from './render/vehicles.ts';
+import { RAIL, railGeometry, railMaterial } from './render/rail.ts';
 import { Streamer, fetchBinary } from './world/stream.ts';
 import { FarLayer } from './render/far.ts';
 import { monumentGeometry, CableCar } from './render/monuments.ts';
@@ -642,13 +643,13 @@ export async function boot(city: City): Promise<void> {
   const traffic = new Traffic({
     car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
     bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
-    metroNose: fleet(metroModule(true), vehicleMat, 8, city.rail?.metro ?? 0xf2b200),
-    metroMid: fleet(metroModule(false), vehicleMat, 12, city.rail?.metro ?? 0xf2b200),
+    metroNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.metro ?? 0xf2b200),
+    metroMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.metro ?? 0xf2b200),
     tram: fleet(tramGeometry(), vehicleMat, 4, 0xffffff),
-    vltNose: fleet(metroModule(true), vehicleMat, 8, city.rail?.tram ?? 0xffffff),
-    vltMid: fleet(metroModule(false), vehicleMat, 12, city.rail?.tram ?? 0xffffff),
-    trainCab: fleet(trainCar(true), vehicleMat, 4, city.rail?.train ?? 0xc8102e),
-    trainMid: fleet(trainCar(false), vehicleMat, 4, city.rail?.train ?? 0xc8102e)
+    vltNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.tram ?? 0xffffff),
+    vltMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.tram ?? 0xffffff),
+    trainCab: fleet(railGeometry(RAIL.trainCab), railMaterial(RAIL.trainCab), 4, city.rail?.train ?? 0xc8102e),
+    trainMid: fleet(railGeometry(RAIL.train), railMaterial(RAIL.train), 4, city.rail?.train ?? 0xc8102e)
   });
   traffic.modernTram = !!city.rail?.modernTram;
   // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
@@ -962,6 +963,7 @@ export async function boot(city: City): Promise<void> {
     traffic: () => ({ cars: traffic.count, collisions: traffic.collisions, signals: traffic.signals, ...traffic.flow() }),
     trafficPairs: () => traffic.closePairs(),
     buses: () => traffic.buses(),
+    trains: () => traffic.trains(),
     trafficPause: (on: boolean) => (traffic.paused = on),
     trafficStuck: () => traffic.stuckInfo(),
     get driving() {
@@ -973,6 +975,7 @@ export async function boot(city: City): Promise<void> {
     },
     stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
+    decksAt: (x: number, z: number) => ground.decksAt(x, z),
     places: manifest.places,
     project: (lon: number, lat: number) => project(lon, lat),
     /** O pormenor de um tipo mais perto de (x, z): posição do mundo e rotação. */
@@ -1027,7 +1030,11 @@ export async function boot(city: City): Promise<void> {
     layerNames: () => [...instances.layers.keys()].map(k => `${k}:${instances.layers.get(k)!.map(l => l.mesh.count).join('/')}`),
     lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
     chunk: CHUNK,
+    /** Os blocos à volta: estado e se trazem terreno (para os testes). */
+    slots: () => [...streamer.slots.values()].map(s => ({ key: s.key, state: s.state, terrain: !!s.data?.terrain, decks: s.data?.decks?.length ?? 0 })),
     travel: (x: number, z: number, feet = Infinity) => travel(x, z, feet, 'teste'),
+    /** Viagem com o carro da demonstração na faixa da via mais perto (para os testes de condução). */
+    travelCar: (x: number, z: number, feet = Infinity, yaw = 0) => travel(x, z, feet, 'teste', yaw, true),
     enterCar,
     leaveCar: () => leaveCar(),
     /** Leva o jogador ao carro estacionado mais perto (até 300 m) e entra nele. */

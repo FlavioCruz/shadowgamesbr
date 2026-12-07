@@ -127,6 +127,16 @@ export class Traffic {
   get count(): number {
     return this.cars.length;
   }
+  /** As composições de carril: o centro do primeiro módulo, o rumo e o tipo (RAIL), para as capturas de perto. */
+  trains(): { x: number; y: number; z: number; yaw: number; kind: number }[] {
+    return this.rail.map(u => {
+      const front = u.dir > 0 ? u.s : u.s - u.modules * u.moduleLen;
+      const center = u.dir > 0 ? front - 0.5 * u.moduleLen : front + 0.5 * u.moduleLen;
+      let yaw = this.sample(u.line, center, this.tmp);
+      if (u.dir < 0) yaw += Math.PI;
+      return { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, yaw, kind: u.line.kind };
+    });
+  }
   /** Os autocarros que andam (posição e rumo), para as capturas de perto. */
   buses(): { x: number; y: number; z: number; yaw: number }[] {
     return this.cars.filter(c => c.bus).map(c => ({ x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw }));
