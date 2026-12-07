@@ -1,6 +1,6 @@
 // node auditoria/ferramentas/verificar-publicado.mjs [url-base]
 // Depois de publicar: abre os dois jogos de cidade no site (por omissão o publicado) e confere que carregam com a
-// versão certa, que o jogador anda e que um carro anda. Sai com código 1 se algo falhar.
+// versão certa, que as pessoas modeladas carregam, que o jogador anda e que um carro anda. Sai com código 1 se algo falhar.
 import { chromium } from 'playwright';
 import { readFileSync } from 'node:fs';
 
@@ -35,6 +35,11 @@ for (const j of JOGOS) {
   const started = await page.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 240000 }).then(() => true, () => false);
   const start = started ? await page.evaluate(() => window.__invicta.player()) : null;
   ok(started && Number.isFinite(start?.y), `entra no jogo (chão a ${start?.y?.toFixed(1)} m)`);
+  // as pessoas modeladas (do ramo mapa, como os mapas): carregadas e nas ruas
+  if (started) {
+    const crowd = await page.waitForFunction(() => window.__invicta.crowd?.()?.kinds > 0 && window.__invicta.crowd().near + window.__invicta.crowd().far > 0 && window.__invicta.crowd(), null, { timeout: 60000, polling: 500 }).then(h => h.jsonValue(), () => null);
+    ok(!!crowd, `pessoas modeladas nas ruas${crowd ? ` (${crowd.kinds} pessoas, ${crowd.near + crowd.far} desenhadas)` : ''}`);
+  }
   if (start) {
     await page.keyboard.down('KeyW');
     await page.waitForFunction(s => { const p = window.__invicta.player(); return Math.hypot(p.x - s.x, p.z - s.z) > 1; }, start, { timeout: 20000, polling: 250 }).catch(() => {});
