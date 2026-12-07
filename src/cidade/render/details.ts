@@ -707,7 +707,7 @@ export function pitchMaterial(): THREE.ShaderMaterial {
         if (vSport < 0.5) {
           // futebol: relva às riscas de 5 m (o corte), as linhas a 1 m da borda
           float stripe = step(0.5, fract(p.x / (2.0 * S.x / max(2.0, floor(S.x / 5.0)))));
-          albedo = vec3(0.09, 0.26, 0.06) * mix(0.88, 1.08, stripe) * (0.9 + 0.2 * noise2(p * 0.7));
+          albedo = vec3(0.085, 0.21, 0.065) * mix(0.88, 1.08, stripe) * (0.9 + 0.2 * noise2(p * 0.7));
           vec2 h = c - 1.0;
           float lw = 0.12;
           lines = box(p, c, h, lw);
