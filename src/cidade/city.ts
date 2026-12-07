@@ -66,7 +66,7 @@ export interface City {
   hour?: number;
   /** Os passeios: 'calcada' (calçada portuguesa branca) ou 'granito' (cubos e lajes de granito, alguma calçada); e
    * onde a calçada tem as ondas de basalto (até 4 círculos: longitude, latitude, raio em m). */
-  walk?: { style: 'calcada' | 'granito'; waves?: [number, number, number][] };
+  walk?: { style: 'calcada' | 'granito'; waves?: [number, number, number][]; cycleYellow?: boolean };
   /** O tempo: `rain` é a parte das mudanças (a cada 3 horas do jogo) que trazem chuva; outro tanto fica nublado. */
   weather?: { rain: number };
   /** As cores dos transportes sobre carris (0xRRGGBB) e se os elétricos são modernos e articulados (o VLT). */

@@ -148,7 +148,9 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       }
   }
   const rules: WoodRule[] = [
-    { density: 0.13, share: cfg.parkPalms ?? 0, alt: 2 },
+    // os parques: copa quase fechada (uma árvore a cada ~80 m²; era ~120 m² e, de cima, eram árvores soltas num relvado
+    // onde as fotos têm mata: a Rotunda da Boavista, o Parque da Cidade, o Campo de Santana)
+    { density: 0.2, share: cfg.parkPalms ?? 0, alt: 2 },
     { density: 0.32, share: cfg.forestNeedles ?? 0.45, alt: 1 },
     { density: 0.3, share: cfg.forestNeedles ?? 0.45, alt: 1 }
   ];

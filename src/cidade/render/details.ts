@@ -643,6 +643,122 @@ export function fenceMeshMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/* ------------------------------------------------------------------ campos de jogos */
+
+/** O plano de um campo: 1 × 1 m no chão (a instância estica pelo comprimento em x e pela largura em z; o desporto vai
+ * na escala em y). */
+export function pitchQuad(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 1);
+  g.rotateX(-Math.PI / 2);
+  return g;
+}
+
+/** O piso e as marcas de um campo, desenhados em metros: o futebol (relva sintética às riscas, as linhas, o círculo do
+ * meio e as grandes e pequenas áreas, à escala do campo), o ténis (o campo azul, a orla verde e as linhas) e o
+ * polidesportivo (o piso cinzento-azulado com as linhas e as áreas do basquetebol). */
+export function pitchMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: shared as unknown as Record<string, THREE.IUniform>,
+    polygonOffset: true,
+    polygonOffsetFactor: -2,
+    polygonOffsetUnits: -4,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying float vDepth;
+      varying vec2 vM;
+      varying vec2 vSize;
+      varying float vSport;
+      void main() {
+        vec3 p = position;
+        float sx = 1.0, sz = 1.0, sy = 1.0;
+        #ifdef USE_INSTANCING
+          p = (instanceMatrix * vec4(p, 1.0)).xyz;
+          sx = length(instanceMatrix[0].xyz);
+          sy = length(instanceMatrix[1].xyz);
+          sz = length(instanceMatrix[2].xyz);
+        #endif
+        vSize = vec2(sx, sz);
+        vM = vec2((position.x + 0.5) * sx, (position.z + 0.5) * sz);
+        vSport = floor(sy - 0.5);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorld = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vDepth = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${COMMON}
+      varying vec2 vM;
+      varying vec2 vSize;
+      varying float vSport;
+      /* 1 na linha de largura w (m) à distância d (m) */
+      float ln(float d, float w) { float aa = fwidth(d) + 0.01; return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, abs(d)); }
+      /* o contorno de um retângulo centrado em c, de meia medida h */
+      float box(vec2 p, vec2 c, vec2 h, float w) {
+        vec2 d = abs(p - c) - h;
+        float inside = step(max(d.x, d.y), w * 0.5);
+        return max(ln(d.x, w) * step(d.y, w * 0.5), ln(d.y, w) * step(d.x, w * 0.5)) * inside;
+      }
+      void main() {
+        vec2 p = vM, S = vSize, c = S * 0.5;
+        vec3 albedo;
+        float lines = 0.0;
+        float rough = 0.85;
+        if (vSport < 0.5) {
+          // futebol: relva às riscas de 5 m (o corte), as linhas a 1 m da borda
+          float stripe = step(0.5, fract(p.x / (2.0 * S.x / max(2.0, floor(S.x / 5.0)))));
+          albedo = vec3(0.09, 0.26, 0.06) * mix(0.88, 1.08, stripe) * (0.9 + 0.2 * noise2(p * 0.7));
+          vec2 h = c - 1.0;
+          float lw = 0.12;
+          lines = box(p, c, h, lw);
+          lines = max(lines, ln(p.x - c.x, lw) * step(abs(p.y - c.y), h.y));
+          float r = min(9.15, S.y * 0.13);
+          lines = max(lines, ln(length(p - c) - r, lw));
+          vec2 pa = vec2(min(16.5, S.x * 0.16), min(20.15, S.y * 0.3));
+          vec2 ga = vec2(min(5.5, S.x * 0.055), min(9.15, S.y * 0.135));
+          for (int e = 0; e < 2; e++) {
+            float x0 = e == 0 ? 1.0 : S.x - 1.0;
+            float sgn = e == 0 ? 1.0 : -1.0;
+            lines = max(lines, box(p, vec2(x0 + sgn * pa.x * 0.5, c.y), vec2(pa.x * 0.5, pa.y), lw));
+            lines = max(lines, box(p, vec2(x0 + sgn * ga.x * 0.5, c.y), vec2(ga.x * 0.5, ga.y), lw));
+          }
+        } else if (vSport < 1.5) {
+          // ténis: a orla verde, o campo azul, as linhas
+          vec2 court = vec2(min(23.77, S.x - 6.0), min(10.97, S.y - 3.0)) * 0.5;
+          bool inCourt = all(lessThan(abs(p - c), court));
+          albedo = inCourt ? vec3(0.08, 0.17, 0.32) : vec3(0.1, 0.24, 0.12);
+          rough = 0.6;
+          float lw = 0.06;
+          lines = box(p, c, court, lw);
+          lines = max(lines, box(p, c, vec2(court.x, court.y * 0.75), lw));
+          lines = max(lines, ln(p.x - c.x, 0.1) * step(abs(p.y - c.y), court.y));
+          float sv = court.x * 0.54;
+          lines = max(lines, ln(abs(p.x - c.x) - sv, lw) * step(abs(p.y - c.y), court.y * 0.75));
+          lines = max(lines, ln(p.y - c.y, lw) * step(abs(p.x - c.x), sv));
+        } else {
+          // polidesportivo: piso de resina cinzento-azulado, as linhas e as áreas
+          albedo = vec3(0.16, 0.2, 0.25) * (0.92 + 0.16 * noise2(p * 0.4));
+          rough = 0.55;
+          vec2 h = c - 1.0;
+          float lw = 0.06;
+          lines = box(p, c, h, lw);
+          lines = max(lines, ln(p.x - c.x, lw) * step(abs(p.y - c.y), h.y));
+          lines = max(lines, ln(length(p - c) - 1.8, lw));
+          for (int e = 0; e < 2; e++) {
+            float x0 = e == 0 ? 1.0 : S.x - 1.0;
+            float sgn = e == 0 ? 1.0 : -1.0;
+            lines = max(lines, box(p, vec2(x0 + sgn * 2.9, c.y), vec2(2.9, 2.45), lw));
+            lines = max(lines, ln(length(p - vec2(x0, c.y)) - min(6.75, S.y * 0.45), lw) * step(0.0, sgn * (p.x - x0)));
+          }
+        }
+        albedo = mix(albedo, vec3(0.8, 0.8, 0.77), lines * 0.92);
+        vec3 n = vec3(0.0, 1.0, 0.0);
+        gl_FragColor = fogged(lit(albedo, n, rough, 0.0, 1.0, vec3(0.0), sunShadow(vWorld, n)));
+      }`,
+    extensions: { derivatives: true } as THREE.ShaderMaterial['extensions']
+  });
+}
+
 /* ------------------------------------------------------------------ o material dos letreiros e cartazes */
 
 export const adShared = {

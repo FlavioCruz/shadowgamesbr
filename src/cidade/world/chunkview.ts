@@ -337,7 +337,13 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         else if (kind === DETAIL.pole) dummy.scale.setScalar(size / 9);
         else if (kind === DETAIL.crane) dummy.scale.setScalar(size / 35);
         else if (kind === DETAIL.ship) dummy.scale.setScalar(size / 150);
-        else if (FENCE_H[kind]) {
+        else if (kind === DETAIL.pitch) {
+          // o tamanho: desporto × 10⁶ + largura × 1000 + comprimento (pipeline/cidade/pitches.ts); o desporto vai na
+          // escala em y (o plano não tem altura)
+          const sport = Math.floor(size / 1e6),
+            w = Math.floor((size % 1e6) / 1000);
+          dummy.scale.set(size % 1000, sport + 1, w);
+        } else if (FENCE_H[kind]) {
           // o tamanho: comprimento + 10 × altura em décimos de metro (pipeline/cidade/fences.ts)
           const h = Math.floor(size / 10) / 10;
           dummy.scale.set(size - Math.floor(size / 10) * 10, h / FENCE_H[kind], 1);

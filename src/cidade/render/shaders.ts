@@ -42,6 +42,8 @@ export const shared = {
   /** Os passeios: 0 calçada portuguesa branca (o Rio), 1 granito (o Porto: cubos cinzentos, lajes e alguma calçada
    * branca, por zona de 160 m). */
   walkStyle: { value: 0 },
+  /** A linha do meio das ciclovias: 0 branca (Porto), 1 amarela (Rio). */
+  cycleYellow: { value: 0 },
   /** Onde a calçada tem as ondas de basalto (x, z do centro e raio, em m; raio 0 = nenhuma): Copacabana, Ipanema. */
   waveZones: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   /** O tempo (play/weather.ts): o chão molhado (0-1), a chuva a cair (0-1) e o céu encoberto (0-1). */
@@ -1219,6 +1221,7 @@ export function roadMaterial(): THREE.ShaderMaterial {
         return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, abs(x - c));
       }
       uniform float walkStyle;
+      uniform float cycleYellow;
       uniform vec3 waveZones[4];
       float inWaves(vec2 p) {
         float k = 0.0;
@@ -1357,9 +1360,11 @@ export function roadMaterial(): THREE.ShaderMaterial {
             // bordas
             albedo = vec3(dot(m.rgb, vec3(0.333))) * vec3(1.85, 0.62, 0.48);
             float cp = max(line(across, 0.18, 0.1), line(across, width - 0.18, 0.1));
-            if (width > 1.8) cp = max(cp, line(across, width * 0.5, 0.1) * step(fract(along / 3.0), 0.5));
-            cp *= 0.6 + 0.4 * smoothstep(0.3, 0.7, noise2(ruv * vec2(2.0, 0.5)));
-            albedo = mix(albedo, vec3(0.8, 0.79, 0.74), cp * 0.9);
+            float cm = width > 1.8 ? line(across, width * 0.5, 0.1) * step(fract(along / 3.0), 0.5) : 0.0;
+            float wear = 0.6 + 0.4 * smoothstep(0.3, 0.7, noise2(ruv * vec2(2.0, 0.5)));
+            albedo = mix(albedo, vec3(0.8, 0.79, 0.74), cp * wear * 0.9);
+            // a do meio: branca no Porto, amarela no Rio
+            albedo = mix(albedo, mix(vec3(0.8, 0.79, 0.74), vec3(0.85, 0.66, 0.1), cycleYellow), cm * wear * 0.9);
           }
           // rodados escurecidos (óleo e borracha) e remendos
           float lanesC = width / lanes;

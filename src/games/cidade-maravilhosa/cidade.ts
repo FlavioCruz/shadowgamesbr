@@ -51,7 +51,7 @@ export const RIO: City = {
   hour: 16,
   weather: { rain: 0.2 },
   // a calçada portuguesa; as ondas de basalto no calçadão de Copacabana e no de Ipanema e Leblon
-  walk: { style: 'calcada', waves: [[-43.1862, -22.9762, 1400], [-43.1752, -22.9648, 1300], [-43.2045, -22.9868, 1500], [-43.2235, -22.9875, 900]] },
+  walk: { style: 'calcada', cycleYellow: true, waves: [[-43.1862, -22.9762, 1400], [-43.1752, -22.9648, 1300], [-43.2045, -22.9868, 1500], [-43.2235, -22.9875, 900]] },
   // o Metrô (prateado com laranja), os trens da SuperVia e o VLT do Centro (branco, articulado)
   rail: { metro: 0xe86a1c, train: 0xf0b400, tram: 0xf4f6f8, modernTram: true },
   // o verde tropical (a foto da relva é de um prado europeu, mais seco)
