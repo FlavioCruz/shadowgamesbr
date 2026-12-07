@@ -73,6 +73,9 @@ export const CITY: CityDef = {
               : r < 0.86
                 ? CELL.pastilha
                 : CELL.moderno,
+  // a telha em três quartos dos telhados que a podem ter (nos pares aéreos dos Aliados e de São Bento o jogo tinha o dobro
+  // dos píxeis cor de telha do ortofoto: no Porto antigo há muitas coberturas planas e de zinco)
+  tileRoofs: 0.75,
   trees: { street: 0.15, avenue: 0.7, avenuePalms: 0.08, palmCoast: [400, 1500, 0.03] },
   // fiação aérea nos bairros de fora (no centro os cabos vão enterrados)
   streetWires: 0.3,
