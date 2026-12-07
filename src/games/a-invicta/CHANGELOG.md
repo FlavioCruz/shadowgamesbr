@@ -4,7 +4,12 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.22.0] — 2026-12-07
 
-As praias do Atlântico com areia clara.
+Pessoas a sério nos passeios e as praias do Atlântico com areia clara.
+
+### Novo
+- **Pessoas modeladas**: os peões e o próprio jogador deixaram de ser bonecos de cilindros. São pessoas com corpo,
+  cara, cabelo e roupa a sério (homens e mulheres de várias idades), que andam, param e correm com movimentos
+  captados de pessoas reais.
 
 ### Corrigido
 - **As praias de Matosinhos, da Foz e de Gaia** com areia clara até à água (eram castanhas e gretadas, como o lodo

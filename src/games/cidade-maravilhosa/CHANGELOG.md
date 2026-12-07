@@ -4,7 +4,12 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.14.0] — 2026-12-07
 
-Os Arcos da Lapa e menos palmeiras.
+Pessoas de verdade nas calçadas, os Arcos da Lapa e menos palmeiras.
+
+### Novo
+- **Pessoas modeladas**: os pedestres e o próprio jogador deixaram de ser bonecos de cilindros. São pessoas com
+  corpo, rosto, cabelo e roupa de verdade (homens e mulheres de várias idades, como a população do Rio), que andam,
+  param e correm com movimentos capturados de pessoas reais.
 
 ### Corrigido
 - **Arcos da Lapa**: sem as janelas e a casa que apareciam por cima e dentro dos arcos; agora brancos, como os reais.
