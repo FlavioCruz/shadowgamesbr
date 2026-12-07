@@ -1326,6 +1326,15 @@ export function roadMaterial(): THREE.ShaderMaterial {
             rough = mix(rough, 0.6, paint);
             nts = normalize(mix(nts, vec3(0.0, 0.0, 1.0), paint));
           }
+          if (cls == ${ROAD.cycleway}.0) {
+            // ciclovia: asfalto vermelho (o das ciclovias do Porto e do Rio), com a linha do meio tracejada e as das
+            // bordas
+            albedo = vec3(dot(m.rgb, vec3(0.333))) * vec3(1.85, 0.62, 0.48);
+            float cp = max(line(across, 0.18, 0.1), line(across, width - 0.18, 0.1));
+            if (width > 1.8) cp = max(cp, line(across, width * 0.5, 0.1) * step(fract(along / 3.0), 0.5));
+            cp *= 0.6 + 0.4 * smoothstep(0.3, 0.7, noise2(ruv * vec2(2.0, 0.5)));
+            albedo = mix(albedo, vec3(0.8, 0.79, 0.74), cp * 0.9);
+          }
           // rodados escurecidos (óleo e borracha) e remendos
           float lanesC = width / lanes;
           float tyre = (1.0 - smoothstep(0.25, 0.6, abs(fract(across / lanesC) - 0.28) * lanesC)) + (1.0 - smoothstep(0.25, 0.6, abs(fract(across / lanesC) - 0.72) * lanesC));
