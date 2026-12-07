@@ -29,6 +29,8 @@ Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.
   agora só há mar no mar.
 - **Passagens subterrâneas para peões** ficam debaixo do chão, com a entrada em escada (eram valas abertas no passeio).
 - **Telhados** com a cor da telha velha vista de cima (eram de um laranja vivo) e a **relva** menos amarela.
+- **Mais coberturas planas e de zinco** no centro (a telha cobria o dobro da área real vista de cima) e as copas das
+  árvores vistas do alto.
 
 ## [0.23.0] — 2026-12-07
 

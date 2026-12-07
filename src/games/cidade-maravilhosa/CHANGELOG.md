@@ -31,6 +31,10 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
   calçada).
 - **Fiação nas avenidas dos subúrbios** também (antes só nas ruas menores), e os **telhados** de telha com a cor da
   telha velha vista de cima.
+- **Árvores de rua do tamanho das de verdade** e em quase todas as ruas (Ipanema, Leblon e Copacabana tinham ruas
+  inteiras sem nenhuma), também junto às fachadas; vistas do alto, as copas fecham-se por cima das ruas.
+- **Menos telhados de telha** nos subúrbios e nas favelas (de cima são lajes cinzentas) e a beira das praias pela linha
+  da costa.
 
 ## [0.15.0] — 2026-12-07
 
