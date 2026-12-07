@@ -1065,6 +1065,15 @@ export function terrainMaterial(): THREE.ShaderMaterial {
           rn = normalize(mix(rn, normalize(mix(nQ2, nQ, wx)), quay));
           // a linha da maré: limo escuro e verde junto à água
           r.rgb *= mix(vec3(1.0), vec3(0.35, 0.4, 0.3), smoothstep(2.2, 0.2, vWorld.y));
+          // as escarpas altas (os penhascos de granito do Rio): cinzento claro com as listras escuras da água que
+          // escorre, ao comprido da encosta
+          float high = smoothstep(25.0, 60.0, vWorld.y) * smoothstep(0.7, 0.45, n.y);
+          if (high > 0.0) {
+            float streak = noise2(vec2(dot(vWorld.xz, normalize(vec2(-n.z, n.x) + 1e-4)) * 0.35, vWorld.y * 0.015));
+            vec3 granite = vec3(0.5, 0.485, 0.46) * (0.75 + 0.35 * noise2(vWorld.xz * 0.05 + vWorld.y * 0.03));
+            granite *= mix(1.0, 0.55, smoothstep(0.55, 0.8, streak));
+            r.rgb = mix(r.rgb, granite * (0.55 + 0.6 * r.rgb / max(dot(r.rgb, vec3(0.33)), 0.05) * 0.3), high);
+          }
           c = mix(c, r, rock);
           nts = normalize(mix(nts, rn, rock));
         }
