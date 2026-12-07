@@ -230,7 +230,17 @@ export class Crowd {
 
   /** A velocidade do passo do clipe de andar da pessoa (m/s). */
   walkSpeed(kind: number): number {
-    return this.kinds[kind % this.kinds.length].clips.get('andar')?.speed || 1.3;
+    return this.clipSpeed(kind, 'andar', 1.3);
+  }
+
+  /** A velocidade de um clipe (m/s; `fallback` se o clipe não anda ou não existe). */
+  clipSpeed(kind: number, clip: string, fallback: number): number {
+    return this.kinds[kind % this.kinds.length].clips.get(clip)?.speed || fallback;
+  }
+
+  /** Se a pessoa tem o clipe. */
+  has(kind: number, clip: string): boolean {
+    return this.kinds[kind % this.kinds.length].clips.has(clip);
   }
 
   /** Quantas pessoas desenhadas de perto e de longe (o último quadro), para os testes. */

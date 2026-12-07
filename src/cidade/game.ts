@@ -112,6 +112,8 @@ export async function boot(city: City): Promise<void> {
   let facadesRef: FacadeLayer | null = null;
   let peopleRef: People | null = null;
   let crowdOff: Crowd | null = null;
+  /** O tempo do clipe do jogador (s), acumulado ao ritmo dele. */
+  let playerAnim = 0;
   applyQuality();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
@@ -836,6 +838,19 @@ export async function boot(city: City): Promise<void> {
       far.update(camera);
     }
     people.sync(views);
+    // o jogador a pé como uma das pessoas modeladas (o boneco simples esconde-se): parado, a andar ou a correr, ao
+    // ritmo da velocidade (o boneco simples olha para -z; as pessoas para +z)
+    const crowd = people.crowd;
+    const asPerson = !!crowd && model.root.visible;
+    for (const c of model.root.children) c.visible = !asPerson;
+    if (crowd && asPerson) {
+      const sp = walker.speed;
+      const run = sp > 4.6 && crowd.has(0, 'correr');
+      const clip = walker.swimming || sp < 0.25 ? 'parado' : run ? 'correr' : 'andar';
+      const rate = clip === 'parado' ? 1 : sp / crowd.clipSpeed(0, clip, run ? 4 : 1.3);
+      playerAnim += dt * rate;
+      people.player = { x: walker.pos.x, y: walker.pos.y, z: walker.pos.z, yaw: walker.yaw + Math.PI, clip, t: playerAnim, kind: 0 };
+    } else people.player = null;
     people.update(dt, camera.position);
     // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados
     const luizData = manifest.landmarks?.luiz;

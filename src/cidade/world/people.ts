@@ -62,6 +62,8 @@ export class People {
   private seed = 1;
   /** As pessoas modeladas (quando carregam; até lá, o corpo simples do shader). */
   crowd: Crowd | null = null;
+  /** O jogador a pé, desenhado como mais uma pessoa da multidão (posição, rumo para +z, clipe e ritmo). */
+  player: { x: number; y: number; z: number; yaw: number; clip: string; t: number; kind: number } | null = null;
   max = 160;
   radius = 170;
   /** A altura do chão (o terreno já aplainado das ruas). */
@@ -240,6 +242,9 @@ export class People {
       arr[n * PIECE + 7] = w.trousers;
       n++;
     }
+    const pl = this.player;
+    // o tempo do clipe é o do jogador (acumulado ao ritmo dele: acelerar não faz a animação saltar)
+    if (crowd && pl) crowd.add(pl.kind, true, pl.x, pl.y, pl.z, pl.yaw, pl.clip, pl.t, 0);
     crowd?.end();
     this.geo.instanceCount = n;
     this.mesh.visible = n > 0;

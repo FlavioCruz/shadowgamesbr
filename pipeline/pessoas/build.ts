@@ -428,7 +428,8 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
 /** Os clipes comuns a todas as pessoas. */
 export const CLIPS: Clip[] = [
   { name: 'andar', file: '35_01.bvh', from: 40, to: 358, loop: true, minCycle: 0.9 },
-  { name: 'parado', file: '111_28.bvh', from: 120, to: 1900, loop: true, minCycle: 4 }
+  { name: 'parado', file: '111_28.bvh', from: 120, to: 1900, loop: true, minCycle: 4 },
+  { name: 'correr', file: '09_01.bvh', from: 0, to: 148, loop: true, minCycle: 0.55 }
 ];
 
 if (process.argv[2] === 'teste') {
