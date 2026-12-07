@@ -288,6 +288,23 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     }
     return false;
   };
+  // os prédios numa grelha (os muros da frente não podem atravessar outro prédio)
+  const solidGrid = new Map<string, Ring[]>();
+  for (const b of list) {
+    if (b.part) continue;
+    let x0 = Infinity,
+      z0 = Infinity,
+      x1 = -Infinity,
+      z1 = -Infinity;
+    for (const [x, z] of b.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    for (let gx = Math.floor(x0 / RG); gx <= Math.floor(x1 / RG); gx++)
+      for (let gz = Math.floor(z0 / RG); gz <= Math.floor(z1 / RG); gz++) {
+        const k = `${gx},${gz}`;
+        if (!solidGrid.has(k)) solidGrid.set(k, []);
+        solidGrid.get(k)!.push(b.outer);
+      }
+  }
+  const inSolid = (x: number, z: number) => (solidGrid.get(`${Math.floor(x / RG)},${Math.floor(z / RG)}`) ?? []).some(r => pointInRing(x, z, r));
   // partes de prédio (building:part) substituem o contorno onde existem
   const parts = list.filter(b => b.part);
   const covered = new Set<Building>();
@@ -535,6 +552,58 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito) && !lm && rnd(b.id, 151) < 0.8 + hw * 0.2 ? (city().trims === 'paint' && st.cell !== CELL.granito ? 2 : 1) << 2 : 0)
     });
+    // o muro e o portão da frente: nas casas recuadas da rua (o recuo entre 2,5 e 9 m), um muro de 1,8 m junto ao
+    // passeio com o portão de ferro a meio, e os muros dos lados até à casa
+    if (!lm && !b.part && !isCanopy(b.tags) && h < 13 && area < 500 && hw < 0.3 && rnd(b.id, 190) < 0.85) {
+      const wallA = [...tint([0xe8e2d6, 0xd8cfc0, 0xf0ebe0, 0xc9c2b4][Math.floor(rnd(b.id, 191) * 4)], 0.9 + rnd(b.id, 192) * 0.15), CELL.reboco + 128] as const;
+      const gateA = [...tint(0x3a3c3e, 1), CELL.industrial + 128] as const;
+      for (let i = 0; i < outer.length; i++) {
+        const [ax, az] = outer[i],
+          [bx, bz] = outer[(i + 1) % outer.length];
+        const len = Math.hypot(bx - ax, bz - az);
+        if (len < 4) continue;
+        const nx = (bz - az) / len,
+          nz = -(bx - ax) / len;
+        const mx = (ax + bx) / 2,
+          mz = (az + bz) / 2;
+        let d = 0;
+        for (let t = 1; t <= 9; t += 0.5)
+          if (nearRoad(mx + nx * t, mz + nz * t, 1.2)) {
+            d = t;
+            break;
+          }
+        if (d < 2.5) continue;
+        const o = d - 0.4;
+        const fa: [number, number] = [ax + nx * o, az + nz * o],
+          fb: [number, number] = [bx + nx * o, bz + nz * o];
+        if (inSolid(fa[0], fa[1]) || inSolid(fb[0], fb[1]) || inSolid((fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2)) continue;
+        const dx = (bx - ax) / len,
+          dz = (bz - az) / len;
+        const gy = Math.min(terrain.at(fa[0], fa[1]), terrain.at(fb[0], fb[1]), terrain.at((fa[0] + fb[0]) / 2, (fa[1] + fb[1]) / 2));
+        const top = Math.max(terrain.at(fa[0], fa[1]), terrain.at(fb[0], fb[1])) + 1.8;
+        // a frente: muro, portão (3 m), muro
+        const gate = Math.min(3, len * 0.4);
+        const side = (len - gate) / 2;
+        const seg = (s0: number, s1: number, a: readonly [number, number, number, number], hh: number) => {
+          const cxw = fa[0] + dx * ((s0 + s1) / 2),
+            czw = fa[1] + dz * ((s0 + s1) / 2);
+          parts.buildings.box(cxw, gy - 0.3, czw, dx, dz, s1 - s0, 0.22, hh - gy + 0.3, a);
+        };
+        seg(0, side, wallA, top);
+        seg(side, side + gate, gateA, top - 0.1);
+        seg(side + gate, len, wallA, top);
+        // os lados, da frente até à casa
+        for (const [px, pz] of [
+          [ax, az],
+          [bx, bz]
+        ]) {
+          const sx = px + nx * (o / 2),
+            sz = pz + nz * (o / 2);
+          const sy = Math.min(terrain.at(px, pz), terrain.at(px + nx * o, pz + nz * o));
+          parts.buildings.box(sx, sy - 0.3, sz, nx, nz, o, 0.2, Math.max(terrain.at(px, pz), terrain.at(px + nx * o, pz + nz * o)) + 1.8 - sy + 0.3, wallA);
+        }
+      }
+    }
     // os pilares da cobertura: nos cantos do contorno (no máximo 12, os mais afastados entre si), um pouco para dentro
     if (isCanopy(b.tags) && area > 12 && minH > 2) {
       const step = Math.max(1, Math.ceil(outer.length / 12));
