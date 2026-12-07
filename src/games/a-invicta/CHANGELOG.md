@@ -18,6 +18,9 @@ A Baixa em granito, campos de jogos e capim.
 - **Os parques** com mais árvores (a copa quase fechada).
 - **Os telhados grandes de telha** em naves paralelas, com as cumeeiras (as caves de Gaia).
 - **Os caminhos asfaltados** dos parques em asfalto (eram calçada).
+- **Candeeiros modernos** (colunas altas com braço) fora do centro histórico e nas pontes; os de ferro ficam no
+  centro.
+- **Os carros estacionados** de luzes apagadas (à noite pareciam todos a andar).
 - **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo corre mais depressa).
 
 ## [0.20.0] — 2026-12-07

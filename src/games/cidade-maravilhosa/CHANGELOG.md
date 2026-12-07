@@ -20,6 +20,9 @@ Campos de jogos, camelôs nas ruas de comércio e capim.
 - **As árvores das calçadas** maiores (oitis, amendoeiras, figueiras), e **os parques** com mais árvores.
 - **Os telhados grandes de telha** em naves paralelas, com as cumeeiras.
 - **Os caminhos asfaltados** em asfalto, com a faixa tracejada onde são compartilhados com as bicicletas (a Lagoa).
+- **Letreiros grandes** nas lojas das ruas de comércio.
+- **Postes de luz modernos** (colunas altas com braço) fora do Centro histórico e nas pontes.
+- **Os carros estacionados** de luzes apagadas (à noite pareciam todos andando).
 - **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo roda mais rápido).
 
 ## [0.12.0] — 2026-12-07
