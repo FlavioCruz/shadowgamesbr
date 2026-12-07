@@ -95,7 +95,10 @@ export async function boot(city: City): Promise<void> {
       ls[2].setRange(midT, (settings.range + 0.5) * CHUNK);
     }
     // carros estacionados e varandas (os mais pesados em instâncias)
-    instancesRef?.layers.get('parked')?.[0]?.setRange(0, [110, 250, 350][light]);
+    // o modelo inteiro (e a sombra) só perto; a versão leve, sem sombra, até ao fim (eram 4,7 ms de GPU em 1080p)
+    const nearP = [50, 70, 90][light];
+    instancesRef?.layers.get('parked')?.[0]?.setRange(0, nearP);
+    instancesRef?.layers.get('parked')?.[1]?.setRange(nearP, [110, 250, 350][light]);
     instancesRef?.layers.get('detail0')?.[0]?.setRange(0, [90, 160, 220][light]);
     instancesRef?.touch();
     // o horizonte: os prédios ao longe até 3,5 / 6 / 9 km
@@ -663,7 +666,8 @@ export async function boot(city: City): Promise<void> {
   [kit.lamp, kit.wallLamp, ...kit.street].forEach((geo, k) =>
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
   );
-  instances.define('parked', kit.car, kit.carMat, { far: 350, colored: true, cascades: 0b011 });
+  instances.define('parked', kit.car, kit.carMat, { far: 90, colored: true, cascades: 0b011 });
+  instances.define('parked', carWholeGeometry(true), kit.carMat, { near: 90, far: 350, colored: true, cast: false });
   // os peões nos passeios
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
   // as fachadas em relevo (molduras, peitoris, lojas, varandas): perto da câmara

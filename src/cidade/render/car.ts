@@ -45,10 +45,14 @@ float roofY(float z) {
 }
 `;
 
-/** A carroçaria: secções de 56 pontos em 70 estações ao longo do comprimento, fechadas nas pontas. */
-export function carBodyGeometry(): THREE.BufferGeometry {
+/** A carroçaria: secções de 56 pontos em 70 estações ao longo do comprimento, fechadas nas pontas. `lod`: a versão
+ * leve para os carros estacionados ao longe (18 estações de 22 pontos, sem retrovisores: ~1/10 dos triângulos). */
+export function carBodyGeometry(lod = false): THREE.BufferGeometry {
   const pos: number[] = [];
-  const S = 70;
+  const S = lod ? 18 : 70;
+  const nBot = lod ? 4 : 10,
+    nSide = lod ? 2 : 4,
+    nTop = lod ? 5 : 13;
   const ring: [number, number][] = [];
   const section = (z: number, k: number): [number, number][] => {
     // k: 0 na ponta, 1 no corpo (arredonda o nariz e a traseira)
@@ -60,22 +64,22 @@ export function carBodyGeometry(): THREE.BufferGeometry {
     const cabin = sstep(-1.0, -0.6, z) * (1 - sstep(1.7, 2.05, z));
     const half: [number, number][] = [];
     // de baixo (centro) até ao ombro: superelipse quadrada
-    for (let i = 0; i <= 10; i++) {
-      const t = (i / 10) * (Math.PI / 2);
+    for (let i = 0; i <= nBot; i++) {
+      const t = (i / nBot) * (Math.PI / 2);
       const c = Math.cos(t),
         s = Math.sin(t);
       half.push([W * Math.pow(s, 0.25), yb + (yM - yb) * (1 - Math.pow(c, 0.3))]);
     }
     // a ilharga, quase a direito, até à cintura
-    for (let i = 1; i <= 4; i++) {
-      const t = i / 4;
+    for (let i = 1; i <= nSide; i++) {
+      const t = i / nSide;
       half.push([W * (1 - 0.02 * t), yM + (yBelt - yM) * t]);
     }
     // a cabine (ou o capot): recolhe para o centro, mais redonda onde há cabine
     const gw = W * (0.97 - 0.12 * cabin);
     const ex = 3.2 + (1 - cabin) * 6;
-    for (let i = 1; i <= 13; i++) {
-      const t = (i / 13) * (Math.PI / 2);
+    for (let i = 1; i <= nTop; i++) {
+      const t = (i / nTop) * (Math.PI / 2);
       const c = Math.cos(t),
         s = Math.sin(t);
       half.push([gw * Math.pow(c, 2 / ex), yBelt + (yT - yBelt) * Math.pow(s, 2 / ex)]);
@@ -139,7 +143,7 @@ export function carBodyGeometry(): THREE.BufferGeometry {
   g.computeVertexNormals();
   // espelhos retrovisores
   const extras: THREE.BufferGeometry[] = [];
-  for (const sx of [-1, 1]) {
+  for (const sx of lod ? [] : [-1, 1]) {
     const m = new THREE.BoxGeometry(0.2, 0.12, 0.14, 2, 2, 2);
     m.translate(sx * 0.97, 1.0, -0.62);
     extras.push(m);
@@ -189,8 +193,19 @@ function mergeClose(g: THREE.BufferGeometry): THREE.BufferGeometry {
 }
 
 /** Uma roda (eixo em x, centro na origem): pneu (parte 1), jante (2) e disco do travão (3). */
-export function carWheelGeometry(): THREE.BufferGeometry {
+export function carWheelGeometry(lod = false): THREE.BufferGeometry {
   const parts: { g: THREE.BufferGeometry; part: number }[] = [];
+  if (lod) {
+    // ao longe: o pneu e a jante, em cilindros de 10 lados
+    const t = new THREE.CylinderGeometry(WHEEL_R, WHEEL_R, 0.22, 10);
+    t.rotateZ(Math.PI / 2);
+    parts.push({ g: t, part: 1 });
+    const r = new THREE.CylinderGeometry(0.235, 0.235, 0.03, 10);
+    r.rotateZ(Math.PI / 2);
+    r.translate(0.1, 0, 0);
+    parts.push({ g: r, part: 2 });
+  }
+  for (const _ of lod ? [] : [0]) {
   // pneu: perfil de flanco arredondado em torno do eixo
   const prof: THREE.Vector2[] = [];
   const W = 0.115;
@@ -223,6 +238,7 @@ export function carWheelGeometry(): THREE.BufferGeometry {
   disc.rotateZ(Math.PI / 2);
   disc.translate(W * 0.2, 0, 0);
   parts.push({ g: disc, part: 3 });
+  }
   const P: number[] = [],
     N: number[] = [],
     PT: number[] = [];
@@ -253,12 +269,12 @@ export const WHEEL_SPOTS: [number, number][] = [
 ];
 export const WHEEL_Y = WHEEL_R;
 
-/** O carro inteiro numa geometria (para os carros estacionados e o trânsito, em instâncias). */
-export function carWholeGeometry(): THREE.BufferGeometry {
-  const body = carBodyGeometry();
+/** O carro inteiro numa geometria (para os carros estacionados e o trânsito, em instâncias); `lod`: a versão leve. */
+export function carWholeGeometry(lod = false): THREE.BufferGeometry {
+  const body = carBodyGeometry(lod);
   const geos = [body];
   for (const [x, z] of WHEEL_SPOTS) {
-    const w = carWheelGeometry();
+    const w = carWheelGeometry(lod);
     if (x < 0) w.rotateY(Math.PI);
     w.translate(x, WHEEL_Y, z);
     geos.push(w);
