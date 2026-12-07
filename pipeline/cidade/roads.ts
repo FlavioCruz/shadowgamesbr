@@ -9,12 +9,13 @@ import type { Road, OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { V3 } from '../../src/cidade/gen/mesh.ts';
 import { historicWeight } from './buildings.ts';
+import { city } from './city.ts';
 import { sideVectors } from '../../src/cidade/gen/roads.ts';
 
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
 /** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
-export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700, stop: 800, yield: 900 } as const;
+export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700, stop: 800, yield: 900, guideGreen: 1000, guideBlue: 1100 } as const;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64, bus: 128 } as const;
 
@@ -505,6 +506,53 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
           z = jz - dz * back + dx * off;
         const stop = other <= ROAD.secondary || r.cls - other >= 2;
         putProp(x, terrain.at(x, z) + 0.15, z, Math.atan2(-dx, -dz), stop ? PROP.stop : PROP.yield);
+      }
+    }
+  }
+  // as placas de direção (o painel verde das avenidas do Rio, o azul do Porto): nas vias primárias e secundárias, 35 m
+  // antes de um cruzamento com outra via importante, à direita de quem chega
+  {
+    const major = new Map<number, number>();
+    for (const r of roads) {
+      if (r.cls > ROAD.tertiary || r.bridge || r.tunnel || r.air) continue;
+      for (const id of r.nodes) major.set(id, (major.get(id) ?? 0) + 1);
+    }
+    const code = city().guideSigns === 'blue' ? PROP.guideBlue : PROP.guideGreen;
+    for (const r of roads) {
+      if (r.cls < ROAD.primary || r.cls > ROAD.secondary || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
+      for (const end of [0, 1]) {
+        if ((r.oneway === 1 && end === 0) || (r.oneway === -1 && end === 1)) continue;
+        const n = r.nodes.length;
+        const id = end ? r.nodes[n - 1] : r.nodes[0];
+        if ((major.get(id) ?? 0) < 2) continue;
+        // 35 m para trás ao longo da via, a partir do cruzamento
+        const pts = end ? r.pts : [...r.pts].reverse();
+        let need = 35,
+          k = pts.length - 1;
+        let x = pts[k][0],
+          z = pts[k][1],
+          dx = 0,
+          dz = 0;
+        while (k > 0) {
+          const [ax, az] = pts[k - 1];
+          const L = Math.hypot(x - ax, z - az);
+          if (L > 0.01) (dx = (x - ax) / L), (dz = (z - az) / L);
+          if (L >= need) {
+            x -= dx * need;
+            z -= dz * need;
+            need = 0;
+            break;
+          }
+          need -= L;
+          x = ax;
+          z = az;
+          k--;
+        }
+        if (need > 0 || (!dx && !dz)) continue;
+        const off = r.width / 2 + 1.2;
+        const px = x - dz * off,
+          pz = z + dx * off;
+        putProp(px, terrain.at(px, pz) + 0.1, pz, Math.atan2(-dx, -dz), code);
       }
     }
   }

@@ -142,6 +142,24 @@ export function yieldSign(): THREE.BufferGeometry {
   ]);
 }
 
+/** Placa de direção: o painel (verde ou azul) em duas hastes, com as linhas brancas do texto e a seta (virada para +z). */
+function guideSign(panel: RGB): THREE.BufferGeometry {
+  const grey: RGB = [0.45, 0.46, 0.47];
+  const white: RGB = [0.92, 0.93, 0.92];
+  const parts: Parameters<typeof merge>[0] = [
+    { geo: new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), color: grey, surf: 3, m: at(-1.0, 1.8, -0.05) },
+    { geo: new THREE.CylinderGeometry(0.05, 0.05, 3.6, 8), color: grey, surf: 3, m: at(1.0, 1.8, -0.05) },
+    { geo: new THREE.BoxGeometry(2.6, 1.3, 0.05), color: white, m: at(0, 2.9, 0) },
+    { geo: new THREE.BoxGeometry(2.5, 1.2, 0.02), color: panel, m: at(0, 2.9, 0.03) }
+  ];
+  for (let i = 0; i < 3; i++) parts.push({ geo: new THREE.BoxGeometry(1.3 - (i % 2) * 0.35, 0.1, 0.01), color: white, m: at(-0.35 + (i % 2) * 0.17, 3.25 - i * 0.32, 0.045) });
+  parts.push({ geo: new THREE.BoxGeometry(0.45, 0.08, 0.01), color: white, m: at(0.75, 2.9, 0.045) });
+  parts.push({ geo: new THREE.CylinderGeometry(0.17, 0.17, 0.01, 3), color: white, m: at(1.0, 2.9, 0.045, Math.PI / 2, 0, -Math.PI / 2) });
+  return merge(parts);
+}
+export const guideGreen = (): THREE.BufferGeometry => guideSign([0.04, 0.36, 0.2]);
+export const guideBlue = (): THREE.BufferGeometry => guideSign([0.06, 0.22, 0.55]);
+
 /** Abrigo de paragem de autocarro: vidro, cobertura, banco e um anúncio iluminado (virado para +z local). */
 export function busShelter(): THREE.BufferGeometry {
   const frame: RGB = [0.12, 0.13, 0.14];
