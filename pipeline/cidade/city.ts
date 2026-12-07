@@ -85,6 +85,8 @@ export interface CityDef {
    * têm; `avenue`: a das avenidas; uma a cada ~11 m).
    */
   trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number };
+  /** A parte dos muros da frente com pichação ou grafite (o Rio muito mais que o Porto). */
+  graffiti?: number;
   /** A cor das placas de direção (verde no Brasil, azul em Portugal). */
   guideSigns?: 'green' | 'blue';
   /** A parte das ruas (secundárias, terciárias, residenciais) com fiação aérea em postes de betão (o Rio quase todas). */

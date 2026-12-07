@@ -11,7 +11,7 @@ Quintais, fiação e as árvores do Rio.
   batida, mato, lajota e calçada (era tudo gramado); junto às ruas, calçada.
 - **A fiação aérea**: postes de concreto com os cabos de energia, de telefone e de internet e os transformadores, em
   quase todas as ruas fora do Centro.
-- **Muros e portões** na frente das casas recuadas da rua.
+- **Muros e portões** na frente das casas recuadas da rua, muitos com pichação.
 - **Placas de PARE e de dê a preferência** nos cruzamentos sem semáforo, e as **placas de direção** verdes nas
   avenidas, antes dos cruzamentos.
 - **As árvores do Rio**: amendoeira, oiti, mangueira, pau-ferro, coqueiro e palmeira-imperial; e arbustos nos

@@ -10,7 +10,7 @@ Quintais, cabos e árvores.
 - **Quintais e lotes**: dentro dos quarteirões, o chão que não é rua, praça nem jardim é um mosaico de quintais de
   cimento, terra batida, mato, ladrilho e calçada (era um cinza liso); junto às ruas, calçada.
 - **Fiação aérea** nos bairros de fora do centro: postes de betão com os cabos e os transformadores.
-- **Muros e portões** na frente das casas recuadas da rua.
+- **Muros e portões** na frente das casas recuadas da rua, alguns com grafites.
 - **Placas de STOP e de cedência de passagem** nos cruzamentos sem semáforo, e as **placas de direção** azuis nas
   avenidas, antes dos cruzamentos.
 - **Sete espécies de árvore**: plátano, tília, magnólia, carvalho, pinheiro-manso, pinheiro-bravo e eucalipto; e

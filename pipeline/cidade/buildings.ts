@@ -9,7 +9,7 @@ import { city } from './city.ts';
 import { CELL, FLOOR } from '../../src/cidade/data/atlas.ts';
 import type { Terrain } from './terrain.ts';
 import type { Building, Ring, Wall, Road, Area } from './osm.ts';
-import { ROAD, quantRing } from '../../src/cidade/data/format.ts';
+import { ROAD, DETAIL, quantRing } from '../../src/cidade/data/format.ts';
 import { rnd, rgb, tint, centroid } from '../../src/cidade/gen/geom.ts';
 import { ringArea, pointInRing } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
@@ -592,6 +592,13 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         seg(0, side, wallA, top);
         seg(side, side + gate, gateA, top - 0.1);
         seg(side + gate, len, wallA, top);
+        // a pichação na face do muro virada para a rua (num dos dois troços de muro)
+        if (side > 1.2 && rnd(b.id, 200 + i) < (city().graffiti ?? 0)) {
+          const s0 = rnd(b.id, 210 + i) < 0.5 ? side / 2 : side + gate + side / 2;
+          const gx = fa[0] + dx * s0 + nx * 0.13,
+            gz = fa[1] + dz * s0 + nz * 0.13;
+          parts.details.push(gx - parts.ox, terrain.at(gx, gz) + 0.35, gz - parts.oz, Math.atan2(nx, nz), DETAIL.graffiti, Math.min(side - 0.2, 2.8));
+        }
         // os lados, da frente até à casa
         for (const [px, pz] of [
           [ax, az],

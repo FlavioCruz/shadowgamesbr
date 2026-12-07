@@ -31,6 +31,7 @@ export interface Kit {
   /** Os pormenores dos prédios por tipo (DETAIL) e os materiais dos letreiros e dos cartazes. */
   details: THREE.BufferGeometry[];
   signMat: THREE.Material;
+  graffitiMat: THREE.Material;
   adMat: THREE.Material;
   /** Material dos objetos com cor por instância (toldos). O three r128 não recompila o programa quando a
    * cor por instância aparece: um material partilhado com objetos sem cor ficava sempre branco. */
@@ -320,7 +321,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         dummy.rotation.set(0, dt[i * 6 + 3], 0);
         if (kind === DETAIL.chimney || kind === DETAIL.rebar) dummy.scale.set(1, size, 1);
         else if (kind === DETAIL.dormer) dummy.scale.set(1, 1, size);
-        else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign || kind === DETAIL.solar) dummy.scale.set(size, 1, 1);
+        else if (kind === DETAIL.balcony || kind === DETAIL.awning || kind === DETAIL.sign || kind === DETAIL.solar || kind === DETAIL.graffiti) dummy.scale.set(size, 1, 1);
         else if (kind === DETAIL.pool) dummy.scale.set(size, 1, size * 0.5);
         else if (kind === DETAIL.pylon) dummy.scale.setScalar(size / 30);
         else if (kind === DETAIL.pole) dummy.scale.setScalar(size / 9);

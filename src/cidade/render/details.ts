@@ -447,17 +447,87 @@ export function adAtlas(ads: readonly Ad[]): THREE.CanvasTexture {
   return t;
 }
 
+/**
+ * Atlas das pichações e grafites: 4 × 4 (512 × 256 cada), fundo transparente. Letras inventadas (nenhuma marca, nome
+ * ou frase de verdade): a pichação carioca em letras altas e finas a preto, as tags redondas a spray de cor, com os
+ * escorridos.
+ */
+export function graffitiAtlas(): THREE.CanvasTexture {
+  const W = 512,
+    H = 256;
+  const cv = document.createElement('canvas');
+  cv.width = W * 4;
+  cv.height = H * 4;
+  const c = cv.getContext('2d')!;
+  let seed = 11;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  const LET = 'AEIKMNRSTXZVWYHL';
+  const word = (n: number) => Array.from({ length: n }, () => LET[Math.floor(rnd() * LET.length)]).join('');
+  for (let k = 0; k < 16; k++) {
+    const x = (k % 4) * W,
+      y = Math.floor(k / 4) * H;
+    c.save();
+    c.beginPath();
+    c.rect(x, y, W, H);
+    c.clip();
+    if (k % 3 !== 2) {
+      // a pichação: letras altas, finas e angulosas, a preto (às vezes duas linhas)
+      c.fillStyle = 'rgba(20,20,22,0.92)';
+      const lines = rnd() < 0.5 ? 1 : 2;
+      for (let l = 0; l < lines; l++) {
+        c.save();
+        c.translate(x + 14 + rnd() * 20, y + (lines === 1 ? 150 : 95 + l * 115) + rnd() * 10);
+        c.scale(0.62, lines === 1 ? 2.3 : 1.6);
+        c.rotate((rnd() - 0.5) * 0.12);
+        c.font = `700 ${66 + rnd() * 14}px Impact, 'Arial Narrow', sans-serif`;
+        c.fillText(word(5 + Math.floor(rnd() * 4)), 0, 20);
+        c.restore();
+      }
+    } else {
+      // a tag de spray: letras gordas com contorno, numa cor viva, com escorridos
+      const cols = ['#e0402a', '#2a78d8', '#f2c12e', '#36b05a', '#c040c0', '#f07820'];
+      const col = cols[Math.floor(rnd() * cols.length)];
+      c.translate(x + W / 2, y + H / 2);
+      c.rotate((rnd() - 0.5) * 0.25);
+      c.font = `900 ${130 + rnd() * 30}px 'Arial Black', Impact, sans-serif`;
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      const w = word(3 + Math.floor(rnd() * 2));
+      c.lineWidth = 12;
+      c.strokeStyle = '#151515';
+      c.strokeText(w, 0, 0);
+      c.fillStyle = col;
+      c.fillText(w, 0, 0);
+      c.fillStyle = col;
+      for (let d = 0; d < 6; d++) c.fillRect(-150 + rnd() * 300, 30, 4, 30 + rnd() * 60);
+    }
+    c.restore();
+  }
+  const t = new THREE.CanvasTexture(cv);
+  t.anisotropy = 8;
+  return t;
+}
+
+/** A pichação no muro: um quadrado de 1 m (a instância estica em x pela largura do muro), virado para +z. */
+export function graffitiQuad(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 0.9);
+  g.translate(0, 0.45, 0);
+  return g;
+}
+
 /* ------------------------------------------------------------------ o material dos letreiros e cartazes */
 
 export const adShared = {
   signs: { value: null as THREE.Texture | null },
-  ads: { value: null as THREE.Texture | null }
+  ads: { value: null as THREE.Texture | null },
+  graffiti: { value: null as THREE.Texture | null }
 };
 
-/** `kind` 0: letreiro (atlas 4 × 4, sem luz própria de dia); 1: cartaz (atlas 4 × 2, retroiluminado). */
-export function adMaterial(kind: 0 | 1): THREE.ShaderMaterial {
+/** `kind` 0: letreiro (atlas 4 × 4, sem luz própria de dia); 1: cartaz (atlas 4 × 2, retroiluminado); 2: pichação
+ * (atlas 4 × 4, recortada pela transparência, sem luz própria). */
+export function adMaterial(kind: 0 | 1 | 2): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
-    uniforms: { ...(shared as unknown as Record<string, THREE.IUniform>), tex: kind ? adShared.ads : adShared.signs },
+    uniforms: { ...(shared as unknown as Record<string, THREE.IUniform>), tex: kind === 2 ? adShared.graffiti : kind ? adShared.ads : adShared.signs },
     defines: { AD_KIND: kind },
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -499,7 +569,7 @@ export function adMaterial(kind: 0 | 1): THREE.ShaderMaterial {
           gl_FragColor = fogged(lit(vec3(0.08, 0.085, 0.09), n, 0.4, 0.6, 1.0, vec3(0.0), sh));
           return;
         }
-        #if AD_KIND == 0
+        #if AD_KIND == 0 || AD_KIND == 2
           float id = floor(vPick * 16.0);
           vec2 cell = vec2(mod(id, 4.0), floor(id / 4.0));
           vec2 uv = (cell + vec2(vUv.x, 1.0 - vUv.y)) / 4.0;
@@ -511,9 +581,13 @@ export function adMaterial(kind: 0 | 1): THREE.ShaderMaterial {
           vec2 uv = (cell + vec2(vUv.x, vUv.y)) / vec2(4.0, 2.0);
           uv.y = 1.0 - (cell.y + 1.0 - vUv.y) / 2.0;
         #endif
-        vec3 col = pow(texture(tex, uv).rgb, vec3(2.2));
+        vec4 tx = texture(tex, uv);
+        #if AD_KIND == 2
+          if (tx.a < 0.45) discard;
+        #endif
+        vec3 col = pow(tx.rgb, vec3(2.2));
         // os cartazes são retroiluminados; os letreiros acendem à noite
-        vec3 em = col * (AD_KIND == 1 ? 1.2 + night * 3.5 : night * 2.2);
+        vec3 em = col * (AD_KIND == 1 ? 1.2 + night * 3.5 : AD_KIND == 2 ? 0.0 : night * 2.2);
         vec4 c = lit(col * 0.9, n, AD_KIND == 1 ? 0.15 : 0.5, 0.0, 1.0, em, sh);
         gl_FragColor = fogged(c);
       }`

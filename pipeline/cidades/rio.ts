@@ -135,6 +135,8 @@ export const CITY: CityDef = {
   trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9 },
   // a fiação aérea em postes de concreto: a cara das ruas do Rio
   streetWires: 0.85,
+  // a pichação nos muros
+  graffiti: 0.45,
   informalFloors: [1, 4],
   informalAuto: { maxArea: 110, minNeighbours: 10, minSlope: 0.1, flatNeighbours: 17 },
   // condomínios com regra própria: o Tijolinho (Vila Isabel/Andaraí, da Rua Mendes Tavares 121 até em frente ao
