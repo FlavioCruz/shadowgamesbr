@@ -75,6 +75,7 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 ## Perguntas ao dono
 
 - **07/12 — publicar a meio da Fase 6?** A Invicta 0.20.0 e Cidade Maravilhosa 0.12.0 (quintais, fiação, placas, espécies de árvore, céu, escarpas) estão no commit 507766cb, com os testes a passar e o `verificar-publicado.mjs` no servidor local a dizer "tudo certo". A publicação (o ramo `mapa`, o `main` e as etiquetas) foi negada pelo bloqueio de permissões: a regra autoriza publicar quando uma cidade fecha uma fase, e a Fase 6 ainda não fechou. Escolha: não contornar; seguir com a Fase 6 e publicar quando o dono autorizar ou quando a fase fechar. Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main` com as etiquetas `a-invicta-v0.20.0` e `cidade-maravilhosa-v0.12.0`.
+  **Resolvido (07/12):** o dono mandou publicar ("publica"). Publicadas A Invicta 0.20.0 e Cidade Maravilhosa 0.12.0 (o ramo `mapa`, o `main` em 410271cd e as etiquetas); o deploy passou e o `verificar-publicado.mjs` no site diz "tudo certo" nas duas cidades. O teste de fumo passou na A Invicta (anda, mapa, conduz, sem erros) mas parou na volta das traduções, na Ruína Arcana: o mundo de voxels de 0,1 m não começou em 4 minutos no navegador sem ecrã (nada a ver com as cidades; os testes próprios da Ruína passaram antes). Publicado com os testes unitários a passar, como o dono pediu para as cidades.
 
 ## Rodadas
 
