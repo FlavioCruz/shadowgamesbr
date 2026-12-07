@@ -309,7 +309,12 @@ export async function boot(city: City): Promise<void> {
     }
     return best;
   };
-  const enterCar = () => {
+  // a entrada no carro: o jogador anda até à porta do condutor (à esquerda) e senta-se ao volante; só depois conduz
+  // (antes desaparecia para dentro do carro). Os testes entram de uma vez (instant).
+  let boarding: { t: number; walk: number; x0: number; y0: number; z0: number } | null = null;
+  const BOARD_SIT = 0.7;
+  const carLocal = (c: Car, lx: number, lz: number): [number, number] => [c.pos.x + lx * Math.cos(c.yaw) + lz * Math.sin(c.yaw), c.pos.z - lx * Math.sin(c.yaw) + lz * Math.cos(c.yaw)];
+  const enterCar = (instant = false) => {
     const near = nearestCar();
     if (!near) return;
     if (near.parked && near.view) {
@@ -319,9 +324,37 @@ export async function boot(city: City): Promise<void> {
       car = newCar(near.parked.color);
       car.place(near.parked.x, near.parked.y, near.parked.z, near.parked.yaw);
     }
+    waterTime = 0;
+    if (!instant && car && people.crowd?.has(0, 'sentado')) {
+      const [dx, dz] = carLocal(car, -1.05, -0.15);
+      boarding = { t: 0, walk: Math.max(0.3, Math.min(1.8, Math.hypot(dx - walker.pos.x, dz - walker.pos.z) / 1.6)), x0: walker.pos.x, y0: walker.pos.y, z0: walker.pos.z };
+      return;
+    }
     driving = true;
     model.root.visible = false;
-    waterTime = 0;
+  };
+  /** A pose do jogador a entrar no carro (para a multidão), ou null; acaba a entrada quando o tempo chega ao fim. */
+  const boardPose = (dt: number): { x: number; y: number; z: number; yaw: number; clip: string; rate: number } | null => {
+    if (!boarding || !car) return (boarding = null);
+    const b = boarding;
+    b.t += dt;
+    const [dx, dz] = carLocal(car, -1.05, -0.15);
+    const [sx, sz] = carLocal(car, -0.38, -0.1);
+    const sm = (u: number) => u * u * (3 - 2 * u);
+    if (b.t < b.walk) {
+      const u = sm(b.t / b.walk);
+      return { x: b.x0 + (dx - b.x0) * u, y: b.y0 + (car.pos.y - b.y0) * u, z: b.z0 + (dz - b.z0) * u, yaw: Math.atan2(dx - b.x0, dz - b.z0), clip: 'andar', rate: Math.hypot(dx - b.x0, dz - b.z0) / b.walk / 1.3 };
+    }
+    const u = Math.min(1, (b.t - b.walk) / BOARD_SIT);
+    if (u >= 1) {
+      boarding = null;
+      driving = true;
+      model.root.visible = false;
+      return null;
+    }
+    // vira-se para a frente do carro (o carro olha para -z) enquanto se senta e desliza para o banco
+    const k = sm(u);
+    return { x: dx + (sx - dx) * k, y: car.pos.y + 0.1 * k, z: dz + (sz - dz) * k, yaw: car.yaw + Math.PI, clip: 'sentado', rate: 1 };
   };
   const leaveCar = (swimming = false) => {
     if (!car) return;
@@ -775,12 +808,12 @@ export async function boot(city: City): Promise<void> {
       }
       if (active?.hit(...KEY.use)) {
         if (driving && car && Math.abs(car.forward) < 4) leaveCar();
-        else if (!driving) enterCar();
+        else if (!driving && !boarding) enterCar();
       }
       const steps = Math.max(1, Math.ceil(dt / 0.025));
       for (let i = 0; i < steps; i++) {
         if (driving && car) car.update(dt / steps, mode === 'play' ? input : null, ground);
-        else walker.update(dt / steps, mode === 'play' ? input : null, chase.facing, ground);
+        else if (!boarding) walker.update(dt / steps, mode === 'play' ? input : null, chase.facing, ground);
         if (car && !driving) car.update(dt / steps, null, ground);
       }
       if (driving && car) {
@@ -846,7 +879,11 @@ export async function boot(city: City): Promise<void> {
     const crowd = people.crowd;
     const asPerson = !!crowd && model.root.visible;
     for (const c of model.root.children) c.visible = !asPerson;
-    if (crowd && asPerson) {
+    const bp = crowd && asPerson ? boardPose(dt) : (boarding = null);
+    if (bp) {
+      playerAnim += dt * bp.rate;
+      people.player = { x: bp.x, y: bp.y, z: bp.z, yaw: bp.yaw, clip: bp.clip, t: playerAnim, kind: 0 };
+    } else if (crowd && asPerson) {
       const sp = walker.speed;
       const run = sp > 4.6 && crowd.has(0, 'correr');
       const clip = walker.swimming || sp < 0.25 ? 'parado' : run ? 'correr' : 'andar';
@@ -1040,7 +1077,10 @@ export async function boot(city: City): Promise<void> {
     travel: (x: number, z: number, feet = Infinity) => travel(x, z, feet, 'teste'),
     /** Viagem com o carro da demonstração na faixa da via mais perto (para os testes de condução). */
     travelCar: (x: number, z: number, feet = Infinity, yaw = 0) => travel(x, z, feet, 'teste', yaw, true),
-    enterCar,
+    enterCar: () => enterCar(true),
+    /** Como a tecla F: com a entrada animada (para as capturas). */
+    useKey: () => (!driving && !boarding ? enterCar() : undefined),
+    boarding: () => !!boarding,
     leaveCar: () => leaveCar(),
     /** Leva o jogador ao carro estacionado mais perto (até 300 m) e entra nele. */
     nearestCar: () => {
@@ -1053,7 +1093,7 @@ export async function boot(city: City): Promise<void> {
         }
       if (!best) return false;
       walker.place(best.x + 1, best.y, best.z, walker.yaw);
-      enterCar();
+      enterCar(true);
       chase.yaw = car?.yaw ?? chase.yaw;
       chase.snap();
       return driving;
