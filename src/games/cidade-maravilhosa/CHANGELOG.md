@@ -2,6 +2,25 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.11.0] — 2026-12-06
+
+As ruas cabem entre as fachadas.
+
+### Novo
+- **Comparar com o mundo real**: no mapa (M), o lugar onde você está abre no Google Maps, no Street View e no
+  Google Earth (virados para onde a câmera olha), no Mapillary, no OpenStreetMap, no Bing e no Apple Maps.
+
+### Corrigido
+- **As ruas cabem entre as fachadas**: nas ruas estreitas do Centro e dos morros a pista não entra mais nos prédios,
+  e os acessos param no portão da garagem.
+- **Nada no meio da rua**: árvores, postes, bancos, lixeiras e balizadores que estavam na pista, nos trilhos ou dentro
+  dos prédios vão para a calçada.
+- **Coberturas**: postos de gasolina, pedágios e terminais de ônibus ganham uma laje sobre pilares (eram blocos
+  maciços que os carros atravessavam).
+- **Casas na encosta**: assentam num embasamento de pedra, com a porta no térreo, e nenhum telhado fica abaixo do
+  terreno de cima; os andares recuados no alto dos prédios acompanham o prédio.
+- **Ruas retas de lado**: a pista não se inclina mais de lado nas encostas; as calçadas acompanham o terreno.
+
 ## [0.10.0] — 2026-12-06
 
 Os prédios na altura real, as favelas pelos limites oficiais e os marcos do Centro.

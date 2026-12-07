@@ -2,6 +2,25 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.19.0] — 2026-12-06
+
+As ruas cabem entre as fachadas.
+
+### Novo
+- **Comparar com o mundo real**: no mapa (M), o sítio onde se está abre-se no Google Maps, no Street View e no
+  Google Earth (virados para onde olha a câmara), no Mapillary, no OpenStreetMap, no Bing e no Apple Maps.
+
+### Corrigido
+- **As ruas cabem entre as fachadas**: nas ruas estreitas da Baixa, da Ribeira e de Miragaia a faixa já não entra
+  pelos prédios, e os acessos param à porta da garagem.
+- **Nada no meio da rua**: as árvores, os candeeiros, os bancos, as papeleiras e os pilaretes que estavam em cima da
+  faixa, dos carris ou dentro dos prédios passam para o passeio.
+- **Coberturas**: as bombas de gasolina, as portagens e os cais de autocarros têm uma laje sobre pilares (eram
+  caixas cheias que os carros atravessavam).
+- **Casas na encosta**: assentam num embasamento de pedra, com a porta ao nível do rés-do-chão, e nenhum telhado fica
+  abaixo do terreno de cima.
+- **Ruas direitas de lado**: a faixa já não se inclina de través nas encostas; os passeios acompanham o terreno.
+
 ## [0.18.0] — 2026-12-06
 
 Os prédios à altura real, os marcos reconhecíveis e o porto.

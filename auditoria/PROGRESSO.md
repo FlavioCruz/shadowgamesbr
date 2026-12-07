@@ -53,13 +53,22 @@ A memória do trabalho entre uma vez e outra (`PROMPT-CORRECOES.md`, "Rodando se
 
 **Fase 4: cumprida e publicada (A Invicta 0.18.0, Cidade Maravilhosa 0.10.0).** A seguir: a Fase 5 (malhas e montagem); a 3 fica para o fim.
 
-| 5 | Porto: prédios no chão com a faixa por dentro (`construcao.ts`; a medida passou a contar só os prédios no chão: as coberturas e os prédios sobre passagens ficam por cima da via) | 8.149 (5,0%) | 331 (0,20%) | até 0,2% | quase (as esquinas dos cruzamentos e as vias com o eixo dentro de um prédio) |
+| 5 | Porto: prédios no chão com a faixa por dentro (`construcao.ts`; a medida passou a contar só os prédios no chão: as coberturas e os prédios sobre passagens ficam por cima da via) | 8.149 (5,0%) | 331 (0,204%) | até 0,2% | deixado para depois da Fase 3 (o dono, 07/12) |
 | 5 | Porto: telhados abaixo do terreno vizinho | 17.466 | 0 | 0 | cumprido |
 | 5 | Porto: prédios com mais de 10 m de desnível sem embasamento (a medida conta a fundação à vista sem o soco de pedra) | 26.492 | 0 (os 740 com mais de 10 m têm embasamento em degraus) | 0 | cumprido |
 | 5 | Porto: árvores na pista, no trilho ou dentro de prédio | 8.345 | 127 de 1.256.148 (0,010%) | até 0,05% | cumprido |
 | 5 | Porto: objetos de rua na pista ou dentro de prédio | 16.361 | 75 de 130.361 (0,058%) | até 0,1% | cumprido |
 | 5 | Porto: trechos de rua com mais de 8% de inclinação de través | 151.226 | 0 | até 0,5% | cumprido |
 | 5 | Porto: degraus nas emendas entre blocos | 0 | 0 | 0 | cumprido |
+| 5 | Rio: prédios no chão com a faixa por dentro | 3.461 | 5.708 de 3.342.142 (0,17%) | até 0,2% | cumprido |
+| 5 | Rio: telhados abaixo do terreno vizinho | 9.197 | 817 (quase todas partes no ar do IPP em encosta) | 0 | deixado para depois da Fase 3 (o dono, 07/12) |
+| 5 | Rio: prédios com mais de 10 m de desnível sem embasamento | 6.132 | 0 (os 6.779 com mais de 10 m têm embasamento) | 0 | cumprido |
+| 5 | Rio: árvores na pista, no trilho ou dentro de prédio | 64.915 | 894 de 15.281.770 (0,006%) | até 0,05% | cumprido |
+| 5 | Rio: objetos de rua na pista ou dentro de prédio | 35.426 | 235 de 808.077 (0,029%) | até 0,1% | cumprido |
+| 5 | Rio: trechos de rua com mais de 8% de inclinação de través | 72.852 | 0 | até 0,5% | cumprido |
+| 5 | Rio: degraus nas emendas entre blocos | 0 | 0 | 0 | cumprido |
+
+**Fase 5: fechada pelo dono (07/12) com o que foi feito; o que falta (os telhados enterrados do Rio, os prédios do Porto na faixa) fica para depois da Fase 3, porque os modelos 3D vão mudar esta geometria.** A seguir: a Fase 6.
 
 As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):** depois da Fase 6, uma auditoria nova e uma segunda volta do protocolo (fases 0, 1, 2, 4, 5 e 6 com os números novos); na segunda volta, depois das fases 1, 2, 4, 5 e 6 dela, mecânicas novas (armas de fogo com mira em primeira e terceira pessoa, entrar e sair do carro com animação, física dos veículos parecida com a do GTA, atropelar e brigar no soco com pedestres, interiores de todos os pontos turísticos e de interesse, casas seguras, aviões nos aeroportos só para ver a taxiar, descolar, voar e aterrar, e um helicóptero para o jogador voar por cima da cidade); a Fase 3 fica para o fim de tudo, quando houver modelos 3D em condições (ver `PROMPT-CORRECOES.md`, "Depois da Fase 6").
 
@@ -76,7 +85,7 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 - **Primeira volta no Porto** (27 pares Mapillary × jogo, mesma posição e rumo, `trabalho/pares/f5/porto-rua-*.jpg`): o traçado das ruas, a largura e o calçamento batem na maioria (Aliados, Clérigos com a passadeira e o semáforo, Ribeira, Flores, Matosinhos); o que não bate: as fachadas são genéricas (a Avenida dos Aliados não tem as cúpulas e os frontões dos prédios reais), a Estação de São Bento e a igreja dos Congregados não se reconhecem ao nível da rua, a cobertura de vidro da estação do Aeroporto é só uma laje, a avenida junto ao Estádio do Dragão tem rampas brancas estranhas, e na Trindade o jogo mostra uma praça onde há um caminho com um muro de granito. Isto é matéria da Fase 6 (os pares com nota de 0 a 5).
 - **Marcos do Porto ao nível da rua** (9 fotos Mapillary viradas para cada marco, `trabalho/marcos-rua-porto.json`, `pares/f5/porto-marcos-*.jpg`): a Torre dos Clérigos aparece no fim da Rua dos Clérigos com a silhueta certa (sem o barroco); a Sé com o largo e a torre medieval batem no traçado (sem as ameias); a Ponte Luiz I e a Ribeira vistas do cais de Gaia batem bem; a torre da Câmara, vista dos Aliados, parece um prédio moderno (falta o relógio, o coruchéu e a cantaria: a fazer na Fase 6). O "candeeiro no céu" da captura do cais da Ribeira é uma cabine do teleférico de Gaia, que o jogo tem.
 
-### 06/12 — Fase 5: malhas e montagem (em curso; o Porto medido)
+### 06–07/12 — Fase 5: malhas e montagem (fechada pelo dono; publicada: A Invicta 0.19.0, Cidade Maravilhosa 0.11.0)
 
 - **Arrumação final dos blocos** (`pipeline/cidade/tidy.ts`, novo): numa grelha de 1 m por bloco (a faixa das vias de carros com a conta de `construcao.ts`, os trilhos e as plantas dos prédios no chão, também dos blocos vizinhos), as árvores soltas e os objetos de rua em cima de uma célula ocupada passam para a célula livre mais perto, até 3 m (de preferência com uma célula de folga, porque as vias gravadas ficam arredondadas), ou saem; os que ficam à beira da faixa também se afastam se houver lugar com folga; as matas deixam de ter classe nos pontos cuja célula de 4 m toca uma via ou um prédio. Porto: 24 mil afastados, 4 mil tirados, 31 mil pontos de mata.
 - **As vias cabem entre as fachadas** (`pipeline/cidade/fit.ts`, novo, antes do relevo): cada troço entre dois vértices do OSM fica com a largura do ponto mais apertado entre as paredes dos dois lados (menos 0,8 m), com mínimos por classe (2,4 m nas vielas, 2 m nos acessos), e a via divide-se onde a largura muda; os acessos que entram nos prédios param na parede (pontos a cada 2 m, com nós próprios); as pontas sem saída recuam até a faixa ficar fora do prédio, sem passar de um cruzamento. Porto: 11.368 vias estreitadas, 5.796 cortadas ou recuadas.
