@@ -74,7 +74,7 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Perguntas ao dono
 
-(nenhuma por enquanto; a publicação da Fase 1 e do empacotamento foi autorizada e feita em 06/12)
+- **07/12 — publicar a meio da Fase 6?** A Invicta 0.20.0 e Cidade Maravilhosa 0.12.0 (quintais, fiação, placas, espécies de árvore, céu, escarpas) estão no commit 507766cb, com os testes a passar e o `verificar-publicado.mjs` no servidor local a dizer "tudo certo". A publicação (o ramo `mapa`, o `main` e as etiquetas) foi negada pelo bloqueio de permissões: a regra autoriza publicar quando uma cidade fecha uma fase, e a Fase 6 ainda não fechou. Escolha: não contornar; seguir com a Fase 6 e publicar quando o dono autorizar ou quando a fase fechar. Para publicar: `node scripts/publicar-mapas.mjs --push`, depois `git push origin main` com as etiquetas `a-invicta-v0.20.0` e `cidade-maravilhosa-v0.12.0`.
 
 ## Rodadas
 
