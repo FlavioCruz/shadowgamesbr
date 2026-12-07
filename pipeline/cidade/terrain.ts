@@ -884,6 +884,37 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         }
     }
   }
+  // os quintais: dentro dos quarteirões construídos (mais de 12% de prédios num quadrado de 36 m), o chão que o OSM
+  // não classifica (nem parque, nem relvado, nem praça) é quintal, pátio, lote cimentado ou de terra (o shader faz o
+  // mosaico); no Rio era tudo relvado (75% das quadras construídas) e no Porto um cinza liso
+  {
+    const bmask = new Uint8Array(nx * nz);
+    for (const ring of built) rasterPolygon([ring], x0, z0, step, nx, nz, (i, j) => (bmask[i + nx * j] = 1));
+    const plaza = new Uint8Array(nx * nz);
+    for (const a of areas) if (a.kind === 'plaza') rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => (plaza[i + nx * j] = 1));
+    // soma em janela (imagem integral)
+    const S = new Uint32Array((nx + 1) * (nz + 1));
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) S[i + 1 + (nx + 1) * (j + 1)] = bmask[i + nx * j] + S[i + (nx + 1) * (j + 1)] + S[i + 1 + (nx + 1) * j] - S[i + (nx + 1) * j];
+    const R = Math.max(1, Math.round(18 / step));
+    let yards = 0;
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = i + nx * j;
+        // (debaixo dos prédios também: os vértices na borda da planta faziam triângulos do pavimento à volta deles)
+        if (prio[k] > 0 || plaza[k] || water[k]) continue;
+        const a0 = Math.max(0, i - R),
+          a1 = Math.min(nx, i + R + 1),
+          b0 = Math.max(0, j - R),
+          b1 = Math.min(nz, j + R + 1);
+        const sum = S[a1 + (nx + 1) * b1] - S[a0 + (nx + 1) * b1] - S[a1 + (nx + 1) * b0] + S[a0 + (nx + 1) * b0];
+        if (sum > (a1 - a0) * (b1 - b0) * 0.12) {
+          gnd[k] = GROUND.yard;
+          yards++;
+        }
+      }
+    console.log(`  quintais e lotes: ${((yards * step * step) / 1e6).toFixed(1)} km²`);
+  }
   let unflooded = 0;
   for (let k = 0; k < nx * nz; k++)
     if (water[k] && blocked[k]) {

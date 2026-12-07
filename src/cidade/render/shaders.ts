@@ -14,6 +14,8 @@ import { TEX_DEFINES } from './textures.ts';
 
 /** Cor do chão urbano no terreno (o shader reconhece-a e desenha as lajes). */
 export const URBAN = [0.47, 0.46, 0.44];
+/** A cor de vértice dos quintais e lotes (GROUND.yard): o shader do terreno faz o mosaico. */
+export const YARD = [0.62, 0.38, 0.52];
 
 export const shared = {
   /** A cor da relva e da mata da cidade (multiplica a foto: o Rio é mais verde que o Porto). */
@@ -992,8 +994,55 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(sandCol, 0.95), dry);
         c = mix(c, sandC, sand);
         nts = normalize(mix(nts, nS, sand * (1.0 - dry)));
+        // os quintais e lotes dos quarteirões: um mosaico de talhões (um por lote de ~7 m) de cimento, terra batida,
+        // ladrilho cerâmico, mato e calçada, com a junta entre eles
+        // (na borda com o pavimento, a cor de vértice fica a meio caminho: vale a mais perto, para não sair o branco
+        // das lajes em triângulos)
+        float dYard = distance(vColor, vec3(${YARD.join(', ')}));
+        float yard = (1.0 - smoothstep(0.25, 0.32, dYard)) * smoothstep(-0.02, 0.02, distance(vColor, vec3(${URBAN.join(', ')})) - dYard);
+        urban *= 1.0 - yard;
+        if (yard > 0.0) {
+          // células irregulares (Voronoi de pontos a ~9 m): cada uma é um talhão
+          vec2 q = vWorld.xz / 9.0;
+          vec2 qi = floor(q);
+          float d1 = 9.0, d2 = 9.0;
+          vec2 cellP = qi;
+          for (int oy = -1; oy <= 1; oy++)
+            for (int ox = -1; ox <= 1; ox++) {
+              vec2 g = qi + vec2(float(ox), float(oy));
+              vec2 o = g + vec2(hash12(g), hash12(g + 17.3));
+              float d = distance(q, o);
+              if (d < d1) { d2 = d1; d1 = d; cellP = g; }
+              else if (d < d2) d2 = d;
+            }
+          float pick = hash12(cellP + 3.7);
+          // as manchas grandes puxam para o mesmo material (um quarteirão de terra, outro cimentado)
+          pick = fract(pick * 0.6 + noise2(vWorld.xz * 0.012) * 0.55);
+          vec3 nY;
+          vec4 yc;
+          if (pick < 0.42) {
+            yc = photoNT(TEX_CONCRETE, uv / 2.5, nY);
+            yc.rgb *= vec3(0.96, 0.95, 0.93) * (0.88 + 0.18 * hash12(cellP + 3.1));
+          } else if (pick < 0.66) {
+            yc = photoNT(TEX_ROCK, uv / 4.0, nY);
+            yc.rgb *= vec3(0.9, 0.8, 0.66);
+          } else if (pick < 0.86) {
+            yc = photoNT(TEX_GRASS, uv / 2.0, nY);
+            yc.rgb *= grassTint * vec3(0.78, 0.8, 0.62);
+          } else if (pick < 0.95) {
+            yc = photoNT(TEX_SLAB, uv / 0.9, nY);
+            yc.rgb *= mix(vec3(0.72, 0.55, 0.45), vec3(0.7, 0.67, 0.62), step(0.5, hash12(cellP + 7.7)));
+          } else {
+            yc = photoNT(TEX_COBBLE, uv / 1.5, nY);
+          }
+          // o murete entre os talhões (uma linha fina e escura)
+          float edge = 1.0 - smoothstep(0.0, 0.03, d2 - d1);
+          yc.rgb *= 1.0 - 0.18 * edge;
+          c = mix(c, yc, yard);
+          nts = normalize(mix(nts, nY, yard));
+        }
         // fora das praças e jardins (terrenos baldios, taludes): terra
-        float other = clamp(1.0 - urban - grass - forest - sand, 0.0, 1.0);
+        float other = clamp(1.0 - urban - grass - forest - sand - yard, 0.0, 1.0);
         vec3 nD;
         vec4 dirt = photoNT(TEX_ROCK, uv / 4.0, nD);
         c = mix(c, vec4(dirt.rgb * vec3(0.95, 0.88, 0.78), dirt.a), other * 0.7);

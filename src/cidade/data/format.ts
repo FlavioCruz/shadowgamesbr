@@ -38,7 +38,7 @@ export const SECTION = {
 export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14, ship: 15 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
-export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5 } as const;
+export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5, yard: 6 } as const;
 
 /** Classes de via (atributo das malhas de rua e do grafo). */
 export const ROAD = {

@@ -6,7 +6,7 @@
 import * as THREE from 'three';
 import { CHUNK } from '../data/geo.ts';
 import { GROUND, ROAD, DETAIL, type ChunkData, type MeshData } from '../data/format.ts';
-import { URBAN } from '../render/shaders.ts';
+import { URBAN, YARD } from '../render/shaders.ts';
 import { CAST, PREPASS } from '../render/shadows.ts';
 import type { Source } from './instances.ts';
 
@@ -76,7 +76,8 @@ const GROUND_COLOR: Record<number, [number, number, number]> = {
   [GROUND.sand]: [0.72, 0.65, 0.5],
   [GROUND.rock]: [0.45, 0.43, 0.4],
   [GROUND.forest]: [0.2, 0.3, 0.15],
-  [GROUND.water]: [0.25, 0.24, 0.2]
+  [GROUND.water]: [0.25, 0.24, 0.2],
+  [GROUND.yard]: YARD as [number, number, number]
 };
 
 const CAR_COLORS = [0xd8d8d4, 0x1f2023, 0x8c9096, 0x23364f, 0x7a1c1c, 0xb8b2a2, 0x2c4a3a, 0x4a4f57, 0xe0c060, 0x5a6c88];

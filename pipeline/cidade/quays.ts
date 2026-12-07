@@ -64,7 +64,7 @@ export function buildQuays(terrain: Terrain, chunks: ChunkSet, coastlines: P2[][
         const lx = mx - tz * side * 3,
           lz = mz + tx * side * 3;
         const lg = terrain.ground[gAt(lx, lz)];
-        if (lg !== GROUND.urban && !(grassIsUrban && lg === GROUND.grass)) continue;
+        if (lg !== GROUND.urban && lg !== GROUND.yard && !(grassIsUrban && lg === GROUND.grass)) continue;
         let land = -Infinity;
         for (const d of [2, 3.5, 5]) land = Math.max(land, terrain.at(mx - tz * side * d, mz + tx * side * d));
         const wl = level(mx + tz * side * 3, mz - tx * side * 3);
