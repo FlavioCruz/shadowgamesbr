@@ -613,7 +613,13 @@ export function buildBridges(
           wallA
         );
     }
-    // bocas: abre o terreno onde ele fica abaixo do teto (+ margem)
+    // bocas: abre o terreno onde ele fica abaixo do teto (+ margem); nas pontas só para dentro do túnel (para fora da
+    // boca o buraco ficava sem chão: a estrada de acesso vê-se, mas o carro parava ali, sem terreno nem tabuleiro)
+    const inward = (i: number, cx: number, cz: number): boolean => {
+      if (i !== 0 && i !== pts.length - 1) return true;
+      const o = i === 0 ? pts[1] : pts[pts.length - 2];
+      return (cx - pts[i][0]) * (o[0] - pts[i][0]) + (cz - pts[i][2]) * (o[2] - pts[i][2]) >= 0;
+    };
     for (let i = 0; i < pts.length; i++) {
       const [x, yy, z] = pts[i];
       const g = terrain.at(x, z);
@@ -628,10 +634,41 @@ export function buildBridges(
         for (let ii = Math.max(0, i0); ii < Math.min(terrain.nx - 1, i1); ii++) {
           const ccx = terrain.x0 + (ii + 0.5) * terrain.step,
             ccz = terrain.z0 + (j + 0.5) * terrain.step;
-          if (Math.hypot(ccx - x, ccz - z) <= r + terrain.step * 0.5) terrain.holes[ii + (terrain.nx - 1) * j] = 1;
+          if (Math.hypot(ccx - x, ccz - z) <= r + terrain.step * 0.5 && inward(i, ccx, ccz)) terrain.holes[ii + (terrain.nx - 1) * j] = 1;
         }
     }
-    pushDecks(chunks, pts, c.width + 0.6, DECK.tunnel, c.layer, lift);
+    // na rampa aberta das bocas, uma faixa de 2,8 m à altura do chão por fora de cada muro: os buracos do terreno vão um
+    // pouco além dos muros e, sem ela, via-se o vazio (a água do nível do mar) entre o muro e o terreno
+    if (!foot)
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i],
+          q = pts[i + 1];
+        const gp = terrain.at(p[0], p[2]),
+          gq = terrain.at(q[0], q[2]);
+        if (gp > p[1] + H + 2.5 && gq > q[1] + H + 2.5) continue;
+        const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
+        if (!parts) continue;
+        const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
+        const nx = -(q[2] - p[2]) / len,
+          nz = (q[0] - p[0]) / len;
+        for (const sgn of [-1, 1]) {
+          const a = half + 0.9,
+            b = half + 0.9 + 2.8;
+          const P = (pt: V3, o: number): V3 => {
+            const x = pt[0] + nx * o * sgn,
+              z = pt[2] + nz * o * sgn;
+            return [x, terrain.at(x, z) + 0.02, z];
+          };
+          parts.buildings.quad([P(p, a), P(q, a), P(q, b), P(p, b)], [0, 1, 0], [[0, 0], [len / 4, 0], [len / 4, 0.7], [0, 0.7]], [176, 172, 164, CELL.betao + 128] as const);
+        }
+      }
+    // o tabuleiro prolonga-se 5 m para fora de cada boca, à mesma altura (a passagem da estrada para o túnel sem falhas)
+    const ext = (a: V3, b: V3): V3 => {
+      const l = Math.hypot(a[0] - b[0], a[2] - b[2]) || 1;
+      return [a[0] + ((a[0] - b[0]) / l) * 5, a[1], a[2] + ((a[2] - b[2]) / l) * 5];
+    };
+    const deckPts = pts.length >= 2 ? [ext(pts[0], pts[1]), ...pts, ext(pts[pts.length - 1], pts[pts.length - 2])] : pts;
+    pushDecks(chunks, deckPts, c.width + 0.6, DECK.tunnel, c.layer, lift);
     const sOrig = cumulative(c.orig);
     for (const r of c.roads) {
       if (!onGraph(r)) continue;
