@@ -73,6 +73,8 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       if (hash(road.id % 100000, 1, 31) >= share) continue;
       const SW = road.cls <= 3 ? 3 : 2.2;
       const off = road.width / 2 + SW * 0.62;
+      // avenidas de palmeiras (a avenida toda: a Atlântica, a do Maracanã, a do Brasil na Foz)
+      const palmRoad = road.cls <= 3 && hash(road.id % 100000, 2, 37) < (cfg.avenuePalms ?? 0);
       for (const side of [-1, 1]) {
         let acc = 5 + hash(road.id % 100000, side, 32) * 6;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -94,7 +96,7 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
               bz2 = Math.round((z + tx * side * 3 - z0) / step);
             const tight = bx2 >= 0 && bz2 >= 0 && bx2 < nx && bz2 < nz && bld[bx2 + nx * bz2] === 1;
             const sc = (tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35;
-            plant(x, z, sc, 0, hash(Math.round(x), Math.round(z), 36) * 6.283);
+            plant(x, z, palmRoad ? sc * 1.25 : sc, palmRoad ? 2 : 0, hash(Math.round(x), Math.round(z), 36) * 6.283);
           }
           acc -= len;
         }
