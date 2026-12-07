@@ -42,6 +42,7 @@ import { takeParked, type Kit, type Parked, type ChunkView } from './world/chunk
 import { Input, KEY } from './play/input.ts';
 import { Walker } from './play/walker.ts';
 import { Car } from './play/car.ts';
+import { LampMap } from './render/lampmap.ts';
 import { ChaseCamera } from './play/camera.ts';
 import { Sound } from './audio.ts';
 import { Minimap, BigMap, paintOverview } from './ui/map.ts';
@@ -755,6 +756,8 @@ export async function boot(city: City): Promise<void> {
   let debugCam: number[] | null = null;
   let luizMesh: THREE.Mesh | null = null;
   const lampPick: [number, number, number, number][] = [];
+  // a luz de todos os candeeiros perto no chão (as ruas acesas ao longe)
+  const lampMap = new LampMap();
   let last = performance.now();
   // tempos de cada fase (média móvel, ms), para os testes de desempenho
   const timing = { update: 0, shadows: 0, post: 0 };
@@ -908,6 +911,15 @@ export async function boot(city: City): Promise<void> {
       const me = driving && car ? car.pos : walker.pos;
       interiors.update(me.x, me.y, me.z, !driving && mode !== 'menu', views);
     }
+    lampMap.update(
+      dt,
+      camera.position.x,
+      camera.position.z,
+      shared.night.value,
+      (function* () {
+        for (const slot of streamer.slots.values()) if (slot.view?.lights) yield slot.view.lights;
+      })()
+    );
     // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro; as luzes do
     // interior aberto estão sempre acesas
     if (shared.night.value > 0.02 || interiors.lights.length) {
@@ -1072,7 +1084,7 @@ export async function boot(city: City): Promise<void> {
     /** Liga/desliga uma camada de instâncias (para os testes de desempenho). */
     layer: (name: string, on: boolean) => instances.layers.get(name)?.forEach(l => (l.mesh.visible = on && l.mesh.count > 0)),
     layerNames: () => [...instances.layers.keys()].map(k => `${k}:${instances.layers.get(k)!.map(l => l.mesh.count).join('/')}`),
-    lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
+    lamps: () => ({ count: shared.lampCount.value, first: shared.lampPos.value[0].toArray(), night: shared.night.value, mapRect: shared.lampMapRect.value.toArray(), chunkLights: [...streamer.slots.values()].reduce((n, sl) => n + (sl.view?.lights.length ?? 0) / 3, 0) }),
     chunk: CHUNK,
     /** Os blocos à volta: estado e se trazem terreno (para os testes). */
     slots: () => [...streamer.slots.values()].map(s => ({ key: s.key, state: s.state, terrain: !!s.data?.terrain, decks: s.data?.decks?.length ?? 0 })),

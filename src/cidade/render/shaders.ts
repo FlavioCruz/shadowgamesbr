@@ -67,6 +67,9 @@ export const shared = {
   texC: { value: null as THREE.Texture | null },
   /** Os candeeiros mais perto (x, y, z, intensidade) e quantos são. */
   lampPos: { value: Array.from({ length: 24 }, () => new THREE.Vector4()) },
+  /** A luz de todos os candeeiros perto no chão (render/lampmap.ts) e o retângulo dela (x0, z0, lado; w = máximo). */
+  lampMap: { value: null as THREE.Texture | null },
+  lampMapRect: { value: new THREE.Vector4(0, 0, 0, 8) },
   lampCount: { value: 0 },
   /** Os faróis do carro: posição dos dois, direção e intensidade (0 = desligados). */
   headPos: { value: [new THREE.Vector3(), new THREE.Vector3()] },
@@ -128,6 +131,8 @@ uniform float seaBeachX;
 uniform float time;
 uniform float frame;
 uniform vec4 lampPos[24];
+uniform sampler2D lampMap;
+uniform vec4 lampMapRect;
 uniform float lampCount;
 uniform vec3 headPos[2];
 uniform vec3 headDir;
@@ -282,6 +287,19 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
   float Vis = 0.5 / (NoL * (NoV * (1.0 - a) + a) + NoV * (NoL * (1.0 - a) + a) + 1e-5);
   vec3 F = f0 + (1.0 - f0) * pow(1.0 - VoH, 5.0);
   vec3 direct = (diff / PI + min(D * Vis, 400.0) * F) * sunRadiance * NoL * shadow;
+  // a luz de todos os candeeiros perto no chão (o mapa de render/lampmap.ts), sem acender os telhados: a altura dos
+  // candeeiros vem módulo 64 m no canal verde
+  if (lampMapRect.z > 0.0 && night > 0.02) {
+    vec2 luv = (vWorld.xz - lampMapRect.xy) / lampMapRect.z;
+    if (luv.x > 0.0 && luv.y > 0.0 && luv.x < 1.0 && luv.y < 1.0) {
+      vec2 lm = texture(lampMap, luv).rg;
+      float E = lm.r * lm.r * lampMapRect.w;
+      float ly = lm.g * 64.0;
+      float base = ly + 64.0 * floor((vWorld.y - ly) / 64.0 + 0.5);
+      float fadeUp = 1.0 - smoothstep(3.0, 9.0, vWorld.y - base);
+      direct += diff / PI * vec3(1.0, 0.74, 0.45) * E * night * fadeUp * (0.25 + 0.75 * max(n.y, 0.0));
+    }
+  }
   // à noite: os candeeiros (luz de sódio quente) e os faróis do carro
   if (lampCount > 0.5 || headOn > 0.0) {
     vec3 acc = vec3(0.0);
@@ -298,7 +316,10 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
       vec3 Hp = normalize(V + Lp);
       float nh = max(dot(n, Hp), 0.0);
       float dp = nh * nh * (a2 - 1.0) + 1.0;
-      acc += (diff / PI + min(a2 / (PI * dp * dp), 200.0) * 0.25 * f0) * nl * att * lampPos[i].w;
+      // (com o mapa da luz dos candeeiros ligado, o difuso nas superfícies viradas para cima vem dele; aqui fica o das
+      // paredes e o brilho)
+      float up = lampMapRect.z > 0.0 ? max(n.y, 0.0) : 0.0;
+      acc += (diff / PI * (1.0 - up) + min(a2 / (PI * dp * dp), 200.0) * 0.25 * f0) * nl * att * lampPos[i].w;
     }
     direct += acc * vec3(1.0, 0.74, 0.45);
     if (headOn > 0.0) {
@@ -1809,7 +1830,8 @@ vec3 skyColor(vec3 rd, bool disk) {
     }
   }
   // poluição luminosa da cidade, no horizonte
-  c += vec3(1.0, 0.55, 0.25) * 0.012 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * exp(-dir.y * 9.0);
+  // (mais forte e mais alta: nas fotos de noite o céu da cidade é castanho-alaranjado junto aos prédios, não azul)
+  c += vec3(1.0, 0.55, 0.25) * 0.03 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * (exp(-dir.y * 6.0) + 0.25 * exp(-dir.y * 1.5));
   float sunUp = smoothstep(-0.03, 0.02, sunDir.y);
   if (disk) {
     // o céu que se vê (não a luz do ambiente)
@@ -1821,7 +1843,8 @@ vec3 skyColor(vec3 rd, bool disk) {
     // estrelas
     vec3 q = floor(rd * 420.0);
     float star = step(0.9968, h13(q)) * (1.0 - sunUp) * (1.0 - overcast) * smoothstep(0.05, 0.3, rd.y) * (0.5 + 0.5 * sin(time * 2.0 + h13(q + 1.0) * 30.0));
-    c += vec3(star) * 0.08;
+    // (poucas: a luz da cidade apaga quase todas)
+    c += vec3(star) * 0.016;
   }
   // nuvens: uma camada a 1500 m, iluminada pelo sol (com sombra própria) e pelo céu
   if (visible > 0.5 && rd.y > 0.0 && cloudCover > 0.01) {

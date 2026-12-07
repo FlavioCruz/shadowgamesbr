@@ -33,7 +33,9 @@
   "heading": 170.26287139348,
   "date": "2024-05",
   "what": "Lordelo do Ouro",
-  "mly": "1504240787158792"
+  "mly": "1504240787158792",
+  "hour": 23,
+  "weather": 0
  },
  {
   "id": "ramalde",
@@ -141,7 +143,9 @@
   "heading": 74.520395792928,
   "date": "2024-05",
   "what": "Costa Cabral",
-  "mly": "1147333779914325"
+  "mly": "1147333779914325",
+  "hour": 23,
+  "weather": 0
  },
  {
   "id": "campo-alegre",
@@ -159,7 +163,9 @@
   "heading": 28.890252916309,
   "date": "2023-11",
   "what": "Av. Fernão de Magalhães",
-  "mly": "1733108773783639"
+  "mly": "1733108773783639",
+  "hour": 22,
+  "weather": 2
  },
  {
   "id": "camoes",

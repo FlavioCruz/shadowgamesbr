@@ -332,6 +332,30 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
     roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip, road.cls === ROAD.footway ? 0.6 : 0.06);
     void ground;
     segments += pts.length - 1;
+    // candeeiros também nas ruas de paralelepípedo e nas de peões (sem passeio: não entravam na regra de baixo, e de noite
+    // o centro histórico ficava às escuras; nas fotos de noite de São Bento e das Flores as ruas estão todas acesas)
+    if (!street && !road.bridge && !road.tunnel && !road.air && (road.cobble || road.cls === ROAD.pedestrian) && road.cls <= ROAD.pedestrian) {
+      let acc = 10 + (road.id % 9);
+      let sideSign = road.id % 2 ? 1 : -1;
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const p = pts[i],
+          q = pts[i + 1];
+        const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+        acc += len;
+        if (acc < 26) continue;
+        acc = 0;
+        const tx = (q[0] - p[0]) / (len || 1),
+          tz = (q[2] - p[2]) / (len || 1);
+        const off = sideSign * (half + 0.25);
+        sideSign = -sideSign;
+        const x = p[0] - tz * off,
+          z = p[2] + tx * off;
+        if (nearJunction(x, z, 1)) continue;
+        const parts = chunks.at(x, z);
+        if (!parts) continue;
+        parts.lamps.push(x - parts.ox, terrain.at(x, z) + 0.05, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0) + (historicWeight(x, z) < 0.15 ? PROP.lampModern : 0));
+      }
+    }
     // passeios com lancil
     if (street) {
       // candeeiros
