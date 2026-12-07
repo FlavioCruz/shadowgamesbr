@@ -130,6 +130,10 @@ const tileAge = (id: number): [number, number, number] => {
   return v.map(c => Math.max(0, Math.min(255, Math.round(255 * c * k)))) as [number, number, number];
 };
 
+/** As lajes das casas das favelas vistas de cima: betão cru, betão escuro e manchado, tijolo à vista, reboco claro e
+ * betão com limo (eram todas do mesmo cinzento: pares aéreos da Rocinha e do Jacarezinho). */
+const FAVELA_SLAB = [0xc4c0b8, 0x96938c, 0xb98a6c, 0xe0dcd2, 0xa4a690, 0xaaa59c, 0xc79c7c];
+
 /** As cores da pastilha dos prédios dos anos 50 a 70: bege, azul, verde, castanho, salmão, branco, cinzento. */
 const PASTILHA = [0xd0b88e, 0x7f9fc0, 0x8fb89a, 0x9c7a5c, 0xc0785a, 0xe0d8c8, 0x9aa4ac, 0xd8b860, 0x8a9aa8, 0xb89a78, 0x6f8fa0, 0xc8a070];
 
@@ -183,7 +187,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
     cell,
     color,
     roof: tileRoof ? CELL.telha : fibro ? CELL.fibro : CELL.terraco,
-    roofColor: tileRoof ? tileAge(b.id) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
+    roofColor: tileRoof ? tileAge(b.id) : informal ? tint(FAVELA_SLAB[Math.floor(rnd(b.id, 19) * FAVELA_SLAB.length)], 0.9 + rnd(b.id, 15) * 0.15) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
     hip: (tileRoof || fibro) && area < 900,
     spire,
     spireCell

@@ -615,7 +615,8 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           // a telha: a idade de cada telhado (a cor do vértice) pesa 60% (era 35%: vista de cima, a cidade era um laranja só)
           if (abs(cell - ${CELL.telha}.0) < 0.5) { layer = TEX_ROOF; tintR = mix(vec3(1.0), tint * 1.12, 0.6); }
           else if (abs(cell - ${CELL.ardosia}.0) < 0.5) layer = TEX_SLATE;
-          else if (abs(cell - ${CELL.terraco}.0) < 0.5) { layer = TEX_CONCRETE; tintR = vec3(0.85); }
+          // a laje: a cor de cada prédio (quase branca na maioria; nas favelas betão, tijolo, claro ou com limo)
+          else if (abs(cell - ${CELL.terraco}.0) < 0.5) { layer = TEX_CONCRETE; tintR = vec3(0.85) * tint; }
           else if (abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.granito}.0) < 0.5) layer = TEX_ASHLAR;
           float meters = layer == TEX_ROOF ? 2.5 : (layer == TEX_SLATE ? 3.0 : 2.4);
           m = photoNT(layer, uv / meters, nr);
