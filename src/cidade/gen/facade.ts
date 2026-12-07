@@ -118,6 +118,8 @@ export interface FacadeBuilding {
   color: [number, number, number];
   /** Rés-do-chão comercial: todos os vãos da rua são montras. */
   shops?: boolean;
+  /** Prédio sobre pilotis: o rés-do-chão é aberto (sem peças). */
+  pilotis?: boolean;
 }
 
 const pack = (c: readonly number[]) => (c[0] << 16) | (c[1] << 8) | c[2];
@@ -141,7 +143,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
     const white = pack([236, 234, 228]);
     for (let k = 0; k < w.bays; k++) {
       const bay = w.base + k;
-      for (let fl = 0; fl < b.floors; fl++) {
+      for (let fl = b.pilotis ? 1 : 0; fl < b.floors; fl++) {
         const o = openingOf(b.cell, fl, bay, b.code, b.french, b.shops);
         if (!o) continue;
         const y = b.gmin + fl * b.floorH;
@@ -184,7 +186,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
   const shutters = codeShutters(b.code) && b.cell !== CELL.granito;
   for (let k = 0; k < w.bays; k++) {
     const bay = w.base + k;
-    for (let fl = 0; fl < b.floors; fl++) {
+    for (let fl = b.pilotis ? 1 : 0; fl < b.floors; fl++) {
       const o = openingOf(b.cell, fl, bay, b.code, b.french, b.shops);
       if (!o) continue;
       const y = b.gmin + fl * b.floorH + o.lo[1] * yk;

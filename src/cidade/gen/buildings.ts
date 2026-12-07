@@ -54,7 +54,10 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const yWin = Math.min(top, g0 + floorsW * floorH);
     const floorsUp = Math.floor((top - g0) / floorH);
     const surround = (plan.trim >> 2) & 3;
-    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color, shops: shopsAll };
+    // sobre pilotis (bit 5 do trim): o rés-do-chão aberto, com colunas, o átrio de vidro recuado e a laje por cima
+    const pilotis = (plan.trim & 32) !== 0 && !lm && !steep && apartmentCell(st.cell) && top - g0 > floorH * 3;
+    const pf = g0 + floorH;
+    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color, shops: shopsAll, pilotis };
     const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
     const shopSign = facade || apartmentCell(st.cell) || shopsAll;
     const m = parts.buildings;
@@ -102,7 +105,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
             if (french && st.cell !== CELL.vidro)
               for (let fl = 1; fl < floorsW; fl++) if (g0 + fl * floorH + 2.7 < top - 0.5) detail(parts, x, g0 + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
             // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
-            if ((shopsAll || shopBay(base + k)) && shopSign) {
+            if ((shopsAll || shopBay(base + k)) && shopSign && !pilotis) {
               const r = rnd(id, 100 + i * 37 + k);
               if (r < (shopsAll ? 0.88 : 0.65)) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
               if (r > (shopsAll ? 0.45 : 0.55)) detail(parts, x + nx * (proud - 0.02), g0 + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
@@ -132,7 +135,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         };
         m.tag = code;
         // o embasamento de pedra debaixo do rés-do-chão; acima de 3 m, em dois degraus (o de baixo sai 25 cm)
-        const wallFrom = steep ? g0 : bottom;
+        const wallFrom = steep ? g0 : pilotis && ri === 0 && !party ? pf : bottom;
         if (steep) {
           const stone = [176, 168, 156, CELL.granito + 128] as const;
           const tall = g0 - gmin > 3;
@@ -159,7 +162,48 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           const dx = (bx - ax) / len,
             dz = (bz - az) / len;
           facadeWall(kitB, { ax, az, dx, dz, nx, nz, bays, bayLen: len / bays, base, street }, parts.facade, parts.ox, parts.oz);
-          if (street && (facade || apartmentCell(st.cell)) && bottom < g0 + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
+          if (street && !pilotis && (facade || apartmentCell(st.cell)) && bottom < g0 + 0.3) plinth(m, kitB, ax, az, dx, dz, nx, nz, bays, len / bays, base, surround === 1 || st.cell === CELL.granito);
+        }
+      }
+    }
+    // os pilotis: a laje do primeiro andar vista de baixo, o átrio de vidro recuado 2,4 m e as colunas de betão nos cantos
+    // e a cada ~5 m (o prédio de apartamentos do Rio dos anos 50 a 80)
+    if (pilotis) {
+      const concrete = [212, 208, 200, CELL.betao] as const;
+      slabUnder(m, outer, pf, concrete);
+      const core = offsetRing(outer, -2.4);
+      if (Math.abs(ringArea(core)) > 25 && Math.sign(ringArea(core)) === Math.sign(ringArea(outer)))
+        for (let i = 0; i < core.length; i++) {
+          const [ax, az] = core[i],
+            [bx, bz] = core[(i + 1) % core.length];
+          const len = Math.hypot(bx - ax, bz - az);
+          if (len < 0.3) continue;
+          m.quad(
+            [
+              [ax, g0, az],
+              [bx, g0, bz],
+              [bx, pf, bz],
+              [ax, pf, az]
+            ],
+            [(bz - az) / len, 0, -(bx - ax) / len],
+            [
+              [0, 0],
+              [len / BAY, 0],
+              [len / BAY, 1],
+              [0, 1]
+            ],
+            [186, 200, 210, CELL.vidro]
+          );
+        }
+      const inset = offsetRing(outer, -0.35);
+      for (let i = 0; i < outer.length; i++) {
+        const [ax, az] = inset[i],
+          [bx, bz] = inset[(i + 1) % inset.length];
+        const len = Math.hypot(bx - ax, bz - az);
+        const steps = Math.max(1, Math.round(len / 5));
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps;
+          m.box(ax + (bx - ax) * t, g0 - 0.2, az + (bz - az) * t, bx - ax || 1, bz - az, 0.42, 0.42, pf - g0 + 0.2, concrete);
         }
       }
     }
@@ -420,7 +464,8 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         rooftopExtras(parts, id, outer, holes, cx, cz, top, h, area, st.cell, detail);
       }
     }
-    parts.solids.push({ bottom, top: top + (Math.abs(st.spire) || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
+    // sobre pilotis, passa-se por baixo (a colisão começa na laje)
+    parts.solids.push({ bottom: pilotis ? pf - 0.2 : bottom, top: top + (Math.abs(st.spire) || (st.hip ? 2 : 0)), pts: Float32Array.from(outer.flat().map((v, k) => v - (k % 2 ? parts.oz : parts.ox))) });
 }
 
 type Attr = readonly [number, number, number, number];
@@ -669,6 +714,21 @@ export function isConvex(r: Ring): boolean {
     sign = s;
   }
   return true;
+}
+
+/** A face de baixo de uma laje (os pilotis): o contorno triangulado à altura y, virado para baixo. */
+function slabUnder(m: MB, outer: Ring, y: number, a: readonly [number, number, number, number]): void {
+  let faces: number[][];
+  try {
+    faces = ShapeUtils.triangulateShape(
+      outer.map(([x, z]) => new Vector2(x, z)),
+      []
+    );
+  } catch {
+    return;
+  }
+  const ids = outer.map(([x, z]) => m.vert([x, y, z], [0, -1, 0], x / 4, z / 4, a));
+  for (const [p, q, r] of faces) m.tri(ids[p], ids[q], ids[r], [0, -1, 0]);
 }
 
 function roofFlat(m: MB, outer: Ring, holes: Ring[], y: number, a: readonly [number, number, number, number]): void {

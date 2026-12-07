@@ -95,6 +95,8 @@ export interface CityDef {
   fenceRailing?: number;
   /** A parte dos prédios baixos e médios virados para uma via principal com o rés-do-chão todo de lojas. */
   shopStreets?: number;
+  /** A parte dos prédios de apartamentos altos (15 m ou mais) sobre pilotis (o rés-do-chão aberto, com colunas). */
+  pilotis?: number;
   /** A frente das casas recuadas: a parte com sebe e a parte com muro baixo e gradil de ferro (o resto: muro alto). */
   fronts?: { hedge: number; railing: number };
   /** A cor das placas de direção (verde no Brasil, azul em Portugal). */
