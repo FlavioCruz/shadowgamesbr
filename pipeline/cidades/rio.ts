@@ -137,6 +137,7 @@ export const CITY: CityDef = {
   streetWires: 0.85,
   // a pichação nos muros
   graffiti: 0.45,
+  fenceRailing: 0.6,
   // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
   vendors: 0.6,
   informalFloors: [1, 4],

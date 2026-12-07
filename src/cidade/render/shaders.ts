@@ -69,7 +69,6 @@ export const shared = {
 
 const U = shared as unknown as Record<string, THREE.IUniform>;
 
-/** Luz, sombras, nevoeiro e ruído comuns. */
 /** O céu que se vê, a partir da atmosfera do cubo do ambiente: mais claro e um pouco mais pálido, como nas fotos de
  * dia. O mesmo para o céu desenhado e para a cor do ar ao longe (névoa, bordas do mapa), senão o horizonte faz uma
  * faixa. Precisa do uniforme sunDir. */
@@ -83,6 +82,7 @@ vec3 skySeen(vec3 c) {
 }
 `;
 
+/** Luz, sombras, nevoeiro e ruído comuns. */
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
 uniform vec3 sunDir;
@@ -1358,6 +1358,14 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
           // folhagem: variação de folha a folha e a luz que atravessa
           albedo *= 0.75 + 0.5 * noise2(vWorld.xz * 2.7 + vWorld.y * 1.9);
           rough = 0.75;
+        } else if (s == 6.0) {
+          // sebe aparada: folhas miúdas em tufos, com fundos escuros entre eles, e a normal de cada tufo
+          vec3 q = vWorld * 15.0;
+          float f = noise2(q.xz + q.y * 0.71) * 0.35 + noise2(q.zy * 1.3 + q.x * 0.53) * 0.35 + noise2(q.xy * 2.7 + q.z * 0.37) * 0.3;
+          float g = noise2(vWorld.xz * 2.3 + vWorld.y * 1.7);
+          albedo *= 0.35 + 1.15 * f * f * (0.75 + 0.5 * g);
+          n = normalize(n + (vec3(noise2(q.xy * 0.9), noise2(q.yz * 1.1), noise2(q.zx * 0.8)) - 0.5) * 1.2);
+          rough = 0.8;
         }
         float sh = sunShadow(vWorld, n);
         #ifdef INDOOR
@@ -1366,7 +1374,7 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
         #else
           vec4 c = lit(albedo, n, rough, metal, 1.0, vec3(0.0), sh);
         #endif
-        if (s == 4.0) c.rgb += albedo * sunRadiance * sh * 0.12 * max(dot(-n, sunDir) + 0.4, 0.0);
+        if (s == 4.0 || s == 6.0) c.rgb += albedo * sunRadiance * sh * 0.12 * max(dot(-n, sunDir) + 0.4, 0.0);
         // tinta de carro: verniz por cima (segundo lóbulo)
         if (s == 1.0) {
           vec3 V = normalize(cameraPosition - vWorld);

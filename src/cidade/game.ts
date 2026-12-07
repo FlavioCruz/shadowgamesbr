@@ -16,7 +16,7 @@ import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, person } from './render/props.ts';
-import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
@@ -152,7 +152,7 @@ export async function boot(city: City): Promise<void> {
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue(), vendorStall()],
-    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole(), crane(), ship(), transformer(), graffitiQuad()],
+    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole(), crane(), ship(), transformer(), graffitiQuad(), chainFence(), railingFence(), guardRail(), hedge()],
     propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
     signMat: Object.assign(adMaterial(0), { name: 'sign' }),
     graffitiMat: Object.assign(adMaterial(2), { name: 'graffiti', side: THREE.FrontSide }),
@@ -636,13 +636,16 @@ export async function boot(city: City): Promise<void> {
   });
   instancesRef = instances;
   applyQuality();
-  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500, 1600, 450, 1600, 2500, 250, 140];
+  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500, 1600, 450, 1600, 2500, 250, 140, 160, 150, 260, 320];
   kit.details.forEach((geo, k) => {
-    const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.graffiti ? kit.graffitiMat : k === DETAIL.billboard ? kit.adMat : k === DETAIL.awning || k === DETAIL.tank ? kit.propTinted : kit.prop;
-    // varandas, letreiros e toldos: sombra só nas duas cascatas de perto
-    const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna || k === DETAIL.rebar;
-    instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: k === DETAIL.awning || k === DETAIL.tank, cascades: nearOnly ? 0b011 : undefined });
+    const tinted = k === DETAIL.awning || k === DETAIL.tank || k === DETAIL.railing;
+    const mat = k === DETAIL.sign ? kit.signMat : k === DETAIL.graffiti ? kit.graffitiMat : k === DETAIL.billboard ? kit.adMat : tinted ? kit.propTinted : kit.prop;
+    // varandas, letreiros, toldos e cercas: sombra só nas duas cascatas de perto
+    const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna || k === DETAIL.rebar || k === DETAIL.fence || k === DETAIL.railing || k === DETAIL.guardRail;
+    instances.define(`detail${k}`, geo, mat, { far: DETAIL_REACH[k], colored: tinted, cascades: nearOnly ? 0b011 : undefined });
   });
+  // a malha das redes de arame (o mesmo painel, outro material; não faz sombra)
+  instances.define(`detail${DETAIL.fence}`, chainMesh(), Object.assign(fenceMeshMaterial(), { name: 'rede' }), { far: DETAIL_REACH[DETAIL.fence], cast: false });
   const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250, 220, 220, 450, 450, 200];
   [kit.lamp, kit.wallLamp, ...kit.street].forEach((geo, k) =>
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })

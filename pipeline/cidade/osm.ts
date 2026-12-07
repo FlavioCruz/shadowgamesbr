@@ -71,6 +71,16 @@ export interface Wall {
   kind: 'city' | 'wall';
 }
 
+/** Cercas, gradis, rails de proteção e sebes (barrier=fence, handrail, guard_rail, hedge). */
+export interface Fence {
+  id: number;
+  pts: P2[];
+  /** 'fence': o OSM não diz o tipo (a cidade sorteia rede ou gradil). */
+  kind: 'chain' | 'railing' | 'guard' | 'hedge' | 'fence';
+  /** Metros (do OSM, ou o típico do tipo). */
+  height: number;
+}
+
 export interface PointFeature {
   x: number;
   z: number;
@@ -82,6 +92,7 @@ export interface OsmData {
   buildings: Building[];
   areas: Area[];
   walls: Wall[];
+  fences: Fence[];
   trees: PointFeature[];
   lamps: PointFeature[];
   signals: PointFeature[];
@@ -337,7 +348,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], cranes: [], power: [], coastlines: [], waterways: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], fences: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], cranes: [], power: [], coastlines: [], waterways: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -430,6 +441,21 @@ export function readOsm(elements: OsmElement[]): OsmData {
         const city = t.barrier === 'city_wall' || t.historic === 'citywalls';
         const h = num(t.height);
         out.walls.push({ id: w.id, pts: w.geometry.map(ll), height: h > 0 ? h : city ? 9 : 1.8, thick: city ? 2.6 : 0.4, kind: city ? 'city' : 'wall' });
+        continue;
+      }
+      // as cercas: rede de arame, gradil de ferro, rail de proteção das estradas, sebe (a que não diz o tipo fica com
+      // rede ou gradil, sorteado em fences.ts pela cidade)
+      if (t.barrier === 'fence' || t.barrier === 'handrail' || t.barrier === 'guard_rail' || t.barrier === 'hedge') {
+        const ft = t.fence_type ?? '';
+        const kind: Fence['kind'] =
+          t.barrier === 'guard_rail' ? 'guard'
+          : t.barrier === 'hedge' || ft === 'hedge' ? 'hedge'
+          : t.barrier === 'handrail' || /^(railing|bars|metal_bars|metal|steel|wood|paling|glass)$/.test(ft) ? 'railing'
+          : /^(chain_link|wire|chain|barbed_wire|pole|plastic)$/.test(ft) ? 'chain'
+          : 'fence';
+        const typical = { chain: 2, fence: 1.8, railing: t.barrier === 'handrail' ? 1 : 1.6, guard: 0.8, hedge: 1.3 }[kind];
+        const h = num(t.height);
+        if (w.geometry.length >= 2) out.fences.push({ id: w.id, pts: w.geometry.map(ll), kind, height: kind === 'guard' ? 0.8 : h > 0.4 && h < 8 ? h : typical });
         continue;
       }
       // os pátios dos aeroportos: chão calçado

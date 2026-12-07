@@ -89,6 +89,8 @@ export interface CityDef {
   vendors?: number;
   /** A parte dos muros da frente com pichação ou grafite (o Rio muito mais que o Porto). */
   graffiti?: number;
+  /** A parte das cercas do OSM sem tipo que é gradil de ferro (o resto é rede de arame). */
+  fenceRailing?: number;
   /** A cor das placas de direção (verde no Brasil, azul em Portugal). */
   guideSigns?: 'green' | 'blue';
   /** A parte das ruas (secundárias, terciárias, residenciais) com fiação aérea em postes de betão (o Rio quase todas). */

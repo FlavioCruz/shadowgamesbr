@@ -8,6 +8,7 @@ import { CHUNK } from '../data/geo.ts';
 import { GROUND, ROAD, DETAIL, type ChunkData, type MeshData } from '../data/format.ts';
 import { URBAN, YARD } from '../render/shaders.ts';
 import { CAST, PREPASS } from '../render/shadows.ts';
+import { FENCE_HEIGHT } from '../render/details.ts';
 import type { Source } from './instances.ts';
 
 export interface Kit {
@@ -309,6 +310,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   const byKind: number[][] = Array.from({ length: KINDS }, () => []);
   for (let i = 0; i < dt.length / 6; i++) byKind[Math.min(KINDS - 1, dt[i * 6 + 4] | 0)].push(i);
   const AWNING = [0x8a1c1c, 0x1f4a2a, 0x1c2a5a, 0x5a1a3a, 0xb89a5a, 0x2a2a2a];
+  // as cores dos gradis: ferro preto, verde-escuro, cinzento e branco (a mesma cor na cerca toda: pelo rumo)
+  const RAILING = [0x1c1d1e, 0x1f3626, 0x55585b, 0xdedfdb, 0x1c1d1e, 0x2b2c2e];
+  const FENCE_H: Record<number, number> = { [DETAIL.fence]: FENCE_HEIGHT.fence, [DETAIL.railing]: FENCE_HEIGHT.railing, [DETAIL.guardRail]: FENCE_HEIGHT.guardRail, [DETAIL.hedge]: FENCE_HEIGHT.hedge };
   const col = new THREE.Color();
   byKind.forEach((list, kind) =>
     source(
@@ -327,10 +331,16 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         else if (kind === DETAIL.pole) dummy.scale.setScalar(size / 9);
         else if (kind === DETAIL.crane) dummy.scale.setScalar(size / 35);
         else if (kind === DETAIL.ship) dummy.scale.setScalar(size / 150);
-        else dummy.scale.set(1, 1, 1);
+        else if (FENCE_H[kind]) {
+          // o tamanho: comprimento + 10 × altura em décimos de metro (pipeline/cidade/fences.ts)
+          const h = Math.floor(size / 10) / 10;
+          dummy.scale.set(size - Math.floor(size / 10) * 10, h / FENCE_H[kind], 1);
+        } else dummy.scale.set(1, 1, 1);
       },
       kind === DETAIL.awning
         ? k => col.setHex(AWNING[(list[k] * 7) % AWNING.length])
+        : kind === DETAIL.railing
+          ? k => col.setHex(RAILING[Math.floor(Math.abs(Math.sin(dt[list[k] * 6 + 3] * 3.7 + Math.floor((ox + dt[list[k] * 6]) / 60) * 1.3) * 977)) % RAILING.length])
         : kind === DETAIL.tank
           ? k => col.setHex(dt[list[k] * 6 + 5] >= 2 ? 0x2d64a8 : 0xd6d6d0)
           : undefined

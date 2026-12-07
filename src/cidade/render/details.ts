@@ -515,6 +515,134 @@ export function graffitiQuad(): THREE.BufferGeometry {
   return g;
 }
 
+/* ------------------------------------------------------------------ cercas (painel de 1 m em x: a instância estica pelo
+   comprimento do painel, ~2,75 m; e em y pela altura do OSM sobre a típica de cada tipo). Os postes ficam só na
+   ponta de -x (o painel seguinte põe o dele na outra ponta) e são finos em x, para não engrossarem com a escala. */
+
+/** A altura típica de cada tipo de cerca (a geometria é feita a esta altura). */
+export const FENCE_HEIGHT = { fence: 2, railing: 1.6, guardRail: 0.8, hedge: 1.3 } as const;
+
+/** Rede de arame: o poste e o tubo de cima galvanizados, o arame de baixo (a rede é a malha à parte, chainMesh). */
+export function chainFence(): THREE.BufferGeometry {
+  const zinc: RGB = [0.6, 0.61, 0.62];
+  return merge([
+    { geo: new THREE.BoxGeometry(0.018, 2.45, 0.045), color: zinc, surf: 3, m: at(-0.5, 0.825, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.04, 0.04), color: zinc, surf: 3, m: at(0, 1.98, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.012, 0.012), color: zinc, surf: 3, m: at(0, 0.06, 0) }
+  ]);
+}
+
+/** A malha da rede de arame: um plano virado para +z, das fundações (enterrado 0,3 m) ao tubo de cima. */
+export function chainMesh(): THREE.BufferGeometry {
+  const g = new THREE.PlaneGeometry(1, 2.27);
+  g.translate(0, 0.835, 0);
+  return g;
+}
+
+/** Gradil de ferro pintado: poste, três travessas e 20 barras (o branco toma a cor da instância). */
+export function railingFence(): THREE.BufferGeometry {
+  const paint: RGB = [1, 1, 1];
+  const parts: Parameters<typeof merge>[0] = [
+    { geo: new THREE.BoxGeometry(0.022, 1.95, 0.06), color: paint, surf: 0, m: at(-0.5, 0.675, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.05, 0.05), color: paint, surf: 0, m: at(0, 1.5, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.035, 0.035), color: paint, surf: 0, m: at(0, 1.36, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.045, 0.045), color: paint, surf: 0, m: at(0, 0.1, 0) }
+  ];
+  for (let i = 0; i < 20; i++) {
+    const x = -0.5 + (i + 0.5) / 20;
+    parts.push({ geo: new THREE.BoxGeometry(0.0055, 1.68, 0.016), color: paint, surf: 0, m: at(x, 0.76, 0) });
+    // a ponta de lança das barras
+    parts.push({ geo: new THREE.ConeGeometry(0.018, 0.1, 4), color: paint, surf: 0, m: at(x, 1.65, 0) });
+  }
+  return merge(parts);
+}
+
+/** Rail de proteção (guarda-corpo das estradas): a lâmina em W galvanizada sobre postes a cada 2 m. */
+export function guardRail(): THREE.BufferGeometry {
+  const zinc: RGB = [0.68, 0.69, 0.7];
+  const dark: RGB = [0.42, 0.43, 0.44];
+  return merge([
+    { geo: new THREE.BoxGeometry(0.035, 1.05, 0.1), color: dark, surf: 3, m: at(-0.5, 0.225, -0.02) },
+    { geo: new THREE.BoxGeometry(0.035, 1.05, 0.1), color: dark, surf: 3, m: at(0, 0.225, -0.02) },
+    { geo: new THREE.BoxGeometry(0.03, 0.16, 0.12), color: dark, surf: 3, m: at(-0.5, 0.6, 0.06) },
+    { geo: new THREE.BoxGeometry(0.03, 0.16, 0.12), color: dark, surf: 3, m: at(0, 0.6, 0.06) },
+    // a lâmina: duas ondas (em cima e em baixo) e o vinco do meio
+    { geo: new THREE.BoxGeometry(1, 0.1, 0.025), color: zinc, surf: 3, m: at(0, 0.69, 0.15, 0.35, 0, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.1, 0.025), color: zinc, surf: 3, m: at(0, 0.51, 0.15, -0.35, 0, 0) },
+    { geo: new THREE.BoxGeometry(1, 0.1, 0.025), color: zinc, surf: 3, m: at(0, 0.6, 0.12) }
+  ]);
+}
+
+/** Sebe aparada: a massa de folhas (enterrada 0,3 m) com tufos arredondados por cima e dos lados (as esferas
+ * esticam com o painel e fazem um topo ondulado). Superfície 6: a folhagem miúda da sebe. */
+export function hedge(): THREE.BufferGeometry {
+  const leaf: RGB = [0.085, 0.165, 0.055];
+  const parts: Parameters<typeof merge>[0] = [{ geo: new THREE.BoxGeometry(1.0, 1.35, 0.78), color: leaf, surf: 6, m: at(0, 0.375, 0) }];
+  for (const [x, y, sx, sy] of [[-0.36, 1.03, 0.5, 0.24], [-0.02, 1.06, 0.56, 0.28], [0.3, 1.02, 0.46, 0.22], [0.5, 1.0, 0.3, 0.18]] as const) {
+    const g = new THREE.SphereGeometry(0.5, 12, 6);
+    g.scale(sx, sy, 0.84);
+    parts.push({ geo: g, color: leaf, surf: 6, m: at(x, y, 0) });
+  }
+  return merge(parts);
+}
+
+/** A malha da rede de arame, desenhada no shader: losangos de 5,5 cm de arame de 4 mm, recortados por pontilhado
+ * (o TAA alisa); ao longe, onde os losangos ficam mais finos que um píxel, a cobertura média (um véu cinzento). */
+export function fenceMeshMaterial(): THREE.ShaderMaterial {
+  return new THREE.ShaderMaterial({
+    uniforms: shared as unknown as Record<string, THREE.IUniform>,
+    side: THREE.DoubleSide,
+    vertexShader: /* glsl */ `
+      varying vec3 vWorld;
+      varying float vDepth;
+      varying vec3 vNormal;
+      varying vec2 vM;
+      void main() {
+        vec3 p = position;
+        mat3 nm = mat3(modelMatrix);
+        float sx = 1.0, sy = 1.0;
+        #ifdef USE_INSTANCING
+          p = (instanceMatrix * vec4(p, 1.0)).xyz;
+          nm = nm * mat3(instanceMatrix);
+          sx = length(instanceMatrix[0].xyz);
+          sy = length(instanceMatrix[1].xyz);
+        #endif
+        // em metros no plano da rede (o padrão não estica com o painel)
+        vM = vec2((position.x + 0.5) * sx, position.y * sy);
+        vNormal = normalize(nm * normal);
+        vec4 wp = modelMatrix * vec4(p, 1.0);
+        vWorld = wp.xyz;
+        vec4 mv = viewMatrix * wp;
+        vDepth = -mv.z;
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: /* glsl */ `
+      ${COMMON}
+      varying vec3 vNormal;
+      varying vec2 vM;
+      float wire(float t) {
+        float f = abs(fract(t) - 0.5);
+        float w = fwidth(t);
+        const float hw = 0.004 / 0.055 * 0.5;
+        float sharp = clamp((f - (0.5 - hw)) / max(w, 1e-4) + 0.5, 0.0, 1.0);
+        return mix(sharp, hw * 2.0, smoothstep(0.25, 0.7, w));
+      }
+      void main() {
+        float a1 = wire((vM.x + vM.y) / 0.055), a2 = wire((vM.x - vM.y) / 0.055);
+        float a = 1.0 - (1.0 - a1) * (1.0 - a2);
+        // de lado a rede fecha-se (os arames tapam-se uns aos outros)
+        vec3 n = normalize(vNormal);
+        vec3 V = normalize(cameraPosition - vWorld);
+        a = min(1.0, a / max(abs(dot(n, V)), 0.25));
+        float d = fract(52.9829189 * fract(dot(gl_FragCoord.xy + frame * 5.588238, vec2(0.06711056, 0.00583715))));
+        if (a < d) discard;
+        if (!gl_FrontFacing) n = -n;
+        float sh = sunShadow(vWorld, n);
+        gl_FragColor = fogged(lit(vec3(0.5, 0.51, 0.52), n, 0.45, 0.8, 1.0, vec3(0.0), sh));
+      }`
+  });
+}
+
 /* ------------------------------------------------------------------ o material dos letreiros e cartazes */
 
 export const adShared = {

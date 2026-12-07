@@ -53,6 +53,7 @@ export const CITY: CityDef = {
   streetWires: 0.3,
   guideSigns: 'blue',
   graffiti: 0.15,
+  fenceRailing: 0.45,
   // o OSM recortado do extrato de Portugal (Geofabrik)
   pbf: 'europe/portugal',
   // o terreno do levantamento Lidar da DGT (MDT de 2 m), baixado com pipeline/cache/dgt_baixar.py

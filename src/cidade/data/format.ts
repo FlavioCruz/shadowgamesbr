@@ -35,7 +35,7 @@ export const SECTION = {
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
-export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14, ship: 15, transformer: 16, graffiti: 17 } as const;
+export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14, ship: 15, transformer: 16, graffiti: 17, fence: 18, railing: 19, guardRail: 20, hedge: 21 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
 export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5, yard: 6, yardCovered: 7 } as const;

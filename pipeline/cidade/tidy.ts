@@ -7,13 +7,16 @@
  *   ocupada passam para a célula livre mais perto, até 3 m; se não há, saem. Os candeeiros de parede ficam (estão
  *   na fachada de propósito);
  * - as matas e os parques deixam de ter classe nos pontos do terreno cuja célula de 4 m toca uma via ou um prédio
- *   (as árvores deles nascem na leitura do bloco, em qualquer ponto da célula).
+ *   (as árvores deles nascem na leitura do bloco, em qualquer ponto da célula);
+ * - os painéis das cercas (fences.ts) cujo meio cai numa célula ocupada saem (a cerca do OSM que atravessa a rua
+ *   onde há um portão, ou que passa rente a um prédio).
  */
 import { CHUNK, chunkKey } from '../../src/cidade/data/geo.ts';
 import type { ChunkSet, Parts } from './chunks.ts';
 import { WALL_LAMP } from './roads.ts';
 import type { Terrain } from './terrain.ts';
 import { pointInRing } from './osm.ts';
+import { FENCE_KINDS } from './fences.ts';
 
 const FREE = 0,
   ROAD = 1,
@@ -86,12 +89,13 @@ function raster(list: Parts[], ox: number, oz: number): Uint8Array {
   return g;
 }
 
-export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number; removed: number; woods: number; hidden: number } {
+export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number; removed: number; woods: number; hidden: number; fences: number } {
   const N = CHUNK;
   let moved = 0,
     removed = 0,
     woods = 0,
-    hidden = 0;
+    hidden = 0,
+    fences = 0;
   // a célula livre mais perto (até 3 m), em anéis
   const RING: [number, number][] = [];
   for (let dj = -3; dj <= 3; dj++) for (let di = -3; di <= 3; di++) if ((di || dj) && Math.hypot(di, dj) <= 3) RING.push([di, dj]);
@@ -198,6 +202,19 @@ export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number;
     }
     p.lamps.length = 0;
     for (const v of lamps) p.lamps.push(v);
+    // os painéis das cercas (x, y, z, rumo, tipo, tamanho)
+    if (p.details.some((_, i) => i % 6 === 4 && FENCE_KINDS.has(p.details[i]))) {
+      const keep: number[] = [];
+      for (let i = 0; i < p.details.length; i += 6) {
+        if (FENCE_KINDS.has(p.details[i + 4]) && busy(p.details[i], p.details[i + 2]) !== FREE) {
+          fences++;
+          continue;
+        }
+        for (let k = 0; k < 6; k++) keep.push(p.details[i + k]);
+      }
+      p.details.length = 0;
+      for (const v of keep) p.details.push(v);
+    }
     // as matas e os parques: sem classe onde a célula do ponto toca uma via ou um prédio
     if (terrain.woods) {
       const st = terrain.step,
@@ -223,5 +240,5 @@ export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number;
         }
     }
   }
-  return { moved, removed, woods, hidden };
+  return { moved, removed, woods, hidden, fences };
 }
