@@ -27,6 +27,8 @@ export class LampMap {
   private tex: THREE.DataTexture;
   private at = new THREE.Vector2(Infinity, Infinity);
   private clock = 0;
+  /** Quantas lanternas havia da última vez (os blocos carregados mudaram: refaz). */
+  private key = -1;
 
   constructor() {
     this.tex = new THREE.DataTexture(this.data, N, N, THREE.RGFormat, THREE.UnsignedByteType);
@@ -38,14 +40,22 @@ export class LampMap {
   }
 
   /** lights: as posições das lanternas de cada bloco (x, y, z no mundo, como em ChunkView.lights). */
-  update(dt: number, cx: number, cz: number, night: number, lights: Iterable<Float32Array>): void {
+  update(dt: number, cx: number, cz: number, night: number, lightsOf: () => Iterable<Float32Array>): void {
     if (night < 0.02) {
       shared.lampMapRect.value.z = 0;
+      this.key = -1;
       return;
     }
+    // refaz só quando a câmara anda 80 m ou os blocos carregados mudam (o mapa custa uns milissegundos: de 1,5 em 1,5 s
+    // com a câmara parada dava pequenos soluços)
     this.clock -= dt;
-    if (this.clock > 0 && Math.hypot(cx - this.at.x, cz - this.at.y) < 80) return;
+    const moved = Math.hypot(cx - this.at.x, cz - this.at.y) >= 80;
+    if (!moved && this.clock > 0) return;
     this.clock = 1.5;
+    const lights = [...lightsOf()];
+    const key = lights.reduce((n, l) => n + l.length, 0);
+    if (!moved && key === this.key) return;
+    this.key = key;
     this.at.set(cx, cz);
     const x0 = Math.round(cx / CELL) * CELL - (N * CELL) / 2,
       z0 = Math.round(cz / CELL) * CELL - (N * CELL) / 2;

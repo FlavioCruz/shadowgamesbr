@@ -916,9 +916,9 @@ export async function boot(city: City): Promise<void> {
       camera.position.x,
       camera.position.z,
       shared.night.value,
-      (function* () {
+      function* () {
         for (const slot of streamer.slots.values()) if (slot.view?.lights) yield slot.view.lights;
-      })()
+      }
     );
     // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro; as luzes do
     // interior aberto estão sempre acesas
