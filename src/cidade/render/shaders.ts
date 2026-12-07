@@ -300,7 +300,9 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
       }
     }
   }
-  vec3 ambD = diff * texture(irrMap, n).rgb * occ;
+  // a luz do céu na sombra: o mesmo ganho do céu que se vê (skySeen) de dia, menos de noite. Sem ele as sombras
+  // fechavam quase em preto (vistas de cima, o percentil 5 da Rocinha era 15 em 255; no ortofoto, 61)
+  vec3 ambD = diff * texture(irrMap, n).rgb * occ * mix(1.15, 1.6, smoothstep(-0.05, 0.15, sunDir.y));
   vec3 R = reflect(-V, n);
   float specOcc = clamp(pow(NoV + occ, exp2(-16.0 * rough - 1.0)) - 1.0 + occ, 0.0, 1.0);
   // reflexos que apontam para baixo veem a rua, não o céu
