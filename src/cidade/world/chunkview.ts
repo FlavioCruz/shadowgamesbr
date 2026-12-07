@@ -217,6 +217,7 @@ function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | 
       ay = g.nodes[a * 3 + 1],
       az = g.nodes[a * 3 + 2] + oz;
     const bx = g.nodes[b * 3] + ox,
+      by = g.nodes[b * 3 + 1],
       bz = g.nodes[b * 3 + 2] + oz;
     const len = Math.hypot(bx - ax, bz - az);
     if (len < 14) continue;
@@ -232,7 +233,11 @@ function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | 
         const x = ax + tx * s - tz * off * side,
           z = az + tz * s + tx * off * side;
         const y = surface(x, z);
-        if (y === null || Math.abs(y - ay) > 6) continue;
+        // à altura da rua (no acesso a um túnel o chão ao lado é o muro ou o passeio de cima, e o carro ficava lá
+        // em cima; numa rua com degrau para o passeio, até 0,8 m)
+        const yc = surface(ax + tx * s, az + tz * s);
+        // (e o eixo à altura da aresta: dentro de um túnel o chão mais alto é o monte por cima)
+        if (y === null || yc === null || Math.abs(y - yc) > 0.8 || Math.abs(yc - (ay + ((by - ay) * s) / len)) > 3) continue;
         const yaw = Math.atan2(-tx, -tz) + (side > 0 ? 0 : Math.PI);
         out.push({ x, y, z, yaw, color: new THREE.Color(CAR_COLORS[Math.floor(hash(e + (side > 0 ? 0 : 999), Math.round(s * 3)) * CAR_COLORS.length)]) });
       }
