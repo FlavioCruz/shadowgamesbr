@@ -997,6 +997,15 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(sandCol, 0.95), dry);
         c = mix(c, sandC, sand);
         nts = normalize(mix(nts, nS, sand * (1.0 - dry)));
+        // a rebentação nas praias de mar: a espuma branca que sobe e desce na areia molhada junto à água
+        float swash = sand * seaBeaches * (1.0 - smoothstep(0.6, 1.8, vWorld.y)) * step(-0.3, vWorld.y);
+        if (swash > 0.0) {
+          float wave = sin(time * 0.9 + vWorld.x * 0.02 + vWorld.z * 0.013) * 0.5 + 0.5;
+          float reach = 0.4 + wave * 1.1;
+          float foam = smoothstep(0.35, 0.7, noise2(vWorld.xz * vec2(0.6, 0.6) + vec2(time * 0.15, -time * 0.1))) * (1.0 - smoothstep(reach - 0.12, reach, vWorld.y));
+          c.rgb = mix(c.rgb, c.rgb * 0.7, swash * 0.5);
+          c.rgb = mix(c.rgb, vec3(0.85, 0.87, 0.86), foam * swash);
+        }
         // os quintais e lotes dos quarteirões: um mosaico de talhões (um por lote de ~7 m) de cimento, terra batida,
         // ladrilho cerâmico, mato e calçada, com a junta entre eles
         // (na borda com o pavimento, a cor de vértice fica a meio caminho: vale a mais perto, para não sair o branco
