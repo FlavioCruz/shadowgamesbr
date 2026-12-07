@@ -14,10 +14,10 @@ const N = 512;
 const CELL = 2;
 /** A altura da lanterna acima da base do candeeiro (como nos candeeiros de coluna). */
 const H = 4.75;
-/** A intensidade de cada candeeiro (a mesma das luzes de perto: 90). */
-const I = 90;
+/** A intensidade de cada candeeiro no chão (as luzes de perto usam 90: com 90 as poças mal se viam nas capturas de noite). */
+const I = 160;
 const R = 16;
-const MAX = 8;
+const MAX = 14;
 
 export class LampMap {
   private data = new Uint8Array(N * N * 2);
