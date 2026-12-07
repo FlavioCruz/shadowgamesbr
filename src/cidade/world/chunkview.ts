@@ -342,6 +342,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
         else if (kind === DETAIL.pole) dummy.scale.setScalar(size / 9);
         else if (kind === DETAIL.crane) dummy.scale.setScalar(size / 35);
         else if (kind === DETAIL.ship) dummy.scale.setScalar(size / 150);
+        else if (kind === DETAIL.boat || kind === DETAIL.sailboat) dummy.scale.setScalar(size / 10);
         else if (kind === DETAIL.pitch) {
           // o tamanho: desporto × 10⁶ + largura × 1000 + comprimento (pipeline/cidade/pitches.ts); o desporto vai na
           // escala em y (o plano não tem altura)

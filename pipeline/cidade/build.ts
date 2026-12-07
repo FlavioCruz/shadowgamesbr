@@ -29,6 +29,7 @@ import { buildPower, buildCranes, buildStreetWires } from './power.ts';
 import { tidyChunks } from './tidy.ts';
 import { buildFences } from './fences.ts';
 import { buildPitches } from './pitches.ts';
+import { buildBoats } from './boats.ts';
 import { fitRoads } from './fit.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
 import { buildFar } from './far.ts';
@@ -131,6 +132,7 @@ lap(`linhas elétricas: ${pw.supports} apoios, ${pw.spans} vãos, ${pw.km.toFixe
 const fc = buildFences(osm.fences, terrain, chunks);
 lap(`cercas: ${fc.panels} painéis (${Object.entries(fc.km).map(([k, v]) => `${k} ${v.toFixed(1)} km`).join(', ')})`);
 lap(`${buildPitches(osm.pitches, terrain, chunks)} campos de jogos com as marcas`);
+lap(`${buildBoats(osm.marinas, terrain, chunks)} barcos em ${osm.marinas.length} marinas`);
 const qc = def.quayColor ?? 0xb4ab9e;
 const nq = buildQuays(terrain, chunks, osm.coastlines, osm.areas, [(qc >> 16) & 255, (qc >> 8) & 255, qc & 255], def.bareGround === 'grass');
 lap(`${nq} trechos de muro de cais (${((nq * 4) / 1000).toFixed(1)} km)`);

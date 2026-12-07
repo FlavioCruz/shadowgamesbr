@@ -684,6 +684,96 @@ export function grassPatch(): THREE.BufferGeometry {
   return g;
 }
 
+/* ------------------------------------------------------------------ barcos das marinas */
+
+/** O casco de um barco de 10 m (a instância escala-o pelo comprimento), a proa em +z: secções ao longo do comprimento
+ * (a borda, o encolamento e a quilha em V), que afilam para a proa e fecham no painel de popa; branco por cima, a faixa
+ * azul-marinho e o vermelho do fundo; o convés de madeira por cima. */
+function hullGeometry(part: 'side' | 'deck'): THREE.BufferGeometry {
+  const S = 14;
+  // da borda à quilha: branco até 0,5 m, a faixa azul-marinho, o vermelho do fundo (pontos aos pares nas mudanças de
+  // cor, para a cor do vértice não se misturar)
+  const ys = [0.52, 0.48, 0.3, 0.26];
+  const st: [number, number][][] = [];
+  const decks: number[] = [];
+  for (let i = 0; i <= S; i++) {
+    const z = -5 + (10 * i) / S;
+    // meia boca: cheia até 1,5 m antes da proa, depois afila (a proa em bico, um pouco levantada)
+    const t = Math.max(0, (z - 1.5) / 3.5);
+    const w = 1.6 * (1 - Math.pow(t, 1.6)) + 0.02;
+    const deck = 0.95 + 0.25 * t * t;
+    const keel = -0.55 + 0.35 * t;
+    decks.push(deck);
+    const half: [number, number][] = [[w, deck], ...ys.map(y => [w * (0.97 - (0.52 - y) * 0.1), y] as [number, number]), [w * 0.92, 0.15]];
+    st.push([...half, [0, keel], ...half.slice().reverse().map(([x, y]) => [-x, y] as [number, number])]);
+  }
+  const M = st[0].length;
+  const pos: number[] = [];
+  const P = (i: number, k: number): number[] => [st[i][k][0], st[i][k][1], -5 + (10 * i) / S];
+  if (part === 'side') {
+    for (let i = 0; i < S; i++)
+      for (let k = 0; k + 1 < M; k++) {
+        const a = P(i, k),
+          b = P(i + 1, k),
+          c = P(i + 1, k + 1),
+          d = P(i, k + 1);
+        pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+    // o painel de popa (um leque a partir da quilha)
+    const ctr = P(0, Math.floor(M / 2));
+    for (let k = 0; k + 1 < M; k++) pos.push(...ctr, ...P(0, k + 1), ...P(0, k));
+  } else {
+    // o convés, 1 cm acima da borda
+    for (let i = 0; i < S; i++) {
+      const a = P(i, 0),
+        b = P(i + 1, 0),
+        c = P(i + 1, M - 1),
+        d = P(i, M - 1);
+      a[1] += 0.01;
+      b[1] += 0.01;
+      c[1] += 0.01;
+      d[1] += 0.01;
+      pos.push(...a, ...d, ...c, ...a, ...c, ...b);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function hull(): Parameters<typeof merge>[0] {
+  const white: RGB = [0.9, 0.9, 0.88];
+  const navy: RGB = [0.07, 0.11, 0.2];
+  const bottom: RGB = [0.35, 0.08, 0.06];
+  return [
+    { geo: hullGeometry('side'), color: (y: number) => (y > 0.5 ? white : y > 0.28 ? navy : bottom) },
+    { geo: hullGeometry('deck'), color: [0.55, 0.43, 0.3] }
+  ];
+}
+
+/** Lancha: o casco e a cabine com o para-brisas. */
+export function motorBoat(): THREE.BufferGeometry {
+  return merge([
+    ...hull(),
+    { geo: new THREE.BoxGeometry(2.2, 0.9, 3.0, 1, 1, 1), color: [0.93, 0.93, 0.91], m: at(0, 1.4, -0.6) },
+    { geo: new THREE.BoxGeometry(2.22, 0.34, 2.6), color: [0.05, 0.07, 0.09], surf: 2, m: at(0, 1.58, -0.5) },
+    { geo: new THREE.BoxGeometry(1.9, 0.08, 2.0), color: [0.9, 0.9, 0.88], m: at(0, 2.2, -1.6) }
+  ]);
+}
+
+/** Veleiro: o casco, a cabine baixa, o mastro de 12 m e a retranca com a vela enrolada. */
+export function sailBoat(): THREE.BufferGeometry {
+  const metal: RGB = [0.78, 0.79, 0.8];
+  return merge([
+    ...hull(),
+    { geo: new THREE.BoxGeometry(1.9, 0.5, 3.0), color: [0.93, 0.93, 0.91], m: at(0, 1.2, -1.0) },
+    { geo: new THREE.BoxGeometry(1.92, 0.16, 2.6), color: [0.05, 0.07, 0.09], surf: 2, m: at(0, 1.25, -1.0) },
+    { geo: new THREE.CylinderGeometry(0.07, 0.09, 12, 6), color: metal, surf: 3, m: at(0, 6.9, 0.6) },
+    { geo: new THREE.CylinderGeometry(0.06, 0.06, 4.4, 6), color: metal, surf: 3, m: at(0, 2.2, -1.6, Math.PI / 2, 0, 0) },
+    { geo: new THREE.CylinderGeometry(0.16, 0.16, 4.2, 8), color: [0.85, 0.85, 0.82], m: at(0, 2.42, -1.6, Math.PI / 2, 0, 0) }
+  ]);
+}
+
 /* ------------------------------------------------------------------ campos de jogos */
 
 /** O plano de um campo: 1 × 1 m no chão (a instância estica pelo comprimento em x e pela largura em z; o desporto vai

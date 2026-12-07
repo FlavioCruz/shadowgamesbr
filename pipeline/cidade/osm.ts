@@ -107,6 +107,8 @@ export interface OsmData {
   walls: Wall[];
   fences: Fence[];
   pitches: Pitch[];
+  /** As marinas (leisure=marina): os barcos amarrados (boats.ts). */
+  marinas: Ring[];
   trees: PointFeature[];
   lamps: PointFeature[];
   signals: PointFeature[];
@@ -367,7 +369,7 @@ export function poiKind(t: Record<string, string>): PoiKind | null {
 }
 
 export function readOsm(elements: OsmElement[]): OsmData {
-  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], fences: [], pitches: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], cranes: [], power: [], coastlines: [], waterways: [] };
+  const out: OsmData = { roads: [], buildings: [], areas: [], walls: [], fences: [], pitches: [], marinas: [], trees: [], lamps: [], signals: [], places: [], pois: [], crossings: new Map(), furniture: [], peaks: [], cranes: [], power: [], coastlines: [], waterways: [] };
   const poiAt = (t: Record<string, string>, pts: { lat: number; lon: number }[]) => {
     const k = poiKind(t);
     if (!k || !pts.length) return;
@@ -493,6 +495,10 @@ export function readOsm(elements: OsmElement[]): OsmData {
         const r = roadOf(w);
         if (r) out.roads.push(r);
         continue;
+      }
+      if (t.leisure === 'marina') {
+        const ring = closedRing(w);
+        if (ring) out.marinas.push(ring);
       }
       const kind = areaKind(t);
       if (kind) {
