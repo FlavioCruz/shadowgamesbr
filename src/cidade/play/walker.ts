@@ -77,9 +77,12 @@ export class Walker {
       this.vz *= 0.3;
     }
     // vertical: cola ao chão ao descer (até 0,8 m por passo), cai de mais alto, nada na água
-    const floor = ground.surface(p.x, p.z, p.y)?.y ?? here.y;
+    const fs = ground.surface(p.x, p.z, p.y);
+    const floor = fs?.y ?? here.y;
+    // num tabuleiro (os túneis abaixo do nível do mar: o Marcello Alencar) não se nada
+    const onDeck = !!fs?.deck;
     const swimY = WATER_LEVEL - 1.35;
-    if (this.grounded && floor >= p.y - 0.8 && floor > swimY) {
+    if (this.grounded && floor >= p.y - 0.8 && (floor > swimY || onDeck)) {
       p.y = floor;
       this.vy = 0;
     } else {
@@ -92,7 +95,7 @@ export class Walker {
         this.grounded = true;
       }
     }
-    this.swimming = floor < swimY && p.y <= swimY + 0.05;
+    this.swimming = !onDeck && floor < swimY && p.y <= swimY + 0.05;
     if (this.swimming) {
       p.y = swimY;
       this.vy = 0;

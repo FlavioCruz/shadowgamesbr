@@ -49,8 +49,11 @@ export class Car {
     this.sunk = 0;
     this.sync();
   }
+  /** Em cima de um tabuleiro (ponte ou túnel) no último passo: aí não há água, mesmo abaixo do nível do mar (os túneis do
+   * Rio debaixo do porto). */
+  private onDeck = false;
   get inWater(): boolean {
-    return this.pos.y < WATER_LEVEL - 0.6;
+    return !this.onDeck && this.pos.y < WATER_LEVEL - 0.6;
   }
   update(dt: number, input: Input | null, ground: Ground): void {
     const fx = -Math.sin(this.yaw),
@@ -63,6 +66,8 @@ export class Car {
     const steerIn = input ? input.axis(KEY.right, KEY.left) : 0;
     const hand = input ? input.held(...KEY.jump) : !input;
     this.impact = Math.max(0, this.impact - dt * 2);
+    const under = ground.surface(this.pos.x, this.pos.z, this.pos.y + 0.5);
+    this.onDeck = !!under?.deck && under.y > this.pos.y - 1.5;
     if (this.inWater) {
       // afunda devagar
       this.sunk += dt;
