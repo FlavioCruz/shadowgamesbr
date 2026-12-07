@@ -1365,6 +1365,23 @@ export function roadMaterial(): THREE.ShaderMaterial {
           albedo *= 1.0 - tyre * 0.15 * (0.6 + 0.4 * noise2(ruv * 0.3));
           float stain = smoothstep(0.62, 0.66, noise2(vWorld.xz * 0.08));
           albedo *= 1.0 - stain * 0.15;
+          // tampas de esgoto: uma a cada ~38 m, no meio de uma faixa sorteada (ferro fundido com o aro e a grelha
+          // em losango, mais lisa que o asfalto: brilha molhada)
+          if (!runway && !taxiway && cls <= ${ROAD.service}.0 && width > 4.0) {
+            float sg = floor(along / 38.0);
+            float ln = floor(hash12(vec2(sg, width)) * lanes);
+            vec2 mc = vec2((ln + 0.5) * lanesC + (hash12(vec2(sg, 3.1)) - 0.5) * 0.8, sg * 38.0 + 10.0 + hash12(vec2(sg, 7.7)) * 18.0);
+            vec2 md = ruv - mc;
+            float dd = length(md);
+            if (dd < 0.4) {
+              float rim = smoothstep(0.3, 0.32, dd);
+              float lattice = step(0.5, fract((md.x + md.y) * 7.0)) * step(0.5, fract((md.x - md.y) * 7.0));
+              vec3 iron = rim > 0.5 ? vec3(0.15, 0.146, 0.14) : vec3(0.075, 0.072, 0.068) * (1.0 + 0.7 * lattice);
+              albedo = iron;
+              rough = rim > 0.5 ? 0.45 : 0.6 - 0.25 * lattice;
+              nts = normalize(vec3(md * (rim > 0.5 ? 0.0 : 0.6 * (lattice - 0.5)), 1.0));
+            }
+          }
           if (streetTram || cls == ${ROAD.tram}.0) {
             float mid = width * 0.5;
             float rails = max(line(across, mid - 0.72, 0.07), line(across, mid + 0.72, 0.07));
