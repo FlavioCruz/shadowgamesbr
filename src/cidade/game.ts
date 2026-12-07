@@ -18,7 +18,7 @@ import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, person } from './render/props.ts';
-import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, grassPatch, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
@@ -97,6 +97,7 @@ export async function boot(city: City): Promise<void> {
     // carros estacionados e varandas (os mais pesados em instâncias)
     // o modelo inteiro (e a sombra) só perto; a versão leve, sem sombra, até ao fim (eram 4,7 ms de GPU em 1080p)
     const nearP = [50, 70, 90][light];
+    instancesRef?.layers.get('grass')?.[0]?.setRange(0, [0, 30, 45][light]);
     instancesRef?.layers.get('parked')?.[0]?.setRange(0, nearP);
     instancesRef?.layers.get('parked')?.[1]?.setRange(nearP, [110, 250, 350][light]);
     instancesRef?.layers.get('detail0')?.[0]?.setRange(0, [90, 160, 220][light]);
@@ -154,6 +155,7 @@ export async function boot(city: City): Promise<void> {
     treeDepth: treeDepthMaterial(),
     trees: SPECIES.map(f => [f('near'), f('far')] as [THREE.BufferGeometry, THREE.BufferGeometry]),
     treeSpecies: [city.trees?.broad ?? [0], city.trees?.conifer ?? [1], city.trees?.palm ?? [2], city.trees?.shrub ?? [13]],
+    grass: grassPatch(),
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue(), vendorStall()],
@@ -667,6 +669,8 @@ export async function boot(city: City): Promise<void> {
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
   );
   instances.define('parked', kit.car, kit.carMat, { far: 90, colored: true, cascades: 0b011 });
+  // o capim nas células de relva, só perto (não faz sombra)
+  instances.define('grass', kit.grass, kit.prop, { far: 45, cast: false });
   instances.define('parked', carWholeGeometry(true), kit.carMat, { near: 90, far: 350, colored: true, cast: false });
   // os peões nos passeios
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));

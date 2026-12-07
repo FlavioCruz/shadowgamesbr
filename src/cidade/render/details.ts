@@ -643,6 +643,47 @@ export function fenceMeshMaterial(): THREE.ShaderMaterial {
   });
 }
 
+/* ------------------------------------------------------------------ capim */
+
+/** Um retalho de capim de 1 × 1 (a instância estica 4 × 4 m e inclina-o com o chão da célula): 1400 folhas finas de
+ * relvado cortado (5 a 16 cm, uma em cada dez mais alta), cada uma um triângulo, mais escuras na base (superfície 4, a
+ * folhagem). De perto o relvado deixa de ser uma textura lisa. */
+export function grassPatch(): THREE.BufferGeometry {
+  const P: number[] = [],
+    N: number[] = [],
+    C: number[] = [],
+    G: number[] = [],
+    S: number[] = [];
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 1400; i++) {
+    const x = rnd(),
+      z = rnd();
+    const a = rnd() * Math.PI * 2;
+    const w = 0.0012 + rnd() * 0.0012; // 0,5 a 1 cm de meia largura em 4 m
+    const tall = rnd() < 0.1;
+    const h = tall ? 0.16 + rnd() * 0.14 : 0.05 + rnd() * 0.11;
+    const lean = (rnd() - 0.5) * 0.012;
+    const dx = Math.cos(a) * w,
+      dz = Math.sin(a) * w;
+    P.push(x - dx, 0, z - dz, x + dx, 0, z + dz, x + lean, h, z + lean * 0.7);
+    for (let k = 0; k < 3; k++) N.push(Math.sin(a) * 0.25, 0.97, -Math.cos(a) * 0.25);
+    const t = 0.85 + rnd() * 0.3;
+    const dry = rnd() < 0.12 ? 1.0 : 0.0;
+    C.push(0.075 * t, 0.115 * t, 0.032 * t, 0.075 * t, 0.115 * t, 0.032 * t, (0.15 + dry * 0.07) * t, (0.23 + dry * 0.02) * t, (0.06 + dry * 0.02) * t);
+    G.push(0, 0, 0);
+    S.push(4, 4, 4);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+  g.setAttribute('glow', new THREE.Float32BufferAttribute(G, 1));
+  g.setAttribute('surf', new THREE.Float32BufferAttribute(S, 1));
+  g.computeBoundingSphere();
+  return g;
+}
+
 /* ------------------------------------------------------------------ campos de jogos */
 
 /** O plano de um campo: 1 × 1 m no chão (a instância estica pelo comprimento em x e pela largura em z; o desporto vai

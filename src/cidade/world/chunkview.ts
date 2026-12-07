@@ -23,6 +23,8 @@ export interface Kit {
   treeDepth: THREE.Material;
   /** [espécie][perto, longe] (render/trees.ts, SPECIES). */
   trees: [THREE.BufferGeometry, THREE.BufferGeometry][];
+  /** O retalho de capim (4 × 4 m nas células de relva, perto da câmara). */
+  grass: THREE.BufferGeometry;
   /** As espécies de cada tipo de árvore do mapa (0 folhosa, 1 pinheiro, 2 palmeira). */
   treeSpecies: number[][];
   lamp: THREE.BufferGeometry;
@@ -268,7 +270,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     oz = c.cz * CHUNK;
   const dummy = new THREE.Object3D();
   const sources: Record<string, Source> = {};
-  const source = (name: string, count: number, fill: (i: number) => void, color?: (i: number) => THREE.Color): Source => {
+  const source = (name: string, count: number, fill: (i: number) => void, color?: (i: number) => THREE.Color, post?: (i: number, m: THREE.Matrix4) => void): Source => {
     const mats = new Float32Array(count * 16),
       pos = new Float32Array(count * 2);
     const cols = color ? new Float32Array(count * 3) : null;
@@ -277,6 +279,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
       dummy.position.x += ox;
       dummy.position.z += oz;
       dummy.updateMatrix();
+      // o passo depois da matriz (o capim inclina-se com o chão: um cisalhamento que a posição e a escala não dão)
+      post?.(i, dummy.matrix);
       dummy.matrix.toArray(mats, i * 16);
       pos[i * 2] = dummy.position.x;
       pos[i * 2 + 1] = dummy.position.z;
@@ -380,6 +384,56 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     lights[j * 3] = ox + lp[i * 4] + Math.cos(yaw) * arm;
     lights[j * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
     lights[j * 3 + 2] = oz + lp[i * 4 + 2] - Math.sin(yaw) * arm;
+  }
+  // o capim: um retalho de 4 × 4 m em dois terços das células de relva, inclinado com o chão da célula; fora dos
+  // campos de jogos (a relva sintética não tem folhas)
+  if (c.terrain) {
+    const t = c.terrain,
+      n = t.n,
+      st = t.step;
+    const pitches: number[][] = [];
+    for (let i = 0; i < dt.length / 6; i++)
+      if ((dt[i * 6 + 4] | 0) === DETAIL.pitch) {
+        const size = dt[i * 6 + 5];
+        pitches.push([dt[i * 6], dt[i * 6 + 2], dt[i * 6 + 3], (size % 1000) / 2 + 1, Math.floor((size % 1e6) / 1000) / 2 + 1]);
+      }
+    const inPitch = (x: number, z: number) =>
+      pitches.some(([px, pz, yaw, hl, hw]) => {
+        const dx = x - px,
+          dz = z - pz;
+        const a = dx * Math.cos(yaw) - dz * Math.sin(yaw),
+          b = dx * Math.sin(yaw) + dz * Math.cos(yaw);
+        return Math.abs(a) < hl && Math.abs(b) < hw;
+      });
+    const cells: number[] = [];
+    for (let lj = 0; lj + 1 < n; lj++)
+      for (let li = 0; li + 1 < n; li++) {
+        if (t.ground[li + n * lj] !== GROUND.grass) continue;
+        const hsh = ((li * 73856093) ^ (lj * 19349663) ^ (c.cx * 83492791) ^ (c.cz * 2654435761)) >>> 0;
+        if (hsh % 3 === 0) continue;
+        if (pitches.length && inPitch((li + 0.5) * st, (lj + 0.5) * st)) continue;
+        cells.push(li, lj);
+      }
+    const h = (li: number, lj: number) => t.heights[li + n * lj];
+    source(
+      'grass',
+      cells.length / 2,
+      k => {
+        const li = cells[k * 2],
+          lj = cells[k * 2 + 1];
+        dummy.position.set(li * st, h(li, lj), lj * st);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(st, 1, st);
+      },
+      undefined,
+      (k, m) => {
+        const li = cells[k * 2],
+          lj = cells[k * 2 + 1];
+        // o eixo x sobe com o declive em x, o z com o declive em z
+        m.elements[1] = h(li + 1, lj) - h(li, lj);
+        m.elements[9] = h(li, lj + 1) - h(li, lj);
+      }
+    );
   }
   // carros estacionados
   const spots = parkingSpots(c, surface);
