@@ -76,12 +76,27 @@ export function buildShallow(o: Overview): void {
         v[k] = (t[k] + (j > 0 ? t[k - w] : t[k]) + (j + 1 < h ? t[k + w] : t[k])) / 3;
       }
   }
-  const data = new Uint8Array(w * h);
-  for (let k = 0; k < w * h; k++) data[k] = Math.round(255 * v[k]);
+  // no canal verde, onde há mar (com mais duas células à volta, para a beira não ficar seca): o plano do mar só se
+  // desenha aí. Antes desenhava-se por toda a parte ao nível do mar, e qualquer buraco em terra abaixo dele (as
+  // escadas da estação do Catete, as rampas abertas dos túneis) aparecia cheio de água
+  const sea = new Uint8Array(w * h);
+  for (let j = 0; j < h; j++)
+    for (let i = 0; i < w; i++) {
+      if (kind[i + j * w] !== 1) continue;
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const x = i + di,
+            y = j + dj;
+          if (x >= 0 && y >= 0 && x < w && y < h) sea[x + y * w] = 255;
+        }
+    }
+  const data = new Uint8Array(w * h * 2);
+  for (let k = 0; k < w * h; k++) (data[k * 2] = Math.round(255 * v[k])), (data[k * 2 + 1] = sea[k]);
   v = new Float32Array(0);
-  const tex = new THREE.DataTexture(data, w, h, THREE.RedFormat, THREE.UnsignedByteType);
-  // uma linha de cada vez (a largura não é múltipla de 4)
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGFormat, THREE.UnsignedByteType);
+  // uma linha de cada vez (a largura não é múltipla de 4: 2 bytes por célula)
   tex.unpackAlignment = 1;
+  (tex as THREE.DataTexture & { internalFormat: string }).internalFormat = 'RG8';
   tex.magFilter = THREE.LinearFilter;
   tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;

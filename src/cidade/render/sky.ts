@@ -99,7 +99,7 @@ export class Sky {
     // o plano de água segue a câmara (passo de 50 m para as ondas não "andarem")
     const geo = new THREE.PlaneGeometry(9000, 9000, 1, 1);
     geo.rotateX(-Math.PI / 2);
-    this.water = new THREE.Mesh(geo, waterMaterial());
+    this.water = new THREE.Mesh(geo, waterMaterial({ sea: true }));
     this.water.position.y = WATER_LEVEL;
     this.water.frustumCulled = false;
     scene.add(this.water);

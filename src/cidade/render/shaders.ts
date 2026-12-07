@@ -1600,9 +1600,12 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
 
 /* ------------------------------------------------------------------ água */
 
-export function waterMaterial(): THREE.ShaderMaterial {
+/** A água: a dos blocos (rios, lagos, o mar junto à costa) e, com `sea`, o plano do mar que segue a câmara (só onde o
+ * mapa geral diz que há mar). */
+export function waterMaterial(opts: { sea?: boolean } = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: U,
+    defines: opts.sea ? { SEA_PLANE: 1 } : {},
     vertexShader: /* glsl */ `
       ${VERT_HEAD}
       void main() {
@@ -1643,7 +1646,12 @@ export function waterMaterial(): THREE.ShaderMaterial {
         // a água rasa junto às praias: turquesa sobre a areia, e a areia quase à vista na beira
         if (shallowRect.z > 1.0) {
           vec2 suv = (vWorld.xz - shallowRect.xy) / shallowRect.zw;
-          float sh0 = (suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0) ? texture(shallowTex, suv).r : 0.0;
+          bool inMap = suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0;
+          // em terra (longe do mar) o plano do mar não existe: os buracos abaixo do nível do mar não se enchem de água
+          #ifdef SEA_PLANE
+          if (inMap && texture(shallowTex, suv).g < 0.1) discard;
+          #endif
+          float sh0 = inMap ? texture(shallowTex, suv).r : 0.0;
           vec3 light = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05;
           vec3 turq = shallowTint * light;
           vec3 sandy = vec3(0.4, 0.5, 0.38) * light;

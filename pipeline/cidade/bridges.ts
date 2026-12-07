@@ -561,6 +561,17 @@ export function buildBridges(
       }
       if (!marks.length) continue;
       for (let i = 0; i < y.length; i++) for (const m of marks) y[i] = Math.min(y[i], m.y + 0.15 * Math.abs(s[i] - m.s));
+      // toda debaixo do chão (o teto com 0,2 m de terra por cima), a subir às pontas como uma escada (50%): antes subia a
+      // 15% a partir da rua que passa por cima, e de cada lado ficava uma vala aberta de mais de 20 m no passeio (a
+      // passagem da estação do Catete; e abaixo do nível do mar enchia-se de água)
+      const L = s[s.length - 1];
+      const yA = y[0],
+        yB = y[y.length - 1];
+      for (let i = 0; i < y.length; i++) {
+        const [x, z] = dense[i];
+        const deep = terrain.at(x, z) - (2.8 + 0.8);
+        y[i] = Math.max(Math.min(y[i], deep), yA - 0.5 * s[i], yB - 0.5 * (L - s[i]));
+      }
     }
     const pts: V3[] = dense.map(([x, z], i) => [x, y[i], z]);
     const half = c.width / 2;

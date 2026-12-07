@@ -432,6 +432,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     for (let lj = 0; lj + 1 < n; lj++)
       for (let li = 0; li + 1 < n; li++) {
         if (t.ground[li + n * lj] !== GROUND.grass) continue;
+        // (nem nas bocas dos túneis: o capim ficava a flutuar por cima da vala)
+        const cell = li + (n - 1) * lj;
+        if (t.holes[cell >> 3] & (1 << (cell & 7))) continue;
         const hsh = ((li * 73856093) ^ (lj * 19349663) ^ (c.cx * 83492791) ^ (c.cz * 2654435761)) >>> 0;
         if (hsh % 3 === 0) continue;
         if (pitches.length && inPitch((li + 0.5) * st, (lj + 0.5) * st)) continue;
