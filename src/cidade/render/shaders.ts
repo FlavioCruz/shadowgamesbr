@@ -70,6 +70,19 @@ export const shared = {
 const U = shared as unknown as Record<string, THREE.IUniform>;
 
 /** Luz, sombras, nevoeiro e ruído comuns. */
+/** O céu que se vê, a partir da atmosfera do cubo do ambiente: mais claro e um pouco mais pálido, como nas fotos de
+ * dia. O mesmo para o céu desenhado e para a cor do ar ao longe (névoa, bordas do mapa), senão o horizonte faz uma
+ * faixa. Precisa do uniforme sunDir. */
+const SKY_SEEN = /* glsl */ `
+/* o ganho: 1,9 de dia (o céu das fotos é mais claro que a cidade ao sol), 1,35 de noite */
+float skyGain() { return mix(1.35, 1.9, smoothstep(-0.05, 0.15, sunDir.y)); }
+vec3 skySeen(vec3 c) {
+  float lv = dot(c, vec3(0.2126, 0.7152, 0.0722));
+  float g = skyGain();
+  return mix(c * g, vec3(lv) * vec3(0.9, 0.97, 1.1) * g * 1.185, 0.12 * smoothstep(0.0, 0.3, sunDir.y));
+}
+`;
+
 export const COMMON = /* glsl */ `
 #define PI 3.14159265
 uniform vec3 sunDir;
@@ -253,6 +266,14 @@ vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive
   return vec4(c, clamp(dot(ambD + ambS * 0.5, vec3(0.3, 0.6, 0.1)) / max(total, 1e-5), 0.0, 1.0));
 }
 
+${SKY_SEEN}
+/** A cor do ar ao longe numa direção (v.y = quanto sobe o olhar): o ambiente logo acima do horizonte, com o mesmo
+ * clarear do céu visível (skyColor com disk). Sem isto a névoa e as bordas do mapa ficavam mais escuras que o céu
+ * logo acima e faziam uma faixa cinzenta no horizonte. */
+vec3 hazeColor(vec3 v, float lift) {
+  return skySeen(textureLod(envMap, normalize(vec3(v.x, lift, v.z)), 1.0).rgb);
+}
+
 /** Perspetiva aérea: nevoeiro que rareia com a altura, da cor do céu naquela direção. */
 vec4 fogged(vec4 c) {
   vec3 d = vWorld - cameraPosition;
@@ -263,7 +284,7 @@ vec4 fogged(vec4 c) {
   float shape = abs(dy) > 1e-3 ? (1.0 - exp(-dy)) / dy : 1.0;
   float od = fogDensity * exp(-k * max(cameraPosition.y, 0.0)) * dist * shape;
   float T = exp(-od) * (1.0 - smoothstep(worldFade.x, worldFade.y, dist));
-  vec3 ins = textureLod(envMap, normalize(vec3(v.x, max(v.y, 0.0) * 0.6 + 0.04, v.z)), 3.0).rgb;
+  vec3 ins = hazeColor(v, max(v.y, 0.0) * 0.6 + 0.04);
   // o ar contra o sol: neblina quente (dispersão para a frente)
   ins += sunRadiance * (pow(max(dot(v, sunDir), 0.0), 6.0) * 0.035 + 0.004) * smoothstep(-0.05, 0.1, sunDir.y);
   // o alfa leva: a fração de luz ambiente (0-1), +2 se é um objeto que se mexe, +4 × o nível de reflexo (0-14; 15 = rio)
@@ -1436,6 +1457,7 @@ uniform vec3 camPos;
    nuvens, o sol e as estrelas */
 uniform samplerCube envSky;
 uniform float visible;
+${SKY_SEEN}
 
 const float R_E = 6360e3, R_A = 6420e3;
 const vec3 BETA_R = vec3(5.8e-6, 13.5e-6, 33.1e-6);
@@ -1525,7 +1547,11 @@ vec3 skyColor(vec3 rd, bool disk) {
   vec3 c;
   if (visible > 0.5) c = textureLod(envSky, dir, 0.0).rgb;
   else {
-    c = scatter(dir, sunDir, sunPower) + scatter(dir, moonDir, moonPower);
+    // a atmosfera de uma só dispersão escurece nos últimos graus (a luz que se perde no caminho comprido): abaixo de
+    // 3,4° fica a cor de 3,4°, e o clarear do horizonte (hz) faz o resto. Sem isto havia uma faixa cinzenta escura
+    // logo acima da linha do horizonte
+    vec3 sd = normalize(vec3(dir.x, max(dir.y, 0.06), dir.z));
+    c = scatter(sd, sunDir, sunPower) + scatter(sd, moonDir, moonPower);
     // dispersão múltipla (aproximada): perto do horizonte o céu fica mais claro e menos saturado
     float hz = exp(-dir.y * 4.0);
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
@@ -1540,9 +1566,8 @@ vec3 skyColor(vec3 rd, bool disk) {
   c += vec3(1.0, 0.55, 0.25) * 0.012 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * exp(-dir.y * 9.0);
   float sunUp = smoothstep(-0.03, 0.02, sunDir.y);
   if (disk) {
-    // o céu que se vê (não a luz do ambiente): mais claro e um pouco mais pálido, como nas fotos de dia
-    float lv = dot(c, vec3(0.2126, 0.7152, 0.0722));
-    c = mix(c * 1.35, vec3(lv) * vec3(0.9, 0.97, 1.1) * 1.6, 0.1 * smoothstep(0.0, 0.3, sunDir.y));
+    // o céu que se vê (não a luz do ambiente)
+    c = skySeen(c);
     float mu = dot(rd, sunDir);
     c += vec3(1.0, 0.95, 0.85) * smoothstep(0.99995, 0.99999, mu) * 600.0 * sunUp * sunPower / 20.0;
     float mm = dot(rd, moonDir);
@@ -1566,6 +1591,8 @@ vec3 skyColor(vec3 rd, bool disk) {
       vec3 sunT = sunDir.y > -0.05 ? vec3(1.0, 0.97, 0.92) * sunPower * 0.05 * smoothstep(-0.05, 0.25, L.y) + vec3(1.0, 0.45, 0.2) * sunPower * 0.05 * (1.0 - smoothstep(-0.02, 0.25, L.y)) * step(-0.05, L.y) : vec3(0.6, 0.7, 1.0) * moonPower * 0.02;
       vec3 amb = textureLod(envSky, vec3(0.0, 1.0, 0.0), 4.0).rgb * 1.6;
       vec3 cc = sunT * (exp(-toward * 2.2) * (0.6 + hg * 6.0) + 0.08) + amb * (1.0 - d * 0.4);
+      // o mesmo ganho do céu que se vê (as nuvens foram afinadas com o ganho 1,35)
+      cc *= skyGain() / 1.35;
       float a = d * smoothstep(0.0, 0.12, rd.y);
       // as nuvens ao longe ficam com a cor do ar
       float far = 1.0 - exp(-t * 0.00006);

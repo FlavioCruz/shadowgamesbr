@@ -476,15 +476,17 @@ export class Post {
     m.lum = pass(
       /* glsl */ `
       uniform sampler2D src;
+      uniform sampler2D depthTex;
       varying vec2 vUv;
       void main() {
         vec3 c = texture(src, vUv).rgb;
         float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
-        // o centro do ecrã conta mais
-        float w = 1.0 - 0.6 * length(vUv - 0.5);
+        // o centro do ecrã conta mais; o céu conta pouco (como num jogo, a cidade é que manda na exposição: um céu
+        // claro não escurece a rua)
+        float w = (1.0 - 0.6 * length(vUv - 0.5)) * (texture(depthTex, vUv).r >= 0.99999 ? 0.3 : 1.0);
         gl_FragColor = vec4(log(max(l, 1e-4)) * w, w, 0.0, 1.0);
       }`,
-      { src: { value: null } }
+      { src: { value: null }, depthTex: { value: null } }
     );
     m.avg = pass(
       /* glsl */ `
@@ -772,6 +774,7 @@ export class Post {
     // exposição
     P?.begin('exposicao');
     m.lum.uniforms.src.value = resolved;
+    m.lum.uniforms.depthTex.value = depth;
     this.draw(m.lum, this.lumRT);
     m.avg.uniforms.src.value = this.lumRT.texture;
     this.draw(m.avg, this.avgRT);

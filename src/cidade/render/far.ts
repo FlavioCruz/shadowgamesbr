@@ -43,7 +43,7 @@ vec4 farEdgeFade(vec4 c) {
   float e = min(min(p.x - farEdge.x, farEdge.z - p.x), min(p.y - farEdge.y, farEdge.w - p.y));
   float k = smoothstep(0.0, 700.0, e);
   vec3 v = normalize(vWorld - cameraPosition);
-  vec3 air = textureLod(envMap, normalize(vec3(v.x, 0.05, v.z)), 3.0).rgb;
+  vec3 air = hazeColor(v, 0.05);
   return vec4(mix(air, c.rgb, k), c.a * k);
 }
 `;
