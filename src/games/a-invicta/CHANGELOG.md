@@ -16,6 +16,8 @@ A Baixa em granito, campos de jogos e capim.
 - **A Baixa**: os prédios altos dos Aliados e de Sá da Bandeira em cantaria de granito, muitos com telhado de ardósia;
   o granito mais claro, como o real.
 - **Os parques** com mais árvores (a copa quase fechada).
+- **Os telhados grandes de telha** em naves paralelas, com as cumeeiras (as caves de Gaia).
+- **Os caminhos asfaltados** dos parques em asfalto (eram calçada).
 - **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo corre mais depressa).
 
 ## [0.20.0] — 2026-12-07

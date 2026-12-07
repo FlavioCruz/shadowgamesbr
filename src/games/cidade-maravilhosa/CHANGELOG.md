@@ -18,6 +18,8 @@ Campos de jogos, camelôs nas ruas de comércio e capim.
 
 ### Mudado
 - **As árvores das calçadas** maiores (oitis, amendoeiras, figueiras), e **os parques** com mais árvores.
+- **Os telhados grandes de telha** em naves paralelas, com as cumeeiras.
+- **Os caminhos asfaltados** em asfalto, com a faixa tracejada onde são compartilhados com as bicicletas (a Lagoa).
 - **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo roda mais rápido).
 
 ## [0.12.0] — 2026-12-07
