@@ -156,6 +156,10 @@ export class Ground {
         if (b.solids.length) b.solids = b.solids.filter(d => !solids.has(d));
       });
   }
+  /** Os tabuleiros que a grelha tem em (x, z), para os testes (tipo, alturas, distância ao eixo). */
+  decksAt(x: number, z: number): { kind: number; ay: number; by: number; d: number; half: number }[] {
+    return (this.cell(x, z)?.decks ?? []).map(s => ({ kind: s.kind, ay: s.ay, by: s.by, d: seg(x, z, s.ax, s.az, s.bx, s.bz)[0], half: s.half }));
+  }
   private cell(x: number, z: number): Bucket | undefined {
     return this.grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   }
