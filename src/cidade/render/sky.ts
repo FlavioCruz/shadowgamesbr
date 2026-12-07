@@ -71,7 +71,7 @@ export class Sky {
   readonly sky: THREE.Mesh;
   readonly water: THREE.Mesh;
   hour = 10;
-  cloudCover = 0.5;
+  cloudCover = 0.58;
   /** O céu encoberto que o ambiente tem (para o refazer quando o tempo muda). */
   private envOvercast = 0;
   private skyMat: THREE.ShaderMaterial;

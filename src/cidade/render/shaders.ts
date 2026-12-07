@@ -1619,7 +1619,7 @@ float cloudAt(vec2 p) {
   // cúmulos: massas grandes com bordos definidos e couve-flor por cima
   float base = fbm(q);
   float n = base + 0.3 * fbm(q * 3.7 - time * 0.002) - 0.16;
-  return smoothstep(1.0 - cloudCover, 1.0 - cloudCover + 0.16, n);
+  return smoothstep(1.0 - cloudCover, 1.0 - cloudCover + 0.11, n);
 }
 
 /** O céu numa direção: atmosfera, nuvens, sol e estrelas; o chão abaixo do horizonte é a luz que ele devolve. */
