@@ -1417,9 +1417,9 @@ uniform float visible;
 
 const float R_E = 6360e3, R_A = 6420e3;
 const vec3 BETA_R = vec3(5.8e-6, 13.5e-6, 33.1e-6);
-const float BETA_M = 17e-6;
+const float BETA_M = 28e-6;
 const vec3 BETA_O = vec3(0.65e-6, 1.881e-6, 0.085e-6) * 1.6;
-const float H_R = 7994.0, H_M = 1200.0;
+const float H_R = 7994.0, H_M = 1500.0;
 
 vec2 raySphere(vec3 ro, vec3 rd, float r) {
   float b = dot(ro, rd), c = dot(ro, ro) - r * r, d = b * b - c;
@@ -1505,15 +1505,22 @@ vec3 skyColor(vec3 rd, bool disk) {
   else {
     c = scatter(dir, sunDir, sunPower) + scatter(dir, moonDir, moonPower);
     // dispersão múltipla (aproximada): perto do horizonte o céu fica mais claro e menos saturado
-    float hz = exp(-dir.y * 7.0);
+    float hz = exp(-dir.y * 4.0);
     float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
     vec3 zen = scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower);
-    c = mix(c, vec3(lum) * vec3(0.92, 0.97, 1.06) * 1.25 + zen * 0.35, hz * 0.7 * smoothstep(-0.05, 0.15, sunDir.y));
+    c = mix(c, vec3(lum) * vec3(0.92, 0.97, 1.06) * 1.25 + zen * 0.35, hz * 0.75 * smoothstep(-0.05, 0.15, sunDir.y));
+    // a névoa de calor de uma cidade de dia: o azul fica mais claro e menos saturado em todo o céu (o zénite azul-
+    // marinho da atmosfera limpa não é o céu das fotos)
+    float lum2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c, vec3(lum2) * vec3(0.95, 0.98, 1.04) * 1.15, 0.1 * smoothstep(0.0, 0.3, sunDir.y));
   }
   // poluição luminosa da cidade, no horizonte
   c += vec3(1.0, 0.55, 0.25) * 0.012 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * exp(-dir.y * 9.0);
   float sunUp = smoothstep(-0.03, 0.02, sunDir.y);
   if (disk) {
+    // o céu que se vê (não a luz do ambiente): mais claro e um pouco mais pálido, como nas fotos de dia
+    float lv = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(c * 1.35, vec3(lv) * vec3(0.9, 0.97, 1.1) * 1.6, 0.1 * smoothstep(0.0, 0.3, sunDir.y));
     float mu = dot(rd, sunDir);
     c += vec3(1.0, 0.95, 0.85) * smoothstep(0.99995, 0.99999, mu) * 600.0 * sunUp * sunPower / 20.0;
     float mm = dot(rd, moonDir);
