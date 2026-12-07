@@ -178,9 +178,10 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   const shape = t['roof:shape'];
   const flatTag = shape === 'flat';
   const tileShare = city().tileRoofs;
-  // os pavilhões e armazéns grandes (mais de 1500 m² de planta) não levam telha, a não ser que o OSM a diga: vistos
+  // os pavilhões e armazéns grandes (mais de 1500 m² de planta) não levam telha, a não ser que o OSM a diga ou estejam no
+  // centro histórico (as caves de Gaia, de telha, em naves paralelas): vistos
   // de cima eram manchas vermelhas onde as fotos têm coberturas claras (VCI, Dragão)
-  const tileRoof = !informal && !flatTag && (area < 1500 || shape === 'gabled' || shape === 'hipped') && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  const tileRoof = !informal && !flatTag && (area < 1500 || shape === 'gabled' || shape === 'hipped' || hw > 0.3) && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
   // os prédios altos do centro histórico com telhado de ardósia (os da Avenida dos Aliados e de Sá da Bandeira)
   const slate = !informal && !flatTag && hw > 0.5 && h >= 15 && area < 2500 && (cell === CELL.granito || cell === CELL.reboco) && rnd(b.id, 20) < (city().slateRoofs ?? 0);
   // casas baixas: telhado de fibrocimento ondulado em parte das que não têm telha

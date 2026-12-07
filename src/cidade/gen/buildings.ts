@@ -346,7 +346,11 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
           }
       }
     }
-    else if (pitched && !holes.length) {
+    else if (pitched && !holes.length && eave.length === 4 && isConvex(eave) && Math.abs(ringArea(eave)) >= 500) {
+      // os telhados grandes retangulares: naves paralelas, cada uma com a sua cumeeira ao longo do lado comprido (as caves
+      // de Gaia, os armazéns antigos); de cima eram uma laje cor de telha
+      ridge = roofNaves(m, eave, top, roofA, blankA, fibro ? 0.22 : 0.45);
+    } else if (pitched && !holes.length) {
       // plantas complicadas: águas de telha à volta e o topo plano (de baixo parece um telhado inteiro)
       let per = 0;
       for (let i = 0; i < eave.length; i++) per += Math.hypot(eave[(i + 1) % eave.length][0] - eave[i][0], eave[(i + 1) % eave.length][1] - eave[i][1]);
@@ -823,6 +827,66 @@ function roofHip(m: MB, r: Ring, y: number, a: readonly [number, number, number,
     const n = faceN(p, s, t);
     const ids = [p, s, t].map(v => m.vert(v, n, uvOf(v)[0], uvOf(v)[1], a));
     m.tri(ids[0], ids[1], ids[2], n);
+  }
+  return rise;
+}
+
+/** Naves paralelas: o retângulo dividido ao longo do lado comprido em faixas de ~10 m, cada uma com duas águas e a
+ * cumeeira ao meio, e as empenas (triângulos de parede) nas pontas. Devolve a altura das cumeeiras. */
+function roofNaves(m: MB, r: Ring, y: number, a: readonly [number, number, number, number], wall: readonly [number, number, number, number], pitch: number): number {
+  const e0 = Math.hypot(r[1][0] - r[0][0], r[1][1] - r[0][1]),
+    e1 = Math.hypot(r[2][0] - r[1][0], r[2][1] - r[1][1]);
+  // q[0]-q[1] é um lado comprido; q[0]-q[3] o curto (dividido em naves)
+  const q = e0 >= e1 ? r : [r[1], r[2], r[3], r[0]];
+  const W = Math.min(e0, e1);
+  const n = Math.max(1, Math.round(W / 10));
+  const rise = Math.min(3, (W / n / 2) * pitch);
+  const lerp = (p: [number, number], s: [number, number], t: number): [number, number] => [p[0] + (s[0] - p[0]) * t, p[1] + (s[1] - p[1]) * t];
+  const faceN = (p: V3, s: V3, t: V3): V3 => {
+    const ux = s[0] - p[0],
+      uy = s[1] - p[1],
+      uz = s[2] - p[2],
+      vx = t[0] - p[0],
+      vy = t[1] - p[1],
+      vz = t[2] - p[2];
+    const nn: V3 = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+    return nn[1] < 0 ? [-nn[0], -nn[1], -nn[2]] : nn;
+  };
+  const uvOf = (p: V3): [number, number] => [p[0] / 4 + p[2] / 9, p[1] / 2 + p[2] / 4];
+  for (let i = 0; i < n; i++) {
+    const t0 = i / n,
+      t1 = (i + 1) / n,
+      tm = (t0 + t1) / 2;
+    const A = lerp(q[0], q[3], t0),
+      B = lerp(q[1], q[2], t0),
+      C = lerp(q[1], q[2], t1),
+      D = lerp(q[0], q[3], t1),
+      Ra = lerp(q[0], q[3], tm),
+      Rb = lerp(q[1], q[2], tm);
+    const a3: V3 = [A[0], y, A[1]],
+      b3: V3 = [B[0], y, B[1]],
+      c3: V3 = [C[0], y, C[1]],
+      d3: V3 = [D[0], y, D[1]],
+      ra: V3 = [Ra[0], y + rise, Ra[1]],
+      rb: V3 = [Rb[0], y + rise, Rb[1]];
+    m.quad([a3, b3, rb, ra], faceN(a3, b3, rb), [uvOf(a3), uvOf(b3), uvOf(rb), uvOf(ra)], a);
+    m.quad([c3, d3, ra, rb], faceN(c3, d3, ra), [uvOf(c3), uvOf(d3), uvOf(ra), uvOf(rb)], a);
+    // as empenas: triângulos verticais nas duas pontas, virados para fora
+    for (const [p, s, t, o] of [
+      [a3, d3, ra, q[1]],
+      [b3, c3, rb, q[0]]
+    ] as [V3, V3, V3, [number, number]][]) {
+      const ex = s[0] - p[0],
+        ez = s[2] - p[2];
+      let nx = ez,
+        nz = -ex;
+      // para fora: ao contrário da ponta oposta
+      if (nx * (p[0] - o[0]) + nz * (p[2] - o[1]) < 0) (nx = -nx), (nz = -nz);
+      const l = Math.hypot(nx, nz) || 1;
+      const nv: V3 = [nx / l, 0, nz / l];
+      const ids = [p, s, t].map(v => m.vert(v, nv, 0, 0, wall));
+      m.tri(ids[0], ids[1], ids[2], nv);
+    }
   }
   return rise;
 }
