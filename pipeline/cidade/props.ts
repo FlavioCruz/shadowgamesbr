@@ -154,11 +154,25 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
           const tx = (bx - ax) / len,
             tz = (bz - az) / len;
           for (; acc < len; acc += 9.5 + hash(Math.round(ax), Math.round(acc), 33) * 3) {
-            const x = ax + tx * acc - tz * off * side,
-              z = az + tz * acc + tx * off * side;
-            const ci = Math.round((x - x0) / step),
+            // no meio do passeio ou, se lá estiver um prédio (os passeios estreitos com as fachadas coladas, como em
+            // Copacabana, onde as árvores ficavam todas de fora), junto ao lancil, onde as árvores de rua estão
+            let x = 0,
+              z = 0,
+              ci = 0,
+              cj = 0,
+              ok = false;
+            for (const o of [off, road.width / 2 + 0.8]) {
+              x = ax + tx * acc - tz * o * side;
+              z = az + tz * acc + tx * o * side;
+              ci = Math.round((x - x0) / step);
               cj = Math.round((z - z0) / step);
-            if (ci < 1 || cj < 1 || ci >= nx - 1 || cj >= nz - 1 || bld[ci + nx * cj] || nearJ(x, z, road.width / 2 + 7)) continue;
+              if (ci < 1 || cj < 1 || ci >= nx - 1 || cj >= nz - 1) break;
+              if (!bld[ci + nx * cj]) {
+                ok = true;
+                break;
+              }
+            }
+            if (!ok || nearJ(x, z, road.width / 2 + 7)) continue;
             if (hash(Math.round(x), Math.round(z), 34) < 0.12) continue; // falhas (uma árvore que caiu, uma garagem)
             // com a fachada colada ao passeio, a copa é mais pequena (não entra pelas janelas)
             const bx2 = Math.round((x - tz * side * 3 - x0) / step),

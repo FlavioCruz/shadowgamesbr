@@ -58,7 +58,7 @@ export const RIO: City = {
   rail: { metro: 0xe86a1c, train: 0xf0b400, tram: 0xf4f6f8, modernTram: true },
   // o verde tropical (a foto da relva é de um prado europeu, mais seco)
   // (de cima a relva era verde-amarela, (135,134,73) no Santos Dumont; os ortofotos dão (118,127,109))
-  grassTint: [0.72, 0.9, 0.7],
+  grassTint: [0.64, 0.9, 0.68],
   // o mar do Rio, azul-esverdeado (a baía um pouco mais verde, o oceano mais azul: um tom no meio)
   waterTint: [0.012, 0.05, 0.07],
   seaBeaches: true
