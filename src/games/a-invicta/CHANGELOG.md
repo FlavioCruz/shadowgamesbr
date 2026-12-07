@@ -25,6 +25,10 @@ Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.
 - **Carros estacionados** em cima dos muros das rampas dos túneis e por baixo dos viadutos.
 - **Socalcos nas praças em declive** (Miragaia): os caminhos pedonais seguem o chão.
 - **Palmeiras** só junto ao mar (havia uma fila ao pé do Dragão).
+- **Água onde não devia**: o mar via-se em qualquer buraco abaixo do nível do mar (as rampas dos túneis fundos);
+  agora só há mar no mar.
+- **Passagens subterrâneas para peões** ficam debaixo do chão, com a entrada em escada (eram valas abertas no passeio).
+- **Telhados** com a cor da telha velha vista de cima (eram de um laranja vivo) e a **relva** menos amarela.
 
 ## [0.23.0] — 2026-12-07
 

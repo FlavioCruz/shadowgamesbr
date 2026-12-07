@@ -25,6 +25,12 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
 - **Trânsito nas vias expressas e pontes**: os carros entram agora nas vias perto, pela importância de cada uma.
 - **Carros estacionados** em cima dos muros das rampas dos túneis e embaixo dos viadutos.
 - **Degraus nas praças em declive**: os caminhos de pedestres seguem o chão.
+- **Água onde não devia**: o mar aparecia em qualquer buraco abaixo do nível do mar (a passagem da estação do
+  Catete virava um canal); agora só há mar no mar.
+- **Passagens subterrâneas para pedestres** ficam debaixo do chão, com a entrada em escada (eram valas abertas na
+  calçada).
+- **Fiação nas avenidas dos subúrbios** também (antes só nas ruas menores), e os **telhados** de telha com a cor da
+  telha velha vista de cima.
 
 ## [0.15.0] — 2026-12-07
 
