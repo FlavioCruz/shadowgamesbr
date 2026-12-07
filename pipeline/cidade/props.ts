@@ -165,7 +165,9 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
               bz2 = Math.round((z + tx * side * 3 - z0) / step);
             const tight = bx2 >= 0 && bz2 >= 0 && bx2 < nx && bz2 < nz && bld[bx2 + nx * bz2] === 1;
             // a escala da cidade (City.trees.streetScale): as árvores de rua do Rio são grandes (oitis, amendoeiras, figueiras)
-            const sc = ((tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35) * (tight ? 1 : (cfg.streetScale ?? 1));
+            // (com a fachada colada, tightScale: no Rio as copas dos oitis e das amendoeiras chegam às janelas, e vistas de
+            // cima Copacabana tinha 8% de verde contra 25% no ortofoto)
+            const sc = ((tight ? 0.5 : road.cls <= 3 ? 0.75 : 0.62) + hash(Math.round(x), Math.round(z), 35) * 0.35) * (tight ? (cfg.tightScale ?? 1) : (cfg.streetScale ?? 1));
             plant(x, z, palmRoad ? sc * 1.25 : sc, palmRoad ? 2 : 0, hash(Math.round(x), Math.round(z), 36) * 6.283);
           }
           acc -= len;

@@ -133,7 +133,7 @@ export const CITY: CityDef = {
     if (area < 350) return r < 1 - 0.3 * t - 0.04 ? 2 + Math.floor(r * 3) : 6 + Math.floor((r * 37) % 7);
     return r < 0.6 * t + 0.06 ? 7 + Math.floor((r * 53) % 6) : 2 + Math.floor((r * 29) % 3);
   },
-  trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9, avenuePalms: 0.3, streetScale: 1.3, palmCoast: [500, 2500, 0.12] },
+  trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9, avenuePalms: 0.3, streetScale: 1.45, tightScale: 1.5, palmCoast: [500, 2500, 0.12] },
   // a fiação aérea em postes de concreto: a cara das ruas do Rio
   streetWires: 0.85,
   streetWiresPrimary: 0.6,
