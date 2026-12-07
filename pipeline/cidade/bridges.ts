@@ -517,6 +517,31 @@ export function buildBridges(
     // passagem inferior a pé ou de bicicleta: o chão fica 3,6 m abaixo da via que passa por cima (2,8 m de pé-direito,
     // a laje e o pavimento), descendo das bocas com 15% no máximo (rampa ou escada); sem via por cima não se faz
     const foot = c.cls === ROAD.footway || c.cls === ROAD.pedestrian || c.cls === ROAD.steps || c.cls === ROAD.cycleway;
+    // túnel de carros: o chão fica debaixo do terreno com o túnel, a laje e 1,2 m de terra por cima (5,5 + 0,6 + 1,2 m),
+    // e desce das bocas com 7% no máximo (rampa aberta até ter cobertura). Antes era uma reta entre as bocas: debaixo de
+    // um morro servia, mas debaixo da cidade plana (o Marcello Alencar, o túnel de Ceuta) o túnel ficava à altura da
+    // rua, com o caixão de 5,5 m por cima do terreno e os muros a fechar as ruas que passam por cima
+    if (!foot) {
+      const COVER = 5.5 + 0.6 + 1.2,
+        SLOPE = 0.07;
+      const half0 = c.width / 2;
+      for (let i = 0; i < y.length; i++) {
+        // o terreno mais baixo da secção (o eixo e as duas bordas)
+        const [x, z] = dense[i];
+        const j = Math.min(dense.length - 1, i + 1),
+          k = Math.max(0, i - 1);
+        const tx = dense[j][0] - dense[k][0],
+          tz = dense[j][1] - dense[k][1];
+        const tl = Math.hypot(tx, tz) || 1;
+        const nx = -tz / tl,
+          nz = tx / tl;
+        const g = Math.min(terrain.at(x, z), terrain.at(x + nx * half0, z + nz * half0), terrain.at(x - nx * half0, z - nz * half0));
+        const cover = g - COVER;
+        // o mais fundo que as rampas das bocas deixam chegar
+        const reach = Math.max(hA - SLOPE * s[i], hB - SLOPE * (L - s[i]));
+        y[i] = Math.max(Math.min(y[i], cover), reach);
+      }
+    }
     if (foot) {
       const mine = new Set(c.roads.flatMap(r => r.nodes));
       const marks: { s: number; y: number }[] = [];
@@ -546,7 +571,8 @@ export function buildBridges(
     const wallTop = (x: number, z: number, i: number) => {
       const g = terrain.at(x, z);
       if (foot) return g > y[i] + H + 0.6 ? y[i] + H : Math.max(y[i] + 1.1, g + 1);
-      return g > y[i] + H + 1.5 ? y[i] + H : Math.max(y[i] + H, g + 0.4);
+      // na rampa aberta das bocas, um parapeito de 1 m acima do chão (antes subiam até ao teto e ficavam à vista)
+      return g > y[i] + H + 1.5 ? y[i] + H : Math.max(y[i] + 1.1, g + 1);
     };
     const floor = (_x: number, _z: number, i: number) => y[i];
     for (const sgn of [-1, 1]) {
@@ -559,8 +585,8 @@ export function buildBridges(
         q = pts[i + 1];
       const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
       if (!parts) continue;
-      // passagem a pé: sem teto onde ele ficaria à vista (acima do chão)
-      if (foot && Math.min(terrain.at(p[0], p[2]) - p[1], terrain.at(q[0], q[2]) - q[1]) < H + 0.6) continue;
+      // sem teto onde ele ficaria à vista (acima do chão): a rampa aberta das bocas
+      if (Math.min(terrain.at(p[0], p[2]) - p[1], terrain.at(q[0], q[2]) - q[1]) < H + 0.6) continue;
       const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
       const sx = (-(q[2] - p[2]) / len) * (half + 0.9),
         sz = ((q[0] - p[0]) / len) * (half + 0.9);
@@ -607,9 +633,17 @@ export function buildBridges(
     const sOrig = cumulative(c.orig);
     for (const r of c.roads) {
       if (!onGraph(r)) continue;
+      // a altura de cada nó: a do perfil do túnel na mesma distância ao longo dele
+      const yAt = (d: number) => {
+        const t = (d / (sOrig[sOrig.length - 1] || 1)) * L;
+        let i = 1;
+        while (i < s.length - 1 && s[i] < t) i++;
+        const u = Math.min(1, Math.max(0, (t - s[i - 1]) / Math.max(1e-6, s[i] - s[i - 1])));
+        return y[i - 1] + (y[i] - y[i - 1]) * u;
+      };
       const ys = r.nodes.map(id => {
         const k = c.orig.findIndex(o => o.id === id);
-        return k >= 0 ? hA + ((hB - hA) * sOrig[k]) / (sOrig[sOrig.length - 1] || 1) + lift : hA;
+        return k >= 0 ? yAt(sOrig[k]) + lift : hA;
       });
       addGraph(chunks, r, ys);
     }
