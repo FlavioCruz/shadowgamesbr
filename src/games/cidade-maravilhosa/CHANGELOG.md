@@ -11,8 +11,10 @@ Quintais, fiação e as árvores do Rio.
   batida, mato, lajota e calçada (era tudo gramado); junto às ruas, calçada.
 - **A fiação aérea**: postes de concreto com os cabos de energia, de telefone e de internet e os transformadores, em
   quase todas as ruas fora do Centro.
-- **Placas de PARE e de dê a preferência** nos cruzamentos sem semáforo.
-- **As árvores do Rio**: amendoeira, oiti, mangueira, pau-ferro, coqueiro e palmeira-imperial.
+- **Placas de PARE e de dê a preferência** nos cruzamentos sem semáforo, e as **placas de direção** verdes nas
+  avenidas, antes dos cruzamentos.
+- **As árvores do Rio**: amendoeira, oiti, mangueira, pau-ferro, coqueiro e palmeira-imperial; e arbustos nos
+  quintais, com buganvílias.
 
 ### Corrigido
 - **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, sem mata por cima.

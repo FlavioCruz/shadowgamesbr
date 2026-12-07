@@ -10,8 +10,10 @@ Quintais, cabos e árvores.
 - **Quintais e lotes**: dentro dos quarteirões, o chão que não é rua, praça nem jardim é um mosaico de quintais de
   cimento, terra batida, mato, ladrilho e calçada (era um cinza liso); junto às ruas, calçada.
 - **Fiação aérea** nos bairros de fora do centro: postes de betão com os cabos e os transformadores.
-- **Placas de STOP e de cedência de passagem** nos cruzamentos sem semáforo.
-- **Sete espécies de árvore**: plátano, tília, magnólia, carvalho, pinheiro-manso, pinheiro-bravo e eucalipto.
+- **Placas de STOP e de cedência de passagem** nos cruzamentos sem semáforo, e as **placas de direção** azuis nas
+  avenidas, antes dos cruzamentos.
+- **Sete espécies de árvore**: plátano, tília, magnólia, carvalho, pinheiro-manso, pinheiro-bravo e eucalipto; e
+  arbustos nos quintais, alguns floridos.
 
 ### Mudado
 - **O céu de dia** mais claro, com a névoa de calor.
