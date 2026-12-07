@@ -1199,8 +1199,10 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   const weight = new Float32Array(nx * nz);
   const BLEND = 6;
   for (const { road, pts } of profiled) {
-    // camada acima do chão (rampa, aterro marcado com layer) não puxa o terreno
-    if (road.layer > 0 || (road.cls === ROAD.rail && road.layer < 0)) continue;
+    // camada acima do chão (rampa, aterro marcado com layer) não puxa o terreno; os caminhos pedonais também não: seguem
+    // o chão como ele é (cada um aplanava o terreno à sua maneira, e numa praça em declive os caminhos que se cruzam
+    // abriam socalcos e rampas: as "rampas brancas" de Miragaia e do Dragão nos pares)
+    if (road.layer > 0 || (road.cls === ROAD.rail && road.layer < 0) || road.cls === ROAD.footway) continue;
     const half = road.width / 2 + 0.6;
     for (let s = 0; s + 1 < pts.length; s++) {
       const [ax, ay, az] = pts[s],

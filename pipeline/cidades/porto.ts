@@ -73,7 +73,7 @@ export const CITY: CityDef = {
               : r < 0.86
                 ? CELL.pastilha
                 : CELL.moderno,
-  trees: { street: 0.15, avenue: 0.7, avenuePalms: 0.08 },
+  trees: { street: 0.15, avenue: 0.7, avenuePalms: 0.08, palmCoast: [400, 1500, 0.03] },
   // fiação aérea nos bairros de fora (no centro os cabos vão enterrados)
   streetWires: 0.3,
   guideSigns: 'blue',

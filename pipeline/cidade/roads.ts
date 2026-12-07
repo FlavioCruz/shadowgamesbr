@@ -204,7 +204,7 @@ export function sideWall(
  * cada segmento fica no bloco do seu ponto do meio (como as faixas faziam), com um ponto de contexto em cada
  * ponta para a direção dos cantos sair igual, e a altura do terreno nos cantos.
  */
-function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, number, number], half: number, lift: number, sw: number, terrainAt: (x: number, z: number) => number, skip: (i: number) => boolean): void {
+function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, number, number], half: number, lift: number, sw: number, terrainAt: (x: number, z: number) => number, skip: (i: number) => boolean, cross = 0.06): void {
   const n = pts.length;
   if (n < 2) return;
   const flat = new Float32Array(n * 2);
@@ -216,7 +216,7 @@ function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, 
   const edge = (k: number, off: number) => {
     const c = at(k, 0),
       e = at(k, off),
-      lim = 0.06 * Math.abs(off);
+      lim = cross * Math.abs(off);
     return c + Math.max(-lim, Math.min(lim, e - c));
   };
   // a borda de fora dos passeios: no máximo 10% de través a partir do lancil (antes ia até ao terreno de verdade, e
@@ -328,7 +328,8 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         q = pts[i + 1];
       return nearJunction((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0);
     };
-    roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip);
+    // (os caminhos pedonais seguem o chão também de través: não aplanam o terreno)
+    roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip, road.cls === ROAD.footway ? 0.6 : 0.06);
     void ground;
     segments += pts.length - 1;
     // passeios com lancil
