@@ -25,7 +25,7 @@ import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildProps } from './props.ts';
-import { buildPower, buildCranes } from './power.ts';
+import { buildPower, buildCranes, buildStreetWires } from './power.ts';
 import { tidyChunks } from './tidy.ts';
 import { fitRoads } from './fit.ts';
 import { buildOverview, encodeOverview } from './overview.ts';
@@ -123,6 +123,8 @@ const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, 
 lap(`${nb} prédios`);
 const pw = buildPower(osm.power, terrain, chunks);
 const cr = buildCranes(osm.cranes, terrain, chunks);
+const sw = def.streetWires ? buildStreetWires(osm.roads, terrain, chunks, def.streetWires) : { poles: 0 };
+lap(`fiação das ruas: ${sw.poles} postes`);
 lap(`linhas elétricas: ${pw.supports} apoios, ${pw.spans} vãos, ${pw.km.toFixed(0)} km; ${cr.cranes} gruas, ${cr.ships} navios`);
 const qc = def.quayColor ?? 0xb4ab9e;
 const nq = buildQuays(terrain, chunks, osm.coastlines, osm.areas, [(qc >> 16) & 255, (qc >> 8) & 255, qc & 255], def.bareGround === 'grass');

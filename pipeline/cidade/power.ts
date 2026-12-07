@@ -6,7 +6,8 @@
  */
 import { DETAIL, GROUND } from '../../src/cidade/data/format.ts';
 import type { ChunkSet } from './chunks.ts';
-import type { P2 } from './osm.ts';
+import type { P2, Ring } from './osm.ts';
+import { pointInRing } from './osm.ts';
 import type { Terrain } from './terrain.ts';
 
 /** Onde cada cabo se prende ao apoio, em frações da altura: o lado (ao longo do braço) e a altura. Têm de bater com
@@ -95,6 +96,99 @@ export function buildCranes(cranes: { x: number; z: number; yaw: number; h: numb
     }
   });
   return { cranes: n, ships };
+}
+
+/**
+ * A fiação aérea das ruas (a cara do Rio): postes de betão a cada 32 m num dos lados das ruas secundárias,
+ * terciárias e residenciais (uma parte delas, `streetWires` da cidade), com os três cabos da média tensão, dois cabos
+ * de telefone e internet mais baixos (com mais flecha) e um transformador num em cada quatro postes. Nada nos
+ * passeios largos das avenidas, nas pontes nem nos túneis.
+ */
+export function buildStreetWires(roads: { id: number; pts: P2[]; cls: number; width: number; bridge: boolean; tunnel: boolean; air?: boolean; rail: number }[], terrain: Terrain, chunks: ChunkSet, share: number): { poles: number } {
+  const H = 9;
+  let poles = 0;
+  // as plantas no chão numa grelha de 20 m (o poste não pode cair dentro de um prédio)
+  const G = 20;
+  const grid = new Map<string, Ring[]>();
+  for (const parts of chunks.map.values())
+    for (const b of parts.plans) {
+      if (b.bottom > b.gmin + 0.5) continue;
+      let x0 = Infinity,
+        z0 = Infinity,
+        x1 = -Infinity,
+        z1 = -Infinity;
+      for (const [x, z] of b.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+      for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++)
+        for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++) {
+          const k = `${gx},${gz}`;
+          let l = grid.get(k);
+          if (!l) grid.set(k, (l = []));
+          l.push(b.outer as Ring);
+        }
+    }
+  const inBuilding = (x: number, z: number) => (grid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []).some(r => pointInRing(x, z, r));
+  const rnd = (id: number, k: number) => {
+    const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453;
+    return x - Math.floor(x);
+  };
+  for (const r of roads) {
+    if (r.cls < 3 || r.cls > 5 || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
+    if (rnd(r.id, 1) >= share) continue;
+    const side = rnd(r.id, 2) < 0.5 ? 1 : -1;
+    const off = r.width / 2 + 1.4;
+    // os postes ao longo da via, a cada 32 m (o primeiro a 6 m da ponta)
+    const at: { x: number; z: number; px: number; pz: number }[] = [];
+    let carry = 6;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i],
+        [bx, bz] = r.pts[i + 1];
+      const L = Math.hypot(bx - ax, bz - az);
+      if (L < 0.01) continue;
+      const dx = (bx - ax) / L,
+        dz = (bz - az) / L;
+      // o lado (à esquerda do sentido do desenho com side = 1)
+      const px = -dz * side,
+        pz = dx * side;
+      let s = carry;
+      for (; s < L; s += 32) {
+        // no passeio; se cair num prédio, mais perto da faixa; senão, sem poste (os cabos vão ao seguinte)
+        for (const o of [off, r.width / 2 + 0.5]) {
+          const x = ax + dx * s + px * o,
+            z = az + dz * s + pz * o;
+          if (inBuilding(x, z)) continue;
+          at.push({ x, z, px, pz });
+          break;
+        }
+      }
+      carry = s - L;
+    }
+    if (at.length < 2) continue;
+    const ground = at.map(p => terrain.at(p.x, p.z));
+    at.forEach((p, i) => {
+      const parts = chunks.at(p.x, p.z);
+      if (!parts) return;
+      // o braço de través à rua: o eixo x da malha no lado (como nas linhas elétricas)
+      const yaw = Math.atan2(-p.pz, p.px);
+      parts.details.push(p.x - parts.ox, ground[i], p.z - parts.oz, yaw, DETAIL.pole, H);
+      if (rnd(r.id, 10 + i) < 0.25) parts.details.push(p.x + p.px * 0.35 - parts.ox, ground[i] + 6.2, p.z + p.pz * 0.35 - parts.oz, yaw, DETAIL.transformer, 1);
+      poles++;
+    });
+    for (let i = 0; i + 1 < at.length; i++) {
+      const a = at[i],
+        b = at[i + 1];
+      const L = Math.hypot(b.x - a.x, b.z - a.z);
+      if (L > 70) continue;
+      const parts = chunks.at((a.x + b.x) / 2, (a.z + b.z) / 2);
+      if (!parts) continue;
+      const wire = (s: number, f: number, sag: number, thick: number) =>
+        parts.wires.push(a.x + a.px * s * H - parts.ox, ground[i] + f * H, a.z + a.pz * s * H - parts.oz, b.x + b.px * s * H - parts.ox, ground[i + 1] + f * H, b.z + b.pz * s * H - parts.oz, sag, thick);
+      for (const [s, f] of POLE_WIRES) wire(s, f, L * 0.02, 0.025);
+      // os cabos de telefone e de internet, mais baixos e mais bambos
+      wire(-0.03, 0.66, L * 0.045, 0.03);
+      wire(0.03, 0.7, L * 0.05, 0.03);
+    }
+  }
+  return { poles };
 }
 
 export function buildPower(lines: { pts: P2[]; minor: boolean; kv: number }[], terrain: Terrain, chunks: ChunkSet): { supports: number; spans: number; km: number } {

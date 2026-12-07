@@ -85,6 +85,8 @@ export interface CityDef {
    * têm; `avenue`: a das avenidas; uma a cada ~11 m).
    */
   trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number };
+  /** A parte das ruas (secundárias, terciárias, residenciais) com fiação aérea em postes de betão (o Rio quase todas). */
+  streetWires?: number;
   /** Quantos andares têm as casas dos bairros informais (favelas) sem altura no OSM: mínimo e máximo. */
   informalFloors?: [number, number];
   /**

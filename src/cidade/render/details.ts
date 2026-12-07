@@ -234,6 +234,19 @@ export function pole(): THREE.BufferGeometry {
   ]);
 }
 
+/** Transformador de poste: o tambor cinzento com as alhetas e o suporte (preso ao poste pelo lado de +x). */
+export function transformer(): THREE.BufferGeometry {
+  const grey: RGB = [0.5, 0.52, 0.53];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.32, 0.32, 1.1, 12), color: grey, surf: 3, m: at(0.1, 0.55, 0) },
+    { geo: new THREE.CylinderGeometry(0.34, 0.34, 0.06, 12), color: [0.35, 0.36, 0.37], surf: 3, m: at(0.1, 1.12, 0) },
+    { geo: new THREE.BoxGeometry(0.1, 0.9, 0.5), color: [0.3, 0.31, 0.32], surf: 3, m: at(0.42, 0.55, 0) },
+    { geo: new THREE.BoxGeometry(0.42, 0.08, 0.08), color: [0.25, 0.25, 0.26], surf: 3, m: at(-0.12, 0.9, 0) },
+    { geo: new THREE.CylinderGeometry(0.04, 0.05, 0.25, 6), color: [0.85, 0.85, 0.82], m: at(0.0, 1.25, 0.12) },
+    { geo: new THREE.CylinderGeometry(0.04, 0.05, 0.25, 6), color: [0.85, 0.85, 0.82], m: at(0.2, 1.25, -0.12) }
+  ]);
+}
+
 /** Piscina de cobertura: o tanque de borda branca com a água e o deque de madeira à volta (1 × 1 m: a instância
  * estica em x e em z). */
 export function pool(): THREE.BufferGeometry {
