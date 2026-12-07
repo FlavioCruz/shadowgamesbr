@@ -22,8 +22,25 @@ for (const p of points) {
   // o tempo (0 sol, 1 nublado, 2 chuva), se o ponto o pede
   if (p.weather != null) await page.evaluate(v => window.__invicta.setWeather(v), p.weather);
   await page.waitForTimeout(2500);
-  const g = (await page.evaluate(([a, b]) => window.__invicta.surface(a, b), [x, z]))?.y ?? 0;
-  await page.evaluate(v => window.__invicta.look(...v), [x, g + 1.6, z, x + Math.sin(h) * 30, g + 2.5, z - Math.cos(h) * 30]);
+  // a câmara fora dos prédios e dos muros: se o ponto da foto cai dentro de um (o traçado do mapa não é o da foto), recua
+  // pelo rumo, ou vai para o lado, até 12 m (antes ficava lá dentro: só se viam as varandas e o resto do lado de fora)
+  let cx = x,
+    cz = z;
+  const free = async (a, b) => {
+    const gy = (await page.evaluate(([p, q]) => window.__invicta.surface(p, q), [a, b]))?.y ?? 0;
+    return !(await page.evaluate(([p, q, r]) => window.__invicta.blocked?.(p, q, r) ?? false, [a, b, gy]));
+  };
+  if (!(await free(cx, cz)))
+    search: for (let d = 1; d <= 12; d++)
+      for (const [ux, uz] of [[-Math.sin(h), Math.cos(h)], [Math.cos(h), Math.sin(h)], [-Math.cos(h), -Math.sin(h)], [Math.sin(h), -Math.cos(h)]])
+        if (await free(x + ux * d, z + uz * d)) {
+          cx = x + ux * d;
+          cz = z + uz * d;
+          console.log(p.id, 'câmara afastada', d, 'm de um prédio');
+          break search;
+        }
+  const g = (await page.evaluate(([a, b]) => window.__invicta.surface(a, b), [cx, cz]))?.y ?? 0;
+  await page.evaluate(v => window.__invicta.look(...v), [cx, g + 1.6, cz, cx + Math.sin(h) * 30, g + 2.5, cz - Math.cos(h) * 30]);
   // (ESPERA=ms para o trânsito encher depois da viagem)
   await page.waitForTimeout(Number(process.env.ESPERA) || 5000);
   await page.screenshot({ path: `${out}-${p.id}.png` });

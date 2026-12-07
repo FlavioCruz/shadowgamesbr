@@ -1015,6 +1015,8 @@ export async function boot(city: City): Promise<void> {
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     decksAt: (x: number, z: number) => ground.decksAt(x, z),
     carsNear: (x: number, z: number, r: number, minY?: number) => traffic.carsNear(x, z, r, minY),
+    /** Se um ponto (com 0,5 m de raio, de y a y + 1,7) está dentro de um prédio ou de um muro: para as capturas. */
+    blocked: (x: number, z: number, y: number) => !!ground.push(x, z, 0.5, y + 0.2, y + 1.7),
     /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
     parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),
     places: manifest.places,
