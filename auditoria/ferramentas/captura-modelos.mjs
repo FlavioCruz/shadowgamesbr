@@ -57,12 +57,15 @@ const near = peds.map(p => ({ ...p, d: Math.hypot(p.x - me.x, p.z - me.z) })).so
 if (near) await ring('peao', near, 2.4, 1.3, 0.95, [30, 210]);
 // o autocarro e cada tipo de composição, a 3 m da caixa: de frente, de lado e a três quartos (o critério da Fase 6)
 await page.evaluate(() => window.__invicta.trafficPause(true));
-const SIZE = { bus: [12, 2.55, 3.2], 1: [7.3, 2.65, 3.35], 2: [8.5, 2.2, 3.05], 3: [25.3, 2.9, 3.9], 5: [8.5, 2.2, 3.05] };
-const vehicle = async (name, v, [L, W, H], mat) => {
+const SIZE = { bus: [12, 2.55, 3.2], 1: [7.3, 2.65, 3.35], 2: [8.5, 2.2, 3.05], 3: [25.3, 2.9, 3.9], 5: [8.5, 2.2, 3.05], 6: [22, 3.0, 3.8] };
+const vehicle = async (name, v, [L, W, H], mat, front = false) => {
+  // o relógio anda durante as capturas: a mesma hora em todas
+  await page.evaluate(() => window.__invicta.setHour(15));
   const fx = -Math.sin(v.yaw),
     fz = -Math.cos(v.yaw);
   const views = [
-    ['frente', [1, -1].map(k => [k * fx * (L / 2 + 3), k * fz * (L / 2 + 3), k > 0 ? 'frente' : 'traseira']), 3],
+    // (nas composições de vários módulos, atrás do primeiro está o segundo: só a frente)
+    ['frente', (front ? [1] : [1, -1]).map(k => [k * fx * (L / 2 + 3), k * fz * (L / 2 + 3), k > 0 ? 'frente' : 'traseira']), 3],
     ['lado', [1, -1].map(sg => [sg * fz * (W / 2 + 3), -sg * fx * (W / 2 + 3), 'lado']), 3],
     ['tres-quartos', [1, -1].map(sg => [fx * (L / 2 + 2) + sg * fz * (W / 2 + 3), fz * (L / 2 + 2) - sg * fx * (W / 2 + 3), 'tres-quartos']), 4]
   ];
@@ -95,12 +98,14 @@ const bus = (await page.evaluate(() => window.__invicta.buses())).map(b => ({ ..
 console.log('autocarro', JSON.stringify(bus));
 if (bus) await vehicle('autocarro', bus, SIZE.bus, 'bus');
 // as composições: a de cada tipo mais perto (viaja até ela se não houver nenhuma por perto)
-const kinds = cityArg === 'porto' ? [1, 2, 3] : [1, 2, 3, 5];
-const STOPS = { porto: { 1: [-8.6290, 41.1620], 2: [-8.6110, 41.1480], 3: [-8.6380, 41.1760] }, rio: { 1: [-43.2300, -22.9120], 2: [-43.1790, -22.9020], 3: [-43.2300, -22.9120], 5: [-43.1865, -22.9195] } }[cityArg];
+const kinds = cityArg === 'porto' ? [1, 2, 3] : [6, 2, 3, 5];
+const STOPS = { porto: { 1: [-8.6290, 41.1620], 2: [-8.6110, 41.1480], 3: [-8.6380, 41.1760] }, rio: { 6: [-43.2621, -22.8851], 2: [-43.1755, -22.9030], 3: [-43.2300, -22.9120], 5: [-43.1865, -22.9195] } }[cityArg];
 for (const k of kinds) {
   let t = (await page.evaluate(() => window.__invicta.trains())).find(u => u.kind === k);
   if (!t) {
     await page.evaluate(() => window.__invicta.trafficPause(false));
+    // a câmara volta ao jogador (as composições nascem perto da câmara, não do sítio da viagem)
+    await page.evaluate(() => window.__invicta.look());
     const [x, z] = await page.evaluate(([a, b]) => window.__invicta.project(a, b), STOPS[k]);
     await page.evaluate(([a, b]) => window.__invicta.travel(a, b), [x, z]);
     await page.waitForFunction(() => window.__invicta.mode === 'play', null, { timeout: 120000 }).catch(() => {});
@@ -117,7 +122,7 @@ for (const k of kinds) {
   }
   // as outras composições do mesmo tipo, se esta estiver numa trincheira ou num túnel (sem vistas livres)
   const all = (await page.evaluate(() => window.__invicta.trains())).filter(u => u.kind === k);
-  for (const u of [t, ...all.filter(u => u.x !== t.x || u.z !== t.z)].slice(0, 4)) if ((await vehicle(`carril${k}`, u, SIZE[k], 'carril')) >= 3) break;
+  for (const u of [t, ...all.filter(u => u.x !== t.x || u.z !== t.z)].slice(0, 4)) if ((await vehicle(`carril${k}`, u, SIZE[k], 'carril', k !== 5)) >= 3) break;
 }
 console.log(JSON.stringify({ me, peds: peds.length, near, bus: !!bus }));
 await browser.close();

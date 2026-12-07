@@ -40,11 +40,15 @@ export interface RailSpec {
   heritage?: boolean;
 }
 
-export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritage', RailSpec> = {
+export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritage' | 'subway' | 'subwayCab', RailSpec> = {
   metro: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: false, bellows: true, doors: [0], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-2.3, 2.3], wheelR: 0.36, pantograph: false, upper: [0.93, 0.93, 0.92] },
   metroCab: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: true, bellows: true, doors: [1.2], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-1.6, 2.6], wheelR: 0.36, pantograph: true, upper: [0.93, 0.93, 0.92] },
   train: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: false, bellows: false, doors: [-8.2, 0, 8.2], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: false, upper: [0.8, 0.81, 0.83] },
   trainCab: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: true, bellows: false, doors: [-6.5, 2, 9.5], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: true, upper: [0.8, 0.81, 0.83] },
+  // o metro pesado (o MetrôRio à superfície): carruagens de 22 m de aço inox, quatro portas por lado, sem pantógrafo
+  // (terceiro carril); a cor da linha numa faixa
+  subway: { L: 22, W: 3.0, roof: 3.8, floor: 1.1, cab: false, bellows: true, doors: [-7.4, -2.5, 2.5, 7.4], doorW: 1.4, winLo: 1.9, winHi: 2.95, bogies: [-8.6, -6.6, 6.6, 8.6], wheelR: 0.42, pantograph: false, upper: [0.78, 0.79, 0.8] },
+  subwayCab: { L: 22, W: 3.0, roof: 3.8, floor: 1.1, cab: true, bellows: false, doors: [-5.2, -0.4, 4.4, 9.0], doorW: 1.4, winLo: 1.9, winHi: 2.95, bogies: [-8.6, -6.6, 6.6, 8.6], wheelR: 0.42, pantograph: false, upper: [0.78, 0.79, 0.8] },
   // o elétrico histórico do Porto (8,5 m): grená e creme, caixilhos de madeira, a lanterna no tejadilho, o trólei
   heritage: { L: 8.5, W: 2.2, roof: 3.05, floor: 0.55, cab: false, bellows: false, doors: [-3.6, 3.6], doorW: 0.9, winLo: 1.5, winHi: 2.45, bogies: [-1.5, 1.5], wheelR: 0.4, pantograph: false, upper: [0.88, 0.83, 0.68], pitch: 1.02, frame: [0.33, 0.19, 0.09], heritage: true }
 };

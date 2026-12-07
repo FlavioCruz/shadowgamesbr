@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { ChunkView } from './chunkview.ts';
 import { CAST } from '../render/shadows.ts';
 
-const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4, bonde: 5 } as const;
+const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4, bonde: 5, subway: 6 } as const;
 
 interface GNode {
   id: number;
@@ -102,6 +102,9 @@ export interface TrafficMeshes {
   bonde: THREE.InstancedMesh;
   trainCab: THREE.InstancedMesh;
   trainMid: THREE.InstancedMesh;
+  /** O metro pesado (carruagens compridas, sem pantógrafo: o MetrôRio à superfície). */
+  subwayCab: THREE.InstancedMesh;
+  subwayMid: THREE.InstancedMesh;
 }
 
 const CAR_COLORS = [0xe8e8e4, 0x15161a, 0x8c9096, 0x23364f, 0x7a1c1c, 0xb8b2a2, 0x2c4a3a, 0x4a4f57, 0xd8c070, 0x5a6c88, 0x101010, 0xcfd2d6];
@@ -802,7 +805,7 @@ export class Traffic {
       const have = new Set(this.rail.map(u => u.line));
       const near = this.lines.filter(l => !have.has(l) && away(l) < 900).sort((a, b) => away(a) - away(b));
       // o limite de composições por tipo (as malhas em instâncias têm um número fixo)
-      const cap: Record<number, number> = { [RAIL.metro]: 6, [RAIL.tram]: this.modernTram ? 6 : 5, [RAIL.train]: 4, [RAIL.bonde]: 3 };
+      const cap: Record<number, number> = { [RAIL.metro]: 6, [RAIL.tram]: this.modernTram ? 6 : 5, [RAIL.train]: 4, [RAIL.bonde]: 3, [RAIL.subway]: 4 };
       const used: Record<number, number> = {};
       for (const u of this.rail) used[u.line.kind] = (used[u.line.kind] ?? 0) + 1;
       for (const line of near) {
@@ -817,7 +820,9 @@ export class Traffic {
                 ? { modules: 1, moduleLen: 8.5, speed: 5, count: 1 }
                 : line.kind === RAIL.train
                   ? { modules: 3, moduleLen: 25.3, speed: 15, count: 1 }
-                  : null;
+                  : line.kind === RAIL.subway
+                    ? { modules: 4, moduleLen: 22, speed: 16, count: 2 }
+                    : null;
         if (!spec) continue;
         const total = spec.modules * spec.moduleLen;
         if (line.len < total + 10) continue;
@@ -879,7 +884,7 @@ export class Traffic {
     m.car.count = Math.min(nCar, m.car.instanceMatrix.count);
     m.bus.count = Math.min(nBus, m.bus.instanceMatrix.count);
     // carril: cada módulo segue a linha (articulado nas curvas)
-    const counts = { metroNose: 0, metroMid: 0, tram: 0, bonde: 0, vltNose: 0, vltMid: 0, trainCab: 0, trainMid: 0 };
+    const counts = { metroNose: 0, metroMid: 0, tram: 0, bonde: 0, vltNose: 0, vltMid: 0, trainCab: 0, trainMid: 0, subwayCab: 0, subwayMid: 0 };
     const put = (mesh: THREE.InstancedMesh, key: keyof typeof counts, pos: THREE.Vector3, yaw: number) => {
       const i = counts[key]++;
       if (i >= mesh.instanceMatrix.count) return;
@@ -910,6 +915,9 @@ export class Traffic {
         else if (u.line.kind === RAIL.train) {
           if (first || last) put(m.trainCab, 'trainCab', pos, first ? yaw : yaw + Math.PI);
           else put(m.trainMid, 'trainMid', pos, yaw);
+        } else if (u.line.kind === RAIL.subway) {
+          if (first || last) put(m.subwayCab, 'subwayCab', pos, first ? yaw : yaw + Math.PI);
+          else put(m.subwayMid, 'subwayMid', pos, yaw);
         }
       }
     }

@@ -648,7 +648,9 @@ export async function boot(city: City): Promise<void> {
     vltNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
     vltMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
     trainCab: fleet(railGeometry(RAIL.trainCab), Object.assign(railMaterial(RAIL.trainCab), { name: 'carril' }), 8, city.rail?.train ?? 0xc8102e),
-    trainMid: fleet(railGeometry(RAIL.train), Object.assign(railMaterial(RAIL.train), { name: 'carril' }), 4, city.rail?.train ?? 0xc8102e)
+    trainMid: fleet(railGeometry(RAIL.train), Object.assign(railMaterial(RAIL.train), { name: 'carril' }), 4, city.rail?.train ?? 0xc8102e),
+    subwayCab: fleet(railGeometry(RAIL.subwayCab), Object.assign(railMaterial(RAIL.subwayCab), { name: 'carril' }), 8, city.rail?.metro ?? 0xe86a1c),
+    subwayMid: fleet(railGeometry(RAIL.subway), Object.assign(railMaterial(RAIL.subway), { name: 'carril' }), 8, city.rail?.metro ?? 0xe86a1c)
   });
   traffic.modernTram = !!city.rail?.modernTram;
   // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
