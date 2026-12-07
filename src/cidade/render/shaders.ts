@@ -1237,6 +1237,8 @@ export function roadMaterial(): THREE.ShaderMaterial {
         float cls = at.x, flags = at.y, lanes = max(1.0, mod(at.z, 16.0)), width = max(1.0, at.w / 4.0);
         // a ciclofaixa pintada (bits 16 e 32 das faixas): à esquerda (u = 1) e à direita (u = 0) do sentido da via
         bool cycleL = mod(floor(at.z / 16.0), 2.0) >= 1.0, cycleR = mod(floor(at.z / 32.0), 2.0) >= 1.0;
+        // os caminhos pedonais asfaltados (64) e partilhados com as bicicletas (128)
+        bool pavedWalk = mod(floor(at.z / 64.0), 2.0) >= 1.0, sharedBike = mod(floor(at.z / 128.0), 2.0) >= 1.0;
         bool oneway = mod(flags, 2.0) >= 1.0;
         bool cobble = mod(floor(flags / 2.0), 2.0) >= 1.0;
         bool sidewalk = mod(floor(flags / 4.0), 2.0) >= 1.0;
@@ -1272,6 +1274,12 @@ export function roadMaterial(): THREE.ShaderMaterial {
           m = photoNT(TEX_COBBLE, ruv / 2.4, nts);
           albedo = m.rgb * 0.95;
           rough = m.a;
+        } else if (pavedWalk && !sidewalk && (cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0)) {
+          // caminho asfaltado (a volta da Lagoa, os parques): asfalto cinzento e, se é partilhado, a linha tracejada
+          m = photoNT(TEX_ASPHALT, ruv / 3.0, nts);
+          albedo = m.rgb * 1.08;
+          rough = m.a;
+          if (sharedBike && width > 2.5) albedo = mix(albedo, vec3(0.8, 0.79, 0.74), line(across, width * 0.5, 0.1) * step(fract(along / 4.0), 0.5) * 0.9);
         } else if (sidewalk || cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0 || cls == ${ROAD.steps}.0) {
           // calçada portuguesa: cubos de calcário; as ondas de basalto só onde as há (Copacabana, Ipanema)
           vec2 q = sidewalk ? vec2(vUv.x * 2.0, along) : ruv;

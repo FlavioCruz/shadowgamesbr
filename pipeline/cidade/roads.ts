@@ -316,7 +316,9 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
     const half = road.width / 2;
     const ground = (x: number, z: number) => terrain.at(x, z) + lift;
     // as faixas (até 8) e, nos bits 16 e 32, a ciclofaixa pintada à esquerda e à direita do sentido da via
-    const attr = [road.cls, flagsOf(road), Math.min(8, road.lanes) | (road.cycleL ? 16 : 0) | (road.cycleR ? 32 : 0), Math.min(255, Math.round(road.width * 4))] as const;
+    // e, nos caminhos pedonais, o asfalto (64) e a partilha com as bicicletas (128)
+    const walk = road.cls === ROAD.footway || road.cls === ROAD.pedestrian;
+    const attr = [road.cls, flagsOf(road), Math.min(8, road.lanes) | (road.cycleL ? 16 : 0) | (road.cycleR ? 32 : 0) | (walk && road.paved ? 64 : 0) | (walk && road.paved && road.sharedBike ? 128 : 0), Math.min(255, Math.round(road.width * 4))] as const;
     // asfalto, paralelepípedo ou via-férrea (os carris e as marcas são desenhados no shader pela classe), com
     // os passeios e o lancil nas ruas da cidade: tudo em polilinhas que o jogo monta (gen/roads.ts)
     const street = urbanStreet(road);

@@ -34,6 +34,9 @@ export interface Road {
   /** Ciclofaixa pintada na faixa de rodagem, à esquerda e à direita do sentido da via (cycleway:*=lane). */
   cycleL?: boolean;
   cycleR?: boolean;
+  /** Caminho pedonal asfaltado (surface=asphalt ou concrete) e se é partilhado com as bicicletas. */
+  paved?: boolean;
+  sharedBike?: boolean;
   /** Pista ou caminho de circulação de aeroporto: asfalto, fora do trânsito e sem passeios nem candeeiros. */
   air?: boolean;
   maxspeed: number;
@@ -248,6 +251,8 @@ function roadOf(w: OsmWay): Road | null {
     // a ciclofaixa: de cada lado, ou nos dois; sem lado, à direita nas vias de sentido único e dos dois lados nas outras
     cycleL: t['cycleway:left'] === 'lane' || t['cycleway:both'] === 'lane' || (t.cycleway === 'lane' && ow === 0),
     cycleR: t['cycleway:right'] === 'lane' || t['cycleway:both'] === 'lane' || t.cycleway === 'lane',
+    paved: /^(asphalt|concrete|paved)$/.test(t.surface || ''),
+    sharedBike: t.bicycle === 'designated' || t.bicycle === 'yes',
     air,
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
