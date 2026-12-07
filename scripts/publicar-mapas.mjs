@@ -1,4 +1,4 @@
-// Publica os mapas gerados das cidades (public/<jogo>/<escala>/ com manifest.json) no ramo "mapa": um
+// Publica os mapas gerados das cidades (public/<jogo>/<escala>/ com manifest.json) e as pessoas (public/<jogo>/pessoas/) no ramo "mapa": um
 // commit único, sem histórico, que substitui o anterior (o histórico do main não cresce a cada mapa novo).
 // O deploy (.github/workflows/deploy.yml) copia o ramo para public/ antes do build.
 // Uso: node scripts/publicar-mapas.mjs [--push]
@@ -19,6 +19,9 @@ for (const game of readdirSync(join(root, 'src', 'games'))) {
   if (!m) continue;
   if (!existsSync(join(root, 'public', m[1], 'manifest.json'))) throw new Error(`falta o mapa public/${m[1]}/ (gere-o com pipeline/cidade/build.ts)`);
   dirs.push(`public/${m[1]}`);
+  // as pessoas do jogo (pipeline/pessoas/populacao.ts), se já foram geradas
+  const people = `public/${m[1].split('/')[0]}/pessoas`;
+  if (existsSync(join(root, people, 'pessoas.json'))) dirs.push(people);
 }
 if (!dirs.length) throw new Error('nenhum mapa gerado em public/<jogo>/<escala>/');
 console.log('Mapas:', dirs.join(', '));

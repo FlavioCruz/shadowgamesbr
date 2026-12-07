@@ -35,11 +35,11 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'Definições': ['Settings', 'Ajustes', 'Réglages', 'Impostazioni'],
   'Mapa:': ['Map:', 'Mapa:', 'Carte :', 'Mappa:'],
   '© contribuidores do OpenStreetMap': ['© OpenStreetMap contributors', '© colaboradores de OpenStreetMap', '© contributeurs d’OpenStreetMap', '© collaboratori di OpenStreetMap'],
-  '(ODbL). Relevo: Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA. Texturas: Poly Haven (CC0).': [
-    '(ODbL). Terrain: Copernicus DEM GLO-30 © DLR and Airbus, provided by ESA. Textures: Poly Haven (CC0).',
-    '(ODbL). Relieve: Copernicus DEM GLO-30 © DLR y Airbus, proporcionado por la ESA. Texturas: Poly Haven (CC0).',
-    '(ODbL). Relief : Copernicus DEM GLO-30 © DLR et Airbus, fourni par l’ESA. Textures : Poly Haven (CC0).',
-    '(ODbL). Rilievo: Copernicus DEM GLO-30 © DLR e Airbus, fornito dall’ESA. Texture: Poly Haven (CC0).'
+  '(ODbL). Relevo: Copernicus DEM GLO-30 © DLR e Airbus, fornecido pela ESA. Texturas: Poly Haven (CC0). Pessoas: MakeHuman (CC0); movimento: a base de captura de movimento da CMU (mocap.cs.cmu.edu), criada com financiamento da NSF EIA-0196217.': [
+    '(ODbL). Terrain: Copernicus DEM GLO-30 © DLR and Airbus, provided by ESA. Textures: Poly Haven (CC0). People: MakeHuman (CC0); motion: the data used in this project was obtained from mocap.cs.cmu.edu; the database was created with funding from NSF EIA-0196217.',
+    '(ODbL). Relieve: Copernicus DEM GLO-30 © DLR y Airbus, proporcionado por la ESA. Texturas: Poly Haven (CC0). Personas: MakeHuman (CC0); movimiento: la base de captura de movimiento de la CMU (mocap.cs.cmu.edu), creada con financiación de la NSF EIA-0196217.',
+    '(ODbL). Relief : Copernicus DEM GLO-30 © DLR et Airbus, fourni par l’ESA. Textures : Poly Haven (CC0). Personnages : MakeHuman (CC0) ; mouvement : la base de capture de mouvement de la CMU (mocap.cs.cmu.edu), créée avec le financement de la NSF EIA-0196217.',
+    '(ODbL). Rilievo: Copernicus DEM GLO-30 © DLR e Airbus, fornito dall’ESA. Texture: Poly Haven (CC0). Persone: MakeHuman (CC0); movimento: la base di motion capture della CMU (mocap.cs.cmu.edu), creata con il finanziamento della NSF EIA-0196217.'
   ],
   'km/h': ['km/h', 'km/h', 'km/h', 'km/h'],
   'A pé': ['On foot', 'A pie', 'À pied', 'A piedi'],

@@ -28,6 +28,7 @@ import { Instances } from './world/instances.ts';
 import { FacadeLayer } from './world/facade.ts';
 import { People } from './world/people.ts';
 import { personGeometry, peopleMaterial, peopleDepthMaterial } from './render/people.ts';
+import { Crowd } from './render/crowd.ts';
 import { facadeKits, facadeMaterial, facadeDepthMaterial } from './render/facade.ts';
 import { Interiors } from './world/interiors.ts';
 import { panelMaterial } from './render/interiors.ts';
@@ -110,6 +111,7 @@ export async function boot(city: City): Promise<void> {
   let farRef: FarLayer | null = null;
   let facadesRef: FacadeLayer | null = null;
   let peopleRef: People | null = null;
+  let crowdOff: Crowd | null = null;
   applyQuality();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(62, 1, 0.3, 5000);
@@ -679,6 +681,10 @@ export async function boot(city: City): Promise<void> {
   instances.define('parked', carWholeGeometry(true), kit.carMat, { near: 90, far: 350, colored: true, cast: false });
   // os peões nos passeios
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
+  // as pessoas modeladas (pipeline/pessoas), da pasta do jogo; até chegarem (ou sem elas), o corpo simples
+  void Crowd.load(scene, `${import.meta.env.BASE_URL}${city.data.split('/')[0]}/pessoas`).then(c => {
+    if (c && c.count) people.crowd = c;
+  });
   // as fachadas em relevo (molduras, peitoris, lojas, varandas): perto da câmara
   const facades = new FacadeLayer(scene, facadeKits(), Object.assign(facadeMaterial(), { name: 'facade' }), facadeDepthMaterial());
   facadesRef = facades;
@@ -983,6 +989,12 @@ export async function boot(city: City): Promise<void> {
     },
     timing: () => ({ ...timing, frameCalls, frameTris }),
     peds: (n?: number) => people.sample(n),
+    crowd: () => people.crowd?.stats() ?? null,
+    /** Liga e desliga as pessoas modeladas (o corpo simples volta), para medir o custo. */
+    crowdOn: (on: boolean) => {
+      if (!on && people.crowd) (crowdOff = people.crowd), (people.crowd = null), crowdOff.begin(), crowdOff.end();
+      if (on && crowdOff) (people.crowd = crowdOff), (crowdOff = null);
+    },
     pedPause: (on: boolean) => (people.paused = on),
     /** Liga o perfilador da placa e devolve os tempos (ms) de cada passe. */
     gpu: (on = true) => ((prof.enabled = on), { ...prof.ms }),

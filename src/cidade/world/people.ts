@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import type { ChunkView } from './chunkview.ts';
 import { CAST } from '../render/shadows.ts';
+import { CROWD_NEAR, type Crowd } from '../render/crowd.ts';
 
 interface WalkEdge {
   ax: number;
@@ -34,6 +35,9 @@ interface Walker {
   phase: number;
   shirt: number;
   trousers: number;
+  /** A pessoa (render/crowd.ts) e o desfasamento da animação (s). */
+  kind: number;
+  offset: number;
   x: number;
   y: number;
   z: number;
@@ -56,6 +60,8 @@ export class People {
   private geo: THREE.InstancedBufferGeometry;
   private buf: THREE.InstancedInterleavedBuffer;
   private seed = 1;
+  /** As pessoas modeladas (quando carregam; até lá, o corpo simples do shader). */
+  crowd: Crowd | null = null;
   max = 160;
   radius = 170;
   /** A altura do chão (o terreno já aplainado das ruas). */
@@ -164,6 +170,8 @@ export class People {
         phase: this.rand() * 100,
         shirt: SHIRTS[Math.floor(this.rand() * SHIRTS.length)],
         trousers: TROUSERS[Math.floor(this.rand() * TROUSERS.length)],
+        kind: Math.floor(this.rand() * 1000),
+        offset: this.rand() * 10,
         x: 0,
         y: 0,
         z: 0,
@@ -193,6 +201,8 @@ export class People {
     }
     const arr = this.buf.array as Float32Array;
     let n = 0;
+    const crowd = this.crowd;
+    crowd?.begin();
     for (const w of this.walkers) {
       if (w.speed > 0) {
         w.s += w.dir * w.speed * dt;
@@ -213,6 +223,13 @@ export class People {
         }
         this.place(w);
       }
+      if (crowd) {
+        // a pessoa modelada: de perto ou de longe; a andar ao ritmo do seu passo (os pés não escorregam), ou parada
+        const near = Math.hypot(w.x - cam.x, w.y - cam.y, w.z - cam.z) < CROWD_NEAR;
+        const walk = w.speed > 0;
+        crowd.add(w.kind, near, w.x, w.y - 0.02, w.z, w.yaw, walk ? 'andar' : 'parado', w.offset, walk ? w.speed / crowd.walkSpeed(w.kind) : 1);
+        continue;
+      }
       arr[n * PIECE] = w.x;
       arr[n * PIECE + 1] = w.y;
       arr[n * PIECE + 2] = w.z;
@@ -223,6 +240,7 @@ export class People {
       arr[n * PIECE + 7] = w.trousers;
       n++;
     }
+    crowd?.end();
     this.geo.instanceCount = n;
     this.mesh.visible = n > 0;
     this.buf.needsUpdate = true;
