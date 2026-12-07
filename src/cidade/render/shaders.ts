@@ -652,7 +652,14 @@ void opening(float style, float fl, float bay, out vec2 lo, out vec2 hi, out flo
           float meters = layer == TEX_ROOF ? 2.5 : (layer == TEX_SLATE ? 3.0 : 2.4);
           m = photoNT(layer, uv / meters, nr);
           // a fotografia da telha é mais saturada que a telha do Porto e do Rio ao sol (os ortofotos)
-          if (layer == TEX_ROOF) m.rgb = mix(vec3(dot(m.rgb, vec3(0.3, 0.59, 0.11))), m.rgb, 0.82);
+          // (nos pares aéreos do Porto a cidade ainda saía de um laranja vivo: a telha velha vista de cima é castanha e baça,
+          // com manchas grandes escuras)
+          if (layer == TEX_ROOF) {
+            // medido nos ortofotos dos Aliados e de São Bento: a telha média é (200, 165, 141), saturação 0,29, mais clara
+            // que o resto da imagem; a do jogo era (133, 83, 64), saturação 0,51
+            m.rgb = mix(vec3(dot(m.rgb, vec3(0.3, 0.59, 0.11))), m.rgb, 0.36) * 1.5;
+            m.rgb *= mix(1.0, 0.8, smoothstep(0.35, 0.85, noise2(vWorld.xz * 0.045 + 17.0)));
+          }
           mat3 tbn = cotangentFrame(n, vWorld, uv);
           vec3 nn = normalize(tbn * nr);
           // musgo e sujidade nos telhados velhos
