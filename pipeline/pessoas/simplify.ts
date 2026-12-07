@@ -41,7 +41,8 @@ class Heap {
 }
 
 /** Devolve os índices simplificados (os vértices não mudam; os que deixam de ser usados ficam por usar). */
-export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, targetTris: number): Uint32Array {
+/** `borders`: os vértices de borda podem cair, mas só ao longo da própria borda (o cabelo, feito de faixas). */
+export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, targetTris: number, borders = false, uvCheck = true): Uint32Array {
   const n = P.length / 3;
   // soldar por posição: as costuras
   const key = new Map<string, number>();
@@ -66,11 +67,15 @@ export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, 
   const edgeUse = new Map<string, number>();
   const ek = (a: number, b: number) => (weld[a] < weld[b] ? `${weld[a]}_${weld[b]}` : `${weld[b]}_${weld[a]}`);
   for (let t = 0; t < nt; t++) for (let k = 0; k < 3; k++) edgeUse.set(ek(tris[t * 3 + k], tris[t * 3 + ((k + 1) % 3)]), (edgeUse.get(ek(tris[t * 3 + k], tris[t * 3 + ((k + 1) % 3)])) ?? 0) + 1);
+  const border = new Uint8Array(n);
   for (let t = 0; t < nt; t++)
     for (let k = 0; k < 3; k++) {
       const a = tris[t * 3 + k],
         b = tris[t * 3 + ((k + 1) % 3)];
-      if (edgeUse.get(ek(a, b)) === 1) (locked[a] = 1), (locked[b] = 1);
+      if (edgeUse.get(ek(a, b)) === 1) {
+        border[a] = border[b] = 1;
+        if (!borders) (locked[a] = 1), (locked[b] = 1);
+      }
     }
   // a mesma decisão para todos os vértices do mesmo ponto
   const lockW = new Uint8Array(n);
@@ -114,6 +119,7 @@ export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, 
       D = -(A * P[a * 3] + B * P[a * 3 + 1] + C * P[a * 3 + 2]);
     for (const v of [a, b, c]) addQ(weld[v], A, B, C, D, l / 2);
   }
+  const uvArea = (a: number, b: number, c: number): number => (uv[b * 2] - uv[a * 2]) * (uv[c * 2 + 1] - uv[a * 2 + 1]) - (uv[c * 2] - uv[a * 2]) * (uv[b * 2 + 1] - uv[a * 2 + 1]);
   const cost = (a: number, b: number): number => {
     // o erro de pôr o ponto de a (soldado) na posição de b
     const qa = weld[a] * 10,
@@ -142,15 +148,31 @@ export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, 
     }
   };
   for (let a = 0; a < n; a++) pushEdges(a);
+  const why = { stale: 0, locked: 0, border: 0, notShared: 0, flip: 0, uv: 0, ok: 0 };
   while (live > targetTris) {
     const e = heap.pop();
     if (!e) break;
     const { a, b } = e;
-    if (e.v !== version[a] || locked[a]) continue;
+    if (e.v !== version[a]) {
+      why.stale++;
+      continue;
+    }
+    if (locked[a]) {
+      why.locked++;
+      continue;
+    }
+    // um vértice de borda só cai ao longo da borda (sobre o vizinho de borda com quem partilha uma aresta de borda)
+    if (border[a] && (!border[b] || (edgeUse.get(ek(a, b)) ?? 0) !== 1)) {
+      why.border++;
+      continue;
+    }
     // ainda vizinhos?
     let shared = false;
     for (const t of around[a]) if (alive[t] && (tris[t * 3] === b || tris[t * 3 + 1] === b || tris[t * 3 + 2] === b)) shared = true;
-    if (!shared) continue;
+    if (!shared) {
+      why.notShared++;
+      continue;
+    }
     // nenhum triângulo do avesso
     let ok = true;
     for (const t of around[a]) {
@@ -162,6 +184,13 @@ export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, 
       const after = normal(w[0], w[1], w[2]);
       if (after[3] < 1e-12 || (before[0] * after[0] + before[1] * after[1] + before[2] * after[2]) / (before[3] * after[3] + 1e-30) < 0.3) {
         ok = false;
+        why.flip++;
+        break;
+      }
+      // nem dobrado na textura (o triângulo passava a cobrir o fundo da textura, entre as peças)
+      if (uvCheck && (Math.sign(uvArea(v[0], v[1], v[2])) !== Math.sign(uvArea(w[0], w[1], w[2])) || Math.abs(uvArea(w[0], w[1], w[2])) > Math.abs(uvArea(v[0], v[1], v[2])) * 3 + 1e-7)) {
+        ok = false;
+        why.uv++;
         break;
       }
     }
@@ -187,6 +216,12 @@ export function simplify(P: Float32Array, uv: Float32Array, index: Uint32Array, 
     const nb = new Set<number>();
     for (const t of around[b]) if (alive[t]) for (let k = 0; k < 3; k++) nb.add(tris[t * 3 + k]);
     for (const v of nb) if (v !== b) (version[v]++, pushEdges(v));
+  }
+  if (process.env.PESSOAS_DEBUG) {
+    let lk = 0,
+      bd = 0;
+    for (let i = 0; i < n; i++) (lk += locked[i]), (bd += border[i]);
+    console.log(`    simplificar: ${nt} → ${live} (alvo ${targetTris}); presos ${lk}/${n}, borda ${bd}; recusas ${JSON.stringify(why)}`);
   }
   const out: number[] = [];
   for (let t = 0; t < nt; t++) if (alive[t]) out.push(tris[t * 3], tris[t * 3 + 1], tris[t * 3 + 2]);

@@ -3,17 +3,18 @@
  * cabelo, peles) e animadas com as capturas de movimento da CMU (livres para qualquer uso; "The data used in this
  * project was obtained from mocap.cs.cmu.edu").
  *
- * Uso: node pipeline/pessoas/build.ts teste   → public/pessoas/teste.glb (uma pessoa vestida a andar, para ver)
+ * Cada pessoa sai em dois ficheiros: <nome>.glb (a malha de perto e a de longe, cada uma numa peça só com o atlas,
+ * o esqueleto e os clipes) e <nome>.webp (o atlas: pele, roupa, sapatos, cabelo, sobrancelhas, olhos).
  *
  * O esqueleto do glTF tem os eixos de cada osso alinhados com o mundo na pose de ligação (a pose em A do
  * MakeHuman). A animação passa do BVH assim: cada osso roda, no mundo, o que o osso da CMU roda desde a pose de
- * repouso dele, depois de uma correção fixa que leva a direção do osso do MakeHuman à do osso da CMU em
- * repouso. Assim as capturas servem a qualquer corpo sem uma pose intermédia.
+ * repouso dele; nos membros, depois de uma correção fixa em cadeia que leva a direção do osso do MakeHuman à do
+ * osso da CMU em repouso (a CMU está em T, o MakeHuman em A).
  */
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as THREE from 'three';
-import { readBase, applyMacro, readRig, readWeights, type Macro, type Bone } from './mh.ts';
+import { readBase, applyMacro, readRig, readWeights, type Macro, type Bone, type BaseMesh } from './mh.ts';
 import { readBvh } from './bvh.ts';
 import { readPiece, fitPiece, ASSETS, type Piece } from './roupa.ts';
 import { Glb } from './glb.ts';
@@ -32,34 +33,68 @@ export interface Clip {
   /** Primeiro e último quadro (a 120 por segundo) do trecho usado. */
   from: number;
   to: number;
-  /** Tirar o avanço da raiz (o andar no sítio, para a multidão). */
-  inPlace?: boolean;
+  /** Em ciclo, no sítio e virado para +z (a multidão): procura o fim do ciclo e tira o avanço e o rumo. */
+  loop?: boolean;
+  /** O ciclo mais curto aceite (s). */
+  minCycle?: number;
+}
+
+export interface PieceSpec {
+  /** Caminho relativo a ASSETS, sem extensão (clothes/male_casualsuit01/male_casualsuit01…). */
+  path: string;
+  /** Outro material (os olhos: eyes/materials/brown). */
+  mat?: string;
+  /** Zonas da textura com outra cor (frações x0, y0, x1, y1; tom, saturação e valor relativos; tons de origem). */
+  recolor?: { box: [number, number, number, number]; hsv: [number, number, number]; from?: [number, number] }[];
 }
 
 export interface Outfit {
   macro: Macro;
-  /** A malha do corpo: uma das proxies (male_generic, female_generic, proxy741…). */
+  /** A malha do corpo: uma das proxies (male_generic, female_generic…). */
   body: string;
-  /** A pele (pasta em skins/). */
+  /** A pele (pasta em skins/ do pacote de sistema, ou skins01/skins/<pasta>) e um tom a multiplicar (RGB). */
   skin: string;
-  /** As peças (caminhos relativos a ASSETS, sem extensão: clothes/male_casualsuit01/male_casualsuit01…). */
-  pieces: string[];
-  /** O lado das texturas (px). */
-  tex: number;
-  /** A parte dos triângulos que fica (o nível de detalhe; 1 = todos). */
-  ratio?: number;
+  skinTint?: [number, number, number];
+  pieces: PieceSpec[];
+  /** O lado do atlas (px). */
+  atlas: number;
+  /** A parte dos triângulos que fica de perto e de longe. */
+  near: number;
+  far: number;
 }
 
-/** As texturas reduzidas (texturas.py), por ficheiro original. */
-function shrink(files: string[], side: number): Map<string, string> {
-  const uniq = [...new Set(files)];
-  if (!uniq.length) return new Map();
-  const out = execFileSync('python', ['pipeline/pessoas/texturas.py', String(side), ...uniq], { encoding: 'utf8' }).trim().split(/\r?\n/);
-  return new Map(uniq.map((f, i) => [f, out[i]]));
+/** O lugar de cada tipo de peça no atlas (frações x0, y0, x1, y1). */
+const SLOT: Record<string, [number, number, number, number]> = {
+  skin: [0, 0, 0.5, 0.5],
+  clothes: [0.5, 0, 1, 0.5],
+  clothes2: [0.5, 0.5, 0.75, 0.75],
+  shoes: [0, 0.5, 0.25, 0.75],
+  hair: [0.25, 0.5, 0.5, 0.75],
+  eyebrows: [0, 0.75, 0.125, 0.875],
+  eyes: [0.125, 0.75, 0.25, 0.875],
+  eyelashes: [0.25, 0.75, 0.375, 0.875]
+};
+const slotOf = (path: string, used: Set<string>): string => {
+  let s = path.startsWith('hair/') ? 'hair' : path.startsWith('eyebrows/') ? 'eyebrows' : path.startsWith('eyes/') ? 'eyes' : path.startsWith('eyelashes/') ? 'eyelashes' : /shoes/.test(path) ? 'shoes' : 'clothes';
+  if (s === 'clothes' && used.has('clothes')) s = 'clothes2';
+  used.add(s);
+  return s;
+};
+
+let baseCache: BaseMesh | null = null;
+
+/** Uma malha (as peças juntas numa só, com as coordenadas do atlas). */
+interface Merged {
+  pos: number[];
+  nrm: number[];
+  uv: number[];
+  jnt: number[];
+  wgt: number[];
+  idx: number[];
 }
 
-export function buildPerson(o: Outfit, clips: Clip[], out: string): void {
-  const base = readBase();
+export function buildPerson(o: Outfit, clips: Clip[], outBase: string): { verts: [number, number]; size: number } {
+  const base = (baseCache ??= readBase());
   const pos = Float32Array.from(base.pos);
   applyMacro(pos, o.macro);
   const bones = readRig('cmu_mb', base, pos);
@@ -76,24 +111,149 @@ export function buildPerson(o: Outfit, clips: Clip[], out: string): void {
   }
 
   const body = readPiece(`${ASSETS}/proxymeshes/${o.body}/${o.body}.proxy`);
-  // cada peça: o caminho sem extensão e, depois de |, um material à parte (os olhos)
-  const pieces = o.pieces.map(p => {
-    const [path, mat] = p.split('|');
-    return readPiece(`${ASSETS}/${path}.mhclo`, mat ? `${ASSETS}/${mat}.mhmat` : undefined);
-  });
-  // a pele
-  const skinMat = readFileSync(`${ASSETS}/skins/${o.skin}/${o.skin}.mhmat`, 'utf8');
-  const skinTex = `${ASSETS}/skins/${o.skin}/${/diffuseTexture\s+(\S+)/.exec(skinMat)![1].split('/').pop()}`;
-  const tex = shrink([skinTex, ...pieces.map(p => p.texture).filter((t): t is string => !!t)], o.tex);
+  const pieces = o.pieces.map(p => readPiece(`${ASSETS}/${p.path}.mhclo`, p.mat ? `${ASSETS}/${p.mat}.mhmat` : undefined));
+  const skinDir = o.skin.includes('/') ? `pipeline/cache/makehuman/${o.skin}` : `${ASSETS}/skins/${o.skin}`;
+  const skinName = o.skin.split('/').pop()!;
+  const skinMat = readFileSync(`${skinDir}/${skinName}.mhmat`, 'utf8');
+  const skinTex = `${skinDir}/${/diffuseTexture\s+(\S+)/.exec(skinMat)![1].split('/').pop()}`;
 
-  // os pés no chão (o corpo vestido: a sola dos sapatos)
+  // o atlas
+  const used = new Set<string>(['skin']);
+  const slots = pieces.map((_, i) => slotOf(o.pieces[i].path, used));
+  const rects = [SLOT.skin, ...slots.map(s => SLOT[s])];
+  mkdirSync(outBase.replace(/\/[^/]*$/, ''), { recursive: true });
+  const req = {
+    side: o.atlas,
+    out: `${outBase}.webp`,
+    parts: [
+      { file: skinTex, rect: SLOT.skin, tint: o.skinTint },
+      ...pieces.map((pc, i) => ({ file: pc.texture, rect: rects[i + 1], recolor: o.pieces[i].recolor, color: [0.9, 0.9, 0.9], alphaBoost: slots[i] === 'hair' || slots[i] === 'eyebrows' ? 3 : undefined }))
+    ]
+  };
+  mkdirSync('pipeline/cache/makehuman/tex', { recursive: true });
+  const reqFile = `pipeline/cache/makehuman/tex/${outBase.replace(/[\/]/g, '_')}.atlas.json`;
+  writeFileSync(reqFile, JSON.stringify(req));
+  execFileSync('python', ['pipeline/pessoas/atlas.py', reqFile], { encoding: 'utf8' });
+
+  // os pés no chão (a sola dos sapatos)
   const fitted = [body, ...pieces].map(pc => fitPiece(pc, pos));
   let minY = Infinity;
   for (const f of fitted) for (let i = 1; i < f.length; i += 3) minY = Math.min(minY, f[i]);
   const J = (p: [number, number, number]): THREE.Vector3 => new THREE.Vector3(p[0] * DM, (p[1] - minY) * DM, p[2] * DM);
 
+  // o que as peças tapam no corpo: sai a face do corpo cujo vértice principal (o de maior peso) está tapado
+  const hidden = new Set<number>();
+  for (const pc of pieces) for (const v of pc.hide) hidden.add(v);
+  const main = (pc: Piece, i: number) => {
+    let k = 0;
+    for (let j = 1; j < 3; j++) if (pc.w[i * 3 + j] > pc.w[i * 3 + k]) k = j;
+    return pc.refs[i * 3 + k];
+  };
+
+  // de longe: cada tipo de peça com a sua parte de triângulos; sem olhos, sobrancelhas e pestanas (não se veem e,
+  // sobre a cabeça simplificada, ficavam soltos)
+  const FAR: Record<string, number> = { skin: 2.2, clothes: 1, clothes2: 1, shoes: 1, hair: 2.5 };
+  const merge = (ratio: number): Merged => {
+    const m: Merged = { pos: [], nrm: [], uv: [], jnt: [], wgt: [], idx: [] };
+    const part = (pc: Piece, P: Float32Array, rect: [number, number, number, number], keepFace: (f: { v: number[] }) => boolean, ratio: number, slot: string) => {
+      const n = P.length / 3;
+      const JNT = new Uint8Array(n * 4),
+        WGT = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        const acc = new Map<number, number>();
+        for (let k = 0; k < 3; k++) {
+          const w = Math.max(0, pc.w[i * 3 + k]);
+          if (!w) continue;
+          for (const [bi, bw] of infl[pc.refs[i * 3 + k]]) acc.set(bi, (acc.get(bi) ?? 0) + bw * w);
+        }
+        const top = [...acc].sort((p, q) => q[1] - p[1]).slice(0, 4);
+        const s = top.reduce((a2, [, w]) => a2 + w, 0) || 1;
+        for (let k = 0; k < 4; k++) {
+          JNT[i * 4 + k] = top[k] ? top[k][0] : 0;
+          WGT[i * 4 + k] = top[k] ? top[k][1] / s : k === 0 && !top.length ? 1 : 0;
+        }
+      }
+      const nrm = new Float32Array(n * 3);
+      const a = new THREE.Vector3(),
+        b = new THREE.Vector3(),
+        c = new THREE.Vector3();
+      const faces = pc.faces.filter(keepFace);
+      for (const f of faces)
+        for (let k = 1; k + 1 < f.v.length; k++) {
+          a.fromArray(P, f.v[0] * 3);
+          b.fromArray(P, f.v[k] * 3);
+          c.fromArray(P, f.v[k + 1] * 3);
+          const nn = b.sub(a).cross(c.sub(a));
+          for (const v of [f.v[0], f.v[k], f.v[k + 1]]) (nrm[v * 3] += nn.x), (nrm[v * 3 + 1] += nn.y), (nrm[v * 3 + 2] += nn.z);
+        }
+      const key = new Map<number, number>();
+      const POS: number[] = [],
+        NRM: number[] = [],
+        UV: number[] = [],
+        JJ: number[] = [],
+        WW: number[] = [];
+      let IDX: number[] = [];
+      const [rx0, ry0, rx1, ry1] = rect;
+      // a margem do atlas (atlas.py deixa 4 px de cada lado)
+      const pad = 4 / o.atlas;
+      const vert = (v: number, t: number): number => {
+        const k = v * 1e6 + (t + 1);
+        let i = key.get(k);
+        if (i !== undefined) return i;
+        i = POS.length / 3;
+        key.set(k, i);
+        POS.push(P[v * 3] * DM, (P[v * 3 + 1] - minY) * DM, P[v * 3 + 2] * DM);
+        const nn = new THREE.Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]).normalize();
+        NRM.push(nn.x, nn.y, nn.z);
+        const u = t >= 0 ? Math.min(1, Math.max(0, pc.uv[t * 2])) : 0.5,
+          w = t >= 0 ? Math.min(1, Math.max(0, 1 - pc.uv[t * 2 + 1])) : 0.5;
+        UV.push(rx0 + pad + u * (rx1 - rx0 - 2 * pad), ry0 + pad + w * (ry1 - ry0 - 2 * pad));
+        for (let q = 0; q < 4; q++) JJ.push(JNT[v * 4 + q]), WW.push(WGT[v * 4 + q]);
+        return i;
+      };
+      for (const f of faces) for (let k = 1; k + 1 < f.v.length; k++) IDX.push(vert(f.v[0], f.t[0]), vert(f.v[k], f.t[k]), vert(f.v[k + 1], f.t[k + 1]));
+      if (!IDX.length) return;
+      const before = IDX.length / 3;
+      // de longe, o cabelo e os sapatos (cada face com as suas coordenadas de textura: tudo costura, nada caía)
+      // soldam-se pela posição; a textura destas peças é quase de uma cor e a distorção não se vê
+      const weldAll = ratio < 0.4 && (slot === 'hair' || slot === 'shoes');
+      if (weldAll) {
+        const first = new Map<string, number>();
+        IDX = IDX.map(v => {
+          const k = `${POS[v * 3].toFixed(4)},${POS[v * 3 + 1].toFixed(4)},${POS[v * 3 + 2].toFixed(4)}`;
+          let f = first.get(k);
+          if (f === undefined) first.set(k, (f = v));
+          return f;
+        });
+      }
+      if (ratio < 1) IDX = Array.from(simplify(Float32Array.from(POS), Float32Array.from(UV), Uint32Array.from(IDX), Math.max(8, Math.round((IDX.length / 3) * ratio)), ratio < 0.4, !weldAll));
+      if (process.env.PESSOAS_DEBUG) console.log(`  ${pc.name}: ${before} → ${IDX.length / 3} triângulos (alvo ${(ratio * 100).toFixed(0)}%)`);
+      // só os vértices usados, a juntar à malha
+      const remap = new Map<number, number>();
+      for (const v of IDX) {
+        let r = remap.get(v);
+        if (r === undefined) {
+          r = m.pos.length / 3;
+          remap.set(v, r);
+          m.pos.push(POS[v * 3], POS[v * 3 + 1], POS[v * 3 + 2]);
+          m.nrm.push(NRM[v * 3], NRM[v * 3 + 1], NRM[v * 3 + 2]);
+          m.uv.push(UV[v * 2], UV[v * 2 + 1]);
+          for (let q = 0; q < 4; q++) m.jnt.push(JJ[v * 4 + q]), m.wgt.push(WW[v * 4 + q]);
+        }
+        m.idx.push(r);
+      }
+    };
+    const far = ratio < 0.3;
+    const r = (slot: string) => (far ? Math.min(1, ratio * (FAR[slot] ?? 0)) : ratio);
+    part(body, fitted[0], rects[0], f => !f.v.some(v => hidden.has(main(body, v))), r('skin'), 'skin');
+    pieces.forEach((pc, i) => {
+      const ri = r(slots[i]);
+      if (ri > 0) part(pc, fitted[i + 1], rects[i + 1], () => true, ri, slots[i]);
+    });
+    return m;
+  };
+
   const g = new Glb();
-  // os ossos: nós com a translação de repouso (eixos alinhados com o mundo)
   const heads = bones.map(bo => J(bo.head));
   const nodes = bones.map((bo, i) => {
     const p = index.get(bo.parent);
@@ -108,146 +268,45 @@ export function buildPerson(o: Outfit, clips: Clip[], out: string): void {
   const ibm = new Float32Array(bones.length * 16);
   heads.forEach((h, i) => ibm.set(new THREE.Matrix4().makeTranslation(-h.x, -h.y, -h.z).elements, i * 16));
   g.json.skins.push({ joints: nodes, inverseBindMatrices: g.floats(ibm, 'MAT4'), skeleton: roots[0] });
-
-  // o que as peças tapam no corpo: sai a face do corpo cujo vértice principal (o de maior peso) está tapado
-  const hidden = new Set<number>();
-  for (const pc of pieces) for (const v of pc.hide) hidden.add(v);
-  const main = (pc: Piece, i: number) => {
-    let k = 0;
-    for (let j = 1; j < 3; j++) if (pc.w[i * 3 + j] > pc.w[i * 3 + k]) k = j;
-    return pc.refs[i * 3 + k];
-  };
-
-  const prims: unknown[] = [];
-  let verts = 0,
-    tris = 0;
-  const part = (pc: Piece, P: Float32Array, texFile: string | null, keepFace: (f: { v: number[] }) => boolean, name: string) => {
-    // as influências de cada vértice da peça: as dos 3 vértices da base, pelos pesos
-    const n = P.length / 3;
-    const JNT = new Uint8Array(n * 4),
-      WGT = new Float32Array(n * 4);
-    for (let i = 0; i < n; i++) {
-      const acc = new Map<number, number>();
-      for (let k = 0; k < 3; k++) {
-        const w = Math.max(0, pc.w[i * 3 + k]);
-        if (!w) continue;
-        for (const [bi, bw] of infl[pc.refs[i * 3 + k]]) acc.set(bi, (acc.get(bi) ?? 0) + bw * w);
-      }
-      const top = [...acc].sort((p, q) => q[1] - p[1]).slice(0, 4);
-      const s = top.reduce((a2, [, w]) => a2 + w, 0) || 1;
-      for (let k = 0; k < 4; k++) {
-        JNT[i * 4 + k] = top[k] ? top[k][0] : 0;
-        WGT[i * 4 + k] = top[k] ? top[k][1] / s : k === 0 && !top.length ? 1 : 0;
-      }
-    }
-    // normais suaves
-    const nrm = new Float32Array(n * 3);
-    const a = new THREE.Vector3(),
-      b = new THREE.Vector3(),
-      c = new THREE.Vector3();
-    const faces = pc.faces.filter(keepFace);
-    for (const f of faces)
-      for (let k = 1; k + 1 < f.v.length; k++) {
-        a.fromArray(P, f.v[0] * 3);
-        b.fromArray(P, f.v[k] * 3);
-        c.fromArray(P, f.v[k + 1] * 3);
-        const nn = b.sub(a).cross(c.sub(a));
-        for (const v of [f.v[0], f.v[k], f.v[k + 1]]) (nrm[v * 3] += nn.x), (nrm[v * 3 + 1] += nn.y), (nrm[v * 3 + 2] += nn.z);
-      }
-    const key = new Map<number, number>();
-    const POS: number[] = [],
-      NRM: number[] = [],
-      UV: number[] = [],
-      JJ: number[] = [],
-      WW: number[] = [],
-      IDX: number[] = [];
-    const vert = (v: number, t: number): number => {
-      const k = v * 1e6 + (t + 1);
-      let i = key.get(k);
-      if (i !== undefined) return i;
-      i = POS.length / 3;
-      key.set(k, i);
-      POS.push(P[v * 3] * DM, (P[v * 3 + 1] - minY) * DM, P[v * 3 + 2] * DM);
-      const nn = new THREE.Vector3(nrm[v * 3], nrm[v * 3 + 1], nrm[v * 3 + 2]).normalize();
-      NRM.push(nn.x, nn.y, nn.z);
-      UV.push(t >= 0 ? pc.uv[t * 2] : 0, t >= 0 ? 1 - pc.uv[t * 2 + 1] : 0);
-      for (let q = 0; q < 4; q++) JJ.push(JNT[v * 4 + q]), WW.push(WGT[v * 4 + q]);
-      return i;
-    };
-    for (const f of faces) for (let k = 1; k + 1 < f.v.length; k++) IDX.push(vert(f.v[0], f.t[0]), vert(f.v[k], f.t[k]), vert(f.v[k + 1], f.t[k + 1]));
-    if (!IDX.length) return;
-    // o nível de detalhe: menos triângulos, e só os vértices que ficam
-    if ((o.ratio ?? 1) < 1) {
-      const kept = simplify(Float32Array.from(POS), Float32Array.from(UV), Uint32Array.from(IDX), Math.max(8, Math.round((IDX.length / 3) * o.ratio!)));
-      const remap = new Map<number, number>();
-      const P2: number[] = [],
-        N2: number[] = [],
-        U2: number[] = [],
-        J2: number[] = [],
-        W2: number[] = [];
-      IDX.length = 0;
-      for (const v of kept) {
-        let r = remap.get(v);
-        if (r === undefined) {
-          r = P2.length / 3;
-          remap.set(v, r);
-          P2.push(POS[v * 3], POS[v * 3 + 1], POS[v * 3 + 2]);
-          N2.push(NRM[v * 3], NRM[v * 3 + 1], NRM[v * 3 + 2]);
-          U2.push(UV[v * 2], UV[v * 2 + 1]);
-          for (let q = 0; q < 4; q++) J2.push(JJ[v * 4 + q]), W2.push(WW[v * 4 + q]);
+  g.json.materials.push({ name: 'pessoa', pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.8 }, alphaMode: 'MASK', alphaCutoff: 0.4 });
+  const verts: number[] = [];
+  for (const [name, ratio] of [
+    ['perto', o.near],
+    ['longe', o.far]
+  ] as const) {
+    const m = merge(ratio);
+    verts.push(m.pos.length / 3);
+    g.json.meshes.push({
+      name,
+      primitives: [
+        {
+          attributes: {
+            POSITION: g.floats(Float32Array.from(m.pos), 'VEC3', 34962, true),
+            NORMAL: g.floats(Float32Array.from(m.nrm), 'VEC3', 34962),
+            TEXCOORD_0: g.floats(Float32Array.from(m.uv), 'VEC2', 34962),
+            JOINTS_0: g.ints(Uint8Array.from(m.jnt), 'VEC4', 34962),
+            WEIGHTS_0: g.floats(Float32Array.from(m.wgt), 'VEC4', 34962)
+          },
+          indices: g.ints(m.pos.length / 3 > 65535 ? Uint32Array.from(m.idx) : Uint16Array.from(m.idx), 'SCALAR', 34963),
+          material: 0
         }
-        IDX.push(r);
-      }
-      POS.splice(0, POS.length, ...P2);
-      NRM.splice(0, NRM.length, ...N2);
-      UV.splice(0, UV.length, ...U2);
-      JJ.splice(0, JJ.length, ...J2);
-      WW.splice(0, WW.length, ...W2);
-    }
-    const mat: Record<string, unknown> = { name, pbrMetallicRoughness: { baseColorFactor: [1, 1, 1, 1], metallicFactor: 0, roughnessFactor: 0.75 }, doubleSided: pc.transparent };
-    if (texFile) {
-      const png = texFile.endsWith('.png');
-      (mat.pbrMetallicRoughness as Record<string, unknown>).baseColorTexture = { index: g.image(readFileSync(texFile), png ? 'image/png' : 'image/jpeg') };
-      if (png) (mat.alphaMode = 'MASK'), (mat.alphaCutoff = 0.4);
-    }
-    g.json.materials.push(mat);
-    prims.push({
-      attributes: {
-        POSITION: g.floats(Float32Array.from(POS), 'VEC3', 34962, true),
-        NORMAL: g.floats(Float32Array.from(NRM), 'VEC3', 34962),
-        TEXCOORD_0: g.floats(Float32Array.from(UV), 'VEC2', 34962),
-        JOINTS_0: g.ints(Uint8Array.from(JJ), 'VEC4', 34962),
-        WEIGHTS_0: g.floats(Float32Array.from(WW), 'VEC4', 34962)
-      },
-      indices: g.ints(POS.length / 3 > 65535 ? Uint32Array.from(IDX) : Uint16Array.from(IDX), 'SCALAR', 34963),
-      material: g.json.materials.length - 1
+      ]
     });
-    verts += POS.length / 3;
-    tris += IDX.length / 3;
-  };
-  part(body, fitted[0], tex.get(skinTex) ?? null, f => !f.v.some(v => hidden.has(main(body, v))), 'pele');
-  pieces.forEach((pc, i) => part(pc, fitted[i + 1], pc.texture ? (tex.get(pc.texture) ?? null) : null, () => true, pc.name));
-
-  g.json.meshes.push({ name: 'pessoa', primitives: prims });
-  g.node({ name: 'pessoa', mesh: 0, skin: 0 }, true);
+    g.node({ name, mesh: g.json.meshes.length - 1, skin: 0 }, true);
+  }
   for (const r of roots) (g.json.scenes[0].nodes as number[]).push(r);
-
   for (const clip of clips) addClip(g, clip, bones, heads, nodes, index);
-
-  mkdirSync(out.replace(/\/[^/]*$/, ''), { recursive: true });
-  const size = g.write(out);
-  console.log(`${out}: ${verts} vértices, ${tris} triângulos, ${prims.length} peças, ${bones.length} ossos, ${(size / 1024).toFixed(0)} KB`);
+  const size = g.write(`${outBase}.glb`);
+  return { verts: [verts[0], verts[1]], size };
 }
 
 function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], nodes: number[], index: Map<string, number>): void {
   const bvh = readBvh(`${CMU}/${clip.file}`);
   const byName = new Map(bvh.joints.map((j, i) => [ALIAS[j.name] ?? j.name, i]));
-  // a correção fixa de cada osso: a direção do MakeHuman para a da CMU em repouso, só nos membros (a CMU está em T,
-  // o MakeHuman em A). No tronco, nas clavículas, no pescoço e na cabeça o osso roda o que o da CMU roda desde o
-  // repouso e fica com a anatomia do MakeHuman (copiar a direção levantava os ombros 25°: a clavícula da CMU sobe)
-  // em cadeia (braço, antebraço, mão; coxa, perna, pé): cada osso parte da correção do pai e só junta a rotação
-  // mínima que falta (no MakeHuman o cotovelo está dobrado para a frente: corrigido sozinho, o antebraço torcia e as
-  // palmas ficavam viradas para a frente)
+  // a correção fixa de cada osso dos membros, em cadeia (braço, antebraço, mão; coxa, perna, pé): cada osso parte da
+  // correção do pai e só junta a rotação mínima que falta para a direção do osso da CMU em repouso. No tronco, nas
+  // clavículas, no pescoço e na cabeça não há correção: o osso roda o que o da CMU roda desde o repouso e fica com a
+  // anatomia do MakeHuman (copiar a direção levantava os ombros 25°; corrigido sozinho, o antebraço torcia)
   const mhDir = (b2: Bone): THREE.Vector3 => new THREE.Vector3(...b2.tail).sub(new THREE.Vector3(...b2.head)).normalize();
   const swing: THREE.Quaternion[] = bones.map(() => new THREE.Quaternion());
   const done = new Set<string>();
@@ -270,22 +329,53 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
   };
   bones.forEach((_, i) => visit(i));
   const STEP = Math.max(1, Math.round(1 / 30 / bvh.frameTime));
+  const hipsI = index.get('Hips')!;
+  const hipsJ = byName.get('Hips')!;
+  // o rumo: para onde anda (o avanço da raiz) ou, parado, para onde olham as ancas
+  const yawAt = (f: number) => {
+    const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(bvh.world[f][hipsJ]);
+    return Math.atan2(fw.x, fw.z);
+  };
+  let from = Math.max(0, clip.from),
+    to = Math.min(bvh.frames - 1, clip.to);
+  // o fim do ciclo: o quadro mais parecido com o primeiro (rotações dos ossos sem o rumo, e a altura da raiz)
+  if (clip.loop) {
+    const min = Math.round((clip.minCycle ?? 0.8) / bvh.frameTime);
+    const diff = (a: number, b: number) => {
+      let d = 0;
+      const ya = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yawAt(a)),
+        yb = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -yawAt(b));
+      for (let j = 0; j < bvh.joints.length; j++) d += ya.clone().multiply(bvh.world[a][j]).angleTo(yb.clone().multiply(bvh.world[b][j]));
+      return d + Math.abs(bvh.root[a].y - bvh.root[b].y) * 0.3;
+    };
+    let best = to,
+      bestD = Infinity;
+    for (let b = from + min; b <= to; b++) {
+      const d = diff(from, b);
+      if (d < bestD) (bestD = d), (best = b);
+    }
+    to = best - 1;
+  }
   const frames: number[] = [];
-  for (let f = Math.max(0, clip.from); f <= Math.min(bvh.frames - 1, clip.to); f += STEP) frames.push(f);
+  for (let f = from; f <= to; f += STEP) frames.push(f);
   const times = Float32Array.from(frames.map((_, i) => i * STEP * bvh.frameTime));
   const tAcc = g.floats(times, 'SCALAR', undefined, true);
   // a escala da raiz: a altura das ancas do corpo sobre a da captura
-  const hipsI = index.get('Hips')!;
   const meanY = frames.reduce((s, f) => s + bvh.root[f].y, 0) / frames.length;
   const k = heads[hipsI].y / meanY;
-  const r0 = bvh.root[frames[0]],
-    r1 = bvh.root[frames[frames.length - 1]];
+  const r0 = bvh.root[from],
+    r1 = bvh.root[to + 1 <= bvh.frames - 1 ? to + 1 : to];
+  const disp = new THREE.Vector3(r1.x - r0.x, 0, r1.z - r0.z);
+  const dur = ((to + 1 - from) * bvh.frameTime);
+  // virado para +z: tira o rumo (do avanço, se anda; das ancas, se está parado)
+  const heading = clip.loop ? (disp.length() * k > 0.3 ? Math.atan2(disp.x, disp.z) : frames.reduce((s, f) => s + yawAt(f), 0) / frames.length) : 0;
+  const unyaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -heading);
   const channels: unknown[] = [],
     samplers: unknown[] = [];
   // a rotação de cada osso no mundo, por quadro
   const W = bones.map((bo, i) => {
     const j = byName.get(bo.name);
-    return frames.map(f => (j === undefined ? new THREE.Quaternion() : bvh.world[f][j].clone().multiply(swing[i])));
+    return frames.map(f => unyaw.clone().multiply(j === undefined ? new THREE.Quaternion() : bvh.world[f][j].clone().multiply(swing[i])));
   });
   // a cabeça direita: a inclinação média da cabeça para a frente (no referencial do corpo) volta à do repouso do
   // MakeHuman (há sujeitos da CMU que andam a olhar para o chão)
@@ -318,37 +408,48 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
     samplers.push({ input: tAcc, output: g.floats(q, 'VEC4'), interpolation: 'LINEAR' });
     channels.push({ sampler: samplers.length - 1, target: { node: nodes[i], path: 'rotation' } });
   });
-  // a raiz: a altura e o balanço (e o avanço, se não for no sítio)
+  // a raiz: a altura e o balanço (e o avanço, se não for em ciclo)
   const tr = new Float32Array(frames.length * 3);
   frames.forEach((f, n) => {
     const r = bvh.root[f];
-    const u = frames.length > 1 ? n / (frames.length - 1) : 0;
-    const dx = clip.inPlace ? r.x - (r0.x + (r1.x - r0.x) * u) : r.x - r0.x,
-      dz = clip.inPlace ? r.z - (r0.z + (r1.z - r0.z) * u) : r.z - r0.z;
-    tr[n * 3] = heads[hipsI].x + dx * k;
+    const u = (f - from) / Math.max(1, to + 1 - from);
+    const off = clip.loop ? new THREE.Vector3(r.x - (r0.x + disp.x * u), 0, r.z - (r0.z + disp.z * u)) : new THREE.Vector3(r.x - r0.x, 0, r.z - r0.z);
+    off.applyQuaternion(unyaw).multiplyScalar(k);
+    tr[n * 3] = heads[hipsI].x + off.x;
     tr[n * 3 + 1] = r.y * k;
-    tr[n * 3 + 2] = heads[hipsI].z + dz * k;
+    tr[n * 3 + 2] = heads[hipsI].z + off.z;
   });
   samplers.push({ input: tAcc, output: g.floats(tr, 'VEC3'), interpolation: 'LINEAR' });
   channels.push({ sampler: samplers.length - 1, target: { node: nodes[hipsI], path: 'translation' } });
-  g.json.animations.push({ name: clip.name, channels, samplers });
+  // a velocidade do passo (m/s), para a multidão andar sem os pés escorregarem
+  g.json.animations.push({ name: clip.name, channels, samplers, extras: { speed: clip.loop ? (disp.length() * k) / dur : 0, duration: dur } });
 }
 
+/** Os clipes comuns a todas as pessoas. */
+export const CLIPS: Clip[] = [
+  { name: 'andar', file: '35_01.bvh', from: 40, to: 358, loop: true, minCycle: 0.9 },
+  { name: 'parado', file: '111_28.bvh', from: 120, to: 1900, loop: true, minCycle: 4 }
+];
+
 if (process.argv[2] === 'teste') {
-  buildPerson(
+  const r = buildPerson(
     {
       macro: { gender: 1, age: 0.5, muscle: 0.5, weight: 0.55, height: 0.5, proportions: 0.5, african: 0.45, asian: 0.05, caucasian: 0.5 },
       body: 'male_generic',
       skin: 'young_african_male',
-      pieces: ['clothes/male_casualsuit03/male_casualsuit03', 'clothes/shoes01/shoes01', 'hair/short02/short02', 'eyebrows/eyebrow001/eyebrow001', 'eyes/low-poly/low-poly|eyes/materials/brown'],
-      tex: 1024
+      pieces: [
+        { path: 'clothes/male_casualsuit02/male_casualsuit02', recolor: [{ box: [0, 0, 1, 0.42], hsv: [0.98, 1.1, 0.9] }, { box: [0.85, 0, 1, 1], hsv: [0.98, 1.1, 0.9] }] },
+        { path: 'clothes/shoes01/shoes01' },
+        { path: 'hair/short02/short02' },
+        { path: 'eyebrows/eyebrow001/eyebrow001' },
+        { path: 'eyes/low-poly/low-poly', mat: 'eyes/materials/brown' }
+      ],
+      atlas: 1024,
+      near: 0.5,
+      far: 0.1
     },
-    [
-      { name: 'andar', file: '07_01.bvh', from: 60, to: 316 },
-      { name: 'a08', file: '08_01.bvh', from: 20, to: 277 },
-      { name: 'a16', file: '16_15.bvh', from: 20, to: 471 },
-      { name: 'a35', file: '35_01.bvh', from: 20, to: 358 }
-    ],
-    'public/pessoas/teste.glb'
+    CLIPS,
+    'public/pessoas/teste'
   );
+  console.log(`public/pessoas/teste: ${r.verts[0]} + ${r.verts[1]} vértices, ${(r.size / 1024).toFixed(0)} KB`);
 }

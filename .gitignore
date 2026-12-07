@@ -14,4 +14,4 @@ pipeline/cache/
 public/a-invicta/
 public/cidade-maravilhosa/
 # as pessoas de teste do pipeline/pessoas
-public/pessoas/teste*.glb
+public/pessoas/teste*

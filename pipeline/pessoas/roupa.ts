@@ -71,7 +71,7 @@ export function readPiece(file: string, matFile?: string): Piece {
       }
       continue;
     }
-    mode = '';
+    // as palavras-chave não mudam o modo dos números (em alguns cabelos o material vem depois de "verts 0")
     if (p[0] === 'verts') mode = 'verts';
     else if (p[0] === 'delete_verts') mode = 'delete';
     else if (p[0] === 'obj_file') obj = p[1];
