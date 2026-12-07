@@ -63,7 +63,9 @@ export function buildShallow(o: Overview): void {
   let v = new Float32Array(w * h);
   for (let k = 0; k < w * h; k++) v[k] = kind[k] === 0 ? 0 : Math.max(0, 1 - d[k] / reach);
   // esbatida (duas passagens de caixa 3 × 3 separáveis): as células de 24 m faziam degraus na borda
-  for (let pass = 0; pass < 2; pass++) {
+  // (quatro passagens: com duas, a beira da areia molhada ainda desenhava os degraus das células, vista de cima na Foz e
+  // em Ipanema)
+  for (let pass = 0; pass < 4; pass++) {
     const t = new Float32Array(w * h);
     for (let j = 0; j < h; j++)
       for (let i = 0; i < w; i++) {

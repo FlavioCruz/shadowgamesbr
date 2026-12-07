@@ -1662,7 +1662,8 @@ export function waterMaterial(opts: { sea?: boolean } = {}): THREE.ShaderMateria
           vec3 light = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05;
           vec3 turq = shallowTint * light;
           vec3 sandy = vec3(0.4, 0.5, 0.38) * light;
-          deep = mix(deep, mix(turq, sandy, smoothstep(0.75, 1.0, sh0)), smoothstep(0.0, 0.7, sh0));
+          // (a areia à vista só a meio: por inteiro, a beira dela marcava as células da máscara)
+          deep = mix(deep, mix(turq, sandy, smoothstep(0.6, 1.0, sh0) * 0.5), smoothstep(0.0, 0.7, sh0));
         }
         vec3 c = mix(deep, refl, F);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
