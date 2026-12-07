@@ -46,6 +46,8 @@ export const PORTO: City = {
   trees: { broad: [0, 0, 3, 4, 7], conifer: [1, 5, 6], palm: [2], shrub: [13, 13, 14] },
   // fim de tarde: o sol baixo e quente pelas ruas
   hour: 16.5,
+  // a relva do Porto é verde (clima atlântico): sem isto a textura saía cor de palha, quase areia, nos parques
+  grassTint: [0.7, 0.94, 0.62],
   weather: { rain: 0.3 },
   // o átrio da estação (do OSM: a parte "Átrio da Estação Ferroviária de São Bento"); a fachada olha a oeste
   halls: [{ id: 'sao-bento', a: [30.7, -486.7], b: [34.8, -528.2], depth: 16, height: 11, outward: -1 }],

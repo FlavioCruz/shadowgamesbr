@@ -192,7 +192,12 @@ function hash(a: number, b: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-/** Lugares de estacionamento ao longo das ruas residenciais e terciárias (estáveis entre visitas). */
+/** A parte dos lugares de cada lado ocupada, por tipo de via (as fotos das ruas do Porto e do Rio: os dois lados
+ * quase cheios nas residenciais, menos nas vias maiores; nas de serviço, um lado). */
+const PARK_SHARE: Partial<Record<number, number>> = { [ROAD.secondary]: 0.35, [ROAD.tertiary]: 0.52, [ROAD.residential]: 0.66, [ROAD.service]: 0.3 };
+
+/** Lugares de estacionamento ao longo das ruas (estáveis entre visitas): de 5,8 em 5,8 m, cada lado sorteado à
+ * parte; nas ruas estreitas (meia largura abaixo de 3,2 m) e nas de serviço, só de um lado. */
 function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | null): Omit<Parked, 'index' | 'taken'>[] {
   const g = c.graph;
   if (!g) return [];
@@ -202,7 +207,8 @@ function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | 
   for (let e = 0; e < g.edges.length / 2; e++) {
     const cls = g.info[e * 4],
       lanes = g.info[e * 4 + 2];
-    if (cls !== ROAD.residential && cls !== ROAD.tertiary && cls !== ROAD.service) continue;
+    const share = PARK_SHARE[cls];
+    if (!share) continue;
     const a = g.edges[e * 2],
       b = g.edges[e * 2 + 1];
     const ax = g.nodes[a * 3] + ox,
@@ -215,19 +221,19 @@ function parkingSpots(c: ChunkData, surface: (x: number, z: number) => number | 
     const tx = (bx - ax) / len,
       tz = (bz - az) / len;
     const half = cls === ROAD.service ? 2.2 : Math.max(2.6, lanes * 1.75 + 0.6);
-    for (let s = 7; s + 7 < len; s += 6.5) {
-      // ruas cheias de carros estacionados (quase metade dos lugares ocupados)
-      const r = hash(e * 131 + c.cx * 7919, Math.round(s) + c.cz * 104729);
-      if (r > 0.46) continue;
-      const side = r < 0.23 ? 1 : -1;
-      const off = half - 1.05;
-      const x = ax + tx * s - tz * off * side,
-        z = az + tz * s + tx * off * side;
-      const y = surface(x, z);
-      if (y === null || Math.abs(y - ay) > 6) continue;
-      const yaw = Math.atan2(-tx, -tz) + (side > 0 ? 0 : Math.PI);
-      out.push({ x, y, z, yaw, color: new THREE.Color(CAR_COLORS[Math.floor(hash(e, Math.round(s * 3)) * CAR_COLORS.length)]) });
-    }
+    const oneSide = cls === ROAD.service || half < 3.2;
+    for (let s = 7; s + 7 < len; s += 5.8)
+      for (const side of oneSide ? [hash(e, 77) < 0.5 ? 1 : -1] : [1, -1]) {
+        const r = hash(e * 131 + c.cx * 7919 + (side > 0 ? 0 : 50021), Math.round(s * 10) + c.cz * 104729);
+        if (r > share) continue;
+        const off = half - 1.05;
+        const x = ax + tx * s - tz * off * side,
+          z = az + tz * s + tx * off * side;
+        const y = surface(x, z);
+        if (y === null || Math.abs(y - ay) > 6) continue;
+        const yaw = Math.atan2(-tx, -tz) + (side > 0 ? 0 : Math.PI);
+        out.push({ x, y, z, yaw, color: new THREE.Color(CAR_COLORS[Math.floor(hash(e + (side > 0 ? 0 : 999), Math.round(s * 3)) * CAR_COLORS.length)]) });
+      }
   }
   return out;
 }

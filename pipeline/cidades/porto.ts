@@ -32,22 +32,40 @@ export const CITY: CityDef = {
     { re: /mercado do bolh[ãa]o|teatro|museu|pal[áa]cio/i, cell: CELL.granito }
   ],
   palette: [0xd9a441, 0xd98b6c, 0xe3a6a0, 0x8fb3d1, 0xe8cf6a, 0x9cbf8a, 0xece6d8, 0xc46a4a, 0xb9a1c9, 0xf0dcb4, 0x7fa7a0],
-  facade: (r, hw, h) =>
+  // o centro histórico: reboco, azulejo e cantaria. Fora dele, os escritórios, o comércio e os hotéis com vidro ou
+  // betão em banda; o resto (no Porto quase tudo habitação dos anos 50 a 90: Constituição, Boavista, Gaia,
+  // Matosinhos) com pastilha, reboco ou azulejo e varandas. Antes os altos eram todos vidro ou betão em banda, e os
+  // blocos de habitação pareciam escritórios (pares foto × jogo da Fase 6)
+  facade: (r, hw, h, ctx) =>
     hw > 0.15 && h < 26
       ? r < 0.62
         ? CELL.reboco
         : r < 0.86
           ? CELL.azulejo
           : CELL.granito
-      : h > 22
-        ? r < 0.35
-          ? CELL.vidro
-          : CELL.moderno
-        : r < 0.55
-          ? CELL.reboco
-          : r < 0.7
-            ? CELL.azulejo
-            : CELL.moderno,
+      : /^(office|commercial|retail|hotel|hospital|university|college|public|government|civic|industrial)$/.test(ctx.kind)
+        ? h > 22
+          ? r < 0.45
+            ? CELL.vidro
+            : CELL.moderno
+          : r < 0.55
+            ? CELL.moderno
+            : CELL.reboco
+        : h > 22
+          ? r < 0.45
+            ? CELL.pastilha
+            : r < 0.75
+              ? CELL.reboco
+              : r < 0.9
+                ? CELL.moderno
+                : CELL.vidro
+          : r < 0.5
+            ? CELL.reboco
+            : r < 0.66
+              ? CELL.azulejo
+              : r < 0.86
+                ? CELL.pastilha
+                : CELL.moderno,
   trees: { street: 0.15, avenue: 0.7 },
   // fiação aérea nos bairros de fora (no centro os cabos vão enterrados)
   streetWires: 0.3,
