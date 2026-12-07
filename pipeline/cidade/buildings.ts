@@ -13,6 +13,7 @@ import { ROAD, DETAIL, quantRing } from '../../src/cidade/data/format.ts';
 import { rnd, rgb, tint, centroid } from '../../src/cidade/gen/geom.ts';
 import { ringArea, pointInRing } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
+import { fenceSize } from './fences.ts';
 
 const num = (v: string | undefined): number => {
   if (!v) return NaN;
@@ -563,6 +564,25 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     if (!lm && !b.part && !isCanopy(b.tags) && h < 13 && area < 500 && hw < 0.3 && rnd(b.id, 190) < 0.85) {
       const wallA = [...tint([0xe8e2d6, 0xd8cfc0, 0xf0ebe0, 0xc9c2b4][Math.floor(rnd(b.id, 191) * 4)], 0.9 + rnd(b.id, 192) * 0.15), CELL.reboco + 128] as const;
       const gateA = [...tint(0x3a3c3e, 1), CELL.industrial + 128] as const;
+      // o tipo da frente (City.fronts): sebe, muro baixo com gradil de ferro em cima, ou muro alto (o resto)
+      const fr = city().fronts ?? { hedge: 0, railing: 0 };
+      const pick = rnd(b.id, 193);
+      const front: 'hedge' | 'railing' | 'wall' = pick < fr.hedge ? 'hedge' : pick < fr.hedge + fr.railing ? 'railing' : 'wall';
+      // painéis de gradil ou de sebe de a até b (no chão mais baixo de cada um, ou à altura `at` do topo do muro baixo)
+      const panels = (x0: number, z0: number, x1: number, z1: number, kind: number, hh: number, at: number | null) => {
+        const L = Math.hypot(x1 - x0, z1 - z0);
+        if (L < 0.6) return;
+        const n = Math.max(1, Math.round(L / 2.4)),
+          pl = L / n;
+        const ux = (x1 - x0) / L,
+          uz = (z1 - z0) / L;
+        for (let k = 0; k < n; k++) {
+          const x = x0 + ux * pl * (k + 0.5),
+            z = z0 + uz * pl * (k + 0.5);
+          const y = at ?? Math.min(terrain.at(x - ux * pl * 0.5, z - uz * pl * 0.5), terrain.at(x + ux * pl * 0.5, z + uz * pl * 0.5));
+          parts.details.push(x - parts.ox, y, z - parts.oz, Math.atan2(-uz, ux), kind, fenceSize(pl, hh));
+        }
+      };
       for (let i = 0; i < outer.length; i++) {
         const [ax, az] = outer[i],
           [bx, bz] = outer[(i + 1) % outer.length];
@@ -594,10 +614,15 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
           const cxw = fa[0] + dx * ((s0 + s1) / 2),
             czw = fa[1] + dz * ((s0 + s1) / 2);
           parts.buildings.box(cxw, gy - 0.3, czw, dx, dz, s1 - s0, 0.22, hh - gy + 0.3, a);
+          // o gradil por cima do muro baixo, ou a sebe no lugar do muro
+          if (a === wallA && front !== 'wall')
+            panels(fa[0] + dx * s0, fa[1] + dz * s0, fa[0] + dx * s1, fa[1] + dz * s1, front === 'hedge' ? DETAIL.hedge : DETAIL.railing, front === 'hedge' ? 1.5 : 1.0, front === 'hedge' ? null : hh - 0.05);
         };
-        seg(0, side, wallA, top);
+        // o muro: alto (1,8 m), baixo com o gradil (0,8 m) ou só o lancil da sebe (0,25 m)
+        const wallTop = front === 'wall' ? top : top - (front === 'railing' ? 1.0 : 1.55);
+        seg(0, side, wallA, wallTop);
         seg(side, side + gate, gateA, top - 0.1);
-        seg(side + gate, len, wallA, top);
+        seg(side + gate, len, wallA, wallTop);
         // a pichação na face do muro virada para a rua (num dos dois troços de muro)
         if (side > 1.2 && rnd(b.id, 200 + i) < (city().graffiti ?? 0)) {
           const s0 = rnd(b.id, 210 + i) < 0.5 ? side / 2 : side + gate + side / 2;
@@ -613,7 +638,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
           const sx = px + nx * (o / 2),
             sz = pz + nz * (o / 2);
           const sy = Math.min(terrain.at(px, pz), terrain.at(px + nx * o, pz + nz * o));
-          parts.buildings.box(sx, sy - 0.3, sz, nx, nz, o, 0.2, Math.max(terrain.at(px, pz), terrain.at(px + nx * o, pz + nz * o)) + 1.8 - sy + 0.3, wallA);
+          if (front === 'hedge') panels(px + nx * 0.3, pz + nz * 0.3, px + nx * o, pz + nz * o, DETAIL.hedge, 1.5, null);
+          else parts.buildings.box(sx, sy - 0.3, sz, nx, nz, o, 0.2, Math.max(terrain.at(px, pz), terrain.at(px + nx * o, pz + nz * o)) + 1.8 - sy + 0.3, wallA);
         }
       }
     }

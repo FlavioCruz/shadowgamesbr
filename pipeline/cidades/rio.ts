@@ -138,6 +138,8 @@ export const CITY: CityDef = {
   // a pichação nos muros
   graffiti: 0.45,
   fenceRailing: 0.6,
+  // as casas do Rio: muro alto ou muro com grade; sebe quase nenhuma
+  fronts: { hedge: 0.05, railing: 0.4 },
   // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
   vendors: 0.6,
   informalFloors: [1, 4],
