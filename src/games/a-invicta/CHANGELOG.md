@@ -2,6 +2,20 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.20.0] — 2026-12-07
+
+Quintais, cabos e árvores.
+
+### Novo
+- **Quintais e lotes**: dentro dos quarteirões, o chão que não é rua, praça nem jardim é um mosaico de quintais de
+  cimento, terra batida, mato, ladrilho e calçada (era um cinza liso); junto às ruas, calçada.
+- **Fiação aérea** nos bairros de fora do centro: postes de betão com os cabos e os transformadores.
+- **Placas de STOP e de cedência de passagem** nos cruzamentos sem semáforo.
+- **Sete espécies de árvore**: plátano, tília, magnólia, carvalho, pinheiro-manso, pinheiro-bravo e eucalipto.
+
+### Mudado
+- **O céu de dia** mais claro, com a névoa de calor.
+
 ## [0.19.0] — 2026-12-06
 
 As ruas cabem entre as fachadas.

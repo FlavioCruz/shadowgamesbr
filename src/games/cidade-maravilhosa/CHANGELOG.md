@@ -2,6 +2,24 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.12.0] — 2026-12-07
+
+Quintais, fiação e as árvores do Rio.
+
+### Novo
+- **Quintais e lotes**: dentro das quadras, o chão que não é rua, praça nem jardim vira quintal de cimento, terra
+  batida, mato, lajota e calçada (era tudo gramado); junto às ruas, calçada.
+- **A fiação aérea**: postes de concreto com os cabos de energia, de telefone e de internet e os transformadores, em
+  quase todas as ruas fora do Centro.
+- **Placas de PARE e de dê a preferência** nos cruzamentos sem semáforo.
+- **As árvores do Rio**: amendoeira, oiti, mangueira, pau-ferro, coqueiro e palmeira-imperial.
+
+### Corrigido
+- **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, sem mata por cima.
+
+### Mudado
+- **O céu de dia** mais claro, com a névoa de calor.
+
 ## [0.11.0] — 2026-12-06
 
 As ruas cabem entre as fachadas.
