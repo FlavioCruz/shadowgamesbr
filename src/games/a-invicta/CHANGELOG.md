@@ -17,7 +17,8 @@ Quintais, cabos e árvores.
   arbustos nos quintais, alguns floridos.
 
 ### Mudado
-- **O céu de dia** mais claro, com a névoa de calor.
+- **O céu de dia** mais claro, com a névoa de calor; a cidade ao longe desfaz-se na cor do céu, sem a faixa cinzenta
+  no horizonte.
 
 ## [0.19.0] — 2026-12-06
 

@@ -24,7 +24,8 @@ Quintais, fiação e as árvores do Rio.
 - **O mar** azul-esverdeado (era o verde-escuro do Douro), com a espuma da rebentação na areia das praias.
 
 ### Mudado
-- **O céu de dia** mais claro, com a névoa de calor.
+- **O céu de dia** mais claro, com a névoa de calor; a cidade ao longe se desfaz na cor do céu, sem a faixa cinza
+  no horizonte.
 
 ## [0.11.0] — 2026-12-06
 
