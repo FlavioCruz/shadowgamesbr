@@ -996,6 +996,53 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
     if (water[k]) h[k] = Number.isNaN(wl[k]) ? Math.min(WATER_LEVEL - 1.2 - Math.min(1, shore[k] / 6) * (WATER_LEVEL - BED - 1.2), h[k]) : Math.min(h[k], wl[k] - 0.5 - Math.min(1, shore[k] / 6) * 2);
     else h[k] = Math.max(h[k], LAND_MIN);
   }
+  // a beira das praias: a altura dos pontos dos dois lados da linha da costa proporcional à distância a ela (positiva em
+  // terra, negativa no mar), para a linha da água cair na linha do OSM. Antes a terra ficava a 0,8 m e o mar a -1,2 m
+  // de um ponto da grelha para o outro, e a beira saía aos degraus da grelha (de cima, em Ipanema, degraus de 40 m)
+  if (coast.length) {
+    const G = 32;
+    const segs = new Map<string, number[]>();
+    coast.forEach((line, li) => {
+      for (let si = 0; si + 1 < line.length; si++) {
+        const [ax, az] = line[si],
+          [bx, bz] = line[si + 1];
+        for (let gx = Math.floor(Math.min(ax, bx) / G); gx <= Math.floor(Math.max(ax, bx) / G); gx++)
+          for (let gz = Math.floor(Math.min(az, bz) / G); gz <= Math.floor(Math.max(az, bz) / G); gz++) {
+            const key = `${gx},${gz}`;
+            let l = segs.get(key);
+            if (!l) segs.set(key, (l = []));
+            l.push(li, si);
+          }
+      }
+    });
+    const dist = (x: number, z: number): number => {
+      let best = Infinity;
+      for (let gx = Math.floor(x / G) - 1; gx <= Math.floor(x / G) + 1; gx++)
+        for (let gz = Math.floor(z / G) - 1; gz <= Math.floor(z / G) + 1; gz++)
+          for (const l = segs.get(`${gx},${gz}`) ?? [], q = { i: 0 }; q.i < l.length; q.i += 2) {
+            const line = coast[l[q.i]],
+              si = l[q.i + 1];
+            best = Math.min(best, segDist(x, z, line[si][0], line[si][1], line[si + 1][0], line[si + 1][1])[0]);
+          }
+      return best;
+    };
+    let shaped = 0;
+    for (let j = 1; j < nz - 1; j++)
+      for (let i = 1; i < nx - 1; i++) {
+        const k = i + nx * j;
+        const sea = !!seaCell[k];
+        // só na fronteira: um vizinho do outro lado, e do lado de terra areia (nos cais o muro fica)
+        const other = (d: number) => !!seaCell[d] !== sea && (sea ? gnd[d] === GROUND.sand : true);
+        if (!(other(k - 1) || other(k + 1) || other(k - nx) || other(k + nx))) continue;
+        if (!sea && gnd[k] !== GROUND.sand) continue;
+        const d = dist(x0 + i * step, z0 + j * step);
+        if (!Number.isFinite(d) || d > step * 2) continue;
+        const v = Math.max(0.05, Math.min(1.2, d * 0.3));
+        h[k] = sea ? -v : Math.min(h[k], v);
+        shaped++;
+      }
+    if (shaped) console.log(`  beira das praias pela linha da costa: ${shaped} pontos`);
+  }
   const at = (x: number, z: number): number => {
     const fx = (x - x0) / step,
       fz = (z - z0) / step;
