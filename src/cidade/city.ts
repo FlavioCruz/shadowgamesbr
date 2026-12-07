@@ -64,6 +64,8 @@ export interface City {
   seaBeaches?: boolean;
   /** Horas do relógio no arranque. */
   hour?: number;
+  /** O tempo: `rain` é a parte das mudanças (a cada 3 horas do jogo) que trazem chuva; outro tanto fica nublado. */
+  weather?: { rain: number };
   /** As cores dos transportes sobre carris (0xRRGGBB) e se os elétricos são modernos e articulados (o VLT). */
   rail?: { metro?: number; train?: number; tram?: number; modernTram?: boolean };
 }

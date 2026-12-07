@@ -12,6 +12,8 @@ import { createAtlas } from './render/atlas.ts';
 import { loadPhotoTextures } from './render/textures.ts';
 import { leafTexture, leafUniform, SPECIES, treeMaterial, treeDepthMaterial } from './render/trees.ts';
 import { Sky, setSunPlace } from './render/sky.ts';
+import { Rain } from './render/rain.ts';
+import { Weather, WEATHER_NAMES, type Sky3 } from './play/weather.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
@@ -168,6 +170,9 @@ export async function boot(city: City): Promise<void> {
   kit.terrain.name = 'terrain';
   kit.road.name = 'road';
   const sky = new Sky(scene);
+  // o tempo (sol, nublado, chuva) e a chuva a cair
+  const weather = new Weather(city.weather?.rain ?? 0.25);
+  const rainFx = new Rain(scene);
 
   // os dados da escala
   const base = `${import.meta.env.BASE_URL}${city.data}/`;
@@ -702,7 +707,12 @@ export async function boot(city: City): Promise<void> {
     const dt = Math.min(0.1, (now - last) / 1000);
     last = now;
     clock += dt;
-    if (mode !== 'menu') sky.hour = (sky.hour + dt / 60) % 24; // um minuto do jogo por segundo
+    if (mode !== 'menu') {
+      sky.hour = (sky.hour + dt / 60) % 24; // um minuto do jogo por segundo
+      weather.update(dt);
+    }
+    rainFx.update();
+    sound.rain(weather.rain, driving);
     if (mode === 'menu') {
       menuAngle += dt * 0.05;
       const r = 260;
@@ -726,6 +736,10 @@ export async function boot(city: City): Promise<void> {
         sky.hour = (Math.floor(sky.hour) + 1) % 24;
         sky.invalidate();
         toast(t('Relógio: {h}', { h: `${String(Math.floor(sky.hour)).padStart(2, '0')}:00` }));
+      }
+      if (active?.hit(...KEY.weather)) {
+        weather.set(((weather.state + 1) % 3) as Sky3);
+        toast(t('Tempo: {w}', { w: t(WEATHER_NAMES[weather.state]) }));
       }
       if (active?.hit(...KEY.use)) {
         if (driving && car && Math.abs(car.forward) < 4) leaveCar();
@@ -1009,6 +1023,11 @@ export async function boot(city: City): Promise<void> {
     look: (...v: number[]) => (debugCam = v.length === 6 ? v : null),
     setHour: (h: number) => {
       sky.hour = h;
+      sky.invalidate();
+    },
+    /** O tempo já, sem transição: 0 sol, 1 nublado, 2 chuva. */
+    setWeather: (s: number) => {
+      weather.set(s as Sky3, true);
       sky.invalidate();
     },
     quality: (q: keyof typeof QUALITIES) => {

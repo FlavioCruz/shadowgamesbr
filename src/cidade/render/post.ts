@@ -115,6 +115,7 @@ export class Post {
   private aoRT!: THREE.WebGLRenderTarget;
   private aoBlur!: THREE.WebGLRenderTarget;
   private ssrRT!: THREE.WebGLRenderTarget;
+  private ssrSoft!: THREE.WebGLRenderTarget;
   private hist: THREE.WebGLRenderTarget[] = [];
   private bloomRT: THREE.WebGLRenderTarget[] = [];
   private bloomUp: THREE.WebGLRenderTarget[] = [];
@@ -244,6 +245,9 @@ export class Post {
           vec3 dy = abs(pu.z - P.z) < abs(P.z - pd.z) ? pu - P : P - pd;
           N = normalize(cross(dx, dy));
           if (dot(N, -P) < 0.0) N = -N;
+          // o chão plano (a rua molhada, os terraços): a vertical exata. A normal tirada da profundidade, vista de
+          // raspão, muda de linha para linha (a precisão da profundidade) e o reflexo saía às riscas
+          if ((mat3(camWorld) * N).y > 0.93) N = normalize(toView * vec3(0.0, 1.0, 0.0));
         }
         vec3 V = normalize(P);
         vec3 R = reflect(V, N);
@@ -304,6 +308,21 @@ export class Post {
         frame: shared.frame,
         time: shared.time
       }
+    );
+    // o reflexo esbatido na vertical: numa rua molhada as luzes esticam-se em rastos verticais (as micro-ondas da
+    // água), e o desfoque tira as riscas da marcha do raio
+    m.ssrSoft = pass(
+      /* glsl */ `
+      uniform sampler2D src;
+      uniform vec2 texel;
+      varying vec2 vUv;
+      void main() {
+        vec3 s = vec3(0.0);
+        for (int k = -3; k <= 3; k++) s += texture(src, vUv + vec2(0.0, float(k) * texel.y * 1.5)).rgb * (4.0 - abs(float(k)));
+        s += (texture(src, vUv + vec2(texel.x, 0.0)).rgb + texture(src, vUv - vec2(texel.x, 0.0)).rgb) * 2.0;
+        gl_FragColor = vec4(s / 20.0, 1.0);
+      }`,
+      { src: { value: null }, texel: { value: new THREE.Vector2() } }
     );
     m.aoBlur = pass(
       /* glsl */ `
@@ -624,12 +643,14 @@ export class Post {
     this.aoRT?.dispose();
     this.aoBlur?.dispose();
     this.ssrRT?.dispose();
+    this.ssrSoft?.dispose();
     for (const t of [...this.hist, ...this.bloomRT, ...this.bloomUp]) t.dispose();
     this.main = new THREE.WebGLRenderTarget(w, h, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false });
     this.main.depthTexture = new THREE.DepthTexture(w, h, THREE.FloatType);
     this.aoRT = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.UnsignedByteType);
     this.aoBlur = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.UnsignedByteType);
     this.ssrRT = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.HalfFloatType);
+    this.ssrSoft = target(Math.ceil(w / 2), Math.ceil(h / 2), THREE.HalfFloatType);
     this.hist = [target(w, h), target(w, h)];
     this.bloomRT = [];
     this.bloomUp = [];
@@ -718,6 +739,9 @@ export class Post {
       m.ssr.uniforms.camWorld.value.copy(camera.matrixWorld);
       m.ssr.uniforms.texel.value.copy(texel);
       this.draw(m.ssr, this.ssrRT);
+      m.ssrSoft.uniforms.src.value = this.ssrRT.texture;
+      m.ssrSoft.uniforms.texel.value.set(1 / this.ssrRT.width, 1 / this.ssrRT.height);
+      this.draw(m.ssrSoft, this.ssrSoft);
     }
     P?.end();
     // TAA
@@ -734,7 +758,7 @@ export class Post {
     m.taa.uniforms.depthTex.value = depth;
     m.taa.uniforms.aoTex.value = this.aoBlur.texture;
     m.taa.uniforms.useAO.value = this.quality.ao ? 1 : 0;
-    m.taa.uniforms.ssrTex.value = this.ssrRT.texture;
+    m.taa.uniforms.ssrTex.value = this.ssrSoft.texture;
     m.taa.uniforms.useSSR.value = this.quality.ssr ? 1 : 0;
     m.taa.uniforms.invVP.value.copy(vp).invert();
     m.taa.uniforms.prevVP.value.copy(this.prevVP);
@@ -807,7 +831,7 @@ export class Post {
       const up = THREE.MathUtils.smoothstep(sd.y, -0.02, 0.06) * (1 - shared.night.value);
       const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y));
       // (na qualidade mais leve, sem o brilho na lente)
-      u.sunOn.value = front > 0 && this.quality.id !== 'baixo' ? up * THREE.MathUtils.smoothstep(1.6 - edge, 0, 0.5) : 0;
+      u.sunOn.value = front > 0 && this.quality.id !== 'baixo' ? up * THREE.MathUtils.smoothstep(1.6 - edge, 0, 0.5) * (1 - shared.overcast.value) : 0;
       // a cor do sol (a luz que chega, normalizada): branca ao meio-dia, laranja ao fim da tarde
       const r = shared.sunRadiance.value;
       const mx = Math.max(r.x, r.y, r.z, 1e-4);

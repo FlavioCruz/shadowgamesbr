@@ -20,6 +20,8 @@ for (const p of points) {
   await page.waitForFunction(() => window.__invicta.mode === 'play', null, { timeout: 120000 }).catch(() => {});
   await page.evaluate(() => window.__invicta.setHour(13));
   await page.waitForTimeout(2500);
+  // o tempo (0 sol, 1 nublado, 2 chuva), se o ponto o pede
+  if (p.weather != null) await page.evaluate(v => window.__invicta.setWeather(v), p.weather);
   const g = (await page.evaluate(([a, b]) => window.__invicta.surface(a, b, -1e9), [x, z]))?.y ?? 0;
   if (!p.only || p.only === 'top') {
     await page.evaluate(v => window.__invicta.look(...v), [x, g + 400, z + 0.5, x, g, z]);

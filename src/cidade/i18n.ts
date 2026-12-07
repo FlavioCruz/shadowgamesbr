@@ -12,6 +12,10 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   'A caminho: {lugar}': ['On the way: {lugar}', 'De camino: {lugar}', 'En route : {lugar}', 'In viaggio: {lugar}'],
   '{n} de {total} blocos de 500 m': ['{n} of {total} 500 m blocks', '{n} de {total} bloques de 500 m', '{n} sur {total} blocs de 500 m', '{n} di {total} blocchi da 500 m'],
   'Relógio: {h}': ['Clock: {h}', 'Reloj: {h}', 'Horloge : {h}', 'Orologio: {h}'],
+  'Tempo: {w}': ['Weather: {w}', 'Tiempo: {w}', 'Météo : {w}', 'Meteo: {w}'],
+  'sol': ['sunny', 'soleado', 'soleil', 'sole'],
+  'céu nublado': ['overcast', 'nublado', 'ciel couvert', 'nuvoloso'],
+  'chuva': ['rain', 'lluvia', 'pluie', 'pioggia'],
   'F — sair do carro': ['F — get out of the car', 'F — bajar del coche', 'F — descendre de la voiture', 'F — scendi dall’auto'],
   'F — conduzir': ['F — drive', 'F — conducir', 'F — conduire', 'F — guida'],
 
@@ -47,6 +51,12 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
     'Vicino a un’auto parcheggiata, <b>F</b> sali (e scendi). <b>W</b> accelera, <b>S</b> frena e va in retromarcia, <b>A</b> e <b>D</b> sterzano, <b>Spazio</b> è il freno a mano. <b>B</b> suona il clacson, <b>C</b> guarda indietro e <b>V</b> cambia la distanza della telecamera.'
   ],
   'O mapa': ['The map', 'El mapa', 'La carte', 'La mappa'],
+  '<b>Y</b> muda o tempo: sol, céu nublado ou chuva. Com chuva o chão fica molhado e espelha as luzes; o tempo também muda sozinho de três em três horas.': [
+    '<b>Y</b> changes the weather: sunny, overcast or rain. In the rain the ground gets wet and mirrors the lights; the weather also changes by itself every three hours.',
+    '<b>Y</b> cambia el tiempo: sol, nublado o lluvia. Con lluvia el suelo se moja y refleja las luces; el tiempo también cambia solo cada tres horas.',
+    '<b>Y</b> change la météo : soleil, ciel couvert ou pluie. Sous la pluie, le sol se mouille et reflète les lumières ; la météo change aussi toute seule toutes les trois heures.',
+    '<b>Y</b> cambia il meteo: sole, nuvoloso o pioggia. Con la pioggia il suolo si bagna e riflette le luci; il meteo cambia anche da solo ogni tre ore.'
+  ],
   '<b>M</b> abre o mapa: arraste para mover, a roda aproxima e um clique em qualquer sítio (ou num lugar da lista) faz a viagem rápida. <b>T</b> adianta o relógio uma hora: à noite acendem-se as janelas e os candeeiros.': [
     '<b>M</b> opens the map: drag to move, the wheel zooms and a click anywhere (or on a place in the list) fast-travels there. <b>T</b> moves the clock forward one hour: at night the windows and street lamps light up.',
     '<b>M</b> abre el mapa: arrastra para moverlo, la rueda acerca y un clic en cualquier sitio (o en un lugar de la lista) hace el viaje rápido. <b>T</b> adelanta el reloj una hora: de noche se encienden las ventanas y las farolas.',
@@ -102,6 +112,8 @@ export const BRASIL: Record<string, string> = {
     'Perto de um carro estacionado, <b>F</b> entra (e sai). <b>W</b> acelera, <b>S</b> freia e dá ré, <b>A</b> e <b>D</b> viram, <b>Espaço</b> é o freio de mão. <b>B</b> buzina, <b>C</b> olha para trás e <b>V</b> troca a distância da câmera.',
   '<b>M</b> abre o mapa: arraste para mover, a roda aproxima e um clique em qualquer sítio (ou num lugar da lista) faz a viagem rápida. <b>T</b> adianta o relógio uma hora: à noite acendem-se as janelas e os candeeiros.':
     '<b>M</b> abre o mapa: arraste para mover, a rodinha aproxima e um clique em qualquer ponto (ou em um lugar da lista) faz a viagem rápida. <b>T</b> adianta o relógio uma hora: à noite as janelas e os postes se acendem.',
+  '<b>Y</b> muda o tempo: sol, céu nublado ou chuva. Com chuva o chão fica molhado e espelha as luzes; o tempo também muda sozinho de três em três horas.':
+    '<b>Y</b> muda o tempo: sol, céu nublado ou chuva. Com chuva o chão fica molhado e espelha as luzes; o tempo também muda sozinho a cada três horas.',
   'Percebido': 'Entendi',
   'Sensibilidade do rato': 'Sensibilidade do mouse',
   'Clique num sítio do mapa ou escolha um lugar.': 'Clique em um ponto do mapa ou escolha um lugar.',

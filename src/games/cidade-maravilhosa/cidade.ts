@@ -49,6 +49,7 @@ export const RIO: City = {
   text: { back: t('Voltar ao Rio'), swimming: t('Nadando'), sunk: t('O carro afundou.') },
   // fim de tarde: o sol baixo e quente
   hour: 16,
+  weather: { rain: 0.2 },
   // o Metrô (prateado com laranja), os trens da SuperVia e o VLT do Centro (branco, articulado)
   rail: { metro: 0xe86a1c, train: 0xf0b400, tram: 0xf4f6f8, modernTram: true },
   // o verde tropical (a foto da relva é de um prado europeu, mais seco)

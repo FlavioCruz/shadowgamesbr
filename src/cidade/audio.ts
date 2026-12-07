@@ -12,6 +12,7 @@ export class Sound {
   private filter!: BiquadFilterNode;
   private windGain!: GainNode;
   private hornGain!: GainNode;
+  private rainGain!: GainNode;
   volume = 0.7;
   start(): void {
     if (this.ctx) {
@@ -55,6 +56,21 @@ export class Sound {
     this.windGain.gain.value = 0;
     src.connect(wf).connect(this.windGain).connect(this.master);
     src.start();
+    // chuva: o mesmo ruído, mais agudo e chiado (gotas no chão), com o rumor grave por baixo
+    const rs = ctx.createBufferSource();
+    rs.buffer = noise;
+    rs.loop = true;
+    rs.playbackRate.value = 0.83;
+    const rh = ctx.createBiquadFilter();
+    rh.type = 'highpass';
+    rh.frequency.value = 900;
+    const rl = ctx.createBiquadFilter();
+    rl.type = 'lowpass';
+    rl.frequency.value = 7000;
+    this.rainGain = ctx.createGain();
+    this.rainGain.gain.value = 0;
+    rs.connect(rh).connect(rl).connect(this.rainGain).connect(this.master);
+    rs.start();
     // buzina: duas notas (como as dos carros europeus, fá e lá)
     this.hornGain = ctx.createGain();
     this.hornGain.gain.value = 0;
@@ -92,6 +108,11 @@ export class Sound {
     this.filter.frequency.setTargetAtTime(300 + throttle * 900 + rpm * 0.15, t, 0.08);
     this.engineGain.gain.setTargetAtTime(driving ? 0.1 + throttle * 0.08 : 0, t, 0.1);
     this.windGain.gain.setTargetAtTime(Math.min(0.25, Math.max(0, kmh - 40) / 500), t, 0.2);
+  }
+  /** A chuva (0-1); dentro do carro ouve-se mais abafada e mais forte (no tejadilho). */
+  rain(level: number, inCar: boolean): void {
+    if (!this.ctx) return;
+    this.rainGain.gain.setTargetAtTime(level * (inCar ? 0.16 : 0.1), this.ctx.currentTime, 0.4);
   }
   horn(on: boolean): void {
     if (!this.ctx) return;

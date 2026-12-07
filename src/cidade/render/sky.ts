@@ -72,6 +72,8 @@ export class Sky {
   readonly water: THREE.Mesh;
   hour = 10;
   cloudCover = 0.5;
+  /** O céu encoberto que o ambiente tem (para o refazer quando o tempo muda). */
+  private envOvercast = 0;
   private skyMat: THREE.ShaderMaterial;
   private envRT: THREE.WebGLCubeRenderTarget;
   private irrRT: THREE.WebGLCubeRenderTarget;
@@ -110,6 +112,8 @@ export class Sky {
     this.envMat.uniforms = THREE.UniformsUtils.clone(this.skyMat.uniforms);
     this.envMat.uniforms.sunDir = { value: this.sun };
     this.envMat.uniforms.time = shared.time;
+    this.envMat.uniforms.overcast = shared.overcast;
+    this.envMat.uniforms.rain = shared.rain;
     // o cubo do ambiente calcula a atmosfera (e não lê o próprio cubo)
     this.envMat.uniforms.visible = { value: 0 };
     this.envMat.uniforms.envSky = { value: null };
@@ -184,13 +188,15 @@ export class Sky {
     for (const m of [this.skyMat, this.envMat]) {
       m.uniforms.sunPower.value = Math.max(sunPower, 0.0001);
       m.uniforms.moonPower.value = moonPower;
-      m.uniforms.cloudCover.value = this.cloudCover;
+      // com o céu encoberto as nuvens fecham-se
+      m.uniforms.cloudCover.value = this.cloudCover + (0.97 - this.cloudCover) * shared.overcast.value;
       m.uniforms.camPos.value.set(cam.x, Math.max(cam.y, 0), cam.z);
     }
     // a luz que projeta sombras: o sol de dia, a lua de noite
     if (elev > -0.02) {
       shared.sunDir.value.copy(sun);
-      transmittance(Math.max(elev, 0.005), this.trans).multiplyScalar(SUN_POWER * THREE.MathUtils.smoothstep(elev, -0.02, 0.03));
+      // as nuvens de um céu encoberto tapam o sol: fica a luz do céu (as sombras quase somem)
+      transmittance(Math.max(elev, 0.005), this.trans).multiplyScalar(SUN_POWER * THREE.MathUtils.smoothstep(elev, -0.02, 0.03) * (1 - 0.88 * shared.overcast.value));
       shared.sunRadiance.value.copy(this.trans);
     } else {
       shared.sunDir.value.set(-sun.x, Math.abs(sun.y) + 0.35, -sun.z).normalize();
@@ -198,8 +204,9 @@ export class Sky {
     }
     // o cubo do ambiente: a cada 2 s, ou já se a hora saltou
     this.envAge += dt;
-    if (this.envAge > 2 || Math.abs(h - this.lastHour) > 0.25) {
+    if (this.envAge > 2 || Math.abs(h - this.lastHour) > 0.25 || Math.abs(shared.overcast.value - this.envOvercast) > 0.08) {
       this.envAge = 0;
+      this.envOvercast = shared.overcast.value;
       this.lastHour = h;
       this.cubeCam.position.set(0, 0, 0);
       this.cubeCam.update(renderer, this.envScene);

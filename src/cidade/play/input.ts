@@ -78,5 +78,6 @@ export const KEY = {
   horn: ['KeyB'],
   map: ['KeyM'],
   time: ['KeyT'],
+  weather: ['KeyY'],
   menu: ['Escape', 'KeyP']
 } as const;

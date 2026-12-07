@@ -39,6 +39,10 @@ export const shared = {
   shadowTexel: { value: 1 / 4096 },
   shadowCount: { value: 0 },
   fogDensity: { value: 0.0006 },
+  /** O tempo (play/weather.ts): o chão molhado (0-1), a chuva a cair (0-1) e o céu encoberto (0-1). */
+  wet: { value: 0 },
+  rain: { value: 0 },
+  overcast: { value: 0 },
   fogFalloff: { value: 1 / 260 },
   /** Onde o mundo carregado acaba: a partir daqui o ar fecha tudo (m). */
   worldFade: { value: new THREE.Vector2(900, 1200) },
@@ -118,6 +122,8 @@ uniform vec3 roomCenter;
 uniform vec2 roomAxis;
 uniform vec3 roomSize;
 uniform float roomOn;
+uniform float wet;
+uniform float rain;
 /* 1 dentro da sala do interior aberto (acima do soalho) */
 float inRoom(vec3 w) {
   if (roomOn < 0.5) return 0.0;
@@ -207,8 +213,44 @@ vec3 envSpec(vec3 r, float rough) {
   return textureLod(envMap, r, sqrt(rough) * envMaxMip).rgb;
 }
 
+/** A chuva no chão: o que está molhado escurece (a água enche os poros) e fica liso; no chão plano, onde o ruído
+ * deixa a água juntar, poças de espelho com os anéis das gotas enquanto chove. O SSR reflete o que ficar liso.
+ * Lá dentro (DRY, INDOOR ou a sala aberta) fica seco. */
+void wetten(inout vec3 albedo, inout vec3 n, inout float rough, float metal) {
+  #if !defined(DRY) && !defined(INDOOR)
+  if (wet <= 0.0 || gWater) return;
+  float w = wet * (1.0 - inRoom(vWorld));
+  if (w <= 0.0) return;
+  float up = smoothstep(0.5, 0.95, n.y);
+  // as paredes molham-se menos (e só a escorrer); o chão todo
+  float k = w * mix(0.35, 1.0, up);
+  albedo *= mix(1.0, 0.58, k * (1.0 - metal));
+  rough = mix(rough, min(rough, 0.28), k);
+  float pm = noise2(vWorld.xz * 0.31) * 0.6 + noise2(vWorld.xz * 1.37 + 7.1) * 0.4;
+  float pud = smoothstep(0.985, 0.995, n.y) * smoothstep(0.57, 0.63, pm) * smoothstep(0.35, 0.9, w);
+  if (pud <= 0.0) return;
+  albedo *= mix(1.0, 0.6, pud);
+  rough = mix(rough, 0.015, pud);
+  vec3 nw = vec3(0.0, 1.0, 0.0);
+  if (rain > 0.0) {
+    // os anéis das gotas: uma gota por célula de 30 cm, a cada ~1,1 s, num sítio sorteado
+    vec2 q = vWorld.xz * 3.3;
+    vec2 cell = floor(q);
+    float h = hash12(cell);
+    float t = fract(time * 0.9 + h);
+    vec2 c = vec2(hash12(cell + 7.3), hash12(cell + 3.1)) * 0.6 + 0.2;
+    vec2 d = fract(q) - c;
+    float r = length(d);
+    float ring = (1.0 - t) * exp(-pow((r - t * 0.45) * 22.0, 2.0)) * step(h, rain);
+    nw = normalize(vec3(d.x / max(r, 1e-3) * ring * 0.6, 1.0, d.y / max(r, 1e-3) * ring * 0.6));
+  }
+  n = normalize(mix(n, nw, pud));
+  #endif
+}
+
 /** A luz toda de uma superfície: devolve a cor (HDR) e, no alfa, quanto dela é ambiente. */
 vec4 lit(vec3 albedo, vec3 n, float rough, float metal, float occ, vec3 emissive, float shadow) {
+  wetten(albedo, n, rough, metal);
   vec3 V = normalize(cameraPosition - vWorld);
   float NoV = clamp(dot(n, V), 1e-3, 1.0);
   vec3 L = sunDir;
@@ -282,7 +324,8 @@ vec4 fogged(vec4 c) {
   float k = fogFalloff;
   float dy = d.y * k;
   float shape = abs(dy) > 1e-3 ? (1.0 - exp(-dy)) / dy : 1.0;
-  float od = fogDensity * exp(-k * max(cameraPosition.y, 0.0)) * dist * shape;
+  // com chuva o ar fecha-se (a cortina de água ao longe)
+  float od = fogDensity * (1.0 + rain * 6.0) * exp(-k * max(cameraPosition.y, 0.0)) * dist * shape;
   float T = exp(-od) * (1.0 - smoothstep(worldFade.x, worldFade.y, dist));
   vec3 ins = hazeColor(v, max(v.y, 0.0) * 0.6 + 0.04);
   // o ar contra o sol: neblina quente (dispersão para a frente)
@@ -1465,6 +1508,9 @@ uniform vec3 camPos;
    nuvens, o sol e as estrelas */
 uniform samplerCube envSky;
 uniform float visible;
+/* o céu encoberto (0-1): cinzento, mais claro no alto (o céu nublado da CIE), sem sol */
+uniform float overcast;
+uniform float rain;
 ${SKY_SEEN}
 
 const float R_E = 6360e3, R_A = 6420e3;
@@ -1569,6 +1615,13 @@ vec3 skyColor(vec3 rd, bool disk) {
     // marinho da atmosfera limpa não é o céu das fotos)
     float lum2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
     c = mix(c, vec3(lum2) * vec3(0.95, 0.98, 1.04) * 1.15, 0.1 * smoothstep(0.0, 0.3, sunDir.y));
+    if (overcast > 0.0) {
+      // céu nublado: L(θ) = Lz (1 + 2 sen θ) / 3, com Lz ~2,4 vezes o zénite limpo (a luz do sol espalhada nas
+      // nuvens), mais escuro quanto mais chove
+      float zl = dot(zen, vec3(0.2126, 0.7152, 0.0722)) + 0.002 * moonPower;
+      vec3 grey = vec3(zl * 2.4 * (1.0 + 2.0 * dir.y) / 3.0) * vec3(0.93, 0.96, 1.0) * (1.0 - 0.4 * rain);
+      c = mix(c, grey, overcast * 0.92);
+    }
   }
   // poluição luminosa da cidade, no horizonte
   c += vec3(1.0, 0.55, 0.25) * 0.012 * moonPower / max(moonPower, 1e-6) * step(sunPower, 0.5) * exp(-dir.y * 9.0);
@@ -1577,12 +1630,12 @@ vec3 skyColor(vec3 rd, bool disk) {
     // o céu que se vê (não a luz do ambiente)
     c = skySeen(c);
     float mu = dot(rd, sunDir);
-    c += vec3(1.0, 0.95, 0.85) * smoothstep(0.99995, 0.99999, mu) * 600.0 * sunUp * sunPower / 20.0;
+    c += vec3(1.0, 0.95, 0.85) * smoothstep(0.99995, 0.99999, mu) * 600.0 * sunUp * sunPower / 20.0 * (1.0 - overcast);
     float mm = dot(rd, moonDir);
-    c += vec3(0.9, 0.92, 1.0) * smoothstep(0.99985, 0.99992, mm) * 3.0 * (1.0 - sunUp);
+    c += vec3(0.9, 0.92, 1.0) * smoothstep(0.99985, 0.99992, mm) * 3.0 * (1.0 - sunUp) * (1.0 - overcast);
     // estrelas
     vec3 q = floor(rd * 420.0);
-    float star = step(0.9968, h13(q)) * (1.0 - sunUp) * smoothstep(0.05, 0.3, rd.y) * (0.5 + 0.5 * sin(time * 2.0 + h13(q + 1.0) * 30.0));
+    float star = step(0.9968, h13(q)) * (1.0 - sunUp) * (1.0 - overcast) * smoothstep(0.05, 0.3, rd.y) * (0.5 + 0.5 * sin(time * 2.0 + h13(q + 1.0) * 30.0));
     c += vec3(star) * 0.08;
   }
   // nuvens: uma camada a 1500 m, iluminada pelo sol (com sombra própria) e pelo céu
@@ -1598,7 +1651,9 @@ vec3 skyColor(vec3 rd, bool disk) {
       float hg = (1.0 - g * g) / (4.0 * PI * pow(1.0 + g * g - 2.0 * g * mu, 1.5));
       vec3 sunT = sunDir.y > -0.05 ? vec3(1.0, 0.97, 0.92) * sunPower * 0.05 * smoothstep(-0.05, 0.25, L.y) + vec3(1.0, 0.45, 0.2) * sunPower * 0.05 * (1.0 - smoothstep(-0.02, 0.25, L.y)) * step(-0.05, L.y) : vec3(0.6, 0.7, 1.0) * moonPower * 0.02;
       vec3 amb = textureLod(envSky, vec3(0.0, 1.0, 0.0), 4.0).rgb * 1.6;
-      vec3 cc = sunT * (exp(-toward * 2.2) * (0.6 + hg * 6.0) + 0.08) + amb * (1.0 - d * 0.4);
+      // com o céu encoberto as nuvens perdem o sol e ficam pesadas, cinzentas por baixo
+      sunT *= 1.0 - 0.85 * overcast;
+      vec3 cc = sunT * (exp(-toward * 2.2) * (0.6 + hg * 6.0) + 0.08) + amb * (1.0 - d * 0.4) * (1.0 - 0.35 * overcast);
       // o mesmo ganho do céu que se vê (as nuvens foram afinadas com o ganho 1,35)
       cc *= skyGain() / 1.35;
       float a = d * smoothstep(0.0, 0.12, rd.y);
@@ -1611,7 +1666,7 @@ vec3 skyColor(vec3 rd, bool disk) {
   if (rd.y < 0.0) {
     // abaixo do horizonte: o chão (a luz do sol e do céu devolvida)
     if (!disk) {
-      vec3 ground = vec3(0.24, 0.22, 0.19) * (sunPower * 0.8 * max(sunDir.y, 0.0) / PI * vec3(1.0, 0.95, 0.88) + scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower) * 2.0) + vec3(0.02, 0.018, 0.016) * moonPower;
+      vec3 ground = vec3(0.24, 0.22, 0.19) * (sunPower * 0.8 * max(sunDir.y, 0.0) / PI * vec3(1.0, 0.95, 0.88) * (1.0 - 0.85 * overcast) + scatter(vec3(0.0, 1.0, 0.0), sunDir, sunPower) * 2.0) + vec3(0.02, 0.018, 0.016) * moonPower;
       c = mix(c, ground, smoothstep(0.0, -0.08, rd.y));
     }
   }
@@ -1630,7 +1685,9 @@ export function skyMaterial(): THREE.ShaderMaterial {
       time: shared.time,
       camPos: { value: new THREE.Vector3() },
       envSky: shared.envMap,
-      visible: { value: 1 }
+      visible: { value: 1 },
+      overcast: shared.overcast,
+      rain: shared.rain
     },
     side: THREE.BackSide,
     depthWrite: false,
