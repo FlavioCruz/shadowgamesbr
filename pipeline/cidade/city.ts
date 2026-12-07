@@ -82,9 +82,11 @@ export interface CityDef {
   /**
    * Árvores: parte de palmeiras (nas do OSM sem espécie e nos parques), de pinheiros nas matas, mato nas encostas
    * sem nada a partir deste declive e árvores de alinhamento nos passeios (`street`: a parte das ruas que as
-   * têm; `avenue`: a das avenidas; uma a cada ~11 m).
+   * têm; `avenue`: a das avenidas; uma a cada ~11 m). `palmCoast` [d0, d1, resto]: as palmeiras (as três partes) ficam
+   * inteiras até d0 metros do mar e descem até `resto` delas a d1 (no Rio, a orla tem palmeiras e o interior, a Zona
+   * Norte, quase nenhumas).
    */
-  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number; avenuePalms?: number; streetScale?: number };
+  trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number; avenuePalms?: number; streetScale?: number; palmCoast?: [number, number, number] };
   /** A parte das ruas de pedestres com camelôs (bancas com guarda-sol). */
   vendors?: number;
   /** A parte das ruas de comércio (secundárias e terciárias) com camelôs no passeio. */

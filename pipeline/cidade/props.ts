@@ -10,9 +10,68 @@ import { city } from './city.ts';
 import { GROUND, woodHash as hash, type WoodRule } from '../../src/cidade/data/format.ts';
 
 /** As classes de mata por ponto (`terrain.woods`): as árvores delas nascem na leitura do bloco (format.ts). */
-const WOOD = { park: 1, forest: 2, hill: 3 } as const;
+const WOOD = { park: 1, forest: 2, hill: 3, parkInland: 4 } as const;
 
-export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain, chunks: ChunkSet): { trees: number } {
+/**
+ * A distância ao mar (m) de cada ponto, numa grelha de ~100 m: as células com mais de 60% de água no terreno são mar
+ * (as baías, as lagoas; os rios e canais estreitos não chegam), e a distância corre em 8 direções a partir delas.
+ */
+function seaDistance(terrain: Terrain): { at: (x: number, z: number) => number; sea: number } {
+  const { nx, nz, x0, z0, step, ground } = terrain;
+  const cs = Math.max(1, Math.round(100 / step));
+  const gx = Math.ceil(nx / cs),
+    gz = Math.ceil(nz / cs);
+  const dist = new Float32Array(gx * gz).fill(Infinity);
+  let sea = 0;
+  for (let J = 0; J < gz; J++)
+    for (let I = 0; I < gx; I++) {
+      let w = 0,
+        n = 0;
+      for (let j = J * cs; j < Math.min(nz, (J + 1) * cs); j += 2)
+        for (let i = I * cs; i < Math.min(nx, (I + 1) * cs); i += 2) {
+          n++;
+          if (ground[i + nx * j] === GROUND.water) w++;
+        }
+      if (n && w / n > 0.6) {
+        dist[I + gx * J] = 0;
+        sea++;
+      }
+    }
+  // duas passagens de chanfro (8 vizinhos), em metros
+  const cm = cs * step,
+    dm = cm * Math.SQRT2;
+  const relax = (k: number, k2: number, d: number) => {
+    if (dist[k2] + d < dist[k]) dist[k] = dist[k2] + d;
+  };
+  for (let J = 0; J < gz; J++)
+    for (let I = 0; I < gx; I++) {
+      const k = I + gx * J;
+      if (I > 0) relax(k, k - 1, cm);
+      if (J > 0) {
+        relax(k, k - gx, cm);
+        if (I > 0) relax(k, k - gx - 1, dm);
+        if (I < gx - 1) relax(k, k - gx + 1, dm);
+      }
+    }
+  for (let J = gz - 1; J >= 0; J--)
+    for (let I = gx - 1; I >= 0; I--) {
+      const k = I + gx * J;
+      if (I < gx - 1) relax(k, k + 1, cm);
+      if (J < gz - 1) {
+        relax(k, k + gx, cm);
+        if (I < gx - 1) relax(k, k + gx + 1, dm);
+        if (I > 0) relax(k, k + gx - 1, dm);
+      }
+    }
+  const at = (x: number, z: number) => {
+    const I = Math.min(gx - 1, Math.max(0, Math.floor((x - x0) / step / cs))),
+      J = Math.min(gz - 1, Math.max(0, Math.floor((z - z0) / step / cs)));
+    return dist[I + gx * J];
+  };
+  return { at, sea: sea / (gx * gz) };
+}
+
+export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain, chunks: ChunkSet): { trees: number; sea?: number; parksInland?: number } {
   const { nx, nz, x0, z0, step } = terrain;
   // ocupação: prédios e vias (as árvores não nascem em cima)
   const busy = new Uint8Array(nx * nz);
@@ -37,11 +96,20 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     trees++;
   };
   const cfg = city().trees ?? {};
+  // as palmeiras pela distância ao mar (City.trees.palmCoast): a orla inteira, o interior com uma parte só
+  const coast = cfg.palmCoast;
+  const seaD = coast ? seaDistance(terrain) : null;
+  const palmK = (x: number, z: number): number => {
+    if (!coast || !seaD) return 1;
+    const [d0, d1, rest] = coast;
+    const t = Math.min(1, Math.max(0, (seaD.at(x, z) - d0) / (d1 - d0)));
+    return 1 - (1 - rest) * t * t * (3 - 2 * t);
+  };
   const PALM = /arecaceae|palm|palmeira|roystonea|syagrus|cocos|phoenix|washingtonia|archontophoenix|livistona|dypsis|euterpe|butia/i;
   for (const t of osm.trees) {
     const taxon = `${t.tags.genus || ''} ${t.tags.species || ''} ${t.tags.taxon || ''} ${t.tags['species:pt'] || ''}`;
     const needle = /needle/.test(t.tags.leaf_type || '') || /pinus|cupressus|cedrus/i.test(taxon);
-    const palm = PALM.test(taxon) || (!taxon.trim() && !needle && hash(Math.round(t.x), Math.round(t.z), 5) < (cfg.palms ?? 0));
+    const palm = PALM.test(taxon) || (!taxon.trim() && !needle && hash(Math.round(t.x), Math.round(t.z), 5) < (cfg.palms ?? 0) * palmK(t.x, t.z));
     const h = parseFloat(t.tags.height || '');
     const sc = h > 2 && h < 40 ? h / 9 : 0.8 + hash(Math.round(t.x), Math.round(t.z), 3) * 0.5;
     plant(t.x, t.z, sc, palm ? 2 : needle ? 1 : 0, hash(Math.round(t.x), Math.round(t.z), 4) * 6.283);
@@ -74,7 +142,8 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
       const SW = road.cls <= 3 ? 3 : 2.2;
       const off = road.width / 2 + SW * 0.62;
       // avenidas de palmeiras (a avenida toda: a Atlântica, a do Maracanã, a do Brasil na Foz)
-      const palmRoad = road.cls <= 3 && hash(road.id % 100000, 2, 37) < (cfg.avenuePalms ?? 0);
+      const mid = pts[pts.length >> 1];
+      const palmRoad = road.cls <= 3 && hash(road.id % 100000, 2, 37) < (cfg.avenuePalms ?? 0) * palmK(mid[0], mid[2]);
       for (const side of [-1, 1]) {
         let acc = 5 + hash(road.id % 100000, side, 32) * 6;
         for (let i = 0; i + 1 < pts.length; i++) {
@@ -148,12 +217,26 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
         if (woods[k] !== WOOD.forest) woods[k] = WOOD.hill;
       }
   }
+  // os parques longe do mar: a classe com poucas palmeiras
+  let inland = 0;
+  if (coast) {
+    for (let j = 0; j < nz; j++)
+      for (let i = 0; i < nx; i++) {
+        const k = i + nx * j;
+        if (woods[k] === WOOD.park && palmK(x0 + i * step, z0 + j * step) < 0.5) {
+          woods[k] = WOOD.parkInland;
+          inland++;
+        }
+      }
+  }
   const rules: WoodRule[] = [
     // os parques: copa quase fechada (uma árvore a cada ~80 m²; era ~120 m² e, de cima, eram árvores soltas num relvado
     // onde as fotos têm mata: a Rotunda da Boavista, o Parque da Cidade, o Campo de Santana)
     { density: 0.2, share: cfg.parkPalms ?? 0, alt: 2 },
     { density: 0.32, share: cfg.forestNeedles ?? 0.45, alt: 1 },
-    { density: 0.3, share: cfg.forestNeedles ?? 0.45, alt: 1 }
+    { density: 0.3, share: cfg.forestNeedles ?? 0.45, alt: 1 },
+    // os parques longe do mar (só com palmCoast): a mesma copa, com a parte de palmeiras do interior
+    { density: 0.2, share: (cfg.parkPalms ?? 0) * (coast ? coast[2] : 1), alt: 2 }
   ];
   terrain.woods = woods;
   terrain.woodRules = rules;
@@ -168,5 +251,5 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     const parts = chunks.at(p.x, p.z);
     if (parts) parts.labels.push({ name: p.name, x: p.x - parts.ox, z: p.z - parts.oz, angle: 0, kind: 1 });
   }
-  return { trees };
+  return { trees, sea: seaD?.sea, parksInland: coast ? inland : undefined };
 }

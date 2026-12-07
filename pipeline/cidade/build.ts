@@ -156,7 +156,7 @@ const qc = def.quayColor ?? 0xb4ab9e;
 const nq = buildQuays(terrain, chunks, osm.coastlines, osm.areas, [(qc >> 16) & 255, (qc >> 8) & 255, qc & 255], def.bareGround === 'grass');
 lap(`${nq} trechos de muro de cais (${((nq * 4) / 1000).toFixed(1)} km)`);
 const pr = buildProps(osm, profiled, terrain, chunks);
-lap(`${pr.trees} árvores`);
+lap(`${pr.trees} árvores${pr.sea !== undefined ? ` (palmeiras pela distância ao mar: ${(pr.sea * 100).toFixed(1)}% do mapa é mar, ${pr.parksInland} pontos de parque no interior)` : ''}`);
 // nem árvores onde está um monumento (no lugar do prédio que ele substitui)
 for (const s of def.statues ?? []) {
   if (!s.clear) continue;
