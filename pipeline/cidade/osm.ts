@@ -31,6 +31,9 @@ export interface Road {
   marine?: number;
   /** Só ônibus (os corredores do BRT): os carros não entram. */
   bus?: boolean;
+  /** Ciclofaixa pintada na faixa de rodagem, à esquerda e à direita do sentido da via (cycleway:*=lane). */
+  cycleL?: boolean;
+  cycleR?: boolean;
   /** Pista ou caminho de circulação de aeroporto: asfalto, fora do trânsito e sem passeios nem candeeiros. */
   air?: boolean;
   maxspeed: number;
@@ -242,6 +245,9 @@ function roadOf(w: OsmWay): Road | null {
     bridgeName: t['bridge:name'] || (t.bridge && t.name && /ponte|viaduto/i.test(t.name) ? t.name : ''),
     marine: parseFloat(t['maxheight:marine'] || t['seamark:bridge:clearance_height'] || t['seamark:bridge:clearance_height_closed'] || '') || 0,
     bus: t.highway === 'busway',
+    // a ciclofaixa: de cada lado, ou nos dois; sem lado, à direita nas vias de sentido único e dos dois lados nas outras
+    cycleL: t['cycleway:left'] === 'lane' || t['cycleway:both'] === 'lane' || (t.cycleway === 'lane' && ow === 0),
+    cycleR: t['cycleway:right'] === 'lane' || t['cycleway:both'] === 'lane' || t.cycleway === 'lane',
     air,
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),

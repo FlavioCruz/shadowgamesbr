@@ -1232,7 +1232,9 @@ export function roadMaterial(): THREE.ShaderMaterial {
         if (inRoom(vWorld) > 0.5) discard;
         vec3 n = normalize(vNormal);
         vec4 at = floor(vAttr + 0.5);
-        float cls = at.x, flags = at.y, lanes = max(1.0, at.z), width = max(1.0, at.w / 4.0);
+        float cls = at.x, flags = at.y, lanes = max(1.0, mod(at.z, 16.0)), width = max(1.0, at.w / 4.0);
+        // a ciclofaixa pintada (bits 16 e 32 das faixas): à esquerda (u = 1) e à direita (u = 0) do sentido da via
+        bool cycleL = mod(floor(at.z / 16.0), 2.0) >= 1.0, cycleR = mod(floor(at.z / 32.0), 2.0) >= 1.0;
         bool oneway = mod(flags, 2.0) >= 1.0;
         bool cobble = mod(floor(flags / 2.0), 2.0) >= 1.0;
         bool sidewalk = mod(floor(flags / 4.0), 2.0) >= 1.0;
@@ -1372,6 +1374,29 @@ export function roadMaterial(): THREE.ShaderMaterial {
           albedo *= 1.0 - tyre * 0.15 * (0.6 + 0.4 * noise2(ruv * 0.3));
           float stain = smoothstep(0.62, 0.66, noise2(vWorld.xz * 0.08));
           albedo *= 1.0 - stain * 0.15;
+          // remendos: a cada ~30 m, num terço dos troços, um retângulo de asfalto mais novo (mais escuro) ou mais velho
+          // (mais claro) com a junta à volta (as valas da água, do gás e dos cabos)
+          if (!runway && !taxiway && cls <= ${ROAD.service}.0) {
+            float ps = floor(along / 30.0);
+            float ph = hash12(vec2(ps, width * 3.1));
+            if (ph < 0.35) {
+              vec2 pc = vec2(hash12(vec2(ps, 1.7)) * width, ps * 30.0 + 5.0 + hash12(vec2(ps, 2.9)) * 20.0);
+              vec2 phs = vec2(0.6 + hash12(vec2(ps, 4.3)) * 1.4, 1.0 + hash12(vec2(ps, 5.1)) * 3.5);
+              vec2 pd = abs(ruv - pc) - phs;
+              float inside = step(max(pd.x, pd.y), 0.0);
+              float seam = (1.0 - smoothstep(0.0, 0.06, abs(max(pd.x, pd.y)))) * step(max(pd.x, pd.y), 0.06);
+              albedo *= mix(1.0, ph < 0.2 ? 0.72 : 1.18, inside);
+              albedo *= 1.0 - seam * 0.45;
+            }
+          }
+          // a ciclofaixa: 1,6 m de asfalto vermelho junto ao lancil, com a linha branca do lado dos carros
+          if ((cycleL || cycleR) && width >= 6.0 && !runway && !taxiway) {
+            float dr = cycleR ? across : 1e3, dl = cycleL ? width - across : 1e3;
+            float dc = min(dr, dl);
+            if (dc < 1.6) albedo = vec3(dot(albedo, vec3(0.333))) * vec3(1.85, 0.62, 0.48);
+            float cl = line(dc, 1.62, 0.15) * (0.7 + 0.3 * smoothstep(0.3, 0.7, noise2(ruv * vec2(2.0, 0.5))));
+            albedo = mix(albedo, vec3(0.8, 0.79, 0.74), cl * 0.92);
+          }
           // tampas de esgoto: uma a cada ~38 m, no meio de uma faixa sorteada (ferro fundido com o aro e a grelha
           // em losango, mais lisa que o asfalto: brilha molhada)
           if (!runway && !taxiway && cls <= ${ROAD.service}.0 && width > 4.0) {
