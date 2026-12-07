@@ -144,9 +144,20 @@ export function carBodyGeometry(lod = false): THREE.BufferGeometry {
   // espelhos retrovisores
   const extras: THREE.BufferGeometry[] = [];
   for (const sx of lod ? [] : [-1, 1]) {
-    const m = new THREE.BoxGeometry(0.2, 0.12, 0.14, 2, 2, 2);
-    m.translate(sx * 0.97, 1.0, -0.62);
+    // a caixa do espelho arredondada (um elipsoide achatado atrás) e o braço que a prende à porta (era um cubo)
+    const m = new THREE.SphereGeometry(0.5, 14, 10);
+    const mp = m.getAttribute('position');
+    for (let i = 0; i < mp.count; i++) {
+      const z = mp.getZ(i);
+      mp.setXYZ(i, mp.getX(i) * 0.22, mp.getY(i) * 0.13, (z > 0 ? z * 0.35 : z) * 0.15);
+    }
+    m.rotateY(sx * 0.12);
+    m.translate(sx * 1.02, 1.0, -0.62);
     extras.push(m);
+    const arm = new THREE.CylinderGeometry(0.018, 0.024, 0.14, 6);
+    arm.rotateZ(Math.PI / 2);
+    arm.translate(sx * 0.9, 0.97, -0.6);
+    extras.push(arm);
   }
   const parts = [g, ...extras].map(x => (x.index ? x.toNonIndexed() : x));
   const all = new THREE.BufferGeometry();

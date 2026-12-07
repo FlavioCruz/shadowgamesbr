@@ -641,14 +641,14 @@ export async function boot(city: City): Promise<void> {
   const traffic = new Traffic({
     car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
     bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
-    metroNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 12, city.rail?.metro ?? 0xf2b200),
-    metroMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 18, city.rail?.metro ?? 0xf2b200),
-    tram: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 5, 0x5e0f12),
-    bonde: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 3, 0xe0b010),
-    vltNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 12, city.rail?.tram ?? 0xffffff),
-    vltMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.tram ?? 0xffffff),
-    trainCab: fleet(railGeometry(RAIL.trainCab), railMaterial(RAIL.trainCab), 8, city.rail?.train ?? 0xc8102e),
-    trainMid: fleet(railGeometry(RAIL.train), railMaterial(RAIL.train), 4, city.rail?.train ?? 0xc8102e)
+    metroNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.metro ?? 0xf2b200),
+    metroMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 18, city.rail?.metro ?? 0xf2b200),
+    tram: fleet(railGeometry(RAIL.heritage), Object.assign(railMaterial(RAIL.heritage), { name: 'carril' }), 5, 0x5e0f12),
+    bonde: fleet(railGeometry(RAIL.heritage), Object.assign(railMaterial(RAIL.heritage), { name: 'carril' }), 3, 0xe0b010),
+    vltNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
+    vltMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
+    trainCab: fleet(railGeometry(RAIL.trainCab), Object.assign(railMaterial(RAIL.trainCab), { name: 'carril' }), 8, city.rail?.train ?? 0xc8102e),
+    trainMid: fleet(railGeometry(RAIL.train), Object.assign(railMaterial(RAIL.train), { name: 'carril' }), 4, city.rail?.train ?? 0xc8102e)
   });
   traffic.modernTram = !!city.rail?.modernTram;
   // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
