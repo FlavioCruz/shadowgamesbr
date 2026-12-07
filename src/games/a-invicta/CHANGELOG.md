@@ -13,15 +13,23 @@ Quintais, cabos, árvores e chuva.
 - **Quintais e lotes**: dentro dos quarteirões, o chão que não é rua, praça nem jardim é um mosaico de quintais de
   cimento, terra batida, mato, ladrilho e calçada (era um cinza liso); junto às ruas, calçada.
 - **Fiação aérea** nos bairros de fora do centro: postes de betão com os cabos e os transformadores.
-- **Muros e portões** na frente das casas recuadas da rua, alguns com grafites.
+- **Muros, sebes e gradis** na frente das casas recuadas da rua, com o portão; alguns muros com grafites.
+- **Lojas** em todo o rés-do-chão de muitos prédios das ruas principais, com letreiros e toldos.
+- **Ciclovias** em asfalto vermelho com as linhas, e as **pistas do aeroporto** com as marcas.
+- **Candeeiros** nos tabuleiros das pontes.
 - **Placas de STOP e de cedência de passagem** nos cruzamentos sem semáforo, e as **placas de direção** azuis nas
   avenidas, antes dos cruzamentos.
 - **Sete espécies de árvore**: plátano, tília, magnólia, carvalho, pinheiro-manso, pinheiro-bravo e eucalipto; e
   arbustos nos quintais, alguns floridos.
 
 ### Mudado
-- **O céu de dia** mais claro, com a névoa de calor; a cidade ao longe desfaz-se na cor do céu, sem a faixa cinzenta
-  no horizonte.
+- **O céu de dia** mais claro, com a névoa de calor e nuvens maiores; a cidade ao longe desfaz-se na cor do céu, sem
+  a faixa cinzenta no horizonte.
+- **Os passeios** em granito (cubos cinzentos e lajes, alguma calçada branca), sem as ondas de Lisboa; na encosta
+  ficam planos, com um muro por baixo (eram rampas).
+- **Mais carros estacionados**, dos dois lados das ruas.
+- **Os blocos de habitação** fora do centro com pastilha, reboco ou azulejo e varandas (pareciam escritórios).
+- **Os telhados** com a telha de idades diferentes, e os pavilhões grandes com cobertura clara; a relva verde.
 
 ## [0.19.0] — 2026-12-06
 

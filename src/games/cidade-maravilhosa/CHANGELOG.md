@@ -14,7 +14,12 @@ Quintais, fiação, as árvores do Rio e chuva.
   batida, mato, lajota e calçada (era tudo gramado); junto às ruas, calçada.
 - **A fiação aérea**: postes de concreto com os cabos de energia, de telefone e de internet e os transformadores, em
   quase todas as ruas fora do Centro.
-- **Muros e portões** na frente das casas recuadas da rua, muitos com pichação.
+- **Muros, grades e cercas vivas** na frente das casas recuadas da rua, com o portão; muitos muros com pichação.
+- **Comércio** em todo o térreo de muitos prédios das vias principais (Madureira, Penha, Méier), com letreiros e
+  toldos.
+- **Ciclovias** em asfalto vermelho com as faixas, **avenidas de palmeiras** e as **pistas do aeroporto** com a
+  sinalização.
+- **Postes de luz** nos tabuleiros das pontes.
 - **Camelôs** nas ruas de pedestres: bancas com mercadoria e guarda-sol.
 - **Placas de PARE e de dê a preferência** nos cruzamentos sem semáforo, e as **placas de direção** verdes nas
   avenidas, antes dos cruzamentos.
@@ -27,8 +32,12 @@ Quintais, fiação, as árvores do Rio e chuva.
 - **O mar** azul-esverdeado (era o verde-escuro do Douro), com a espuma da arrebentação na areia das praias.
 
 ### Mudado
-- **O céu de dia** mais claro, com a névoa de calor; a cidade ao longe se desfaz na cor do céu, sem a faixa cinza
-  no horizonte.
+- **O céu de dia** mais claro, com a névoa de calor e nuvens maiores; a cidade ao longe se desfaz na cor do céu, sem
+  a faixa cinza no horizonte.
+- **As calçadas**: as ondas de pedra portuguesa só no calçadão de Copacabana, de Ipanema e do Leblon; na encosta
+  ficam planas, com um muro embaixo (eram rampas).
+- **Mais carros estacionados**, dos dois lados das ruas.
+- **Os telhados** com a telha de idades diferentes, e os galpões grandes com cobertura clara.
 
 ## [0.11.0] — 2026-12-06
 
