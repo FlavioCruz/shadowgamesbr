@@ -13,6 +13,7 @@ import { loadPhotoTextures } from './render/textures.ts';
 import { leafTexture, leafUniform, SPECIES, treeMaterial, treeDepthMaterial } from './render/trees.ts';
 import { Sky, setSunPlace } from './render/sky.ts';
 import { Rain } from './render/rain.ts';
+import { buildShallow } from './render/shallow.ts';
 import { Weather, WEATHER_NAMES, type Sky3 } from './play/weather.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
@@ -64,6 +65,7 @@ export async function boot(city: City): Promise<void> {
   setSunPlace(city.sun.lat, city.sun.lon, city.sun.utc, city.sun.day);
   if (city.grassTint) shared.grassTint.value.set(...city.grassTint);
   if (city.waterTint) shared.waterTint.value.set(...city.waterTint);
+  if (city.shallowTint) shared.shallowTint.value.set(...city.shallowTint);
   if (city.seaBeaches) shared.seaBeaches.value = 1;
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
@@ -191,6 +193,8 @@ export async function boot(city: City): Promise<void> {
     shared.waveZones.value[i].set(x, z, r);
   });
   const overview = decodeOverview(await fetchBinary(`${base}map.bin`));
+  // a água rasa junto às praias (o turquesa sobre a areia)
+  buildShallow(overview);
   const mapImg = paintOverview(overview);
   const ground = new Ground();
   // o horizonte (o mapa inteiro em pouca resolução, para lá dos blocos carregados)

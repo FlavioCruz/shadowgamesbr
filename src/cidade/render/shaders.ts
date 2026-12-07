@@ -42,6 +42,11 @@ export const shared = {
   /** Os passeios: 0 calçada portuguesa branca (o Rio), 1 granito (o Porto: cubos cinzentos, lajes e alguma calçada
    * branca, por zona de 160 m). */
   walkStyle: { value: 0 },
+  /** A água rasa junto às praias (render/shallow.ts): a máscara e o retângulo do mundo que ela cobre (x0, z0, lx, lz). */
+  shallowTex: { value: null as THREE.Texture | null },
+  shallowRect: { value: new THREE.Vector4(0, 0, 1, 1) },
+  /** A cor da água rasa sobre a areia (o turquesa do Rio, o verde-acinzentado do Atlântico do Porto). */
+  shallowTint: { value: new THREE.Vector3(0.08, 0.3, 0.28) },
   /** A linha do meio das ciclovias: 0 branca (Porto), 1 amarela (Rio). */
   cycleYellow: { value: 0 },
   /** Onde a calçada tem as ondas de basalto (x, z do centro e raio, em m; raio 0 = nenhuma): Copacabana, Ipanema. */
@@ -113,6 +118,9 @@ uniform vec2 worldFade;
 uniform float night;
 uniform vec3 grassTint;
 uniform vec3 waterTint;
+uniform sampler2D shallowTex;
+uniform vec4 shallowRect;
+uniform vec3 shallowTint;
 uniform float seaBeaches;
 uniform float time;
 uniform float frame;
@@ -1074,13 +1082,14 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         vec3 nS;
         vec4 bank = photoNT(TEX_ROCK, uv / 3.0, nS);
         float dry = max(smoothstep(8.0, 14.0, vWorld.y), seaBeaches);
-        // a areia molhada (escura) só na beira da água
-        vec3 sandCol = vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)) * mix(0.62, 1.0, smoothstep(0.6, 1.6, vWorld.y) * seaBeaches + (1.0 - seaBeaches));
+        // a areia molhada (escura) só na beira da água (os últimos ~0,8 m: com 1,6 m, as praias baixas da Foz ficavam
+        // todas castanhas)
+        vec3 sandCol = vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)) * mix(0.62, 1.0, smoothstep(0.2, 0.8, vWorld.y) * seaBeaches + (1.0 - seaBeaches));
         vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(sandCol, 0.95), dry);
         c = mix(c, sandC, sand);
         nts = normalize(mix(nts, nS, sand * (1.0 - dry)));
         // a rebentação nas praias de mar: a espuma branca que sobe e desce na areia molhada junto à água
-        float swash = sand * seaBeaches * (1.0 - smoothstep(0.6, 1.8, vWorld.y)) * step(-0.3, vWorld.y);
+        float swash = sand * seaBeaches * (1.0 - smoothstep(0.3, 1.0, vWorld.y)) * step(-0.3, vWorld.y);
         if (swash > 0.0) {
           float wave = sin(time * 0.9 + vWorld.x * 0.02 + vWorld.z * 0.013) * 0.5 + 0.5;
           float reach = 0.4 + wave * 1.1;
@@ -1602,6 +1611,15 @@ export function waterMaterial(): THREE.ShaderMaterial {
         vec3 refl = envSpec(R, mix(0.06, 0.14, 1.0 - big));
         // a água funda da cidade (o Douro verde-escuro, o mar do Rio azul-esverdeado), com a luz do céu a entrar
         vec3 deep = waterTint * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05);
+        // a água rasa junto às praias: turquesa sobre a areia, e a areia quase à vista na beira
+        if (shallowRect.z > 1.0) {
+          vec2 suv = (vWorld.xz - shallowRect.xy) / shallowRect.zw;
+          float sh0 = (suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0) ? texture(shallowTex, suv).r : 0.0;
+          vec3 light = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05;
+          vec3 turq = shallowTint * light;
+          vec3 sandy = vec3(0.4, 0.5, 0.38) * light;
+          deep = mix(deep, mix(turq, sandy, smoothstep(0.75, 1.0, sh0)), smoothstep(0.0, 0.7, sh0));
+        }
         vec3 c = mix(deep, refl, F);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
         vec3 H = normalize(V + sunDir);

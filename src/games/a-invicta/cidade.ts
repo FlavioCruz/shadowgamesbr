@@ -51,6 +51,8 @@ export const PORTO: City = {
   // os passeios do Porto: granito (cubos cinzentos e lajes), alguma calçada branca; sem as ondas de Lisboa e do Rio
   walk: { style: 'granito' },
   weather: { rain: 0.3 },
+  // o Atlântico sobre a areia de Matosinhos e da Foz: verde-acinzentado
+  shallowTint: [0.09, 0.22, 0.19],
   // o átrio da estação (do OSM: a parte "Átrio da Estação Ferroviária de São Bento"); a fachada olha a oeste
   halls: [{ id: 'sao-bento', a: [30.7, -486.7], b: [34.8, -528.2], depth: 16, height: 11, outward: -1 }],
   text: { back: t('Voltar ao Porto'), swimming: t('A nadar no Douro'), sunk: t('O carro foi ao fundo do Douro.') }

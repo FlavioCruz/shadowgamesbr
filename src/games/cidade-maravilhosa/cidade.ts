@@ -50,6 +50,8 @@ export const RIO: City = {
   // fim de tarde: o sol baixo e quente
   hour: 16,
   weather: { rain: 0.2 },
+  // o turquesa do mar sobre a areia (Copacabana, Ipanema)
+  shallowTint: [0.06, 0.42, 0.4],
   // a calçada portuguesa; as ondas de basalto no calçadão de Copacabana e no de Ipanema e Leblon
   walk: { style: 'calcada', cycleYellow: true, waves: [[-43.1862, -22.9762, 1400], [-43.1752, -22.9648, 1300], [-43.2045, -22.9868, 1500], [-43.2235, -22.9875, 900]] },
   // o Metrô (prateado com laranja), os trens da SuperVia e o VLT do Centro (branco, articulado)
