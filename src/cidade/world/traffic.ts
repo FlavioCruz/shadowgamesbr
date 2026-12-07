@@ -11,7 +11,7 @@ import * as THREE from 'three';
 import type { ChunkView } from './chunkview.ts';
 import { CAST } from '../render/shadows.ts';
 
-const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4 } as const;
+const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4, bonde: 5 } as const;
 
 interface GNode {
   id: number;
@@ -75,6 +75,8 @@ interface Line {
   pts: THREE.Vector3[];
   acc: number[];
   len: number;
+  /** A caixa da linha no plano (para a distância à câmara). */
+  box: [number, number, number, number];
 }
 
 interface RailUnit {
@@ -96,6 +98,8 @@ export interface TrafficMeshes {
   vltMid: THREE.InstancedMesh;
   metroMid: THREE.InstancedMesh;
   tram: THREE.InstancedMesh;
+  /** O elétrico histórico de bitola estreita (o bonde de Santa Teresa), mesmo numa cidade com VLT. */
+  bonde: THREE.InstancedMesh;
   trainCab: THREE.InstancedMesh;
   trainMid: THREE.InstancedMesh;
 }
@@ -356,7 +360,9 @@ export class Traffic {
       const acc = [0];
       for (let i = 1; i < pts.length; i++) acc.push(acc[i - 1] + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z));
       const len = acc[acc.length - 1];
-      if (len > (e.kind === RAIL.funicular ? 40 : 160)) this.lines.push({ kind: e.kind, pts, acc, len });
+      const box: [number, number, number, number] = [Infinity, Infinity, -Infinity, -Infinity];
+      for (const p of pts) (box[0] = Math.min(box[0], p.x)), (box[1] = Math.min(box[1], p.z)), (box[2] = Math.max(box[2], p.x)), (box[3] = Math.max(box[3], p.z));
+      if (len > (e.kind === RAIL.funicular ? 40 : 160)) this.lines.push({ kind: e.kind, pts, acc, len, box });
     }
     this.lines.sort((a, b) => b.len - a.len);
   }
@@ -717,12 +723,22 @@ export class Traffic {
     }
   }
 
+  private railCheck = 0;
   private updateRail(dt: number, cam: THREE.Vector3): void {
-    // uma ou duas unidades por linha perto da câmara
-    if (!this.rail.length)
-      for (const line of this.lines.slice(0, 10)) {
-        const near = line.pts.some(p => Math.hypot(p.x - cam.x, p.z - cam.z) < 900);
-        if (!near) continue;
+    // uma ou duas composições por linha perto da câmara: as das linhas que ficam longe saem, as das que chegam
+    // perto entram (antes só havia as de onde o jogo começava, e depois de uma viagem a cidade ficava sem comboios)
+    this.railCheck -= dt;
+    if (this.railCheck <= 0) {
+      this.railCheck = 1;
+      const away = (l: Line) => Math.hypot(Math.max(l.box[0] - cam.x, 0, cam.x - l.box[2]), Math.max(l.box[1] - cam.z, 0, cam.z - l.box[3]));
+      this.rail = this.rail.filter(u => away(u.line) < 1400);
+      const have = new Set(this.rail.map(u => u.line));
+      const near = this.lines.filter(l => !have.has(l) && away(l) < 900).sort((a, b) => away(a) - away(b));
+      // o limite de composições por tipo (as malhas em instâncias têm um número fixo)
+      const cap: Record<number, number> = { [RAIL.metro]: 6, [RAIL.tram]: this.modernTram ? 6 : 5, [RAIL.train]: 4, [RAIL.bonde]: 3 };
+      const used: Record<number, number> = {};
+      for (const u of this.rail) used[u.line.kind] = (used[u.line.kind] ?? 0) + 1;
+      for (const line of near) {
         const spec =
           line.kind === RAIL.metro
             ? { modules: 5, moduleLen: 7.3, speed: 13, count: 2 }
@@ -730,15 +746,30 @@ export class Traffic {
               ? this.modernTram
                 ? { modules: 4, moduleLen: 7.3, speed: 7, count: 2 }
                 : { modules: 1, moduleLen: 8.5, speed: 6, count: 1 }
-              : line.kind === RAIL.train
-                ? { modules: 3, moduleLen: 25.3, speed: 15, count: 1 }
-                : null;
+              : line.kind === RAIL.bonde
+                ? { modules: 1, moduleLen: 8.5, speed: 5, count: 1 }
+                : line.kind === RAIL.train
+                  ? { modules: 3, moduleLen: 25.3, speed: 15, count: 1 }
+                  : null;
         if (!spec) continue;
         const total = spec.modules * spec.moduleLen;
         if (line.len < total + 10) continue;
+        if ((used[line.kind] ?? 0) + spec.count > (cap[line.kind] ?? 0)) continue;
+        used[line.kind] = (used[line.kind] ?? 0) + spec.count;
+        // entram a uns 500 m do ponto da linha mais perto da câmara, a vir para cá (nas linhas longas, as pontas
+        // ficavam a quilómetros e a composição nunca chegava)
+        let sNear = 0,
+          dBest = Infinity;
+        line.pts.forEach((p, i) => {
+          const d = Math.hypot(p.x - cam.x, p.z - cam.z);
+          if (d < dBest) (dBest = d), (sNear = line.acc[i]);
+        });
+        const lo = total + 5,
+          hi = line.len - 5;
         for (let k = 0; k < spec.count; k++)
-          this.rail.push({ line, s: k ? line.len - 5 : total + 5, dir: k ? -1 : 1, speed: spec.speed, wait: 0, modules: spec.modules, moduleLen: spec.moduleLen });
+          this.rail.push({ line, s: Math.min(hi, Math.max(lo, k ? sNear + 500 : sNear - 500 + total)), dir: k ? -1 : 1, speed: spec.speed, wait: 0, modules: spec.modules, moduleLen: spec.moduleLen });
       }
+    }
     for (const u of this.rail) {
       if (u.wait > 0) {
         u.wait -= dt;
@@ -781,7 +812,7 @@ export class Traffic {
     m.car.count = Math.min(nCar, m.car.instanceMatrix.count);
     m.bus.count = Math.min(nBus, m.bus.instanceMatrix.count);
     // carril: cada módulo segue a linha (articulado nas curvas)
-    const counts = { metroNose: 0, metroMid: 0, tram: 0, vltNose: 0, vltMid: 0, trainCab: 0, trainMid: 0 };
+    const counts = { metroNose: 0, metroMid: 0, tram: 0, bonde: 0, vltNose: 0, vltMid: 0, trainCab: 0, trainMid: 0 };
     const put = (mesh: THREE.InstancedMesh, key: keyof typeof counts, pos: THREE.Vector3, yaw: number) => {
       const i = counts[key]++;
       if (i >= mesh.instanceMatrix.count) return;
@@ -808,6 +839,7 @@ export class Traffic {
           if (first || last) put(m.vltNose, 'vltNose', pos, first ? yaw : yaw + Math.PI);
           else put(m.vltMid, 'vltMid', pos, yaw);
         } else if (u.line.kind === RAIL.tram) put(m.tram, 'tram', pos, yaw);
+        else if (u.line.kind === RAIL.bonde) put(m.bonde, 'bonde', pos, yaw);
         else if (u.line.kind === RAIL.train) {
           if (first || last) put(m.trainCab, 'trainCab', pos, first ? yaw : yaw + Math.PI);
           else put(m.trainMid, 'trainMid', pos, yaw);

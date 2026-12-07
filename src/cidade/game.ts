@@ -641,12 +641,13 @@ export async function boot(city: City): Promise<void> {
   const traffic = new Traffic({
     car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
     bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
-    metroNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.metro ?? 0xf2b200),
-    metroMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.metro ?? 0xf2b200),
-    tram: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 4, 0x5e0f12),
-    vltNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 8, city.rail?.tram ?? 0xffffff),
+    metroNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 12, city.rail?.metro ?? 0xf2b200),
+    metroMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 18, city.rail?.metro ?? 0xf2b200),
+    tram: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 5, 0x5e0f12),
+    bonde: fleet(railGeometry(RAIL.heritage), railMaterial(RAIL.heritage), 3, 0xe0b010),
+    vltNose: fleet(railGeometry(RAIL.metroCab), railMaterial(RAIL.metroCab), 12, city.rail?.tram ?? 0xffffff),
     vltMid: fleet(railGeometry(RAIL.metro), railMaterial(RAIL.metro), 12, city.rail?.tram ?? 0xffffff),
-    trainCab: fleet(railGeometry(RAIL.trainCab), railMaterial(RAIL.trainCab), 4, city.rail?.train ?? 0xc8102e),
+    trainCab: fleet(railGeometry(RAIL.trainCab), railMaterial(RAIL.trainCab), 8, city.rail?.train ?? 0xc8102e),
     trainMid: fleet(railGeometry(RAIL.train), railMaterial(RAIL.train), 4, city.rail?.train ?? 0xc8102e)
   });
   traffic.modernTram = !!city.rail?.modernTram;
@@ -974,6 +975,8 @@ export async function boot(city: City): Promise<void> {
     stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     decksAt: (x: number, z: number) => ground.decksAt(x, z),
+    /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
+    parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),
     places: manifest.places,
     project: (lon: number, lat: number) => project(lon, lat),
     /** O pormenor de um tipo mais perto de (x, z): posição do mundo e rotação. */

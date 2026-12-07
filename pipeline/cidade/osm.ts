@@ -49,11 +49,11 @@ export interface Road {
   ramp?: boolean;
   /** Elétrico/metro que corre no meio da rua. */
   street: boolean;
-  /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular (RAIL). */
+  /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular, 5 elétrico histórico de bitola estreita (RAIL). */
   rail: number;
 }
 
-export const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4 } as const;
+export const RAIL = { metro: 1, tram: 2, train: 3, funicular: 4, bonde: 5 } as const;
 
 export interface Building {
   id: number;
@@ -266,7 +266,7 @@ function roadOf(w: OsmWay): Road | null {
     stepCount: cls === ROAD.steps ? num(t.step_count) || 0 : undefined,
     mosaic: cls === ROAD.steps && /selar[oó]n/i.test(`${t.name || ''} ${t.alt_name || ''} ${t.official_name || ''}`),
     street,
-    rail: t.railway === 'light_rail' ? RAIL.metro : t.railway === 'tram' ? RAIL.tram : t.railway === 'funicular' ? RAIL.funicular : cls === ROAD.rail && t.railway !== 'disused' ? RAIL.train : 0
+    rail: t.railway === 'light_rail' ? RAIL.metro : t.railway === 'tram' ? (parseFloat(t.gauge) < 1400 ? RAIL.bonde : RAIL.tram) : t.railway === 'funicular' ? RAIL.funicular : cls === ROAD.rail && t.railway !== 'disused' ? RAIL.train : 0
   };
 }
 
