@@ -10,6 +10,7 @@ A Baixa em granito, campos de jogos e capim.
 - **Campos de jogos** com as marcas: futebol com a relva às riscas, as linhas e as áreas; ténis; polidesportivo.
 - **Capim** nas relvas, de perto.
 - **Ciclofaixas** pintadas nas ruas onde existem, e **remendos** no asfalto.
+- **Barcos nas marinas** (o Freixo, Leixões): lanchas e veleiros amarrados aos passadiços.
 - **Prédios sobre pilotis**: alguns blocos de habitação com o rés-do-chão aberto, as colunas e a entrada de vidro.
 
 ### Mudado
