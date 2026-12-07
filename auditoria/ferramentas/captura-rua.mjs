@@ -20,7 +20,8 @@ for (const p of points) {
   await page.waitForFunction(() => window.__invicta.mode === 'play', null, { timeout: 120000 }).catch(() => {});
   await page.evaluate(v => window.__invicta.setHour(v), p.hour ?? 14);
   // o tempo (0 sol, 1 nublado, 2 chuva), se o ponto o pede
-  if (p.weather != null) await page.evaluate(v => window.__invicta.setWeather(v), p.weather);
+  // (sol, se o ponto não pede outro: o tempo muda sozinho a cada 3 horas do jogo e as medidas de cor variavam)
+  await page.evaluate(v => window.__invicta.setWeather(v), p.weather ?? 0);
   await page.waitForTimeout(2500);
   // a câmara fora dos prédios e dos muros: se o ponto da foto cai dentro de um (o traçado do mapa não é o da foto), recua
   // pelo rumo, ou vai para o lado, até 12 m (antes ficava lá dentro: só se viam as varandas e o resto do lado de fora)
