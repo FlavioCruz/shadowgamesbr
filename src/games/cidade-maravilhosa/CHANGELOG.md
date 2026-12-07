@@ -13,6 +13,8 @@ Campos de jogos, camelôs nas ruas de comércio e capim.
 - **Ciclofaixas** pintadas nas ruas onde existem, com a faixa amarela do meio nas ciclovias, e **remendos** no
   asfalto.
 - **Camelôs** também nas calçadas das ruas de comércio.
+- **Prédios sobre pilotis**: muitos prédios de apartamentos com o térreo aberto, as colunas e a portaria de vidro
+  recuada (dá para passar por baixo).
 
 ### Mudado
 - **As árvores das calçadas** maiores (oitis, amendoeiras, figueiras), e **os parques** com mais árvores.
