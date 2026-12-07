@@ -107,7 +107,8 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
             // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
             if ((shopsAll || shopBay(base + k)) && shopSign && !pilotis) {
               const r = rnd(id, 100 + i * 37 + k);
-              if (r < (shopsAll ? 0.88 : 0.65)) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
+              // nas ruas de comércio, os letreiros grandes (2,6 vezes mais altos: +100 no tamanho), como nos subúrbios do Rio
+              if (r < (shopsAll ? 0.88 : 0.65)) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78 + (shopsAll && rnd(id, 300 + i * 37 + k) < 0.6 ? 100 : 0));
               if (r > (shopsAll ? 0.45 : 0.55)) detail(parts, x + nx * (proud - 0.02), g0 + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
             }
           }

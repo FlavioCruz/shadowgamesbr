@@ -138,7 +138,7 @@ export class Interiors {
             bd = dd;
             const sy = d[i + 1],
               yaw = d[i + 3],
-              width = d[i + 5];
+              width = d[i + 5] > 50 ? d[i + 5] - 100 : d[i + 5]; // + 100: o letreiro grande
             best = {
               key: `${wx.toFixed(1)},${wz.toFixed(1)}`,
               make: () => {
