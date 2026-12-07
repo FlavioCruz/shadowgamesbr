@@ -377,6 +377,29 @@ export function buildBridges(
             structA
           );
       }
+      // candeeiros no tabuleiro das pontes de carros, junto à guarda, dos dois lados alternados, a cada 32 m (nos pares
+      // foto × jogo da Arrábida o tabuleiro era escuro e vazio)
+      if (c.cls <= ROAD.tertiary) {
+        let run = 14;
+        let sgn = 1;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const p = pts[i],
+            q = pts[i + 1];
+          const len = Math.hypot(q[0] - p[0], q[2] - p[2]);
+          run += len;
+          if (run < 32 || len < 0.01) continue;
+          run = 0;
+          const tx = (q[0] - p[0]) / len,
+            tz = (q[2] - p[2]) / len;
+          const off = sgn * (half - 0.15);
+          sgn = -sgn;
+          const x = p[0] - tz * off,
+            z = p[2] + tx * off;
+          const parts = chunks.at(x, z);
+          if (!parts) continue;
+          parts.lamps.push(x - parts.ox, p[1] + lift, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+        }
+      }
       // pilares (menos no vão do arco)
       const arch = arches.find(a => a.name === archKey(c.name));
       let acc = 18;

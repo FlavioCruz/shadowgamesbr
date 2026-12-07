@@ -609,12 +609,15 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           float layer = TEX_CONCRETE;
           float rough = 0.9;
           vec3 tintR = vec3(1.0);
-          if (abs(cell - ${CELL.telha}.0) < 0.5) { layer = TEX_ROOF; tintR = mix(vec3(1.0), tint * 1.15, 0.35); }
+          // a telha: a idade de cada telhado (a cor do vértice) pesa 60% (era 35%: vista de cima, a cidade era um laranja só)
+          if (abs(cell - ${CELL.telha}.0) < 0.5) { layer = TEX_ROOF; tintR = mix(vec3(1.0), tint * 1.12, 0.6); }
           else if (abs(cell - ${CELL.ardosia}.0) < 0.5) layer = TEX_SLATE;
           else if (abs(cell - ${CELL.terraco}.0) < 0.5) { layer = TEX_CONCRETE; tintR = vec3(0.85); }
           else if (abs(cell - ${CELL.cornija}.0) < 0.5 || abs(cell - ${CELL.granito}.0) < 0.5) layer = TEX_ASHLAR;
           float meters = layer == TEX_ROOF ? 2.5 : (layer == TEX_SLATE ? 3.0 : 2.4);
           m = photoNT(layer, uv / meters, nr);
+          // a fotografia da telha é mais saturada que a telha do Porto e do Rio ao sol (os ortofotos)
+          if (layer == TEX_ROOF) m.rgb = mix(vec3(dot(m.rgb, vec3(0.3, 0.59, 0.11))), m.rgb, 0.82);
           mat3 tbn = cotangentFrame(n, vWorld, uv);
           vec3 nn = normalize(tbn * nr);
           // musgo e sujidade nos telhados velhos

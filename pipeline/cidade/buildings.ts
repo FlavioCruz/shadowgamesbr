@@ -109,15 +109,19 @@ function heightOf(b: Building, hw: number, area: number, informal: boolean, x = 
 /** Cobertura sem paredes (building=roof, carport, canopy). */
 export const isCanopy = (t: Record<string, string>): boolean => t.building === 'roof' || t.building === 'carport' || t.building === 'canopy' || t['building:part'] === 'roof';
 
-/** A telha conforme a idade: nova (laranja vivo), antiga (mais escura), acastanhada, desbotada (acinzentada) e com
- * musgo (esverdeada); cada uma com o brilho a variar. */
+/** A telha conforme a idade: nova (laranja vivo), antiga (mais escura), acastanhada, desbotada (acinzentada, o
+ * verde e o azul a subir), muito velha (quase castanho-escura) e com musgo (esverdeada); cada uma com o brilho a
+ * variar. Vista de cima, a cidade era um laranja só (pares aéreos da Fase 6); nas fotos a telha velha domina. */
 const TILE_AGE: [number, number, number][] = [
-  [1.05, 1.0, 0.95],
-  [1.0, 0.96, 0.92],
+  [1.04, 0.99, 0.95],
+  [0.98, 0.95, 0.92],
   [0.86, 0.8, 0.76],
-  [0.95, 0.84, 0.76],
-  [0.92, 0.9, 0.88],
-  [0.84, 0.86, 0.78]
+  [0.92, 0.84, 0.78],
+  [0.9, 0.95, 1.0],
+  [0.95, 1.04, 1.12],
+  [0.76, 0.72, 0.7],
+  [0.84, 0.88, 0.8],
+  [0.88, 0.9, 0.94]
 ];
 const tileAge = (id: number): [number, number, number] => {
   const v = TILE_AGE[Math.floor(rnd(id, 18) * TILE_AGE.length)];
@@ -169,7 +173,9 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   const shape = t['roof:shape'];
   const flatTag = shape === 'flat';
   const tileShare = city().tileRoofs;
-  const tileRoof = !informal && !flatTag && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  // os pavilhões e armazéns grandes (mais de 1500 m² de planta) não levam telha, a não ser que o OSM a diga: vistos
+  // de cima eram manchas vermelhas onde as fotos têm coberturas claras (VCI, Dragão)
+  const tileRoof = !informal && !flatTag && (area < 1500 || shape === 'gabled' || shape === 'hipped') && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
   // casas baixas: telhado de fibrocimento ondulado em parte das que não têm telha
   const fibro = !tileRoof && !informal && !flatTag && h < 9 && area < 250 && (cell === CELL.reboco || cell === CELL.azulejo) && rnd(b.id, 17) < (city().fibroRoofs ?? 0);
   return {

@@ -179,6 +179,11 @@ export function tidyChunks(chunks: ChunkSet, terrain: Terrain): { moved: number;
       const x = p.lamps[i],
         z = p.lamps[i + 2];
       const code = Math.floor((p.lamps[i + 3] + 50) / 100);
+      // no ar (os candeeiros dos tabuleiros das pontes): ficam onde estão (a grelha é a do chão)
+      if (p.lamps[i + 1] > terrain.at(x + p.ox, z + p.oz) + 3) {
+        lamps.push(p.lamps[i], p.lamps[i + 1], p.lamps[i + 2], p.lamps[i + 3]);
+        continue;
+      }
       const b = busy(x, z);
       // à beira da faixa (uma célula ao lado é via): passa para um lugar com folga, se houver perto; senão fica
       const edge = b === FREE && [busy(x - 1, z), busy(x + 1, z), busy(x, z - 1), busy(x, z + 1)].includes(ROAD);
