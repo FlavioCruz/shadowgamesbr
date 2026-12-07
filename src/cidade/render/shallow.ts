@@ -82,7 +82,9 @@ export function buildShallow(o: Overview): void {
   const sea = new Uint8Array(w * h);
   for (let j = 0; j < h; j++)
     for (let i = 0; i < w; i++) {
-      if (kind[i + j * w] !== 1) continue;
+      // (e nas praias: a areia molhada entra pela água abaixo do nível do mar, e sem o plano a beira saía aos degraus de
+      // 12 m em Ipanema)
+      if (kind[i + j * w] === 0) continue;
       for (let dj = -2; dj <= 2; dj++)
         for (let di = -2; di <= 2; di++) {
           const x = i + di,
