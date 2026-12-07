@@ -6,9 +6,12 @@
  *
  * A Escadaria Selarón (o mosaico do OSM: o nome ou o nome alternativo): os patamares em pastilha vermelha, os
  * espelhos às cores e as muretas dos dois lados forradas de mosaico (CELL.mosaico, desenhado no shader).
+ *
+ * Para se pisar: um tabuleiro (deck) em escada ao longo dos degraus, dois pontos por patamar à mesma altura (o chão
+ * do jogo escolhe o mais alto ao alcance do pé: sobe-se degrau a degrau, sem os pés entrarem na pedra).
  */
 import { CELL } from '../../src/cidade/data/atlas.ts';
-import { ROAD } from '../../src/cidade/data/format.ts';
+import { ROAD, DECK } from '../../src/cidade/data/format.ts';
 import type { Profiled } from './terrain.ts';
 import type { ChunkSet } from './chunks.ts';
 import { city } from './city.ts';
@@ -43,6 +46,7 @@ export function buildStairs(profiled: Profiled[], chunks: ChunkSet): { stairs: n
     };
     const w = road.width;
     const tread = L / n;
+    const deck: number[] = [];
     // os patamares da Selarón: pastilha vermelha; os espelhos às cores; as muretas com mosaico misturado
     const RED = [196, 38, 30, CELL.mosaico + 128] as const;
     const RISERS = [
@@ -64,6 +68,9 @@ export function buildStairs(profiled: Profiled[], chunks: ChunkSet): { stairs: n
       }
       top += 0.03;
       bot -= 0.4;
+      const [ax, , az] = at(s0 + 0.02),
+        [bx, , bz] = at(s1 - 0.02);
+      deck.push(ax, top, az, bx, top, bz);
       const parts = chunks.at(cx, cz);
       if (!parts) continue;
       const attr = road.mosaic ? ([...RISERS[k % RISERS.length], CELL.mosaico + 128] as const) : stone;
@@ -81,6 +88,9 @@ export function buildStairs(profiled: Profiled[], chunks: ChunkSet): { stairs: n
       }
       steps++;
     }
+    // o tabuleiro dos degraus, no bloco do primeiro
+    const owner = chunks.at(deck[0], deck[2]);
+    if (owner) owner.decks.push({ width: w, kind: DECK.foot, layer: 0, pts: Float32Array.from(deck.map((v, i) => (i % 3 === 0 ? v - owner.ox : i % 3 === 2 ? v - owner.oz : v))) });
     stairs++;
   }
   return { stairs, steps };
