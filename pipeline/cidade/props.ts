@@ -105,6 +105,16 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
   // na leitura do bloco, com o sorteio estável do ponto (antes iam no bloco uma a uma: 6,6 milhões no Rio, um terço
   // do mapa)
   const woods = new Uint8Array(nx * nz);
+  // as escarpas (mais de 50° de declive: os penhascos de granito do Pão de Açúcar, do Corcovado, dos Dois Irmãos, da
+  // Gávea) ficam em rocha nua, sem árvores, mesmo dentro das matas do OSM
+  const slopeAt = (k: number) => {
+    const i = k % nx,
+      j = (k - i) / nx;
+    if (i < 1 || j < 1 || i >= nx - 1 || j >= nz - 1) return 0;
+    const h = terrain.h;
+    return Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
+  };
+  const CLIFF = 1.2;
   const ai = Math.round(x0 / step),
     aj = Math.round(z0 / step);
   for (const a of osm.areas) {
@@ -112,7 +122,7 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     const c = a.kind === 'forest' ? WOOD.forest : WOOD.park;
     rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => {
       const k = i + nx * j;
-      if (!busy[k] && c > woods[k]) woods[k] = c;
+      if (!busy[k] && c > woods[k] && slopeAt(k) < CLIFF) woods[k] = c;
     });
   }
   // as encostas por mapear (cidades com mato onde o OSM não diz nada): mata fechada a partir de um declive
@@ -127,6 +137,10 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
         if (g[k - 1] === GROUND.water || g[k + 1] === GROUND.water || g[k - nx] === GROUND.water || g[k + nx] === GROUND.water) continue;
         const slope = Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
         if (slope < cfg.hillForest) continue;
+        if (slope >= CLIFF) {
+          terrain.ground[k] = GROUND.rock;
+          continue;
+        }
         terrain.ground[k] = GROUND.forest;
         if (woods[k] !== WOOD.forest) woods[k] = WOOD.hill;
       }
