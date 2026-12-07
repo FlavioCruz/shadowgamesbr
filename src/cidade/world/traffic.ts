@@ -141,6 +141,10 @@ export class Traffic {
       return { x: this.tmp.x, y: this.tmp.y, z: this.tmp.z, yaw, kind: u.line.kind };
     });
   }
+  /** Quantos carros estão a menos de r metros de (x, z): para medir se o trânsito está onde se vê. */
+  carsNear(x: number, z: number, r: number, minY = -Infinity): number {
+    return this.cars.filter(c => Math.hypot(c.pos.x - x, c.pos.z - z) < r && c.pos.y >= minY).length;
+  }
   /** Os autocarros que andam (posição e rumo), para as capturas de perto. */
   buses(): { x: number; y: number; z: number; yaw: number }[] {
     return this.cars.filter(c => c.bus).map(c => ({ x: c.pos.x, y: c.pos.y, z: c.pos.z, yaw: c.yaw }));
@@ -432,11 +436,36 @@ export class Traffic {
     this.draw(time);
   }
 
+  /** As arestas onde um carro pode entrar perto da câmara, com o peso acumulado (refeitas a cada 40 m ou grafo novo). */
+  private spawnAt = new THREE.Vector3(Infinity, 0, 0);
+  private spawnEdges: GEdge[] = [];
+  private spawnSum: number[] = [];
+  private spawnGraph: GEdge[] | null = null;
   private spawnCar(cam: THREE.Vector3, bus: boolean): void {
     if (!this.roadEdges.length) return;
+    // o sorteio pelo comprimento e pela importância da via, só entre as que estão perto (antes: uma aresta qualquer
+    // do grafo carregado, quase sempre longe, e nunca nas autoestradas nem nas vias rápidas, que ficavam vazias: a
+    // Ponte da Arrábida sem um carro)
+    if (this.spawnGraph !== this.roadEdges || Math.hypot(cam.x - this.spawnAt.x, cam.z - this.spawnAt.z) > 40) {
+      this.spawnGraph = this.roadEdges;
+      this.spawnAt.copy(cam);
+      const W: Record<number, number> = { 0: 2.6, 1: 2.2, 2: 1.7, 3: 1.4, 4: 1, 5: 0.55 };
+      let acc = 0;
+      this.spawnEdges = this.roadEdges.filter(e => e.cls <= 5 && e.len >= 8 && Math.hypot(e.a.x + e.dx * e.len * 0.5 - cam.x, e.a.z + e.dz * e.len * 0.5 - cam.z) < this.radius * 0.9 + e.len * 0.5);
+      this.spawnSum = this.spawnEdges.map(e => (acc += e.len * W[e.cls]));
+    }
+    if (!this.spawnEdges.length) return;
     for (let tries = 0; tries < 30; tries++) {
-      const e = this.roadEdges[Math.floor(Math.random() * this.roadEdges.length)];
-      if (e.cls < 2 || e.cls > (bus ? 4 : 5) || e.len < 8 || (e.bus && !bus)) continue;
+      const r = Math.random() * this.spawnSum[this.spawnSum.length - 1];
+      let lo = 0,
+        hi = this.spawnSum.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (this.spawnSum[mid] < r) lo = mid + 1;
+        else hi = mid;
+      }
+      const e = this.spawnEdges[lo];
+      if (e.cls > (bus ? 4 : 5) || (bus && e.cls < 2) || (e.bus && !bus)) continue;
       const s = Math.random() * e.len;
       const x = e.a.x + e.dx * s,
         z = e.a.z + e.dz * s;

@@ -24,7 +24,8 @@ for (const p of points) {
   await page.waitForTimeout(2500);
   const g = (await page.evaluate(([a, b]) => window.__invicta.surface(a, b), [x, z]))?.y ?? 0;
   await page.evaluate(v => window.__invicta.look(...v), [x, g + 1.6, z, x + Math.sin(h) * 30, g + 2.5, z - Math.cos(h) * 30]);
-  await page.waitForTimeout(5000);
+  // (ESPERA=ms para o trânsito encher depois da viagem)
+  await page.waitForTimeout(Number(process.env.ESPERA) || 5000);
   await page.screenshot({ path: `${out}-${p.id}.png` });
   console.log(p.id, JSON.stringify({ x: Math.round(x), z: Math.round(z), g: Math.round(g) }));
 }

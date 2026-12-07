@@ -27,18 +27,21 @@ for (const p of points) {
   // o fluxo: a fração dos carros a andar e a velocidade média, a cada 10 s (para ver que não há engarrafamento parado)
   let moving = 0,
     speed = 0,
+    near = 0,
     n = 0;
   for (let t = 0; t < SECS; t += 10) {
     await page.waitForTimeout(10000);
     const f = await page.evaluate(() => window.__invicta.traffic());
     moving += f.moving;
+    // os carros que se veem: a menos de 150 m do ponto
+    near += await page.evaluate(([a, b]) => window.__invicta.carsNear?.(a, b, 150) ?? 0, [x, z]);
     speed += f.speed;
     n++;
   }
   const b = await page.evaluate(() => window.__invicta.traffic());
   const hits = b.collisions - a.collisions;
   total += hits;
-  console.log(`${p.id}: ${b.cars} carros, ${b.signals} cruzamentos com semáforo carregados, ${hits} batidas em ${SECS} s; a andar ${((100 * moving) / n).toFixed(0)}%, velocidade média ${((speed / n) * 3.6).toFixed(0)} km/h; parados há mais de 30 s no fim: ${b.stuck}`);
+  console.log(`${p.id}: ${b.cars} carros, ${b.signals} cruzamentos com semáforo carregados, ${hits} batidas em ${SECS} s; a andar ${((100 * moving) / n).toFixed(0)}%, velocidade média ${((speed / n) * 3.6).toFixed(0)} km/h; parados há mais de 30 s no fim: ${b.stuck}; a menos de 150 m: ${(near / n).toFixed(1)} em média`);
 }
 console.log(`total: ${total} batidas em ${points.length} lugares`);
 await browser.close();

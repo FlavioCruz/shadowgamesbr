@@ -975,6 +975,7 @@ export async function boot(city: City): Promise<void> {
     stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
     decksAt: (x: number, z: number) => ground.decksAt(x, z),
+    carsNear: (x: number, z: number, r: number, minY?: number) => traffic.carsNear(x, z, r, minY),
     /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
     parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),
     places: manifest.places,
