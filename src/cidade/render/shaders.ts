@@ -1313,7 +1313,24 @@ export function roadMaterial(): THREE.ShaderMaterial {
           m = photoNT(TEX_ASPHALT, ruv / 3.0, nts);
           albedo = m.rgb;
           rough = m.a;
-          if (cls <= ${ROAD.tertiary}.0 || lanes >= 2.0) {
+          // pistas (as vias "autoestrada" de 30 m ou mais) e caminhos de circulação (as "de serviço" de 15 m ou mais)
+          // dos aeroportos: o betão claro e as marcas (vistas de cima eram asfalto liso)
+          bool runway = cls == ${ROAD.motorway}.0 && width >= 30.0;
+          bool taxiway = cls == ${ROAD.service}.0 && width >= 15.0;
+          if (runway || taxiway) {
+            albedo = vec3(dot(albedo, vec3(0.333))) * (runway ? 2.0 : 1.35) * vec3(1.0, 0.99, 0.96);
+            float pp = 0.0;
+            if (runway) {
+              pp = line(across, width * 0.5, 0.9) * step(fract(along / 50.0), 0.6);
+              pp = max(pp, max(line(across, 1.2, 0.9), line(across, width - 1.2, 0.9)));
+              // as barras da zona de toque, aos pares, a cada 150 m
+              float tzc = step(fract(along / 150.0), 0.15);
+              pp = max(pp, max(line(across, width * 0.5 - 6.0, 1.8), line(across, width * 0.5 + 6.0, 1.8)) * tzc);
+            }
+            pp *= 0.7 + 0.3 * smoothstep(0.3, 0.7, noise2(ruv * vec2(0.8, 0.2)));
+            albedo = mix(albedo, vec3(0.82, 0.81, 0.77), pp * 0.92);
+            if (taxiway) albedo = mix(albedo, vec3(0.85, 0.64, 0.1), line(across, width * 0.5, 0.3) * 0.9);
+          } else if (cls <= ${ROAD.tertiary}.0 || lanes >= 2.0) {
             float paint = 0.0;
             float laneW = width / lanes;
             if (!oneway && lanes >= 2.0) paint = max(paint, line(across, width * 0.5, 0.12) * (cls <= ${ROAD.secondary}.0 ? 1.0 : step(fract(along / 9.0), 0.4)));
