@@ -78,7 +78,7 @@ export interface ChunkView {
 
 /** Os tipos de mobiliário da rua (o candeeiro, a lanterna de parede e os de `kit.street`: pilarete, papeleira, banco,
  * semáforo, paragem, mupi, STOP, cedência, direção verde e azul, camelô). */
-const STREET_KINDS = 13;
+const STREET_KINDS = 14;
 
 const GROUND_COLOR: Record<number, [number, number, number]> = {
   [GROUND.urban]: URBAN as [number, number, number],
@@ -376,14 +376,15 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
       dummy.scale.set(1, 1, 1);
     })
   );
-  // a lanterna de cada candeeiro (o braço aponta para +x local)
-  const lights = new Float32Array((groups[0].length + groups[1].length) * 3);
-  for (const [j, i] of [...groups[0], ...groups[1]].entries()) {
-    const wallType = lp[i * 4 + 3] > 50;
-    const yaw = wallType ? lp[i * 4 + 3] - 100 : lp[i * 4 + 3];
-    const arm = wallType ? 0.42 : 1.0;
+  // a lanterna de cada candeeiro (o braço aponta para +x local): de coluna (0), de parede (1) e moderno (13)
+  const lit = [...groups[0], ...groups[1], ...groups[13]];
+  const lights = new Float32Array(lit.length * 3);
+  for (const [j, i] of lit.entries()) {
+    const code = Math.floor((lp[i * 4 + 3] + 10) / 100);
+    const yaw = lp[i * 4 + 3] - code * 100;
+    const arm = code === 1 ? 0.42 : code === 13 ? 1.55 : 1.0;
     lights[j * 3] = ox + lp[i * 4] + Math.cos(yaw) * arm;
-    lights[j * 3 + 1] = lp[i * 4 + 1] + (wallType ? 4.3 : 4.75);
+    lights[j * 3 + 1] = lp[i * 4 + 1] + (code === 1 ? 4.3 : code === 13 ? 8.3 : 4.75);
     lights[j * 3 + 2] = oz + lp[i * 4 + 2] - Math.sin(yaw) * arm;
   }
   // o capim: um retalho de 4 × 4 m em dois terços das células de relva, inclinado com o chão da célula; fora dos

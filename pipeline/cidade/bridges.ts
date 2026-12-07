@@ -397,7 +397,8 @@ export function buildBridges(
             z = p[2] + tx * off;
           const parts = chunks.at(x, z);
           if (!parts) continue;
-          parts.lamps.push(x - parts.ox, p[1] + lift, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0));
+          // o candeeiro moderno (código 13 nas centenas do rumo)
+          parts.lamps.push(x - parts.ox, p[1] + lift, z - parts.oz, Math.atan2(-tz, tx) + (off > 0 ? Math.PI : 0) + 1300);
         }
       }
       // pilares (menos no vão do arco)

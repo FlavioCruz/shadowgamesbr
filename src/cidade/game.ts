@@ -17,7 +17,7 @@ import { Weather, WEATHER_NAMES, type Sky3 } from './play/weather.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
-import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, person } from './render/props.ts';
+import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, modernLamp, person } from './render/props.ts';
 import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, grassPatch, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
@@ -158,7 +158,7 @@ export async function boot(city: City): Promise<void> {
     grass: grassPatch(),
     lamp: streetLamp(),
     wallLamp: wallLantern(),
-    street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue(), vendorStall()],
+    street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue(), vendorStall(), modernLamp()],
     details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole(), crane(), ship(), transformer(), graffitiQuad(), chainFence(), railingFence(), guardRail(), hedge(), pitchQuad()],
     propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
     signMat: Object.assign(adMaterial(0), { name: 'sign' }),
@@ -664,7 +664,7 @@ export async function boot(city: City): Promise<void> {
   });
   // a malha das redes de arame (o mesmo painel, outro material; não faz sombra)
   instances.define(`detail${DETAIL.fence}`, chainMesh(), Object.assign(fenceMeshMaterial(), { name: 'rede' }), { far: DETAIL_REACH[DETAIL.fence], cast: false });
-  const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250, 220, 220, 450, 450, 200];
+  const STREET_REACH = [600, 350, 160, 160, 200, 400, 300, 250, 220, 220, 450, 450, 200, 600];
   [kit.lamp, kit.wallLamp, ...kit.street].forEach((geo, k) =>
     instances.define(`street${k}`, geo, k === 7 ? kit.adMat : kit.prop, { far: STREET_REACH[k], cast: k !== 2 && k !== 3, cascades: 0b011 })
   );

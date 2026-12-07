@@ -384,7 +384,8 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
       lights: { value: 0 },
       plateId: { value: 3 }
     },
-    defines: opts.dynamic ? { DYNAMIC: 1 } : {},
+    // PARKED: os estacionados (instâncias paradas), com as luzes apagadas
+    defines: opts.dynamic ? { DYNAMIC: 1 } : opts.instanced ? { PARKED: 1 } : {},
     side: THREE.DoubleSide,
     vertexShader: /* glsl */ `
       varying vec3 vWorld;
@@ -498,6 +499,11 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
         vec3 albedo = vPaint;
         float rough = 0.42, metal = 0.0;
         vec3 emissive = vec3(0.0);
+        // os carros estacionados (instâncias paradas) têm as luzes apagadas; o do jogador e o trânsito, acesas
+        float engineOn = 1.0;
+        #ifdef PARKED
+          engineOn = 0.0;
+        #endif
         bool coat = false, glass = false, seeIn = false;
         float ax = abs(L.x);
         if (part == 1.0) { albedo = vec3(0.025); rough = 0.85; }
@@ -541,13 +547,13 @@ export function carMaterial(opts: { instanced?: boolean; dynamic?: boolean } = {
           if (L.z < -1.96 && L.y > 0.7 && L.y < 0.8 && ax > 0.32 && ax < W - 0.04) {
             albedo = vec3(0.05); coat = false; glass = true;
             float led = step(L.y, 0.73) * step(0.7, L.y + 0.005);
-            emissive = vec3(1.0, 0.97, 0.92) * (led * 6.0 + lights * 30.0 * step(ax, 0.68) * step(0.45, ax));
+            emissive = vec3(1.0, 0.97, 0.92) * (led * 6.0 * engineOn + lights * 30.0 * step(ax, 0.68) * step(0.45, ax));
           }
           // farolins atrás: barra de LED de lado a lado
           if (L.z > 1.98 && L.y > 0.86 && L.y < 0.95 && ax < W - 0.02) {
             albedo = vec3(0.18, 0.01, 0.01); coat = false; glass = true;
             float bar = step(abs(L.y - 0.905), 0.012);
-            emissive = vec3(1.0, 0.05, 0.02) * (bar * 4.0 + 2.0 * step(0.55, ax) + brake * 22.0 * step(0.45, ax) + lights * 3.0);
+            emissive = vec3(1.0, 0.05, 0.02) * ((bar * 4.0 + 2.0 * step(0.55, ax)) * engineOn + brake * 22.0 * step(0.45, ax) + lights * 3.0);
           }
           // matrículas
           vec2 pq = vec2(-1.0);

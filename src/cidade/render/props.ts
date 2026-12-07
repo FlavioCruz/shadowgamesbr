@@ -54,6 +54,19 @@ export function streetLamp(): THREE.BufferGeometry {
   ]);
 }
 
+/** Candeeiro moderno (fora dos centros históricos e nas pontes): coluna cinzenta de 8 m, o braço inclinado e a
+ * luminária plana; a luz fica na ponta do braço, a 1,6 m da coluna em +x local e a 7,7 m. */
+export function modernLamp(): THREE.BufferGeometry {
+  const grey: RGB = [0.42, 0.44, 0.45];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.15, 0.18, 0.5, 8), color: grey, surf: 3, m: at(0, 0.25, 0) },
+    { geo: new THREE.CylinderGeometry(0.06, 0.1, 7.9, 8), color: grey, surf: 3, m: at(0, 4.2, 0) },
+    { geo: new THREE.CylinderGeometry(0.035, 0.045, 1.7, 6), color: grey, surf: 3, m: at(0.8, 8.25, 0, 0, 0, -1.35) },
+    { geo: new THREE.BoxGeometry(0.62, 0.1, 0.28), color: grey, surf: 3, m: at(1.55, 8.42, 0, 0, 0, 0.08) },
+    { geo: new THREE.BoxGeometry(0.5, 0.03, 0.22), color: [1, 0.88, 0.7], glow: 1, surf: 2, m: at(1.55, 8.355, 0, 0, 0, 0.08) }
+  ]);
+}
+
 /** Lanterna de parede (o braço sai da fachada em +x local, a 4,5 m), como nas ruas do centro do Porto. */
 export function wallLantern(): THREE.BufferGeometry {
   const dark: RGB = [0.06, 0.07, 0.07];
