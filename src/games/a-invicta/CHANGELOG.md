@@ -2,6 +2,30 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.24.0] — 2026-12-07
+
+Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.
+
+### Novo
+- **Pessoas sentadas e à espera**: um terço dos lugares dos bancos tem alguém sentado, e nas paragens há quem espere
+  o autocarro, sentado ou de pé.
+- **Peões nas ruas de peões e nos jardins**: Santa Catarina, as Flores e os caminhos dos parques deixaram de estar
+  vazios; há mais gente nas ruas de mais movimento.
+- **Entrar no carro**: o jogador vai até à porta do condutor e senta-se ao volante antes de arrancar.
+- **Autocarro com traseira a sério**: o vidro com o número da linha, a tampa do motor, os farolins e a matrícula; o
+  interior vê-se mais escuro pelos vidros, como de dia.
+- **Retrovisores** arredondados nos carros, e a cabina do metro e do comboio vista pelo para-brisas, com o letreiro
+  aceso no nariz.
+
+### Corrigido
+- **Comboios e metro em toda a cidade**: só apareciam perto de onde o jogo começava, e sumiam sempre que um bloco
+  do mapa carregava. Agora há composições nas linhas perto de onde se está.
+- **Trânsito nas autoestradas e pontes**: a Ponte da Arrábida e as vias rápidas ficavam vazias; os carros entram
+  agora nas vias perto, pela importância de cada uma.
+- **Carros estacionados** em cima dos muros das rampas dos túneis e por baixo dos viadutos.
+- **Socalcos nas praças em declive** (Miragaia): os caminhos pedonais seguem o chão.
+- **Palmeiras** só junto ao mar (havia uma fila ao pé do Dragão).
+
 ## [0.23.0] — 2026-12-07
 
 Os túneis de volta, degraus de verdade, o autocarro novo e o metro, o elétrico e o comboio novos.

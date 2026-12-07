@@ -2,6 +2,30 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.16.0] — 2026-12-07
+
+Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e trânsito onde se vê.
+
+### Novo
+- **Pessoas sentadas e à espera**: um terço dos lugares dos bancos tem alguém sentado, e nos pontos de ônibus há
+  quem espere, sentado ou de pé.
+- **Pedestres nas ruas de pedestres e nas praças**: o Saara, as ruas do Centro e os caminhos dos parques deixaram de
+  estar vazios; há mais gente nas ruas de mais movimento.
+- **Entrar no carro**: o jogador vai até a porta do motorista e se senta ao volante antes de arrancar.
+- **O bonde de Santa Teresa** amarelo, de madeira, com o trólei (antes aparecia um VLT na linha dele).
+- **Ônibus com traseira de verdade**: o vidro com o número da linha, a tampa do motor, as lanternas e a placa; o
+  interior aparece mais escuro pelos vidros, como de dia.
+- **Retrovisores** arredondados nos carros, e a cabine do metrô e do trem vista pelo para-brisa, com o letreiro aceso.
+
+### Corrigido
+- **O metrô na superfície** (a Linha 2, perto do Maracanã) aparecia como trem da SuperVia; agora são carros de
+  metrô, compridos e sem pantógrafo, na cor da linha.
+- **Trens, metrô e VLT em toda a cidade**: só apareciam perto de onde o jogo começava, e sumiam sempre que um bloco do
+  mapa carregava.
+- **Trânsito nas vias expressas e pontes**: os carros entram agora nas vias perto, pela importância de cada uma.
+- **Carros estacionados** em cima dos muros das rampas dos túneis e embaixo dos viadutos.
+- **Degraus nas praças em declive**: os caminhos de pedestres seguem o chão.
+
 ## [0.15.0] — 2026-12-07
 
 Os túneis de volta, a Escadaria Selarón, degraus de verdade, o ônibus novo e o metrô, o VLT e o trem novos.
