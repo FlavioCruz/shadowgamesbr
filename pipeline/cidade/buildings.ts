@@ -132,7 +132,8 @@ const tileAge = (id: number): [number, number, number] => {
 
 /** As lajes das casas das favelas vistas de cima: betão cru, betão escuro e manchado, tijolo à vista, reboco claro e
  * betão com limo (eram todas do mesmo cinzento: pares aéreos da Rocinha e do Jacarezinho). */
-const FAVELA_SLAB = [0xc4c0b8, 0x96938c, 0xb98a6c, 0xe0dcd2, 0xa4a690, 0xaaa59c, 0xc79c7c];
+// (o tijolo mais baço e só numa das sete: vistas de cima as favelas são cinzentas, quase sem cor de telha nos ortofotos)
+const FAVELA_SLAB = [0xc4c0b8, 0x96938c, 0xa8927f, 0xe0dcd2, 0xa4a690, 0xaaa59c, 0xb3aea5];
 
 /** As cores da pastilha dos prédios dos anos 50 a 70: bege, azul, verde, castanho, salmão, branco, cinzento. */
 const PASTILHA = [0xd0b88e, 0x7f9fc0, 0x8fb89a, 0x9c7a5c, 0xc0785a, 0xe0d8c8, 0x9aa4ac, 0xd8b860, 0x8a9aa8, 0xb89a78, 0x6f8fa0, 0xc8a070];

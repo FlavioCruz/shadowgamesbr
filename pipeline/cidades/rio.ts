@@ -111,7 +111,8 @@ export const CITY: CityDef = {
               : CELL.pastilha,
   trims: 'paint',
   bareGround: 'grass',
-  tileRoofs: 0.4,
+  // (os pares aéreos dos subúrbios: 0 a 3% de telha nos ortofotos, 9 a 13% no jogo com 0,4)
+  tileRoofs: 0.15,
   fill: { width: [7, 11], depth: [12, 18], levels: [2, 4] },
   // o OSM recortado do extrato do Sudeste (Geofabrik); o OSM do Rio tem poucos prédios: os que faltam vêm do
   // Overture (contornos da Microsoft e do Google)
