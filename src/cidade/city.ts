@@ -62,8 +62,9 @@ export interface City {
   shallowTint?: [number, number, number];
   /** A cor da relva (multiplica a foto; 1 = como está). */
   grassTint?: [number, number, number];
-  /** Areia clara mesmo à beira da água (as praias de mar); sem isto, a areia baixa é pedra e lodo (as margens do Douro). */
-  seaBeaches?: boolean;
+  /** Areia clara mesmo à beira da água (as praias de mar); sem isto, a areia baixa é pedra e lodo (as margens do Douro).
+   * Com `westOf` (uma longitude), só a oeste dela: as praias do Atlântico, e não as margens do rio. */
+  seaBeaches?: boolean | { westOf: number };
   /** Horas do relógio no arranque. */
   hour?: number;
   /** Os passeios: 'calcada' (calçada portuguesa branca) ou 'granito' (cubos e lajes de granito, alguma calçada); e

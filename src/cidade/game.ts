@@ -66,7 +66,7 @@ export async function boot(city: City): Promise<void> {
   if (city.grassTint) shared.grassTint.value.set(...city.grassTint);
   if (city.waterTint) shared.waterTint.value.set(...city.waterTint);
   if (city.shallowTint) shared.shallowTint.value.set(...city.shallowTint);
-  if (city.seaBeaches) shared.seaBeaches.value = 1;
+  if (city.seaBeaches === true) shared.seaBeaches.value = 1;
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
@@ -188,6 +188,7 @@ export async function boot(city: City): Promise<void> {
   // os passeios da cidade (o desenho de cada lugar)
   shared.walkStyle.value = city.walk?.style === 'granito' ? 1 : 0;
   shared.cycleYellow.value = city.walk?.cycleYellow ? 1 : 0;
+  if (typeof city.seaBeaches === 'object') shared.seaBeachX.value = project(city.seaBeaches.westOf, manifest.origin.lat)[0];
   (city.walk?.waves ?? []).slice(0, 4).forEach(([lon, lat, r], i) => {
     const [x, z] = project(lon, lat);
     shared.waveZones.value[i].set(x, z, r);
@@ -985,6 +986,7 @@ export async function boot(city: City): Promise<void> {
     pedPause: (on: boolean) => (people.paused = on),
     /** Liga o perfilador da placa e devolve os tempos (ms) de cada passe. */
     gpu: (on = true) => ((prof.enabled = on), { ...prof.ms }),
+    meter: () => ({ ...post.meter(), sun: shared.sunRadiance.value.dot(new THREE.Vector3(0.2126, 0.7152, 0.0722)), overcast: shared.overcast.value }),
     /** Muda um efeito só (para os testes de desempenho). */
     effect: (k: 'ao' | 'ssr' | 'bloom', on: boolean) => {
       post.quality = { ...post.quality, [k]: on };

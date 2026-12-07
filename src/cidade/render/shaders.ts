@@ -24,6 +24,8 @@ export const shared = {
   waterTint: { value: new THREE.Vector3(0.012, 0.035, 0.032) },
   /** 1: areia clara até à água (praias de mar); 0: a areia baixa é pedra e lodo (o Douro). */
   seaBeaches: { value: 0 },
+  /** A oeste deste x (m) a areia também é de praia de mar (o Porto: as praias do Atlântico, não as margens do Douro). */
+  seaBeachX: { value: -1e9 },
   sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() },
   /** Irradiância do sol (ou da lua) que chega ao chão, já filtrada pela atmosfera. */
   sunRadiance: { value: new THREE.Vector3(10, 9.5, 9) },
@@ -122,6 +124,7 @@ uniform sampler2D shallowTex;
 uniform vec4 shallowRect;
 uniform vec3 shallowTint;
 uniform float seaBeaches;
+uniform float seaBeachX;
 uniform float time;
 uniform float frame;
 uniform vec4 lampPos[24];
@@ -1081,15 +1084,16 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         // areia: só longe do rio; nas margens do Douro é pedra e lodo
         vec3 nS;
         vec4 bank = photoNT(TEX_ROCK, uv / 3.0, nS);
-        float dry = max(smoothstep(8.0, 14.0, vWorld.y), seaBeaches);
+        float seaB = max(seaBeaches, 1.0 - smoothstep(seaBeachX - 60.0, seaBeachX + 60.0, vWorld.x));
+        float dry = max(smoothstep(8.0, 14.0, vWorld.y), seaB);
         // a areia molhada (escura) só na beira da água (os últimos ~0,8 m: com 1,6 m, as praias baixas da Foz ficavam
         // todas castanhas)
-        vec3 sandCol = vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)) * mix(0.62, 1.0, smoothstep(0.2, 0.8, vWorld.y) * seaBeaches + (1.0 - seaBeaches));
+        vec3 sandCol = vec3(0.5, 0.45, 0.35) * (0.8 + 0.3 * noise2(uv * 3.0)) * mix(0.62, 1.0, smoothstep(0.2, 0.8, vWorld.y) * seaB + (1.0 - seaB));
         vec4 sandC = mix(vec4(bank.rgb * vec3(0.55, 0.54, 0.5), bank.a), vec4(sandCol, 0.95), dry);
         c = mix(c, sandC, sand);
         nts = normalize(mix(nts, nS, sand * (1.0 - dry)));
         // a rebentação nas praias de mar: a espuma branca que sobe e desce na areia molhada junto à água
-        float swash = sand * seaBeaches * (1.0 - smoothstep(0.3, 1.0, vWorld.y)) * step(-0.3, vWorld.y);
+        float swash = sand * seaB * (1.0 - smoothstep(0.3, 1.0, vWorld.y)) * step(-0.3, vWorld.y);
         if (swash > 0.0) {
           float wave = sin(time * 0.9 + vWorld.x * 0.02 + vWorld.z * 0.013) * 0.5 + 0.5;
           float reach = 0.4 + wave * 1.1;

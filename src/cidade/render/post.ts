@@ -527,6 +527,10 @@ export class Post {
       uniform float ev;
       void main() {
         float l = texelFetch(avg, ivec2(0), 0).r;
+        // as cenas muito claras (a areia da praia ao sol, que dá 4 a 8 vezes a média de uma rua) não descem ao
+        // cinzento médio: acima de 0,3 a exposição só desce 45% do que a média pedia, como numa câmara (senão a
+        // areia fica parda e o céu azul-marinho). As ruas, os parques e a noite ficam abaixo e não mudam.
+        if (l > 0.3) l = 0.3 * pow(l / 0.3, 0.45);
         // exposição alvo: cinzento médio a 0,16 (os claros ao sol ficam com textura)
         float target = 0.16 / max(l, 1e-4);
         target = clamp(target, 0.03, 30.0) * exp2(ev);
@@ -841,6 +845,15 @@ export class Post {
     P?.end();
     P?.poll();
     this.histValid = true;
+  }
+
+  /** A luminância média medida no último quadro e a exposição em uso (para os testes). */
+  meter(): { avg: number; exp: number } {
+    const b = new Float32Array(4);
+    this.renderer.readRenderTargetPixels(this.avgRT, 0, 0, 1, 1, b);
+    const avg = b[0];
+    this.renderer.readRenderTargetPixels(this.expRT[0], 0, 0, 1, 1, b);
+    return { avg, exp: b[0] };
   }
 
   /** Volta a medir a exposição do zero (depois de uma viagem). */

@@ -167,6 +167,9 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         }
       }
     }
+    // as partes que começam no ar (passadiços entre prédios, coberturas, andares em balanço: o min_height do OSM): a face
+    // de baixo; sem ela, vistas de baixo só se viam as paredes, como barras soltas no céu
+    if (!pilotis && bottom > gmin + 2) slabUnder(m, outer, bottom, [212, 208, 200, CELL.betao], holes);
     // os pilotis: a laje do primeiro andar vista de baixo, o átrio de vidro recuado 2,4 m e as colunas de betão nos cantos
     // e a cada ~5 m (o prédio de apartamentos do Rio dos anos 50 a 80)
     if (pilotis) {
@@ -721,18 +724,18 @@ export function isConvex(r: Ring): boolean {
   return true;
 }
 
-/** A face de baixo de uma laje (os pilotis): o contorno triangulado à altura y, virado para baixo. */
-function slabUnder(m: MB, outer: Ring, y: number, a: readonly [number, number, number, number]): void {
+/** A face de baixo de uma laje (os pilotis, as partes no ar): o contorno triangulado à altura y, virado para baixo. */
+function slabUnder(m: MB, outer: Ring, y: number, a: readonly [number, number, number, number], holes: Ring[] = []): void {
   let faces: number[][];
   try {
     faces = ShapeUtils.triangulateShape(
       outer.map(([x, z]) => new Vector2(x, z)),
-      []
+      holes.map(h => h.map(([x, z]) => new Vector2(x, z)))
     );
   } catch {
     return;
   }
-  const ids = outer.map(([x, z]) => m.vert([x, y, z], [0, -1, 0], x / 4, z / 4, a));
+  const ids = [outer, ...holes].flat().map(([x, z]) => m.vert([x, y, z], [0, -1, 0], x / 4, z / 4, a));
   for (const [p, q, r] of faces) m.tri(ids[p], ids[q], ids[r], [0, -1, 0]);
 }
 
