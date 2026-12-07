@@ -135,6 +135,7 @@ export const CITY: CityDef = {
   trees: { palms: 0.22, parkPalms: 0.15, forestNeedles: 0, hillForest: 0.22, street: 0.7, avenue: 0.9, avenuePalms: 0.3, streetScale: 1.3, palmCoast: [500, 2500, 0.12] },
   // a fiação aérea em postes de concreto: a cara das ruas do Rio
   streetWires: 0.85,
+  streetWiresPrimary: 0.6,
   // a pichação nos muros
   graffiti: 0.45,
   fenceRailing: 0.6,

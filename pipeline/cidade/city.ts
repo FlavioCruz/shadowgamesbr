@@ -107,6 +107,9 @@ export interface CityDef {
   guideSigns?: 'green' | 'blue';
   /** A parte das ruas (secundárias, terciárias, residenciais) com fiação aérea em postes de betão (o Rio quase todas). */
   streetWires?: number;
+  /** A parte das vias principais (classe 2) com fiação: nos subúrbios do Rio as avenidas também a têm (as avenidas da
+   * orla não: lá os cabos vão enterrados). */
+  streetWiresPrimary?: number;
   /** Quantos andares têm as casas dos bairros informais (favelas) sem altura no OSM: mínimo e máximo. */
   informalFloors?: [number, number];
   /**

@@ -105,7 +105,7 @@ export function buildCranes(cranes: { x: number; z: number; yaw: number; h: numb
  * de telefone e internet mais baixos (com mais flecha) e um transformador num em cada quatro postes. Nada nos
  * passeios largos das avenidas, nas pontes nem nos túneis.
  */
-export function buildStreetWires(roads: { id: number; pts: P2[]; cls: number; width: number; bridge: boolean; tunnel: boolean; air?: boolean; rail: number }[], terrain: Terrain, chunks: ChunkSet, share: number): { poles: number } {
+export function buildStreetWires(roads: { id: number; pts: P2[]; cls: number; width: number; bridge: boolean; tunnel: boolean; air?: boolean; rail: number; name?: string }[], terrain: Terrain, chunks: ChunkSet, share: number, sharePrimary = 0): { poles: number } {
   const H = 9;
   let poles = 0;
   // as plantas no chão numa grelha de 20 m (o poste não pode cair dentro de um prédio)
@@ -133,8 +133,9 @@ export function buildStreetWires(roads: { id: number; pts: P2[]; cls: number; wi
     return x - Math.floor(x);
   };
   for (const r of roads) {
-    if (r.cls < 3 || r.cls > 5 || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
-    if (rnd(r.id, 1) >= share) continue;
+    if (r.cls < 2 || r.cls > 5 || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
+    if (r.cls === 2 && /atl[âa]ntica|vieira souto|delfim moreira|infante dom henrique|borges de medeiros|epit[áa]cio pessoa|beira[- ]mar/i.test(r.name ?? '')) continue;
+    if (rnd(r.id, 1) >= (r.cls === 2 ? sharePrimary : share)) continue;
     // nos centros históricos os cabos vão enterrados
     const mid = r.pts[Math.floor(r.pts.length / 2)];
     if (historicWeight(mid[0], mid[1]) > 0.2) continue;

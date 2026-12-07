@@ -160,7 +160,7 @@ const nb = buildBuildings(osm.buildings, osm.walls, terrain, chunks, osm.roads, 
 lap(`${nb} prédios`);
 const pw = buildPower(osm.power, terrain, chunks);
 const cr = buildCranes(osm.cranes, terrain, chunks);
-const sw = def.streetWires ? buildStreetWires(osm.roads, terrain, chunks, def.streetWires) : { poles: 0 };
+const sw = def.streetWires ? buildStreetWires(osm.roads, terrain, chunks, def.streetWires, def.streetWiresPrimary ?? 0) : { poles: 0 };
 lap(`fiação das ruas: ${sw.poles} postes`);
 lap(`linhas elétricas: ${pw.supports} apoios, ${pw.spans} vãos, ${pw.km.toFixed(0)} km; ${cr.cranes} gruas, ${cr.ships} navios`);
 const fc = buildFences(osm.fences, terrain, chunks);
