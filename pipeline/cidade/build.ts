@@ -126,6 +126,18 @@ if (aqueductParts) lap(`${aqueductParts} partes de prédio dentro dos aquedutos 
 // as vias cabem entre as fachadas; os acessos param na parede dos prédios
 const fit = fitRoads(osm.roads, osm.buildings);
 osm.roads = fit.roads;
+// as rampas curtas (menos de 200 m) que acabam na boca de um túnel: sem passeio
+{
+  const portals = new Set(osm.roads.filter(r => r.tunnel).flatMap(r => [r.nodes[0], r.nodes[r.nodes.length - 1]]));
+  let ramps = 0;
+  for (const r of osm.roads) {
+    if (r.tunnel || r.bridge || !(portals.has(r.nodes[0]) || portals.has(r.nodes[r.nodes.length - 1]))) continue;
+    let len = 0;
+    for (let i = 1; i < r.pts.length; i++) len += Math.hypot(r.pts[i][0] - r.pts[i - 1][0], r.pts[i][1] - r.pts[i - 1][1]);
+    if (len < 200) (r.ramp = true), ramps++;
+  }
+  lap(`${ramps} rampas de túnel sem passeio`);
+}
 lap(`vias: ${fit.narrowed} estreitadas entre as fachadas, ${fit.cut} acessos cortados na parede`);
 const { terrain, profiled, anchors, needs } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways, aqueducts, surface);
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);

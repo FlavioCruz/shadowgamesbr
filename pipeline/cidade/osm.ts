@@ -45,6 +45,8 @@ export interface Road {
   /** Escadas: o número de degraus do OSM (`step_count`; 0 = pela altura) e o mosaico colorido (a Selarón). */
   stepCount?: number;
   mosaic?: boolean;
+  /** Rampa curta que entra num túnel (build.ts): sem passeio (os peões andavam dentro da rampa, entre os muros). */
+  ramp?: boolean;
   /** Elétrico/metro que corre no meio da rua. */
   street: boolean;
   /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular (RAIL). */

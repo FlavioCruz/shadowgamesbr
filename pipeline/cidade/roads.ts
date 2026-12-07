@@ -47,7 +47,7 @@ export const liftOf = (cls: number, id: number): number => (LIFT[cls] ?? 0.08) +
 export const drivable = (r: Road): boolean => r.cls <= ROAD.service && !r.air;
 /** Vias que entram no grafo: as de carros e as linhas de carril (metro, elétrico, comboio, funicular). */
 export const onGraph = (r: Road): boolean => drivable(r) || r.rail > 0;
-const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble && !r.bus && !r.air;
+const urbanStreet = (r: Road): boolean => r.cls >= ROAD.primary && r.cls <= ROAD.residential && !r.cobble && !r.bus && !r.air && !r.ramp;
 
 export function flagsOf(r: Road): number {
   return (r.oneway ? FLAG.oneway : 0) | (r.cobble ? FLAG.cobble : 0) | (r.bridge ? FLAG.bridge : 0) | (r.tunnel ? FLAG.tunnel : 0) | (r.street ? FLAG.street : 0) | (r.bus ? FLAG.bus : 0);
