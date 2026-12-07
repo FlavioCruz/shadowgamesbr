@@ -101,7 +101,9 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 - **Ciclovias** em asfalto vermelho com as linhas; **nuvens** maiores.
 - **Pares foto × jogo, Rio, primeira nota** (29 pontos de `dados/rio-rua-pts.json`; 3 não servem: a câmara caiu dentro de um túnel, contra uma fachada e encostada à guarda da ponte; `trabalho/notas/f6-rio-rua.tsv`): prédios 2,9, chão e rua 3,0, vegetação 2,8, veículos e pessoas 2,0, luz 3,9. Nenhum par com 4 ou mais em tudo. Os que batem melhor: a Rua Rebouças (casas antigas com muro e gradil, fiação e o prédio alto atrás), a Nossa Senhora de Copacabana (os prédios de apartamentos com varandas) e a ciclovia do Aterro. O que mais se repete: as ruas de comércio dos subúrbios (Madureira, Penha, Méier) saíam residenciais (corrigido: o rés-do-chão comercial nas vias principais, todas as montras com letreiro); faltam as palmeiras das avenidas, as árvores grandes dos passeios do Centro, os muros altos pichados das ruas residenciais estreitas, os pilotis de Niterói e a pintura amarela do meio das ciclovias do Rio.
 - **Frentes das casas:** além do muro alto, sebe ou muro baixo com gradil (Porto 25% e 35%, Rio 5% e 40%).
-- **Ainda por fazer na Fase 6:** os pares aéreos do Rio; a segunda nota das duas cidades; luz (sol quente, brilho contra o sol).
+- **Luz contra o sol** (`caps/f6/luz2-contrasol-foz.png`, Foz às 18h37): o brilho na lente, os raios de luz por entre as árvores, o reflexo no mar e as sombras compridas já existiam; o item da luz fica dado como feito (o sol ainda é pouco quente antes das 19h, como o real em maio).
+- **Avenidas de palmeiras** (`avenuePalms`: Rio 30% das avenidas arborizadas, Porto 8%).
+- **Ainda por fazer na Fase 6:** os pares aéreos do Rio; a segunda nota das duas cidades.
 
 ### 06/12 — Comparar com o mundo real (pedido do dono)
 
