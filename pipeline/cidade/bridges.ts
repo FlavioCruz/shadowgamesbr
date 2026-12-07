@@ -511,8 +511,10 @@ export function buildBridges(
     );
     const s = cumulative(dense.map(([x, z]) => ({ x, z })));
     const L = s[s.length - 1] || 1;
-    const hA = terrain.at(dense[0][0], dense[0][1]),
-      hB = terrain.at(dense[dense.length - 1][0], dense[dense.length - 1][1]);
+    // as bocas à altura da via que chega (o perfil dela), como nas pontes: com o terreno bruto, a boca ficava acima da
+    // estrada de acesso (1,7 m no Rebouças, na Lagoa) e o degrau fechava o túnel
+    const hA = anchors.get(c.orig[0].id) ?? terrain.at(dense[0][0], dense[0][1]),
+      hB = anchors.get(c.orig[c.orig.length - 1].id) ?? terrain.at(dense[dense.length - 1][0], dense[dense.length - 1][1]);
     const y = dense.map((_, i) => hA + ((hB - hA) * s[i]) / L);
     // passagem inferior a pé ou de bicicleta: o chão fica 3,6 m abaixo da via que passa por cima (2,8 m de pé-direito,
     // a laje e o pavimento), descendo das bocas com 15% no máximo (rampa ou escada); sem via por cima não se faz
