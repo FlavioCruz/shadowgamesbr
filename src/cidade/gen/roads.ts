@@ -127,6 +127,47 @@ export function genRoad(p: RoadPlan, m: MeshBuilder): void {
       m.quad([A, B, C, D], upNormal(A, D, B), [[off0, dist], [off1, dist], [off1, dist + len], [off0, dist + len]], WALK);
       dist += len;
     }
+    // a borda de fora do passeio: um muro de granito para baixo (o passeio fica quase plano na encosta; onde o
+    // terreno desce, vê-se o muro de suporte; onde sobe, o terreno tapa-o)
+    {
+      const oo = sgn * (p.half + p.sw);
+      const ho = sgn < 0 ? p.oL : p.oR;
+      dist = p.dist0;
+      for (let i = first; i < last; i++) {
+        const qx = P[i * 2 + 2],
+          qz = P[i * 2 + 3],
+          px = P[i * 2],
+          pz = P[i * 2 + 1];
+        const len = Math.hypot(qx - px, qz - pz);
+        if (len < 0.01 || (p.skip[(i - first) >> 3] >> ((i - first) & 7)) & 1) {
+          dist += len;
+          continue;
+        }
+        const A = corner(i, oo, ho[i] + top),
+          B = corner(i + 1, oo, ho[i + 1] + top);
+        const tx = (qx - px) / len,
+          tz = (qz - pz) / len;
+        // as duas faces (a de dentro fica por baixo do passeio)
+        for (const nrm of [[-tz, 0, tx], [tz, 0, -tx]] as V3[])
+          m.quad(
+            [
+              [A[0], A[1] - 2.5, A[2]],
+              [B[0], B[1] - 2.5, B[2]],
+              B,
+              A
+            ],
+            nrm,
+            [
+              [dist / 4, (A[1] - 2.5) / 4],
+              [(dist + len) / 4, (B[1] - 2.5) / 4],
+              [(dist + len) / 4, B[1] / 4],
+              [dist / 4, A[1] / 4]
+            ],
+            CURB
+          );
+        dist += len;
+      }
+    }
     // o lancil: a parede da faixa ao passeio (com a normal por segmento, como em sideWall)
     const off = sgn * p.half;
     const h = sgn < 0 ? p.hL : p.hR;

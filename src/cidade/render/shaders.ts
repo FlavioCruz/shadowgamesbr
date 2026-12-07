@@ -39,6 +39,11 @@ export const shared = {
   shadowTexel: { value: 1 / 4096 },
   shadowCount: { value: 0 },
   fogDensity: { value: 0.0006 },
+  /** Os passeios: 0 calçada portuguesa branca (o Rio), 1 granito (o Porto: cubos cinzentos, lajes e alguma calçada
+   * branca, por zona de 160 m). */
+  walkStyle: { value: 0 },
+  /** Onde a calçada tem as ondas de basalto (x, z do centro e raio, em m; raio 0 = nenhuma): Copacabana, Ipanema. */
+  waveZones: { value: [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()] },
   /** O tempo (play/weather.ts): o chão molhado (0-1), a chuva a cair (0-1) e o céu encoberto (0-1). */
   wet: { value: 0 },
   rain: { value: 0 },
@@ -1204,6 +1209,13 @@ export function roadMaterial(): THREE.ShaderMaterial {
         float aa = fwidth(x) * 1.2;
         return 1.0 - smoothstep(w * 0.5 - aa, w * 0.5 + aa, abs(x - c));
       }
+      uniform float walkStyle;
+      uniform vec3 waveZones[4];
+      float inWaves(vec2 p) {
+        float k = 0.0;
+        for (int i = 0; i < 4; i++) if (waveZones[i].z > 0.0) k = max(k, step(distance(p, waveZones[i].xy), waveZones[i].z));
+        return k;
+      }
       void main() {
         if (inRoom(vWorld) > 0.5) discard;
         vec3 n = normalize(vNormal);
@@ -1245,14 +1257,32 @@ export function roadMaterial(): THREE.ShaderMaterial {
           albedo = m.rgb * 0.95;
           rough = m.a;
         } else if (sidewalk || cls == ${ROAD.footway}.0 || cls == ${ROAD.pedestrian}.0 || cls == ${ROAD.steps}.0) {
-          // calçada portuguesa: cubos de calcário, com as ondas de basalto
+          // calçada portuguesa: cubos de calcário; as ondas de basalto só onde as há (Copacabana, Ipanema)
           vec2 q = sidewalk ? vec2(vUv.x * 2.0, along) : ruv;
           m = photoNT(TEX_CALCADA, q / 0.9, nts);
           float wave = sin(q.y * 0.9 + sin(q.x * 1.7) * 1.4);
           float waveAa = fwidth(wave) + 0.02;
-          float dark = smoothstep(0.72 - waveAa, 0.72 + waveAa, wave) * (1.0 - smoothstep(0.95 - waveAa, 0.95 + waveAa, wave)) * (sidewalk ? 1.0 : 0.0);
+          float dark = smoothstep(0.72 - waveAa, 0.72 + waveAa, wave) * (1.0 - smoothstep(0.95 - waveAa, 0.95 + waveAa, wave)) * (sidewalk ? inWaves(vWorld.xz) : 0.0);
           albedo = mix(m.rgb * 1.08, m.rgb * vec3(0.2, 0.2, 0.22), dark);
           rough = mix(m.a, m.a * 0.8, 0.3);
+          if (sidewalk && walkStyle > 0.5) {
+            // o Porto: passeios de cubos de granito cinzento (a maioria), de lajes de granito ou de calçada branca, por
+            // zona de 160 m (a mesma rua não muda a cada passo)
+            float pick = hash12(floor(vWorld.xz / 160.0) + 17.0);
+            if (pick < 0.55) {
+              vec3 n2;
+              vec4 s = photoNT(TEX_COBBLE, q / 1.15, n2);
+              albedo = s.rgb * vec3(0.98, 0.98, 1.0) * 1.08;
+              rough = s.a;
+              nts = n2;
+            } else if (pick < 0.85) {
+              vec3 n2;
+              vec4 s = photoNT(TEX_SLAB, vec2(q.x * 0.5, q.y) / 1.6, n2);
+              albedo = s.rgb;
+              rough = s.a;
+              nts = n2;
+            }
+          }
           if (cls == ${ROAD.pedestrian}.0 && !sidewalk) {
             vec3 n2;
             vec4 s = photoNT(TEX_SLAB, ruv / 2.0, n2);

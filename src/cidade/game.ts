@@ -178,6 +178,12 @@ export async function boot(city: City): Promise<void> {
   const base = `${import.meta.env.BASE_URL}${city.data}/`;
   const manifest = (await (await fetch(`${base}manifest.json`)).json()) as Manifest;
   setOrigin(manifest.origin.lon, manifest.origin.lat);
+  // os passeios da cidade (o desenho de cada lugar)
+  shared.walkStyle.value = city.walk?.style === 'granito' ? 1 : 0;
+  (city.walk?.waves ?? []).slice(0, 4).forEach(([lon, lat, r], i) => {
+    const [x, z] = project(lon, lat);
+    shared.waveZones.value[i].set(x, z, r);
+  });
   const overview = decodeOverview(await fetchBinary(`${base}map.bin`));
   const mapImg = paintOverview(overview);
   const ground = new Ground();
