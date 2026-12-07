@@ -11,6 +11,7 @@ A Baixa em granito, campos de jogos e capim.
 - **Capim** nas relvas, de perto.
 - **Ciclofaixas** pintadas nas ruas onde existem, e **remendos** no asfalto.
 - **Barcos nas marinas** (o Freixo, Leixões): lanchas e veleiros amarrados aos passadiços.
+- **A água rasa** junto às praias, verde-acinzentada (era azul-escura até à areia).
 - **Prédios sobre pilotis**: alguns blocos de habitação com o rés-do-chão aberto, as colunas e a entrada de vidro.
 
 ### Mudado

@@ -14,6 +14,7 @@ Campos de jogos, camelôs nas ruas de comércio e capim.
   asfalto.
 - **Camelôs** também nas calçadas das ruas de comércio.
 - **Barcos nas marinas** (a Glória, a Urca, Niterói): lanchas e veleiros amarrados aos píeres.
+- **O mar turquesa** junto às praias (Copacabana, Ipanema): era azul-marinho até a areia.
 - **Prédios sobre pilotis**: muitos prédios de apartamentos com o térreo aberto, as colunas e a portaria de vidro
   recuada (dá para passar por baixo).
 
