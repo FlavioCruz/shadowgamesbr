@@ -319,8 +319,46 @@ export class Traffic {
     // os carros que estavam em arestas que já não existem são retirados
     const alive = new Set(this.roadEdges);
     this.cars = this.cars.filter(c => alive.has(c.edge));
-    // as unidades de carril mantêm-se se a linha (pelos extremos) continuar a existir
-    this.rail = [];
+    // as composições ficam onde estavam, na linha nova que passa por lá (antes eram todas tiradas a cada bloco que
+    // carregava, e voltavam noutro sítio)
+    const keep: RailUnit[] = [];
+    for (const u of this.rail) {
+      const total = u.modules * u.moduleLen;
+      const yaw = this.sample(u.line, u.s, this.tmp);
+      const hit = this.project(u.line.kind, this.tmp.x, this.tmp.z);
+      if (!hit) continue;
+      // o sentido da linha nova: se for ao contrário, a ponta alta passa a ser a baixa
+      const same = -Math.sin(yaw) * hit.dx + -Math.cos(yaw) * hit.dz >= 0;
+      const s2 = same ? hit.s : hit.s + total;
+      if (s2 < total || s2 > hit.line.len) continue;
+      keep.push({ ...u, line: hit.line, s: s2, dir: (same ? u.dir : -u.dir) as 1 | -1 });
+    }
+    this.rail = keep;
+  }
+
+  /** O ponto mais perto (a menos de 4 m) numa linha do tipo dado: a linha, a distância ao longo dela e o rumo. */
+  private project(kind: number, x: number, z: number): { line: Line; s: number; dx: number; dz: number } | null {
+    let best: { line: Line; s: number; dx: number; dz: number } | null = null,
+      bd = 4;
+    for (const l of this.lines) {
+      if (l.kind !== kind || x < l.box[0] - bd || x > l.box[2] + bd || z < l.box[1] - bd || z > l.box[3] + bd) continue;
+      for (let i = 0; i + 1 < l.pts.length; i++) {
+        const a = l.pts[i],
+          b = l.pts[i + 1];
+        const ex = b.x - a.x,
+          ez = b.z - a.z;
+        const L2 = ex * ex + ez * ez;
+        if (L2 < 1e-6) continue;
+        const t = Math.max(0, Math.min(1, ((x - a.x) * ex + (z - a.z) * ez) / L2));
+        const d = Math.hypot(a.x + ex * t - x, a.z + ez * t - z);
+        if (d < bd) {
+          const L = Math.sqrt(L2);
+          bd = d;
+          best = { line: l, s: l.acc[i] + t * L, dx: ex / L, dz: ez / L };
+        }
+      }
+    }
+    return best;
   }
 
   /** Junta as arestas de carril em linhas (caminhos longos, sempre pela continuação mais a direito). */
