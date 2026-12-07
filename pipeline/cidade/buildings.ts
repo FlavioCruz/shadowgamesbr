@@ -181,14 +181,16 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   // os pavilhões e armazéns grandes (mais de 1500 m² de planta) não levam telha, a não ser que o OSM a diga: vistos
   // de cima eram manchas vermelhas onde as fotos têm coberturas claras (VCI, Dragão)
   const tileRoof = !informal && !flatTag && (area < 1500 || shape === 'gabled' || shape === 'hipped') && (tileShare === undefined || shape === 'gabled' || shape === 'hipped' || rnd(b.id, 16) < tileShare) && (shape === 'gabled' || shape === 'hipped' || (hw > 0.1 && h < 26) || (cell === CELL.reboco && h < 20));
+  // os prédios altos do centro histórico com telhado de ardósia (os da Avenida dos Aliados e de Sá da Bandeira)
+  const slate = !informal && !flatTag && hw > 0.5 && h >= 15 && area < 2500 && (cell === CELL.granito || cell === CELL.reboco) && rnd(b.id, 20) < (city().slateRoofs ?? 0);
   // casas baixas: telhado de fibrocimento ondulado em parte das que não têm telha
   const fibro = !tileRoof && !informal && !flatTag && h < 9 && area < 250 && (cell === CELL.reboco || cell === CELL.azulejo) && rnd(b.id, 17) < (city().fibroRoofs ?? 0);
   return {
     cell,
     color,
-    roof: tileRoof ? CELL.telha : fibro ? CELL.fibro : CELL.terraco,
-    roofColor: tileRoof ? tileAge(b.id) : informal ? tint(FAVELA_SLAB[Math.floor(rnd(b.id, 19) * FAVELA_SLAB.length)], 0.9 + rnd(b.id, 15) * 0.15) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
-    hip: (tileRoof || fibro) && area < 900,
+    roof: slate ? CELL.ardosia : tileRoof ? CELL.telha : fibro ? CELL.fibro : CELL.terraco,
+    roofColor: slate ? tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2) : tileRoof ? tileAge(b.id) : informal ? tint(FAVELA_SLAB[Math.floor(rnd(b.id, 19) * FAVELA_SLAB.length)], 0.9 + rnd(b.id, 15) * 0.15) : tint(0xffffff, 0.85 + rnd(b.id, 15) * 0.2),
+    hip: ((tileRoof || fibro) && area < 900) || slate,
     spire,
     spireCell
   };

@@ -135,6 +135,9 @@ export interface CityDef {
   tileRoofs?: number;
   /** A parte das casas baixas sem telha que tem telhado de fibrocimento ondulado (o resto: laje). */
   fibroRoofs?: number;
+  /** A parte dos prédios altos (15 m ou mais) do centro histórico com telhado de ardósia (a Baixa do Porto, do
+   * princípio do século XX). */
+  slateRoofs?: number;
   /** As cantarias em relevo (cunhais e cinta): de pedra (o granito do Porto) ou de reboco (mais claro). */
   trims?: 'stone' | 'paint';
   /**
