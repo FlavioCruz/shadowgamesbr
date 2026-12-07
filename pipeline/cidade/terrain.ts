@@ -935,7 +935,8 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         if (sum > (a1 - a0) * (b1 - b0) * 0.12) {
           if (nearRoad[k]) gnd[k] = GROUND.urban;
           else {
-            gnd[k] = GROUND.yard;
+            // debaixo dos prédios o mesmo chão, com outro número (o jogo não põe lá arbustos)
+            gnd[k] = bmask[k] ? GROUND.yardCovered : GROUND.yard;
             yards++;
           }
         }

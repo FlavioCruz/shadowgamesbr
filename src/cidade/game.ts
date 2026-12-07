@@ -146,7 +146,7 @@ export async function boot(city: City): Promise<void> {
     tree: treeMaterial(),
     treeDepth: treeDepthMaterial(),
     trees: SPECIES.map(f => [f('near'), f('far')] as [THREE.BufferGeometry, THREE.BufferGeometry]),
-    treeSpecies: [city.trees?.broad ?? [0], city.trees?.conifer ?? [1], city.trees?.palm ?? [2]],
+    treeSpecies: [city.trees?.broad ?? [0], city.trees?.conifer ?? [1], city.trees?.palm ?? [2], city.trees?.shrub ?? [13]],
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue()],

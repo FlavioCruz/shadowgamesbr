@@ -44,7 +44,7 @@ export const RIO: City = {
   plates: 'br',
   // amendoeira, oiti, mangueira, pau-ferro e o plátano das praças; o pinheiro e o eucalipto dos morros; coqueiro e
   // palmeira-imperial
-  trees: { broad: [8, 9, 11, 12, 9, 8], conifer: [6, 1], palm: [2, 2, 10] },
+  trees: { broad: [8, 9, 11, 12, 9, 8], conifer: [6, 1], palm: [2, 2, 10], shrub: [13, 14] },
   halls: [],
   text: { back: t('Voltar ao Rio'), swimming: t('Nadando'), sunk: t('O carro afundou.') },
   // fim de tarde: o sol baixo e quente

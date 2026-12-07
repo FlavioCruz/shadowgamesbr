@@ -20,7 +20,7 @@ for (const key of manifest.chunks) {
   if (c.terrain) {
     terr.set(key, c.terrain);
     const t = c.terrain;
-    for (let j = 0; j < t.n - 1; j++) for (let i = 0; i < t.n - 1; i++) { const g = t.ground[i + t.n * j]; cell(ox + i * t.step, oz + j * t.step)[g === 6 ? 10 : 1 + g]++; }
+    for (let j = 0; j < t.n - 1; j++) for (let i = 0; i < t.n - 1; i++) { const g = t.ground[i + t.n * j]; cell(ox + i * t.step, oz + j * t.step)[g >= 6 ? 10 : 1 + g]++; }
   }
   for (let i = 0; i < c.trees.length; i += 6) { cell(ox + c.trees[i], oz + c.trees[i + 2])[0]++; res.trees.total++; const k = c.trees[i + 5]; res.trees.byKind[k] = (res.trees.byKind[k] || 0) + 1; }
   for (let i = 0; i < c.lamps.length; i += 4) {

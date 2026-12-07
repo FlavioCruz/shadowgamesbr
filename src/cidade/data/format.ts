@@ -38,7 +38,7 @@ export const SECTION = {
 export const DETAIL = { balcony: 0, chimney: 1, aircon: 2, antenna: 3, tank: 4, awning: 5, sign: 6, billboard: 7, rebar: 8, dormer: 9, solar: 10, pool: 11, pylon: 12, pole: 13, crane: 14, ship: 15, transformer: 16 } as const;
 
 /** Tipo de chão em cada vértice do terreno (cor e desenho no shader). */
-export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5, yard: 6 } as const;
+export const GROUND = { urban: 0, grass: 1, sand: 2, rock: 3, forest: 4, water: 5, yard: 6, yardCovered: 7 } as const;
 
 /** Classes de via (atributo das malhas de rua e do grafo). */
 export const ROAD = {
@@ -559,10 +559,10 @@ function woodTrees(c: ChunkData): number[] {
   const out: number[] = [];
   const w = c.woods,
     t = c.terrain;
-  if (!w || !t) return out;
+  if (!t) return out;
   const n = t.n,
     per = n - 1;
-  for (let lj = 0; lj < per; lj++)
+  for (let lj = 0; w && lj < per; lj++)
     for (let li = 0; li < per; li++) {
       const cls = w.cls[li + n * lj];
       if (!cls) continue;
@@ -574,6 +574,17 @@ function woodTrees(c: ChunkData): number[] {
       const x = (li + woodHash(i, j, 8) - 0.5) * t.step,
         z = (lj + woodHash(i, j, 9) - 0.5) * t.step;
       out.push(x, heightAt(t, x, z), z, 0.75 + woodHash(i, j, 10) * 0.6, woodHash(i, j, 12) * 6.283, woodHash(i, j, 11) < r.share ? r.alt : 0);
+    }
+  // os arbustos dos quintais (tipo 3: o jogo escolhe a espécie), um a cada ~200 m² de quintal descoberto
+  for (let lj = 0; lj < per; lj++)
+    for (let li = 0; li < per; li++) {
+      if (t.ground[li + n * lj] !== GROUND.yard) continue;
+      const i = c.cx * per + li,
+        j = c.cz * per + lj;
+      if (woodHash(i, j, 13) > 0.08) continue;
+      const x = (li + woodHash(i, j, 14) - 0.5) * t.step,
+        z = (lj + woodHash(i, j, 15) - 0.5) * t.step;
+      out.push(x, heightAt(t, x, z), z, 0.6 + woodHash(i, j, 16) * 0.6, woodHash(i, j, 17) * 6.283, 3);
     }
   return out;
 }

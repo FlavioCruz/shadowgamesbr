@@ -83,7 +83,8 @@ const GROUND_COLOR: Record<number, [number, number, number]> = {
   [GROUND.rock]: [0.45, 0.43, 0.4],
   [GROUND.forest]: [0.2, 0.3, 0.15],
   [GROUND.water]: [0.25, 0.24, 0.2],
-  [GROUND.yard]: YARD as [number, number, number]
+  [GROUND.yard]: YARD as [number, number, number],
+  [GROUND.yardCovered]: YARD as [number, number, number]
 };
 
 const CAR_COLORS = [0xd8d8d4, 0x1f2023, 0x8c9096, 0x23364f, 0x7a1c1c, 0xb8b2a2, 0x2c4a3a, 0x4a4f57, 0xe0c060, 0x5a6c88];

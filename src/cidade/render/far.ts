@@ -22,7 +22,8 @@ const GROUND_ALBEDO: Record<number, [number, number, number]> = {
   [GROUND.rock]: [0.19, 0.18, 0.16],
   [GROUND.forest]: [0.03, 0.058, 0.016],
   [GROUND.water]: [0.02, 0.03, 0.03],
-  [GROUND.yard]: [0.14, 0.125, 0.1]
+  [GROUND.yard]: [0.14, 0.125, 0.1],
+  [GROUND.yardCovered]: [0.14, 0.125, 0.1]
 };
 
 const MASK = /* glsl */ `
@@ -290,7 +291,7 @@ export class FarLayer {
       const roof = [lin(rr), lin(rg), lin(rb)];
       for (let i = 0; i < 3; i++) alb[k * 3 + i] = water ? a[i] : a[i] + (roof[i] - a[i]) * cov;
       inf[k * 3] = water ? 1 : 0;
-      inf[k * 3 + 1] = water ? 0 : Math.max(cov, g === GROUND.urban || g === GROUND.yard ? 0.35 : 0);
+      inf[k * 3 + 1] = water ? 0 : Math.max(cov, g === GROUND.urban || g === GROUND.yard || g === GROUND.yardCovered ? 0.35 : 0);
       inf[k * 3 + 2] = g === GROUND.forest ? 1 - cov : 0;
     }
     const H = (i: number, j: number) => y[Math.max(0, Math.min(w - 1, i)) + w * Math.max(0, Math.min(h - 1, j))];

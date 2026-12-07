@@ -343,7 +343,7 @@ function crownTree(detail: 'near' | 'far', seed: number, o: { trunk: number; tru
       const ln = out.clone().normalize();
       const facing = o.tiers ? new THREE.Vector3((r() - 0.5) * 0.5, 1, (r() - 0.5) * 0.5).normalize() : ln.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize();
       const dist = c.distanceTo(center) / Math.max(o.r, 1);
-      const tone = o.tone === 4 && r() < 0.18 ? 4 : o.tone === 4 ? 3 : o.tone;
+      const tone = o.tone === 4 && r() < 0.18 ? 4 : o.tone === 4 ? 3 : o.tone === 5 ? (r() < 0.55 ? 5 : 2) : o.tone;
       b.card(c, (near ? 1 : 2.2) * o.size * (0.8 + r() * 0.4), facing, ln, [0, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.4 + dist * 0.6, 0.35, 1), tone);
     }
   return b.build();
@@ -404,7 +404,7 @@ function imperialPalm(detail: 'near' | 'far', seed = 13): THREE.BufferGeometry {
 /**
  * As espécies, pela ordem dos índices que as cidades usam (City.trees): 0 plátano, 1 pinheiro-manso, 2 palmeira
  * (coqueiro), 3 tília, 4 magnólia, 5 pinheiro-bravo, 6 eucalipto, 7 carvalho, 8 amendoeira, 9 oiti, 10
- * palmeira-imperial, 11 mangueira, 12 pau-ferro.
+ * palmeira-imperial, 11 mangueira, 12 pau-ferro, 13 arbusto, 14 arbusto florido.
  */
 export const SPECIES: ((detail: 'near' | 'far') => THREE.BufferGeometry)[] = [
   d => planeTree(d),
@@ -419,7 +419,10 @@ export const SPECIES: ((detail: 'near' | 'far') => THREE.BufferGeometry)[] = [
   d => crownTree(d, 27, { trunk: 2, trunkR: 0.24, limbs: 6, spread: 2, cy: 5.2, r: 3, h: 4.6, cards: 22, size: 1.2, tone: 2 }),
   d => imperialPalm(d),
   d => crownTree(d, 28, { trunk: 2.2, trunkR: 0.4, limbs: 8, spread: 3.4, cy: 7, r: 5, h: 6, cards: 22, size: 1.5, tone: 2 }),
-  d => crownTree(d, 29, { trunk: 3.2, trunkR: 0.3, limbs: 7, spread: 4, cy: 8.5, r: 4.6, h: 4.5, cards: 12, size: 1.4, tone: 3 })
+  d => crownTree(d, 29, { trunk: 3.2, trunkR: 0.3, limbs: 7, spread: 4, cy: 8.5, r: 4.6, h: 4.5, cards: 12, size: 1.4, tone: 3 }),
+  // os arbustos dos quintais: o verde e o florido (buganvília, hortênsia)
+  d => crownTree(d, 31, { trunk: 0.2, trunkR: 0.06, limbs: 4, spread: 0.5, cy: 0.9, r: 1.1, h: 1.5, cards: 9, size: 0.9, tone: 2 }),
+  d => crownTree(d, 32, { trunk: 0.2, trunkR: 0.06, limbs: 4, spread: 0.6, cy: 1.1, r: 1.2, h: 1.7, cards: 9, size: 0.9, tone: 5 })
 ];
 
 /* ------------------------------------------------------------------ o material */
@@ -483,7 +486,7 @@ export function treeMaterial(): THREE.ShaderMaterial {
           vec3 albedo = pow(t.rgb, vec3(2.2)) * mix(vec3(0.85, 0.9, 0.8), vec3(1.05, 1.0, 0.65), vTint * 0.7);
           // o tom da espécie: verde-escuro (oiti, mangueira, magnólia, carvalho), verde-claro (eucalipto,
           // pau-ferro), as folhas vermelhas da amendoeira
-          albedo *= vLeaf < 1.5 ? vec3(1.0) : vLeaf < 2.5 ? vec3(0.62, 0.78, 0.6) : vLeaf < 3.5 ? vec3(1.12, 1.12, 0.85) : vec3(2.1, 0.75, 0.35);
+          albedo *= vLeaf < 1.5 ? vec3(1.0) : vLeaf < 2.5 ? vec3(0.62, 0.78, 0.6) : vLeaf < 3.5 ? vec3(1.12, 1.12, 0.85) : vLeaf < 4.5 ? vec3(2.1, 0.75, 0.35) : vec3(2.6, 0.55, 1.6);
           float sh = sunShadow(vWorld, n);
           vec4 c = lit(albedo, n, 0.62, 0.0, vAo, vec3(0.0), sh * mix(0.5, 1.0, vAo));
           // a luz do sol atravessa as folhas (translucidez)
