@@ -346,6 +346,17 @@ function crownTree(detail: 'near' | 'far', seed: number, o: { trunk: number; tru
       const tone = o.tone === 4 && r() < 0.18 ? 4 : o.tone === 4 ? 3 : o.tone === 5 ? (r() < 0.55 ? 5 : 2) : o.tone;
       b.card(c, (near ? 1 : 2.2) * o.size * (0.8 + r() * 0.4), facing, ln, [0, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.4 + dist * 0.6, 0.35, 1), tone);
     }
+  // na de longe, duas placas deitadas por cima da copa, do tamanho dela: vista de cima a copa era só as poucas placas de
+  // cima (as dos lados ficam de perfil), e o Rio de cima tinha metade do verde dos ortofotos. De longe, da rua, ficam de
+  // perfil e não se veem
+  if (!near && !o.tiers) {
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [dy, sc] of [
+      [0.32, 1.9],
+      [0.05, 2.1]
+    ] as const)
+      b.card(center.clone().add(new THREE.Vector3(0, o.h * dy, 0)), o.r * sc, up, up, [0, 0.5], r() * 6.28, 0.9, o.tone === 4 ? 3 : o.tone === 5 ? 2 : o.tone);
+  }
   return b.build();
 }
 
