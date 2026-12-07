@@ -174,6 +174,8 @@ export interface CityDef {
   favelaLimits?: string;
   /** Aquedutos de arcos com a altura conhecida (o OSM não a dá): o nome e a altura do topo acima do chão (m). */
   aqueducts?: { re: RegExp; height: number }[];
+  /** A pedra dos degraus das escadas: granito (o Porto) ou betão (por omissão: o Rio, as favelas). */
+  stairs?: 'granito' | 'betao';
 }
 
 let current: CityDef | null = null;

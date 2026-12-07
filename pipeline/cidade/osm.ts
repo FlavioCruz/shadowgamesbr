@@ -42,6 +42,9 @@ export interface Road {
   maxspeed: number;
   /** Paralelepípedo (granito), comum na Ribeira. */
   cobble: boolean;
+  /** Escadas: o número de degraus do OSM (`step_count`; 0 = pela altura) e o mosaico colorido (a Selarón). */
+  stepCount?: number;
+  mosaic?: boolean;
   /** Elétrico/metro que corre no meio da rua. */
   street: boolean;
   /** Linha de carril: 0 nenhuma, 1 metro, 2 elétrico, 3 comboio, 4 funicular (RAIL). */
@@ -258,6 +261,8 @@ function roadOf(w: OsmWay): Road | null {
     air,
     maxspeed: num(t.maxspeed) || DEFAULT_SPEED[cls] || 30,
     cobble: /sett|cobblestone|unhewn_cobblestone|paving_stones/.test(t.surface || '') || ((cls === ROAD.pedestrian || cls === ROAD.steps) && t.surface !== 'asphalt'),
+    stepCount: cls === ROAD.steps ? num(t.step_count) || 0 : undefined,
+    mosaic: cls === ROAD.steps && /selar[oó]n/i.test(`${t.name || ''} ${t.alt_name || ''} ${t.official_name || ''}`),
     street,
     rail: t.railway === 'light_rail' ? RAIL.metro : t.railway === 'tram' ? RAIL.tram : t.railway === 'funicular' ? RAIL.funicular : cls === ROAD.rail && t.railway !== 'disused' ? RAIL.train : 0
   };

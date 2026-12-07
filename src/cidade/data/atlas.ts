@@ -22,7 +22,8 @@ export const CELL = {
   tijolo: 14, // tijolo à vista com lajes e pilares de betão, ou reboco pintado (favelas; só no shader)
   pastilha: 15, // pastilha cerâmica com varandas de betão (prédios de apartamentos do Rio; só no shader)
   fibro: 16, // telhado de fibrocimento ondulado, cinzento (casas do Rio; só no shader)
-  tijolinho: 17 // prédio de apartamentos revestido de tijolinho aparente (as regras dos vãos da pastilha; só no shader)
+  tijolinho: 17, // prédio de apartamentos revestido de tijolinho aparente (as regras dos vãos da pastilha; só no shader)
+  mosaico: 18 // mosaico de pastilhas coloridas (a Escadaria Selarón; a cor do vértice é a dominante; só no shader)
 } as const;
 export const ATLAS_COLS = 4;
 export const ATLAS_ROWS = 3;

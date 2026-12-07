@@ -24,6 +24,7 @@ import { buildRoads } from './roads.ts';
 import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
+import { buildStairs } from './stairs.ts';
 import { buildProps } from './props.ts';
 import { buildPower, buildCranes, buildStreetWires } from './power.ts';
 import { tidyChunks } from './tidy.ts';
@@ -132,6 +133,9 @@ lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profile
 const chunks = new ChunkSet(range);
 const br = buildBridges(osm.roads, terrain, chunks, anchors, needs, aqueducts.map(a => a.ring));
 if (aqueducts.length) lap(`${buildAqueducts(aqueducts, terrain.at, chunks)} arcos em ${aqueducts.length} aqueduto(s) (${aqueducts.map(a => `${a.name || '?'} ${a.top.toFixed(1)} m`).join(', ')})`);
+// as escadas: degraus de verdade (antes eram rampas com riscas)
+const st = buildStairs(profiled, chunks);
+lap(`${st.steps} degraus em ${st.stairs} escadas`);
 lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`);
 for (const d of br.decks.filter(d => def.reportBridges?.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);

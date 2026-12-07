@@ -79,6 +79,8 @@ export const CITY: CityDef = {
   guideSigns: 'blue',
   graffiti: 0.15,
   fenceRailing: 0.45,
+  // as escadas do Porto (Codeçal, Guindais, Vitória) são de granito
+  stairs: 'granito',
   // as moradias do Porto: muitas com sebe ou muro baixo de granito com gradil (Foz, Paranhos, Leça)
   fronts: { hedge: 0.25, railing: 0.35 },
   shopStreets: 0.55,

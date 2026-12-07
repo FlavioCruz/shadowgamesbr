@@ -469,7 +469,23 @@ export function buildingMaterial(): THREE.ShaderMaterial {
 
       /* o vão de cada andar: lo/hi em metros dentro do vão (x 0..BAYW, y 0..FLH), profundidade e tipo
          (0 janela de peitoril, 1 porta-janela com grade, 2 porta, 3 montra, 4 sem abertura) */
-      void opening(float style, float fl, float bay, out vec2 lo, out vec2 hi, out float depth, out float kind) {
+      // o mosaico de pastilhas coloridas (CELL.mosaico, a Escadaria Selarón): pastilhas de 14 cm, a maior parte na cor
+// dominante e as outras em amarelo, verde, azul e branco, com o rejunte claro; ao longe fundem-se na cor média
+vec3 mosaic(vec2 q, vec3 main, float px, float seed, out float rough) {
+  vec2 g = q / 0.14;
+  vec2 id = floor(g), f = fract(g);
+  float h = hash12(id + seed);
+  vec3 c = h < 0.62 ? main : (h < 0.72 ? vec3(0.86, 0.68, 0.1) : (h < 0.82 ? vec3(0.08, 0.5, 0.22) : (h < 0.91 ? vec3(0.08, 0.25, 0.62) : vec3(0.88, 0.87, 0.84))));
+  c *= 0.85 + 0.3 * hash12(id * 1.7 + seed);
+  float edge = min(min(f.x, 1.0 - f.x), min(f.y, 1.0 - f.y));
+  float grout = 1.0 - smoothstep(0.04, 0.1, edge);
+  float far = smoothstep(0.02, 0.07, px);
+  vec3 avg = main * 0.62 + vec3(0.86, 0.68, 0.1) * 0.1 + vec3(0.08, 0.5, 0.22) * 0.1 + vec3(0.08, 0.25, 0.62) * 0.09 + vec3(0.88, 0.87, 0.84) * 0.09;
+  vec3 col = mix(mix(c, vec3(0.74, 0.73, 0.7), grout), avg * 0.95, far);
+  rough = mix(mix(0.22, 0.85, grout), 0.5, far);
+  return pow(col, vec3(2.2));
+}
+void opening(float style, float fl, float bay, out vec2 lo, out vec2 hi, out float depth, out float kind) {
         float rb = hash12(vec2(bay * 1.37, 3.7) + bh * 13.0);
         depth = mix(0.24, 0.36, fract(bh * 3.1));
         kind = 0.0;
@@ -643,6 +659,10 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           float moss = smoothstep(0.55, 0.8, noise2(vWorld.xz * 0.15)) * 0.35;
           vec3 albedo = m.rgb * tintR * mix(vec3(1.0), vec3(0.55, 0.6, 0.45), moss);
           float rr = m.a;
+          if (abs(cell - ${CELL.mosaico}.0) < 0.5) {
+            albedo = mosaic(uv, tint, length(fwidth(vWorld)), bh * 13.0, rr);
+            nn = n;
+          }
           vec3 em = vec3(0.0);
           // mansardas de ardósia: trapeiras com moldura de pedra e vidro
           if (abs(cell - ${CELL.ardosia}.0) < 0.5 && n.y < 0.7 && n.y > 0.0) {
@@ -718,6 +738,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         vec3 wallTint = min(tint, vec3(0.84));
         float wallRough = -1.0;
         bool tiles = abs(cell - ${CELL.azulejo}.0) < 0.5;
+        bool mosaico = abs(cell - ${CELL.mosaico}.0) < 0.5;
         bool stone = abs(cell - ${CELL.granito}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.cornija}.0) < 0.5 || estacao;
         // a cantaria: o granito dos prédios (cell granito) 20% mais claro que a fotografia da pedra (o granito cinzento-claro
         // da Baixa do Porto; saía castanho-escuro); as muralhas e as cornijas ficam como estavam
@@ -806,7 +827,11 @@ export function buildingMaterial(): THREE.ShaderMaterial {
               occ = mix(1.0, 0.7, smoothstep(hi.y + 0.25, hi.y + 0.12, p.y));
             }
           } else {
-            if (tiles) {
+            if (mosaico) {
+              float mr;
+              albedo = mosaic(mw, tint, px, bh * 13.0, mr);
+              rough = mr;
+            } else if (tiles) {
               // azulejo de padrão (textura com mipmaps: não cintila ao longe); alguns prédios em verde ou amarelo
               vec4 az = photoB(TEX_AZULEJO, mw / 1.12, 0.8, nts);
               float hueK = fract(bh * 5.3);
