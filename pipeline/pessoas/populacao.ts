@@ -79,8 +79,10 @@ const HAIR_M = ['short01', 'short02', 'short03', 'short04'];
 const HAIR_W = ['bob01', 'bob02', 'braid01', 'long01', 'ponytail01', 'short02'];
 const SHOES = ['shoes01', 'shoes02', 'shoes03', 'shoes04', 'shoes05', 'shoes06'];
 
-function person(o: Origin, male: boolean): Outfit & { label: string } {
-  const age = 0.5 + rnd() * rnd() * 0.45; // a maior parte adulta (25 a 50 anos), alguns mais velhos
+function person(o: Origin, male: boolean, child = false): Outfit & { label: string } {
+  // a maior parte adulta (25 a 50 anos), alguns mais velhos; as crianças entre 9 e 12 anos (no MakeHuman 0,1875
+  // são 11 anos e 0,5 são 25)
+  const age = child ? 0.15 + rnd() * 0.06 : 0.5 + rnd() * rnd() * 0.45;
   const old = age > 0.78,
     mid = age > 0.62;
   const stage = old ? 'old' : mid ? 'middleage' : 'young';
@@ -102,7 +104,7 @@ function person(o: Origin, male: boolean): Outfit & { label: string } {
   const skin = `${stage}_${skinRace}_${sex}`;
   const clothes = pick(male ? MEN : WOMEN);
   const color = pick(COLORS);
-  const hair = old && male && rnd() < 0.45 ? null : o === 'africana' && rnd() < 0.5 ? 'afro01' : pick(male ? HAIR_M : HAIR_W);
+  const hair = old && male && !child && rnd() < 0.45 ? null : o === 'africana' && rnd() < 0.5 ? 'afro01' : pick(male ? HAIR_M : HAIR_W);
   const shoes = pick(SHOES);
   const brow = pick(['eyebrow001', 'eyebrow002', 'eyebrow003', 'eyebrow006', 'eyebrow009', 'eyebrow010']);
   const eyes = o === 'europeia' && rnd() < 0.3 ? pick(['blue', 'green', 'grey', 'bluegreen']) : pick(['brown', 'brown', 'brownlight']);
@@ -114,13 +116,13 @@ function person(o: Origin, male: boolean): Outfit & { label: string } {
     { path: 'eyes/low-poly/low-poly', mat: `eyes/materials/${eyes}` }
   ];
   return {
-    label: `${sex} ${o} ${stage}`,
+    label: `${sex} ${o} ${child ? 'criança' : stage}`,
     macro: {
       gender: male ? 0.9 + rnd() * 0.1 : rnd() * 0.1,
       age,
       muscle: 0.35 + rnd() * 0.35,
-      weight: 0.3 + rnd() * rnd() * 0.65 + (mid ? 0.08 : 0),
-      height: 0.3 + rnd() * 0.45,
+      weight: child ? 0.35 + rnd() * 0.3 : 0.3 + rnd() * rnd() * 0.65 + (mid ? 0.08 : 0),
+      height: child ? 0.35 + rnd() * 0.3 : 0.3 + rnd() * 0.45,
       proportions: 0.4 + rnd() * 0.3,
       african,
       asian,
@@ -140,27 +142,31 @@ const cityKey = process.argv[2];
 const city = CITIES[cityKey];
 if (!city) throw new Error('uso: node pipeline/pessoas/populacao.ts rio|porto [quantas]');
 const N = Number(process.argv[3] ?? 16);
+/** As crianças, a mais (depois dos adultos). */
+const KIDS = Number(process.argv[4] ?? 2);
 seed = cityKey === 'rio' ? 2022 : 1755;
 mkdirSync(city.dir, { recursive: true });
 const list: unknown[] = [];
 let total = 0;
 // as origens por quotas (o maior resto), não sorteadas uma a uma: com 16 pessoas o sorteio desviava-se da cidade
-const quota = city.origins.map(([o, w]) => ({ o, n: Math.floor(w * N), r: w * N - Math.floor(w * N) }));
-for (let left = N - quota.reduce((s2, q) => s2 + q.n, 0); left > 0; left--) quota.sort((a, b) => b.r - a.r)[0].n++, (quota[0].r = -1);
+const T = N + KIDS;
+const quota = city.origins.map(([o, w]) => ({ o, n: Math.floor(w * T), r: w * T - Math.floor(w * T) }));
+for (let left = T - quota.reduce((s2, q) => s2 + q.n, 0); left > 0; left--) quota.sort((a, b) => b.r - a.r)[0].n++, (quota[0].r = -1);
 const origins: Origin[] = quota.flatMap(q => Array<Origin>(q.n).fill(q.o));
 for (let i = origins.length - 1; i > 0; i--) {
   const j = Math.floor(rnd() * (i + 1));
   [origins[i], origins[j]] = [origins[j], origins[i]];
 }
-for (let i = 0; i < N; i++) {
+for (let i = 0; i < T; i++) {
   const male = i % 2 === 0;
   const o = origins[i];
-  const p = person(o, male);
+  const child = i >= N;
+  const p = person(o, male, child);
   const name = String(i).padStart(2, '0');
   const r = buildPerson(p, CLIPS, `${city.dir}/${name}`);
   total += r.size;
-  list.push({ file: name, label: p.label, male, verts: r.verts });
+  list.push({ file: name, label: p.label, male, child, verts: r.verts });
   console.log(`${name} ${p.label}: ${r.verts[0]} + ${r.verts[1]} vértices, ${(r.size / 1024).toFixed(0)} KB`);
 }
 writeFileSync(`${city.dir}/pessoas.json`, JSON.stringify({ people: list, clips: CLIPS.map(c => c.name) }, null, 1));
-console.log(`${N} pessoas em ${city.dir} (${(total / 1048576).toFixed(1)} MB de malhas)`);
+console.log(`${T} pessoas (${KIDS} crianças) em ${city.dir} (${(total / 1048576).toFixed(1)} MB de malhas)`);
