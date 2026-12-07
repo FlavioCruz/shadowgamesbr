@@ -89,7 +89,8 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 - **Rio, a primeira volta dos pares** (`pares/f6/rio-rua-*.jpg`, `rio-marcos-*.jpg`): a cúpula da Candelária no fim da Presidente Vargas e a do Theatro no fim da rua, como nas fotos; a fiação na Paulo de Frontin; os penhascos do Pão de Açúcar e dos Dois Irmãos em rocha (`caps/f6/penhasco-*.png`; a rocha de perto ainda é lisa demais).
 - **Penhascos e mar:** as escarpas altas em granito cinzento com as listras da água que escorre (`caps/f6/penhasco2-*.png`); a cor da água funda por cidade (`waterTint`: o Douro verde-escuro, o mar do Rio azul-esverdeado). Erro achado: a areia das praias apanhava metade do mosaico dos quintais (a cor de vértice da areia está a 0,29 da dos quintais); a deteção ficou a 0,16.
 - **Veículos e pessoas** (itens 5 e 6 da Fase 6): ficam à espera dos modelos 3D que o dono disse que vão entrar (a mesma razão por que a Fase 3 ficou para o fim).
-- **Ainda por fazer na Fase 6:** a rebentação e a espuma na beira do mar (precisa da profundidade debaixo da água no shader); camelôs, gradis, cercas, pichação; fachadas com volume (o `PROMPT-GRAFICOS.md`); luz (sol quente, brilho, sombras). E as notas dos pares foto × jogo (rua e aéreos).
+- **Rebentação:** na areia das praias de mar, entre o nível do mar e 1,8 m, a espuma branca que sobe e desce e a areia molhada (`caps/f6/praia2-*.png`; a água em si ainda não tem espuma, por falta da profundidade no shader dela).
+- **Ainda por fazer na Fase 6:** camelôs, gradis, cercas, pichação; fachadas com volume (o `PROMPT-GRAFICOS.md`); luz (sol quente, brilho, sombras). E as notas dos pares foto × jogo (rua e aéreos).
 
 ### 06/12 — Comparar com o mundo real (pedido do dono)
 

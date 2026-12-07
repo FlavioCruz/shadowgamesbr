@@ -19,7 +19,7 @@ Quintais, fiação e as árvores do Rio.
 ### Corrigido
 - **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, cinzenta e com as
   listras escuras da água que escorre, sem mata por cima.
-- **O mar** azul-esverdeado (era o verde-escuro do Douro).
+- **O mar** azul-esverdeado (era o verde-escuro do Douro), com a espuma da rebentação na areia das praias.
 
 ### Mudado
 - **O céu de dia** mais claro, com a névoa de calor.
