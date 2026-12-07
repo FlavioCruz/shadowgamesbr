@@ -325,6 +325,31 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
         // de noite o salão está aceso
         return c * (amb + sunRadiance * 0.03 * max(sunDir.y, 0.0)) + c * night * 0.25;
       }
+      // a cabina vista pelo para-brisas: o painel, o banco do maquinista e a divisória com a porta para o salão
+      vec3 cabin(vec3 ro, vec3 rd) {
+        vec3 nr, nb = vec3(0.0, 0.0, 1.0);
+        float best = 1e9, kind = 0.0, t;
+        t = boxHit(ro, rd, vec3(0.0, FLOOR + 0.5, -HL + 0.35), vec3(HW, 0.55, 0.45), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+        t = boxHit(ro, rd, vec3(-0.35, FLOOR + 0.45, -HL + 1.15), vec3(0.28, 0.06, 0.26), nr); if (t < best) { best = t; nb = nr; kind = 2.0; }
+        t = boxHit(ro, rd, vec3(-0.35, FLOOR + 0.85, -HL + 1.42), vec3(0.28, 0.4, 0.05), nr); if (t < best) { best = t; nb = nr; kind = 2.0; }
+        // a divisória ao fundo
+        float tw = rd.z > 0.0 ? (-HL + 1.7 - ro.z) / rd.z : 1e9;
+        if (tw > 0.0 && tw < best) { best = tw; nb = vec3(0.0, 0.0, -1.0); kind = 3.0; }
+        vec3 hp = ro + rd * min(best, 30.0);
+        vec3 c;
+        if (kind == 1.0) c = hp.y > FLOOR + 1.0 ? vec3(0.06, 0.065, 0.07) : vec3(0.32, 0.33, 0.35);
+        else if (kind == 2.0) c = vec3(0.1, 0.1, 0.12);
+        else if (kind == 3.0) {
+          c = vec3(0.42, 0.43, 0.45);
+          // a porta da divisória com o vidro
+          if (abs(hp.x - 0.3) < 0.35 && hp.y > FLOOR + 1.0 && hp.y < FLOOR + 1.8) c = vec3(0.35, 0.37, 0.4);
+        } else c = rd.y > 0.0 ? vec3(0.62, 0.62, 0.6) : vec3(0.18, 0.18, 0.19);
+        // os mostradores acesos no painel
+        float scr = step(abs(hp.y - (FLOOR + 1.02)), 0.04) * step(abs(hp.x + 0.35), 0.2) * step(kind, 1.5) * step(0.5, kind);
+        vec3 amb = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * (0.7 + 0.35 * max(nb.y, 0.0));
+        // a cabina recebe pouca luz (o tejadilho por cima, o para-brisas só à frente): de dia o vidro parece escuro
+        return c * (amb + sunRadiance * 0.03 * max(sunDir.y, 0.0)) * 0.42 + c * night * 0.2 + vec3(0.2, 0.5, 0.9) * scr * 0.6;
+      }
       void main() {
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) { gl_FragColor = fogged(vec4(vec3(0.004), 0.0)); return; }
@@ -352,7 +377,9 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
           // a libré: a cor da instância por baixo das janelas e numa faixa por cima delas
           albedo = Lc.y < WLO - 0.05 || (Lc.y > WHI + 0.12 && Lc.y < WHI + 0.3) ? vPaint : UPPER;
           bool side = abs(ln.x) > 0.6;
-          bool frontF = HERITAGE < 0.5 && ln.z < -0.5 && Lc.z < -HL + 1.8;
+          bool frontF = HERITAGE < 0.5 && CAB > 0.5 && ln.z < -0.3 && Lc.z < -HL + 1.8;
+          // a altura do tejadilho nesta secção do nariz (desce 0,55 m até à ponta)
+          float topZ = ROOF - (1.0 - clamp((Lc.z + HL) / 1.6, 0.0, 1.0)) * 0.55;
           // as janelas dos lados: montantes a cada 1,8 m, caixilho preto
           if (side && Lc.y > WLO && Lc.y < WHI && abs(Lc.z) < HL - (CAB > 0.5 && Lc.z < 0.0 ? 1.7 : 0.4)) {
             float m = fract((Lc.z + 50.0) / PITCH) * PITCH;
@@ -371,8 +398,8 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
           }
           // a cabina: para-brisas grande, faróis, o letreiro de destino
           if (frontF) {
-            if (Lc.y > 1.4 && Lc.y < ROOF - 0.45 && ax < HW * 0.85) { glass = true; coat = false; seeIn = false; albedo = vec3(0.02); }
-            if (Lc.y >= ROOF - 0.45 && Lc.y < ROOF - 0.15 && ax < HW * 0.6) {
+            if (Lc.y > 1.4 && Lc.y < topZ - 0.36 && ax < HW * 0.85) { glass = true; coat = false; seeIn = true; albedo = vec3(0.02); }
+            if (Lc.y >= topZ - 0.32 && Lc.y < topZ - 0.07 && ax < HW * 0.6) {
               coat = false;
               albedo = vec3(0.02);
               vec2 d = vec2(Lc.x * 50.0, Lc.y * 50.0);
@@ -419,7 +446,8 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
           float F = 0.04 + 0.96 * pow(1.0 - NoV, 5.0);
           vec3 R = reflect(-V, n);
           vec3 refl = envSpec(R, 0.03) * mix(0.35, 1.0, smoothstep(-0.15, 0.15, R.y));
-          vec3 inside = seeIn ? saloon(vLocal, normalize(vLocal - vCamLocal)) * vec3(0.78, 0.82, 0.84) : albedo * 0.05;
+          vec3 rdIn = normalize(vLocal - vCamLocal);
+          vec3 inside = seeIn ? (CAB > 0.5 && vLocal.z < -HL + 1.75 ? cabin(vLocal, rdIn) : saloon(vLocal, rdIn)) * vec3(0.78, 0.82, 0.84) : albedo * 0.05;
           c = vec4(mix(inside, refl, min(1.0, F + 0.1)) + emissive, 0.05);
           gSSR = F;
         } else {
