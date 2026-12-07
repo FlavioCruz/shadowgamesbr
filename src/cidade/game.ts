@@ -1015,6 +1015,7 @@ export async function boot(city: City): Promise<void> {
     timing: () => ({ ...timing, frameCalls, frameTris }),
     peds: (n?: number) => people.sample(n),
     crowd: () => people.crowd?.stats() ?? null,
+    seated: () => people.seated(),
     /** Liga e desliga as pessoas modeladas (o corpo simples volta), para medir o custo. */
     crowdOn: (on: boolean) => {
       if (!on && people.crowd) (crowdOff = people.crowd), (people.crowd = null), crowdOff.begin(), crowdOff.end();

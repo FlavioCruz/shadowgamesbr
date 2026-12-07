@@ -72,6 +72,8 @@ export interface ChunkView {
   graph: ChunkData['graph'];
   /** As ruas de peões e os caminhos (ChunkData.walks, no mundo). */
   walks?: Float32Array;
+  /** Os bancos (tipo 0) e as paragens de autocarro (tipo 1): x, y, z no mundo, rumo e tipo, para os peões. */
+  seats: Float32Array;
   /** Os semáforos do OSM (x, z locais). */
   signals?: Float32Array;
   triangles: number;
@@ -388,6 +390,13 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
       dummy.scale.set(1, 1, 1);
     })
   );
+  // os bancos (código 4) e as paragens (6), para as pessoas sentadas e à espera
+  const seatList = [...groups[4].map(i => [i, 0]), ...groups[6].map(i => [i, 1])];
+  const seats = new Float32Array(seatList.length * 5);
+  for (const [j, [i, kind]] of seatList.entries()) {
+    const code = kind ? 6 : 4;
+    seats.set([ox + lp[i * 4], lp[i * 4 + 1], oz + lp[i * 4 + 2], lp[i * 4 + 3] - code * 100, kind], j * 5);
+  }
   // a lanterna de cada candeeiro (o braço aponta para +x local): de coluna (0), de parede (1) e moderno (13)
   const lit = [...groups[0], ...groups[1], ...groups[13]];
   const lights = new Float32Array(lit.length * 3);
@@ -475,6 +484,7 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     origin: [ox, oz],
     graph: c.graph,
     walks: c.walks,
+    seats,
     signals: c.signals,
     triangles,
     dispose() {

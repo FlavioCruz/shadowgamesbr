@@ -9,6 +9,10 @@ import type { ChunkView } from './chunkview.ts';
 import { CAST } from '../render/shadows.ts';
 import { CROWD_NEAR, type Crowd } from '../render/crowd.ts';
 
+/** A altura a somar à base do banco para as ancas do clipe sentado caírem no assento (a cadeira da captura não é o
+ * banco). */
+const SEAT_DROP = 0;
+
 interface WalkEdge {
   ax: number;
   ay: number;
@@ -59,6 +63,9 @@ export class People {
   private byNode = new Map<number, WalkEdge[]>();
   private near: WalkEdge[] = [];
   private nearSum: number[] = [];
+  /** Os bancos e as paragens dos blocos carregados (x, y, z, rumo, tipo) e quem está lá agora perto da câmara. */
+  private seats: Float32Array[] = [];
+  private sitters: { kind: number; x: number; y: number; z: number; yaw: number; clip: string; offset: number }[] = [];
   private nearAt = new THREE.Vector3(Infinity, 0, 0);
   private walkers: Walker[] = [];
   private key = '';
@@ -107,6 +114,7 @@ export class People {
     this.key = key;
     this.edges = [];
     this.byNode.clear();
+    this.seats = views.map(v => v.seats).filter(x => x && x.length);
     for (const v of views) {
       const g = v.graph;
       if (!g) continue;
@@ -172,6 +180,43 @@ export class People {
       return true;
     });
     this.nearAt.set(Infinity, 0, 0);
+  }
+  /** Quem está sentado nos bancos e à espera nas paragens perto da câmara: sempre os mesmos em cada lugar (sorteados
+   * pela posição), um terço dos lugares dos bancos ocupados, e nas paragens alguém sentado e um ou dois de pé. */
+  private placeSitters(cam: THREE.Vector3): void {
+    const out: typeof this.sitters = [];
+    const h = (a: number, b: number, k: number) => {
+      const v = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453;
+      return v - Math.floor(v);
+    };
+    for (const S of this.seats)
+      for (let i = 0; i < S.length; i += 5) {
+        const sx = S[i],
+          sy = S[i + 1],
+          sz = S[i + 2],
+          yaw = S[i + 3],
+          kind = S[i + 4];
+        if (Math.hypot(sx - cam.x, sz - cam.z) > this.radius) continue;
+        const c = Math.cos(yaw),
+          sn = Math.sin(yaw);
+        // do referencial do banco (o assento a olhar para +z local) para o mundo
+        const at = (lx: number, lz: number): [number, number] => [sx + lx * c + lz * sn, sz - lx * sn + lz * c];
+        const seatZ = kind ? -0.42 : 0.16;
+        for (const lx of [-0.45, 0.45]) {
+          if (h(sx, sz, lx * 3 + 1) > (kind ? 0.25 : 0.33)) continue;
+          const [x, z] = at(lx, seatZ);
+          out.push({ kind: Math.floor(h(sx, sz, lx + 7) * 1000), x, y: sy, z, yaw, clip: 'sentado', offset: h(sz, sx, lx) * 10 });
+        }
+        if (kind) {
+          // à espera de pé à frente da paragem, virados para a rua
+          const n = Math.floor(h(sx, sz, 11) * 3);
+          for (let k = 0; k < n; k++) {
+            const [x, z] = at((h(sx, sz, k + 20) - 0.5) * 2.6, 0.9 + h(sx, sz, k + 30) * 0.8);
+            out.push({ kind: Math.floor(h(sx, sz, k + 40) * 1000), x, y: sy, z, yaw: yaw + (h(sx, sz, k + 50) - 0.5) * 0.8, clip: 'esperar', offset: h(sx, sz, k + 60) * 10 });
+          }
+        }
+      }
+    this.sitters = out;
   }
   private addEdge(edge: WalkEdge): void {
     this.edges.push(edge);
@@ -246,6 +291,7 @@ export class People {
       this.near = this.edges.filter(e => Math.hypot((e.ax + e.bx) / 2 - cam.x, (e.az + e.bz) / 2 - cam.z) < r);
       let acc = 0;
       this.nearSum = this.near.map(e => (acc += e.len * e.busy));
+      this.placeSitters(cam);
     }
     // os que ficaram longe saem; entram novos (no máximo alguns por quadro)
     this.walkers = this.walkers.filter(w => Math.hypot(w.x - cam.x, w.z - cam.z) < this.radius + 30);
@@ -295,6 +341,13 @@ export class People {
       arr[n * PIECE + 7] = w.trousers;
       n++;
     }
+    // sentados nos bancos e à espera nas paragens (só com as pessoas modeladas)
+    if (crowd)
+      for (const p of this.sitters) {
+        const d = Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z);
+        if (d > this.radius) continue;
+        crowd.add(p.kind, d < CROWD_NEAR, p.x, p.y + (p.clip === 'sentado' ? SEAT_DROP : -0.02), p.z, p.yaw, crowd.has(p.kind, p.clip) ? p.clip : 'parado', p.offset, 1);
+      }
     const pl = this.player;
     // o tempo do clipe é o do jogador (acumulado ao ritmo dele: acelerar não faz a animação saltar)
     if (crowd && pl) crowd.add(pl.kind, true, pl.x, pl.y, pl.z, pl.yaw, pl.clip, pl.t, 0);
@@ -305,6 +358,10 @@ export class People {
   }
   get count(): number {
     return this.walkers.length;
+  }
+  /** Quem está sentado ou à espera perto da câmara (para as capturas). */
+  seated(): { x: number; y: number; z: number; yaw: number; clip: string }[] {
+    return this.sitters.map(p => ({ x: p.x, y: p.y, z: p.z, yaw: p.yaw, clip: p.clip }));
   }
   /** Onde estão os primeiros (para os testes e as capturas). */
   sample(n = 5): { x: number; y: number; z: number; yaw: number; speed: number }[] {

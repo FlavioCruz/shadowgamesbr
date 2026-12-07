@@ -37,6 +37,15 @@ export interface Clip {
   loop?: boolean;
   /** O ciclo mais curto aceite (s). */
   minCycle?: number;
+  /** A altura das ancas de pé na captura (as unidades do BVH): a escala do corpo. Sem ela, a média do clipe, que
+   * num clipe sentado poria as ancas à altura de pé. */
+  standY?: number;
+  /** Clipe sem andar (sentado, à espera): o rumo é sempre o do corpo, nunca o do deslocamento da raiz (quem se
+   * ajeita na cadeira ou dá dois passos na paragem desloca-se uns palmos para um lado qualquer). */
+  still?: boolean;
+  /** Rodar o clipe (rad) depois de o virar para +z: no 114_05 o rumo das ancas sai 90° ao lado de para onde a
+   * pessoa olha sentada (visto nas capturas). */
+  turn?: number;
 }
 
 export interface PieceSpec {
@@ -332,8 +341,11 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
   const hipsI = index.get('Hips')!;
   const hipsJ = byName.get('Hips')!;
   // o rumo: para onde anda (o avanço da raiz) ou, parado, para onde olham as ancas
+  // o rumo do corpo pelo eixo de lado das ancas (a esquerda, +x em repouso), que fica deitado mesmo sentado (o eixo
+  // da frente das ancas inclina-se para cima quando a bacia roda para trás, e o rumo sentado saía ao acaso)
   const yawAt = (f: number) => {
-    const fw = new THREE.Vector3(0, 0, 1).applyQuaternion(bvh.world[f][hipsJ]);
+    const left = new THREE.Vector3(1, 0, 0).applyQuaternion(bvh.world[f][hipsJ]);
+    const fw = left.cross(new THREE.Vector3(0, 1, 0));
     return Math.atan2(fw.x, fw.z);
   };
   let from = Math.max(0, clip.from),
@@ -362,13 +374,22 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
   const tAcc = g.floats(times, 'SCALAR', undefined, true);
   // a escala da raiz: a altura das ancas do corpo sobre a da captura
   const meanY = frames.reduce((s, f) => s + bvh.root[f].y, 0) / frames.length;
-  const k = heads[hipsI].y / meanY;
+  const k = heads[hipsI].y / (clip.standY ?? meanY);
+  const midX = frames.reduce((s, f) => s + bvh.root[f].x, 0) / frames.length,
+    midZ = frames.reduce((s, f) => s + bvh.root[f].z, 0) / frames.length;
   const r0 = bvh.root[from],
     r1 = bvh.root[to + 1 <= bvh.frames - 1 ? to + 1 : to];
   const disp = new THREE.Vector3(r1.x - r0.x, 0, r1.z - r0.z);
   const dur = ((to + 1 - from) * bvh.frameTime);
   // virado para +z: tira o rumo (do avanço, se anda; das ancas, se está parado)
-  const heading = clip.loop ? (disp.length() * k > 0.3 ? Math.atan2(disp.x, disp.z) : frames.reduce((s, f) => s + yawAt(f), 0) / frames.length) : 0;
+  const meanYaw = () => {
+    // a média dos rumos pelo vetor (não pelos ângulos, que dão a volta em ±π)
+    let sx = 0,
+      sz = 0;
+    for (const f of frames) (sx += Math.sin(yawAt(f))), (sz += Math.cos(yawAt(f)));
+    return Math.atan2(sx, sz);
+  };
+  const heading = (clip.loop ? (!clip.still && disp.length() * k > 0.3 ? Math.atan2(disp.x, disp.z) : meanYaw()) : 0) - (clip.turn ?? 0);
   const unyaw = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), -heading);
   const channels: unknown[] = [],
     samplers: unknown[] = [];
@@ -414,6 +435,8 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
     const r = bvh.root[f];
     const u = (f - from) / Math.max(1, to + 1 - from);
     const off = clip.loop ? new THREE.Vector3(r.x - (r0.x + disp.x * u), 0, r.z - (r0.z + disp.z * u)) : new THREE.Vector3(r.x - r0.x, 0, r.z - r0.z);
+    // (parados: à volta do ponto médio, sem deriva)
+    if (clip.still) off.set(r.x - midX, 0, r.z - midZ);
     off.applyQuaternion(unyaw).multiplyScalar(k);
     tr[n * 3] = heads[hipsI].x + off.x;
     tr[n * 3 + 1] = r.y * k;
@@ -429,7 +452,11 @@ function addClip(g: Glb, clip: Clip, bones: Bone[], heads: THREE.Vector3[], node
 export const CLIPS: Clip[] = [
   { name: 'andar', file: '35_01.bvh', from: 40, to: 358, loop: true, minCycle: 0.9 },
   { name: 'parado', file: '111_28.bvh', from: 120, to: 1900, loop: true, minCycle: 4 },
-  { name: 'correr', file: '09_01.bvh', from: 0, to: 148, loop: true, minCycle: 0.55 }
+  { name: 'correr', file: '09_01.bvh', from: 0, to: 148, loop: true, minCycle: 0.55 },
+  // sentado num banco (114_05, "sitting in chair": sentado e quieto até ao quadro ~1250) e à espera do autocarro
+  // (40_10, "wait for bus")
+  { name: 'sentado', file: '114_05.bvh', from: 60, to: 1200, loop: true, minCycle: 4, standY: 17.2, still: true, turn: Math.PI / 2 },
+  { name: 'esperar', file: '40_10.bvh', from: 600, to: 2400, loop: true, minCycle: 4, still: true }
 ];
 
 if (process.argv[2] === 'teste') {
