@@ -87,6 +87,8 @@ export interface CityDef {
   trees?: { palms?: number; parkPalms?: number; forestNeedles?: number; hillForest?: number; street?: number; avenue?: number; avenuePalms?: number; streetScale?: number };
   /** A parte das ruas de pedestres com camelôs (bancas com guarda-sol). */
   vendors?: number;
+  /** A parte das ruas de comércio (secundárias e terciárias) com camelôs no passeio. */
+  vendorsMain?: number;
   /** A parte dos muros da frente com pichação ou grafite (o Rio muito mais que o Porto). */
   graffiti?: number;
   /** A parte das cercas do OSM sem tipo que é gradil de ferro (o resto é rede de arame). */

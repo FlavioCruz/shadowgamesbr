@@ -142,6 +142,7 @@ export const CITY: CityDef = {
   fronts: { hedge: 0.05, railing: 0.4 },
   // os subúrbios do Rio: as vias principais são de comércio (Madureira, Penha, Méier, Campo Grande)
   shopStreets: 0.8,
+  vendorsMain: 0.15,
   // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
   vendors: 0.6,
   informalFloors: [1, 4],

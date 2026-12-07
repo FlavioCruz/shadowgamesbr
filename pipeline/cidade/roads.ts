@@ -595,6 +595,33 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         carry = s - L;
       }
     }
+    // e no passeio de uma parte das ruas de comércio (secundárias e terciárias, `vendorsMain`): uma banca a cada ~30 m,
+    // alternando os lados, fora dos cruzamentos (Madureira, Icaraí: os camelôs ocupam meio passeio)
+    for (const r of roads) {
+      if ((r.cls !== ROAD.secondary && r.cls !== ROAD.tertiary) || r.bridge || r.tunnel || r.pts.length < 2 || !urbanStreet(r)) continue;
+      if (rnd(r.id, 2) >= (city().vendorsMain ?? 0)) continue;
+      const SW = r.cls <= ROAD.secondary ? 3 : 2.2;
+      let carry = 8,
+        k = 0;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const [ax, az] = r.pts[i],
+          [bx, bz] = r.pts[i + 1];
+        const L = Math.hypot(bx - ax, bz - az);
+        if (L < 0.01) continue;
+        const dx = (bx - ax) / L,
+          dz = (bz - az) / L;
+        let s = carry;
+        for (; s < L; s += 30, k++) {
+          const sgn = k % 2 ? 1 : -1;
+          const off = sgn * (r.width / 2 + SW * 0.62);
+          const x = ax + dx * s - dz * off,
+            z = az + dz * s + dx * off;
+          if (nearJunction(x, z, 3)) continue;
+          putProp(x, terrain.at(x, z) + 0.25, z, Math.atan2(dz * sgn, -dx * sgn), PROP.stall);
+        }
+        carry = s - L;
+      }
+    }
   }
   // bancos, papeleiras, pilaretes e paragens do OSM
   for (const f of osm.furniture) {
