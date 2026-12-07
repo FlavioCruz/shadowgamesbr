@@ -74,6 +74,7 @@ export const CITY: CityDef = {
   fenceRailing: 0.45,
   // as moradias do Porto: muitas com sebe ou muro baixo de granito com gradil (Foz, Paranhos, Leça)
   fronts: { hedge: 0.25, railing: 0.35 },
+  shopStreets: 0.55,
   // o OSM recortado do extrato de Portugal (Geofabrik)
   pbf: 'europe/portugal',
   // o terreno do levantamento Lidar da DGT (MDT de 2 m), baixado com pipeline/cache/dgt_baixar.py

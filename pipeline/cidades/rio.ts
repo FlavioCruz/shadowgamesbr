@@ -140,6 +140,8 @@ export const CITY: CityDef = {
   fenceRailing: 0.6,
   // as casas do Rio: muro alto ou muro com grade; sebe quase nenhuma
   fronts: { hedge: 0.05, railing: 0.4 },
+  // os subúrbios do Rio: as vias principais são de comércio (Madureira, Penha, Méier, Campo Grande)
+  shopStreets: 0.8,
   // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
   vendors: 0.6,
   informalFloors: [1, 4],

@@ -42,8 +42,11 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const facade = st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito;
     const french = facade && rnd(id, 21) < 0.7;
     const blue = (st.color[2] & ~1) | (french ? 1 : 0);
-    const wallA = [st.color[0], st.color[1], blue, st.cell] as const;
-    const blankA = [st.color[0], st.color[1], blue, st.cell + 128] as const;
+    // o rés-do-chão comercial (o pipeline marca-o no bit 4 do trim): o shader lê-o no bit baixo do verde
+    const shopsAll = (plan.trim & 16) !== 0;
+    const green = (st.color[1] & ~1) | (shopsAll ? 1 : 0);
+    const wallA = [st.color[0], green, blue, st.cell] as const;
+    const blankA = [st.color[0], green, blue, st.cell + 128] as const;
     const code = facadeCode(id);
     // os andares com janela inteira; acima, até ao topo, a parede é lisa (sem meias janelas debaixo do beiral)
     const winTop = st.cell === CELL.tijolo ? 2.2 : apartmentCell(st.cell) ? 2.5 : 2.7;
@@ -51,9 +54,9 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     const yWin = Math.min(top, g0 + floorsW * floorH);
     const floorsUp = Math.floor((top - g0) / floorH);
     const surround = (plan.trim >> 2) & 3;
-    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color };
+    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color, shops: shopsAll };
     const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
-    const shopSign = facade || apartmentCell(st.cell);
+    const shopSign = facade || apartmentCell(st.cell) || shopsAll;
     const m = parts.buildings;
     // os marcos de forma própria (lm.bowl < 0): o tronco de cone da Catedral do Rio, o poliedro da Casa da Música
     if (lm && lm.bowl < 0) {
@@ -99,10 +102,10 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
             if (french && st.cell !== CELL.vidro)
               for (let fl = 1; fl < floorsW; fl++) if (g0 + fl * floorH + 2.7 < top - 0.5) detail(parts, x, g0 + fl * floorH + 0.05, z, yaw, DETAIL.balcony, Math.min(2.1, bayLen * 0.58));
             // lojas no rés-do-chão: letreiro por cima da montra e, em algumas, um toldo
-            if (shopBay(base + k) && shopSign) {
+            if ((shopsAll || shopBay(base + k)) && shopSign) {
               const r = rnd(id, 100 + i * 37 + k);
-              if (r < 0.65) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
-              if (r > 0.55) detail(parts, x + nx * (proud - 0.02), g0 + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
+              if (r < (shopsAll ? 0.88 : 0.65)) detail(parts, x + nx * proud, g0 + 2.83, z + nz * proud, yaw, DETAIL.sign, bayLen * 0.78);
+              if (r > (shopsAll ? 0.45 : 0.55)) detail(parts, x + nx * (proud - 0.02), g0 + 3.25, z + nz * (proud - 0.02), yaw, DETAIL.awning, bayLen * 0.82);
             }
           }
         }
@@ -846,7 +849,7 @@ function plinth(m: MB, b: FacadeBuilding, ax: number, az: number, dx: number, dz
     m.quad([f(p1, y0, o), f(p1, y0, 0), f(p1, y1, 0), f(p1, y1, o)], [dx, 0, dz], [[0, 0], [0.03, 0], [0.03, 1], [0, 1]], a);
   };
   for (let k = 0; k < bays; k++) {
-    const o0 = openingOf(b.cell, 0, base + k, b.code, b.french);
+    const o0 = openingOf(b.cell, 0, base + k, b.code, b.french, b.shops);
     const t = k * bayLen;
     if (!o0) seg(t, t + bayLen);
     else {

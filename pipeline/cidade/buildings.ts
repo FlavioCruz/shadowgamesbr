@@ -271,7 +271,7 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
   };
   // grelha das vias (para saber que paredes dão para a rua)
   const RG = 25;
-  const roadGrid = new Map<string, [number, number, number, number, number][]>();
+  const roadGrid = new Map<string, [number, number, number, number, number, number][]>();
   for (const r of roads) {
     if (r.cls > ROAD.pedestrian || r.tunnel || r.cls === ROAD.rail) continue;
     for (let i = 0; i + 1 < r.pts.length; i++) {
@@ -281,10 +281,22 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         for (let gz = Math.floor(Math.min(az, bz) / RG); gz <= Math.floor(Math.max(az, bz) / RG); gz++) {
           const k = `${gx},${gz}`;
           if (!roadGrid.has(k)) roadGrid.set(k, []);
-          roadGrid.get(k)!.push([ax, az, bx, bz, r.width / 2]);
+          roadGrid.get(k)!.push([ax, az, bx, bz, r.width / 2, r.cls]);
         }
     }
   }
+  // perto de uma via principal (primária, secundária ou terciária: as ruas de comércio)
+  const nearMain = (x: number, z: number, extra: number): boolean => {
+    for (const s of roadGrid.get(`${Math.floor(x / RG)},${Math.floor(z / RG)}`) ?? []) {
+      if (s[5] < ROAD.primary || s[5] > ROAD.tertiary) continue;
+      const vx = s[2] - s[0],
+        vz = s[3] - s[1];
+      const l2 = vx * vx + vz * vz || 1;
+      const t = Math.max(0, Math.min(1, ((x - s[0]) * vx + (z - s[1]) * vz) / l2));
+      if (Math.hypot(s[0] + vx * t - x, s[1] + vz * t - z) < s[4] + extra) return true;
+    }
+    return false;
+  };
   const nearRoad = (x: number, z: number, extra: number): boolean => {
     for (const s of roadGrid.get(`${Math.floor(x / RG)},${Math.floor(z / RG)}`) ?? []) {
       const vx = s[2] - s[0],
@@ -528,14 +540,23 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const bottom = minH > 0 ? base + minH : gmin - 1.2;
     // a planta (o jogo monta o prédio a partir dela, src/cidade/gen/buildings.ts)
     const street = new Uint8Array(Math.ceil(outer.length / 8));
+    let mainFront = false;
     for (let i = 0; i < outer.length; i++) {
       const [ax, az] = outer[i],
         [bx, bz] = outer[(i + 1) % outer.length];
       const len = Math.hypot(bx - ax, bz - az) || 1;
       const nx = (bz - az) / len,
         nz = -(bx - ax) / len;
-      if (nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) street[i >> 3] |= 1 << (i & 7);
+      if (nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) {
+        street[i >> 3] |= 1 << (i & 7);
+        if (len > 4 && nearMain((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) mainFront = true;
+      }
     }
+    // o rés-do-chão comercial (todas as montras da rua com letreiro): as lojas do OSM e, nas vias principais, a parte
+    // da cidade (City.shopStreets) dos prédios baixos e médios. Nos pares foto × jogo as ruas de comércio de Madureira,
+    // da Penha e do Méier saíam residenciais
+    const shopKind = /^(retail|commercial|supermarket|kiosk)$/.test(b.tags.building ?? '') || !!b.tags.shop;
+    const commercial = !lm && !b.part && h <= 24 && st.cell !== CELL.vidro && st.cell !== CELL.industrial && (shopKind || (mainFront && rnd(b.id, 152) < (city().shopStreets ?? 0)));
     parts.plans.push({
       id: b.id,
       outer,
@@ -554,8 +575,9 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
           ? { mansard: 0, bay: 0, floor: 0, bowl: -(2 + front) }
           : null,
       street,
-      // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas)
+      // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas); bit 4: rés-do-chão comercial
       trim:
+        (commercial ? 16 : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito) && !lm && rnd(b.id, 151) < 0.8 + hw * 0.2 ? (city().trims === 'paint' && st.cell !== CELL.granito ? 2 : 1) << 2 : 0)
     });

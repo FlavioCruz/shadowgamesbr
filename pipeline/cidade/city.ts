@@ -91,6 +91,8 @@ export interface CityDef {
   graffiti?: number;
   /** A parte das cercas do OSM sem tipo que é gradil de ferro (o resto é rede de arame). */
   fenceRailing?: number;
+  /** A parte dos prédios baixos e médios virados para uma via principal com o rés-do-chão todo de lojas. */
+  shopStreets?: number;
   /** A frente das casas recuadas: a parte com sebe e a parte com muro baixo e gradil de ferro (o resto: muro alto). */
   fronts?: { hedge: number; railing: number };
   /** A cor das placas de direção (verde no Brasil, azul em Portugal). */

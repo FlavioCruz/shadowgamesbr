@@ -446,6 +446,8 @@ export function buildingMaterial(): THREE.ShaderMaterial {
       /* o código da fachada (gen/facade.ts, facadeCode): largura das janelas e das portas, cor dos caixilhos,
          portadas; nos prédios de pastilha, o padrão das varandas */
       float fcode;
+      /* o rés-do-chão comercial (bit baixo do verde): todas as montras da rua */
+      bool shopsAll;
 
       bool inRect(vec2 p, vec2 lo, vec2 hi) { return all(greaterThanEqual(p, lo)) && all(lessThanEqual(p, hi)); }
       float rectDist(vec2 p, vec2 lo, vec2 hi) { vec2 d = max(lo - p, p - hi); return max(d.x, d.y); }
@@ -490,7 +492,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
           // prédio de apartamentos: janelas de alumínio com persiana; varandas (portas de correr) num padrão
           depth = 0.12;
           if (fl < 1.0) {
-            if (mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
+            if ((shopsAll && mod(floor(bay / 32.0), 2.0) >= 1.0) || mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
             else { lo = vec2(BAYW * 0.5 - 0.8, 0.0); hi = vec2(BAYW * 0.5 + 0.8, 2.6); kind = 2.0; }
             return;
           }
@@ -508,7 +510,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         if (fl < 1.0) {
           // rés-do-chão: lojas (com montra larga) ou portas de casa
           // a mesma regra do pipeline (buildings.ts, shopBay): 2 em cada 5 vãos são lojas
-          if (mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
+          if ((shopsAll && mod(floor(bay / 32.0), 2.0) >= 1.0) || mod(bay * 7.0 + floor(bay / 3.0), 5.0) < 2.0) { lo = vec2(0.32, 0.0); hi = vec2(BAYW - 0.32, 2.75); kind = 3.0; }
           else { float w = 1.15 + mod(floor(fcode / 8.0), 4.0) * 0.1; lo = vec2(BAYW * 0.5 - w * 0.5, 0.0); hi = vec2(BAYW * 0.5 + w * 0.5, 2.7); kind = 2.0; }
           return;
         }
@@ -563,6 +565,7 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         bool blank = cell > 127.5;
         if (blank) cell -= 128.0;
         fcode = floor(vCode * 127.0 + 0.5);
+        shopsAll = mod(floor(vAttr.g + 0.5), 2.0) >= 1.0;
         if (fcode < 0.0) fcode += 256.0;
         vec3 tint = vAttr.rgb / 255.0;
         bh = hash12(floor(vAttr.rg * 0.7) + vAttr.b * 0.37 + cell * 7.1);

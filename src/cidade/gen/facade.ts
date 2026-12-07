@@ -60,10 +60,13 @@ export const pastilhaBalcony = (code: number, bay: number): boolean => {
 /** Os estilos de prédio de apartamentos (pastilha e tijolinho): as mesmas janelas e varandas. */
 export const apartmentCell = (cell: number) => cell === CELL.pastilha || cell === CELL.tijolinho;
 
-export function openingOf(cell: number, fl: number, bay: number, code: number, french: boolean): Opening | null {
+/** O vão é uma loja: 2 em cada 5, ou todos os da rua (o +32 do vão) no rés-do-chão comercial. */
+const shopHere = (bay: number, shops: boolean) => (shops && Math.floor(bay / 32) % 2 === 1) || shopBay(bay);
+
+export function openingOf(cell: number, fl: number, bay: number, code: number, french: boolean, shops = false): Opening | null {
   if (apartmentCell(cell)) {
     if (fl < 1) {
-      if (shopBay(bay)) return { lo: [0.32, 0], hi: [BAY - 0.32, 2.75], kind: 3 };
+      if (shopHere(bay, shops)) return { lo: [0.32, 0], hi: [BAY - 0.32, 2.75], kind: 3 };
       const w = 1.6;
       return { lo: [BAY / 2 - w / 2, 0], hi: [BAY / 2 + w / 2, 2.6], kind: 2 };
     }
@@ -72,7 +75,7 @@ export function openingOf(cell: number, fl: number, bay: number, code: number, f
   }
   if (cell !== CELL.reboco && cell !== CELL.azulejo && cell !== CELL.granito) return null;
   if (fl < 1) {
-    if (shopBay(bay)) return { lo: [0.32, 0], hi: [BAY - 0.32, 2.75], kind: 3 };
+    if (shopHere(bay, shops)) return { lo: [0.32, 0], hi: [BAY - 0.32, 2.75], kind: 3 };
     const w = codeDoor(code);
     return { lo: [BAY / 2 - w / 2, 0], hi: [BAY / 2 + w / 2, 2.7], kind: 2 };
   }
@@ -113,6 +116,8 @@ export interface FacadeBuilding {
   /** Molduras: 0 nenhuma, 1 de pedra, 2 pintadas. */
   surround: number;
   color: [number, number, number];
+  /** Rés-do-chão comercial: todos os vãos da rua são montras. */
+  shops?: boolean;
 }
 
 const pack = (c: readonly number[]) => (c[0] << 16) | (c[1] << 8) | c[2];
@@ -137,7 +142,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
     for (let k = 0; k < w.bays; k++) {
       const bay = w.base + k;
       for (let fl = 0; fl < b.floors; fl++) {
-        const o = openingOf(b.cell, fl, bay, b.code, b.french);
+        const o = openingOf(b.cell, fl, bay, b.code, b.french, b.shops);
         if (!o) continue;
         const y = b.gmin + fl * b.floorH;
         if (fl === 0) {
@@ -180,7 +185,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
   for (let k = 0; k < w.bays; k++) {
     const bay = w.base + k;
     for (let fl = 0; fl < b.floors; fl++) {
-      const o = openingOf(b.cell, fl, bay, b.code, b.french);
+      const o = openingOf(b.cell, fl, bay, b.code, b.french, b.shops);
       if (!o) continue;
       const y = b.gmin + fl * b.floorH + o.lo[1] * yk;
       const ww = o.hi[0] - o.lo[0],
