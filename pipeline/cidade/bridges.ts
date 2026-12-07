@@ -613,6 +613,37 @@ export function buildBridges(
           wallA
         );
     }
+    // a estrada de acesso: o terreno nos 30 m antes de cada boca vira uma rampa contínua até à altura da boca (no Rebouças,
+    // na Lagoa, subia 1,7 m nos últimos 8 m, a quase 30%, e o carro parava ali como num muro)
+    if (!foot && pts.length >= 2)
+      for (const [e, o] of [
+        [pts[0], pts[1]],
+        [pts[pts.length - 1], pts[pts.length - 2]]
+      ] as [V3, V3][]) {
+        const l = Math.hypot(o[0] - e[0], o[2] - e[2]) || 1;
+        const ux = -(o[0] - e[0]) / l,
+          uz = -(o[2] - e[2]) / l;
+        const D = 30;
+        const hOut = terrain.at(e[0] + ux * D, e[2] + uz * D);
+        const hEnd = e[1];
+        const reach = half + 2.5;
+        const i0 = Math.max(0, Math.floor((Math.min(e[0], e[0] + ux * D) - reach - terrain.x0) / terrain.step)),
+          i1 = Math.min(terrain.nx - 1, Math.ceil((Math.max(e[0], e[0] + ux * D) + reach - terrain.x0) / terrain.step));
+        const j0 = Math.max(0, Math.floor((Math.min(e[2], e[2] + uz * D) - reach - terrain.z0) / terrain.step)),
+          j1 = Math.min(terrain.nz - 1, Math.ceil((Math.max(e[2], e[2] + uz * D) + reach - terrain.z0) / terrain.step));
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const gx = terrain.x0 + i * terrain.step,
+              gz = terrain.z0 + j * terrain.step;
+            const along = (gx - e[0]) * ux + (gz - e[2]) * uz,
+              side = Math.abs(-(gx - e[0]) * uz + (gz - e[2]) * ux);
+            if (along < -2 || along > D || side > reach) continue;
+            const ramp = hEnd + (hOut - hEnd) * Math.max(0, along) / D;
+            const w = side <= half + 0.5 ? 1 : 1 - (side - half - 0.5) / 2;
+            const k = i + terrain.nx * j;
+            terrain.h[k] = terrain.h[k] * (1 - w) + ramp * w;
+          }
+      }
     // bocas: abre o terreno onde ele fica abaixo do teto (+ margem); nas pontas só para dentro do túnel (para fora da
     // boca o buraco ficava sem chão: a estrada de acesso vê-se, mas o carro parava ali, sem terreno nem tabuleiro)
     const inward = (i: number, cx: number, cz: number): boolean => {
