@@ -322,6 +322,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   const AWNING = [0x8a1c1c, 0x1f4a2a, 0x1c2a5a, 0x5a1a3a, 0xb89a5a, 0x2a2a2a];
   // as cores dos gradis: ferro preto, verde-escuro, cinzento e branco (a mesma cor na cerca toda: pelo rumo)
   const RAILING = [0x1c1d1e, 0x1f3626, 0x55585b, 0xdedfdb, 0x1c1d1e, 0x2b2c2e];
+  // as cores dos guarda-sóis da praia (o índice vai no tamanho)
+  const UMBRELLA = [0xd8322a, 0x1f5fb8, 0xf2c12e, 0x2a9a52, 0xf07a20, 0xe8e6e0, 0xc0307a, 0x27a8b8];
   const FENCE_H: Record<number, number> = { [DETAIL.fence]: FENCE_HEIGHT.fence, [DETAIL.railing]: FENCE_HEIGHT.railing, [DETAIL.guardRail]: FENCE_HEIGHT.guardRail, [DETAIL.hedge]: FENCE_HEIGHT.hedge };
   const col = new THREE.Color();
   byKind.forEach((list, kind) =>
@@ -357,7 +359,9 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
       },
       kind === DETAIL.awning
         ? k => col.setHex(AWNING[(list[k] * 7) % AWNING.length])
-        : kind === DETAIL.railing
+        : kind === DETAIL.umbrella
+          ? k => col.setHex(UMBRELLA[(dt[list[k] * 6 + 5] | 0) % UMBRELLA.length])
+          : kind === DETAIL.railing
           ? k => col.setHex(RAILING[Math.floor(Math.abs(Math.sin(dt[list[k] * 6 + 3] * 3.7 + Math.floor((ox + dt[list[k] * 6]) / 60) * 1.3) * 977)) % RAILING.length])
         : kind === DETAIL.tank
           ? k => col.setHex(dt[list[k] * 6 + 5] >= 2 ? 0x2d64a8 : 0xd6d6d0)

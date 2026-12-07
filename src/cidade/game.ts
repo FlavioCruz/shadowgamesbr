@@ -19,7 +19,7 @@ import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, modernLamp, person } from './render/props.ts';
-import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, grassPatch, motorBoat, sailBoat, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
+import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, grassPatch, motorBoat, sailBoat, beachUmbrella, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
@@ -161,7 +161,7 @@ export async function boot(city: City): Promise<void> {
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign(), guideGreen(), guideBlue(), vendorStall(), modernLamp()],
-    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole(), crane(), ship(), transformer(), graffitiQuad(), chainFence(), railingFence(), guardRail(), hedge(), pitchQuad(), motorBoat(), sailBoat()],
+    details: [balcony(), chimney(), aircon(), antenna(), tank(), awning(), signBoard(), billboard(), rebar(), dormer(), solar(), pool(), pylon(), pole(), crane(), ship(), transformer(), graffitiQuad(), chainFence(), railingFence(), guardRail(), hedge(), pitchQuad(), motorBoat(), sailBoat(), beachUmbrella()],
     propTinted: Object.assign(propMaterial(), { name: 'prop-cor' }),
     signMat: Object.assign(adMaterial(0), { name: 'sign' }),
     graffitiMat: Object.assign(adMaterial(2), { name: 'graffiti', side: THREE.FrontSide }),
@@ -657,10 +657,10 @@ export async function boot(city: City): Promise<void> {
   });
   instancesRef = instances;
   applyQuality();
-  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500, 1600, 450, 1600, 2500, 250, 140, 160, 150, 260, 320, 900, 600, 700];
+  const DETAIL_REACH = [220, 420, 300, 300, 300, 200, 200, 650, 160, 500, 450, 500, 1600, 450, 1600, 2500, 250, 140, 160, 150, 260, 320, 900, 600, 700, 400];
   const pitchMat = Object.assign(pitchMaterial(), { name: 'campo' });
   kit.details.forEach((geo, k) => {
-    const tinted = k === DETAIL.awning || k === DETAIL.tank || k === DETAIL.railing;
+    const tinted = k === DETAIL.awning || k === DETAIL.tank || k === DETAIL.railing || k === DETAIL.umbrella;
     const mat = k === DETAIL.pitch ? pitchMat : k === DETAIL.sign ? kit.signMat : k === DETAIL.graffiti ? kit.graffitiMat : k === DETAIL.billboard ? kit.adMat : tinted ? kit.propTinted : kit.prop;
     // varandas, letreiros, toldos e cercas: sombra só nas duas cascatas de perto
     const nearOnly = k === DETAIL.balcony || k === DETAIL.sign || k === DETAIL.awning || k === DETAIL.aircon || k === DETAIL.antenna || k === DETAIL.rebar || k === DETAIL.fence || k === DETAIL.railing || k === DETAIL.guardRail;

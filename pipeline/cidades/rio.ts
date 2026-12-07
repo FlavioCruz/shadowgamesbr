@@ -145,6 +145,8 @@ export const CITY: CityDef = {
   vendorsMain: 0.15,
   // os prédios de apartamentos do Rio dos anos 50 a 80 sobre pilotis (Copacabana, Tijuca, Niterói, Barra)
   pilotis: 0.35,
+  // os guarda-sóis de Copacabana, Ipanema, Leblon, Barra (um a cada ~130 m² de areia, em manchas)
+  beachUmbrellas: 0.12,
   // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
   vendors: 0.6,
   informalFloors: [1, 4],

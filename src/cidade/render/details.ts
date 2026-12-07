@@ -774,6 +774,32 @@ export function sailBoat(): THREE.BufferGeometry {
   ]);
 }
 
+/* ------------------------------------------------------------------ guarda-sóis de praia */
+
+/** Guarda-sol de praia com duas cadeiras: o pau de alumínio, a copa de oito gomos (branca: toma a cor da instância,
+ * com os gomos alternados mais claros) e as cadeiras de lona baixas. */
+export function beachUmbrella(): THREE.BufferGeometry {
+  const parts: Parameters<typeof merge>[0] = [
+    { geo: new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), color: [0.8, 0.8, 0.8], surf: 3, m: at(0, 1.05, 0) }
+  ];
+  for (let k = 0; k < 8; k++) {
+    // um gomo: um triângulo do topo à borda, inclinado
+    const a0 = (k / 8) * Math.PI * 2,
+      a1 = ((k + 1) / 8) * Math.PI * 2;
+    const g = new THREE.BufferGeometry();
+    const R = 1.15;
+    g.setAttribute('position', new THREE.Float32BufferAttribute([0, 2.35, 0, Math.cos(a0) * R, 1.95, Math.sin(a0) * R, Math.cos(a1) * R, 1.95, Math.sin(a1) * R], 3));
+    g.computeVertexNormals();
+    parts.push({ geo: g, color: k % 2 ? [1, 1, 1] : [0.999, 0.999, 0.999] });
+  }
+  for (const s of [-1, 1]) {
+    const seat = new THREE.BoxGeometry(0.55, 0.05, 1.3);
+    parts.push({ geo: seat, color: [0.95, 0.95, 0.92], m: at(s * 0.55, 0.32, 0.9, -0.25, 0, 0) });
+    parts.push({ geo: new THREE.BoxGeometry(0.55, 0.6, 0.04), color: [0.95, 0.95, 0.92], m: at(s * 0.55, 0.6, 0.3, 0.5, 0, 0) });
+  }
+  return merge(parts);
+}
+
 /* ------------------------------------------------------------------ campos de jogos */
 
 /** O plano de um campo: 1 × 1 m no chão (a instância estica pelo comprimento em x e pela largura em z; o desporto vai
