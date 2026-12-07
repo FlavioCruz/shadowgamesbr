@@ -78,6 +78,12 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Rodadas
 
+### 07/12 — Fase 6: gráficos (em curso)
+
+- **Chão das quadras construídas** (`chao.py`, antes): Porto 81,5% pavimento cinza liso, 14,5% relvado; Rio 74,9% relvado, 15% pavimento. Novo tipo de chão, quintais e lotes (`GROUND.yard`): dentro dos quarteirões (mais de 12% de prédios num quadrado de 36 m) o chão que o OSM não classifica (nem parque, nem relvado, nem praça) é um mosaico de talhões irregulares (Voronoi de ~9 m) de cimento, terra batida, mato, ladrilho e calçada, com o murete entre eles; o tipo mais perto decide na borda (sem os triângulos brancos das lajes). Porto: 103 km² de quintais. Capturas `trabalho/caps/f6/quintais5-*.png`.
+- **Fiação aérea** (`buildStreetWires` em `power.ts`): postes de betão a cada 32 m num dos lados das ruas secundárias, terciárias e residenciais, três cabos de média tensão, dois de telefone mais baixos e bambos, transformador num em cada quatro postes; Rio 85% das ruas, Porto 30%. O poste que cairia num prédio chega-se à faixa ou sai. Porto: 27.643 postes.
+- **Ainda por fazer na Fase 6** (ordem do prompt): placas de trânsito e de direção, camelôs, gradis, cercas, pichação; fachadas com volume (o `PROMPT-GRAFICOS.md`); vegetação (oito espécies por cidade, rocha nua nos penhascos do Rio); veículos, pessoas; água, céu e luz. E as notas dos pares foto × jogo (rua e aéreos).
+
 ### 06/12 — Comparar com o mundo real (pedido do dono)
 
 - **No jogo:** o painel do mapa (M) abre o sítio onde se está no Google Maps (satélite), no Street View e no Google Earth (virados para onde olha a câmara), no Mapillary, no OpenStreetMap, no Bing e no Apple Maps, noutro separador. Nada desses serviços entra no jogo.
