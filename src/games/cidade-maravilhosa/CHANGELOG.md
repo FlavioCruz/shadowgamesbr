@@ -2,6 +2,22 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.13.0] — 2026-12-07
+
+Campos de jogos, camelôs nas ruas de comércio e capim.
+
+### Novo
+- **Campos de jogos** com a sinalização: futebol com o gramado listrado, as linhas e as áreas; tênis; quadra
+  poliesportiva.
+- **Capim** nos gramados, de perto.
+- **Ciclofaixas** pintadas nas ruas onde existem, com a faixa amarela do meio nas ciclovias, e **remendos** no
+  asfalto.
+- **Camelôs** também nas calçadas das ruas de comércio.
+
+### Mudado
+- **As árvores das calçadas** maiores (oitis, amendoeiras, figueiras), e **os parques** com mais árvores.
+- **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo roda mais rápido).
+
 ## [0.12.0] — 2026-12-07
 
 Quintais, fiação, as árvores do Rio e chuva.

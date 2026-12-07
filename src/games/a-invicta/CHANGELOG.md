@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.21.0] — 2026-12-07
+
+A Baixa em granito, campos de jogos e capim.
+
+### Novo
+- **Campos de jogos** com as marcas: futebol com a relva às riscas, as linhas e as áreas; ténis; polidesportivo.
+- **Capim** nas relvas, de perto.
+- **Ciclofaixas** pintadas nas ruas onde existem, e **remendos** no asfalto.
+
+### Mudado
+- **A Baixa**: os prédios altos dos Aliados e de Sá da Bandeira em cantaria de granito, muitos com telhado de ardósia;
+  o granito mais claro, como o real.
+- **Os parques** com mais árvores (a copa quase fechada).
+- **Mais leve**: os carros estacionados ao longe numa versão simplificada (o jogo corre mais depressa).
+
 ## [0.20.0] — 2026-12-07
 
 Quintais, cabos, árvores e chuva.
