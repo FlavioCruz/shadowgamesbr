@@ -2,6 +2,16 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.15.0] — 2026-12-07
+
+A Escadaria Selarón e degraus de verdade.
+
+### Corrigido
+- **Escadas com degraus**: as escadarias eram rampas lisas com riscas; agora têm os degraus (pela contagem do mapa,
+  ou um a cada 17 cm de altura), e o jogador sobe degrau a degrau.
+- **A Escadaria Selarón** com os 215 degraus em mosaico colorido (vermelho, amarelo, verde e azul) e as muretas
+  forradas de azulejos.
+
 ## [0.14.0] — 2026-12-07
 
 Pessoas de verdade nas calçadas, os Arcos da Lapa e menos palmeiras.

@@ -2,6 +2,14 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.23.0] — 2026-12-07
+
+Degraus de verdade nas escadas.
+
+### Corrigido
+- **Escadas com degraus de granito**: as escadas (os Guindais, o Codeçal, a Vitória) eram rampas lisas com riscas;
+  agora têm os degraus (pela contagem do mapa, ou um a cada 17 cm de altura), e sobe-se degrau a degrau.
+
 ## [0.22.0] — 2026-12-07
 
 Pessoas a sério nos passeios e as praias do Atlântico com areia clara.
