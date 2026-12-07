@@ -4,9 +4,16 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.23.0] — 2026-12-07
 
-Degraus de verdade nas escadas.
+Os túneis de volta, degraus de verdade e o autocarro novo.
+
+### Novo
+- **Autocarro novo**: carroçaria arredondada, janelas com caixilhos, portas, letreiro aceso e, pelos vidros, os bancos
+  e os varões amarelos.
+- **Crianças** entre os peões.
 
 ### Corrigido
+- **Túneis**: o de Ceuta e os outros estavam partidos (por cima do terreno, a fechar as ruas de cima, e com um degrau
+  na boca que o carro não passava). Agora passam por baixo da cidade e atravessam-se de carro.
 - **Escadas com degraus de granito**: as escadas (os Guindais, o Codeçal, a Vitória) eram rampas lisas com riscas;
   agora têm os degraus (pela contagem do mapa, ou um a cada 17 cm de altura), e sobe-se degrau a degrau.
 

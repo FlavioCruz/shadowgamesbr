@@ -4,9 +4,17 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.15.0] — 2026-12-07
 
-A Escadaria Selarón e degraus de verdade.
+Os túneis de volta, a Escadaria Selarón, degraus de verdade e o ônibus novo.
+
+### Novo
+- **Ônibus novo**: carroceria arredondada, janelas com caixilhos, portas, letreiro aceso e, pelos vidros, os bancos e
+  os balaústres amarelos.
+- **Crianças** entre os pedestres.
 
 ### Corrigido
+- **Túneis**: o Marcello Alencar, o Rebouças, o Santa Bárbara e os outros estavam quebrados (por cima do terreno,
+  fechando as ruas de cima, e com um degrau na boca que o carro não passava). Agora passam por baixo da cidade e
+  dá para atravessá-los de carro.
 - **Escadas com degraus**: as escadarias eram rampas lisas com riscas; agora têm os degraus (pela contagem do mapa,
   ou um a cada 17 cm de altura), e o jogador sobe degrau a degrau.
 - **A Escadaria Selarón** com os 215 degraus em mosaico colorido (vermelho, amarelo, verde e azul) e as muretas
