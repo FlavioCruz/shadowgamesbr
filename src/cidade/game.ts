@@ -10,7 +10,7 @@ import { CHUNK, project, setOrigin, unproject } from './data/geo.ts';
 import { shared, buildingMaterial, terrainMaterial, roadMaterial, propMaterial, waterMaterial } from './render/shaders.ts';
 import { createAtlas } from './render/atlas.ts';
 import { loadPhotoTextures } from './render/textures.ts';
-import { leafTexture, leafUniform, planeTree, stonePine, palmTree, treeMaterial, treeDepthMaterial } from './render/trees.ts';
+import { leafTexture, leafUniform, SPECIES, treeMaterial, treeDepthMaterial } from './render/trees.ts';
 import { Sky, setSunPlace } from './render/sky.ts';
 import { Shadows, CAST } from './render/shadows.ts';
 import { Post, QUALITIES } from './render/post.ts';
@@ -145,11 +145,8 @@ export async function boot(city: City): Promise<void> {
     sway: propMaterial({ sway: true }),
     tree: treeMaterial(),
     treeDepth: treeDepthMaterial(),
-    trees: [
-      [planeTree('near'), planeTree('far')],
-      [stonePine('near'), stonePine('far')],
-      [palmTree('near'), palmTree('far')]
-    ],
+    trees: SPECIES.map(f => [f('near'), f('far')] as [THREE.BufferGeometry, THREE.BufferGeometry]),
+    treeSpecies: [city.trees?.broad ?? [0], city.trees?.conifer ?? [1], city.trees?.palm ?? [2]],
     lamp: streetLamp(),
     wallLamp: wallLantern(),
     street: [bollard(), litterBin(), bench(), trafficLight(), busShelter(), mupi(), stopSign(), yieldSign()],

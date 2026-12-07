@@ -20,8 +20,10 @@ export interface Kit {
   sway: THREE.Material;
   tree: THREE.Material;
   treeDepth: THREE.Material;
-  /** [espécie][perto, longe]: plátano e pinheiro-manso. */
+  /** [espécie][perto, longe] (render/trees.ts, SPECIES). */
   trees: [THREE.BufferGeometry, THREE.BufferGeometry][];
+  /** As espécies de cada tipo de árvore do mapa (0 folhosa, 1 pinheiro, 2 palmeira). */
+  treeSpecies: number[][];
   lamp: THREE.BufferGeometry;
   wallLamp: THREE.BufferGeometry;
   /** Pilarete, papeleira, banco, semáforo, abrigo de autocarro, MUPI (os códigos 2 a 7 dos candeeiros). */
@@ -275,12 +277,21 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     sources[name] = s;
     return s;
   };
-  // árvores (plátano, pinheiro e palmeira; as camadas de perto e de longe usam a mesma lista)
+  // árvores: o tipo do mapa (folhosa, pinheiro, palmeira) vira uma das espécies da cidade pelo sítio da árvore (as
+  // camadas de perto e de longe usam a mesma lista)
   const tr = c.trees;
-  for (const kind of [0, 1, 2]) {
-    const list: number[] = [];
-    for (let i = 0; i < tr.length / 6; i++) if (tr[i * 6 + 5] === kind) list.push(i);
-    source(`tree${kind}`, list.length, j => {
+  const bySpecies = new Map<number, number[]>();
+  for (let i = 0; i < tr.length / 6; i++) {
+    const opts = kit.treeSpecies[tr[i * 6 + 5]] ?? kit.treeSpecies[0];
+    const h = Math.abs(Math.floor(Math.sin((tr[i * 6] + c.cx * 500) * 12.9898 + (tr[i * 6 + 2] + c.cz * 500) * 78.233) * 43758.5453));
+    const sp = opts[h % opts.length];
+    let l = bySpecies.get(sp);
+    if (!l) bySpecies.set(sp, (l = []));
+    l.push(i);
+  }
+  for (let sp = 0; sp < kit.trees.length; sp++) {
+    const list = bySpecies.get(sp) ?? [];
+    source(`tree${sp}`, list.length, j => {
       const i = list[j];
       const s = tr[i * 6 + 3] * 0.95;
       dummy.position.set(tr[i * 6], tr[i * 6 + 1] - 0.2, tr[i * 6 + 2]);

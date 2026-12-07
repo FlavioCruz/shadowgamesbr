@@ -146,7 +146,7 @@ class Builder {
     }
   }
   /** Cartão de folhas: centro c, tamanho s, virado para `facing`, a normal (de iluminação) `ln`. */
-  card(c: THREE.Vector3, s: number, facing: THREE.Vector3, ln: THREE.Vector3, cell: [number, number], spin: number, ao: number): void {
+  card(c: THREE.Vector3, s: number, facing: THREE.Vector3, ln: THREE.Vector3, cell: [number, number], spin: number, ao: number, tone = 1): void {
     const t = Math.abs(facing.y) < 0.95 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
     const u = t.clone().cross(facing).normalize(),
       w = facing.clone().cross(u).normalize();
@@ -156,10 +156,10 @@ class Builder {
     const ay = w.clone().multiplyScalar(cs).addScaledVector(u, -sn).multiplyScalar(s / 2);
     const [cu, cv] = cell;
     const k = [
-      this.v(c.clone().sub(ax).sub(ay), ln, cu, cv, 1, ao),
-      this.v(c.clone().add(ax).sub(ay), ln, cu + 0.5, cv, 1, ao),
-      this.v(c.clone().add(ax).add(ay), ln, cu + 0.5, cv + 0.5, 1, ao),
-      this.v(c.clone().sub(ax).add(ay), ln, cu, cv + 0.5, 1, ao)
+      this.v(c.clone().sub(ax).sub(ay), ln, cu, cv, tone, ao),
+      this.v(c.clone().add(ax).sub(ay), ln, cu + 0.5, cv, tone, ao),
+      this.v(c.clone().add(ax).add(ay), ln, cu + 0.5, cv + 0.5, tone, ao),
+      this.v(c.clone().sub(ax).add(ay), ln, cu, cv + 0.5, tone, ao)
     ];
     this.idx.push(k[0], k[1], k[2], k[0], k[2], k[3]);
   }
@@ -300,6 +300,128 @@ export function palmTree(detail: 'near' | 'far', seed = 9): THREE.BufferGeometry
   return b.build();
 }
 
+/* ------------------------------------------------------------------ mais espécies */
+
+/**
+ * Árvore de copa (as folhosas de cada cidade), pelos parâmetros: o tronco até `trunk` m, `limbs` pernadas que
+ * abrem até `spread` m, e a copa num elipsoide de raio `r` e altura `h` à volta de `cy`, com `cards` cartões por
+ * pernada (mais densa = mais escura e fechada). `tiers` faz a copa em andares horizontais (a amendoeira). `tone` é o
+ * tom das folhas (1 normal, 2 verde-escuro, 3 verde-claro, 4 com folhas vermelhas).
+ */
+function crownTree(detail: 'near' | 'far', seed: number, o: { trunk: number; trunkR: number; limbs: number; spread: number; cy: number; r: number; h: number; cards: number; size: number; tiers?: number; tone: number }): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const top = new THREE.Vector3((r() - 0.5) * 0.3, o.trunk, (r() - 0.5) * 0.3);
+  b.limb(new THREE.Vector3(0, -0.3, 0), top, o.trunkR, o.trunkR * 0.75, near ? 8 : 5, 0);
+  const center = new THREE.Vector3(top.x, o.cy, top.z);
+  const ends: THREE.Vector3[] = [];
+  for (let i = 0; i < o.limbs; i++) {
+    const a = (i / o.limbs) * Math.PI * 2 + r() * 0.5;
+    const tier = o.tiers ? i % o.tiers : 0;
+    const y = o.tiers ? o.trunk + 0.6 + tier * ((o.cy + o.h * 0.4 - o.trunk) / o.tiers) : o.cy - o.h * 0.15 + r() * o.h * 0.4;
+    const reach = o.spread * (o.tiers ? 1 - tier * 0.22 : 0.7 + r() * 0.35);
+    const end = new THREE.Vector3(top.x + Math.cos(a) * reach, y, top.z + Math.sin(a) * reach);
+    b.limb(top, end, o.trunkR * 0.5, o.trunkR * 0.2, near ? 5 : 4, 2);
+    ends.push(end);
+  }
+  const n = near ? o.cards : Math.max(3, Math.round(o.cards / 3.5));
+  for (const end of ends)
+    for (let k = 0; k < n; k++) {
+      let c: THREE.Vector3;
+      if (o.tiers) {
+        // os andares: placas de folhas quase horizontais à volta de cada pernada
+        c = end.clone().add(new THREE.Vector3((r() - 0.5) * o.r * 0.9, (r() - 0.5) * 0.5, (r() - 0.5) * o.r * 0.9));
+      } else {
+        // o volume da copa: pontos num elipsoide, puxados para a pernada
+        const u = new THREE.Vector3(r() * 2 - 1, r() * 2 - 1, r() * 2 - 1);
+        if (u.length() > 1) u.normalize();
+        c = center.clone().add(new THREE.Vector3(u.x * o.r, u.y * o.h * 0.5, u.z * o.r)).lerp(end, 0.25);
+      }
+      const out = c.clone().sub(center);
+      out.y *= 1.3;
+      const ln = out.clone().normalize();
+      const facing = o.tiers ? new THREE.Vector3((r() - 0.5) * 0.5, 1, (r() - 0.5) * 0.5).normalize() : ln.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).multiplyScalar(1.5)).normalize();
+      const dist = c.distanceTo(center) / Math.max(o.r, 1);
+      const tone = o.tone === 4 && r() < 0.18 ? 4 : o.tone === 4 ? 3 : o.tone;
+      b.card(c, (near ? 1 : 2.2) * o.size * (0.8 + r() * 0.4), facing, ln, [0, 0.5], r() * 6.28, THREE.MathUtils.clamp(0.4 + dist * 0.6, 0.35, 1), tone);
+    }
+  return b.build();
+}
+
+/** Pinheiro alto (o bravo, o eucalipto): tronco direito e comprido e a copa em cima, rala. */
+function tallTree(detail: 'near' | 'far', seed: number, o: { H: number; crown: number; r: number; cards: number; needles: boolean; tone: number }): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const top = new THREE.Vector3((r() - 0.5) * 0.8, o.H, (r() - 0.5) * 0.8);
+  b.limb(new THREE.Vector3(0, -0.3, 0), top, 0.3, 0.12, near ? 8 : 5, 0);
+  const n = near ? o.cards : Math.max(6, Math.round(o.cards / 3));
+  for (let k = 0; k < n; k++) {
+    const y = o.H - o.crown + r() * o.crown * 1.1;
+    const rad = o.r * (0.4 + 0.6 * Math.sin(Math.PI * Math.min(1, (y - (o.H - o.crown)) / (o.crown * 1.1)))) * r();
+    const a = r() * Math.PI * 2;
+    const c = new THREE.Vector3(top.x + Math.cos(a) * rad, y, top.z + Math.sin(a) * rad);
+    if (near && k % 6 === 0) b.limb(new THREE.Vector3(top.x * (y / o.H), y - 0.3, top.z * (y / o.H)), c, 0.07, 0.03, 4, 3);
+    const ln = c.clone().sub(new THREE.Vector3(top.x, o.H - o.crown * 0.4, top.z)).normalize();
+    const facing = ln.clone().add(new THREE.Vector3(r() - 0.5, r() - 0.2, r() - 0.5)).normalize();
+    b.card(c, near ? 1.7 + r() * 0.6 : 3.2, facing, ln, o.needles ? [r() < 0.5 ? 0 : 0.5, 0] : [0, 0.5], r() * 6.28, 0.5 + r() * 0.5, o.tone);
+  }
+  return b.build();
+}
+
+/** Palmeira-imperial (~22 m): tronco liso, direito e cinzento, o palmito verde no alto e a coroa de folhas. */
+function imperialPalm(detail: 'near' | 'far', seed = 13): THREE.BufferGeometry {
+  const r = rng(seed);
+  const b = new Builder();
+  const near = detail === 'near';
+  const H = 20;
+  b.limb(new THREE.Vector3(0, -0.3, 0), new THREE.Vector3(0, H, 0), 0.36, 0.24, near ? 10 : 6, 0);
+  // o palmito (verde, liso): uma pernada larga com a casca escura (a folha não tem tronco verde; fica na sombra)
+  b.limb(new THREE.Vector3(0, H, 0), new THREE.Vector3(0, H + 2.2, 0), 0.24, 0.2, near ? 8 : 5, 0);
+  const top = new THREE.Vector3(0, H + 2.2, 0);
+  const fronds = near ? 14 : 8;
+  const steps = near ? 6 : 3;
+  for (let k = 0; k < fronds; k++) {
+    const a = (k / fronds) * Math.PI * 2 + r() * 0.3;
+    const dir = new THREE.Vector3(Math.cos(a), 0, Math.sin(a));
+    const rise = k % 3 === 0 ? 1.0 : k % 3 === 1 ? 0.5 : 0.05;
+    const len = 4 + r() * 0.8;
+    const pts: THREE.Vector3[] = [];
+    const ws: number[] = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      pts.push(top.clone().addScaledVector(dir, len * t).add(new THREE.Vector3(0, len * (rise * t - 0.7 * t * t), 0)));
+      ws.push(0.25 + 1.4 * Math.sin(Math.PI * Math.min(1, 0.15 + t * 0.9)));
+    }
+    const side = new THREE.Vector3(-dir.z, 0, dir.x);
+    const ln = dir.clone().add(new THREE.Vector3(0, 0.8, 0)).normalize();
+    b.strip(pts, ws, side, ln, [0.5, 0.5], 0.75 + r() * 0.25);
+  }
+  return b.build();
+}
+
+/**
+ * As espécies, pela ordem dos índices que as cidades usam (City.trees): 0 plátano, 1 pinheiro-manso, 2 palmeira
+ * (coqueiro), 3 tília, 4 magnólia, 5 pinheiro-bravo, 6 eucalipto, 7 carvalho, 8 amendoeira, 9 oiti, 10
+ * palmeira-imperial, 11 mangueira, 12 pau-ferro.
+ */
+export const SPECIES: ((detail: 'near' | 'far') => THREE.BufferGeometry)[] = [
+  d => planeTree(d),
+  d => stonePine(d),
+  d => palmTree(d),
+  d => crownTree(d, 21, { trunk: 3, trunkR: 0.28, limbs: 6, spread: 2.2, cy: 7.5, r: 3.6, h: 6.5, cards: 18, size: 1.4, tone: 1 }),
+  d => crownTree(d, 22, { trunk: 2, trunkR: 0.2, limbs: 5, spread: 1.6, cy: 5, r: 2.6, h: 4.5, cards: 16, size: 1.2, tone: 2 }),
+  d => tallTree(d, 23, { H: 16, crown: 5, r: 3, cards: 60, needles: true, tone: 1 }),
+  d => tallTree(d, 24, { H: 19, crown: 8, r: 3.6, cards: 55, needles: false, tone: 3 }),
+  d => crownTree(d, 25, { trunk: 2.6, trunkR: 0.34, limbs: 7, spread: 3.2, cy: 7, r: 4.4, h: 5.5, cards: 16, size: 1.5, tone: 2 }),
+  d => crownTree(d, 26, { trunk: 2.4, trunkR: 0.26, limbs: 9, spread: 4.2, cy: 6, r: 2.4, h: 4, cards: 9, size: 1.5, tiers: 3, tone: 4 }),
+  d => crownTree(d, 27, { trunk: 2, trunkR: 0.24, limbs: 6, spread: 2, cy: 5.2, r: 3, h: 4.6, cards: 22, size: 1.2, tone: 2 }),
+  d => imperialPalm(d),
+  d => crownTree(d, 28, { trunk: 2.2, trunkR: 0.4, limbs: 8, spread: 3.4, cy: 7, r: 5, h: 6, cards: 22, size: 1.5, tone: 2 }),
+  d => crownTree(d, 29, { trunk: 3.2, trunkR: 0.3, limbs: 7, spread: 4, cy: 8.5, r: 4.6, h: 4.5, cards: 12, size: 1.4, tone: 3 })
+];
+
 /* ------------------------------------------------------------------ o material */
 
 export const leafUniform = { value: null as THREE.Texture | null };
@@ -359,6 +481,9 @@ export function treeMaterial(): THREE.ShaderMaterial {
           vec4 t = texture(leafTex, vUv);
           if (t.a < 0.5) discard;
           vec3 albedo = pow(t.rgb, vec3(2.2)) * mix(vec3(0.85, 0.9, 0.8), vec3(1.05, 1.0, 0.65), vTint * 0.7);
+          // o tom da espécie: verde-escuro (oiti, mangueira, magnólia, carvalho), verde-claro (eucalipto,
+          // pau-ferro), as folhas vermelhas da amendoeira
+          albedo *= vLeaf < 1.5 ? vec3(1.0) : vLeaf < 2.5 ? vec3(0.62, 0.78, 0.6) : vLeaf < 3.5 ? vec3(1.12, 1.12, 0.85) : vec3(2.1, 0.75, 0.35);
           float sh = sunShadow(vWorld, n);
           vec4 c = lit(albedo, n, 0.62, 0.0, vAo, vec3(0.0), sh * mix(0.5, 1.0, vAo));
           // a luz do sol atravessa as folhas (translucidez)

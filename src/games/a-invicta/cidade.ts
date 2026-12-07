@@ -42,6 +42,8 @@ export const PORTO: City = {
     { brand: 'TELEMÓVEL 9', line: 'Ecrã partido\nde série.', sub: 'Já vem pronto para a calçada.', bg: '#101014', fg: '#ffffff', accent: '#3ad2ff' }
   ],
   plates: 'pt',
+  // plátano, tília, magnólia e carvalho; pinheiro-manso, pinheiro-bravo e eucalipto; o coqueiro dos jardins
+  trees: { broad: [0, 0, 3, 4, 7], conifer: [1, 5, 6], palm: [2] },
   // fim de tarde: o sol baixo e quente pelas ruas
   hour: 16.5,
   // o átrio da estação (do OSM: a parte "Átrio da Estação Ferroviária de São Bento"); a fachada olha a oeste

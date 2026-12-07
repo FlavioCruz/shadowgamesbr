@@ -42,6 +42,9 @@ export const RIO: City = {
     { brand: 'CELULAR 13', line: 'Bateria que dura\num samba-enredo.', sub: 'Carrega na concentração.', bg: '#101014', fg: '#ffffff', accent: '#3ad2ff' }
   ],
   plates: 'br',
+  // amendoeira, oiti, mangueira, pau-ferro e o plátano das praças; o pinheiro e o eucalipto dos morros; coqueiro e
+  // palmeira-imperial
+  trees: { broad: [8, 9, 11, 12, 9, 8], conifer: [6, 1], palm: [2, 2, 10] },
   halls: [],
   text: { back: t('Voltar ao Rio'), swimming: t('Nadando'), sunk: t('O carro afundou.') },
   // fim de tarde: o sol baixo e quente
