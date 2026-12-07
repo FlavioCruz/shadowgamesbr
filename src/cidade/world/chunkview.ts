@@ -70,6 +70,10 @@ export interface ChunkView {
   dispose(): void;
 }
 
+/** Os tipos de mobiliário da rua (o candeeiro, a lanterna de parede e os de `kit.street`: pilarete, papeleira, banco,
+ * semáforo, paragem, mupi, STOP, cedência). */
+const STREET_KINDS = 10;
+
 const GROUND_COLOR: Record<number, [number, number, number]> = {
   [GROUND.urban]: URBAN as [number, number, number],
   [GROUND.grass]: [0.3, 0.42, 0.2],
@@ -322,8 +326,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
   // candeeiros de coluna (código 0), lanternas de parede (1) e o resto do mobiliário da rua (2 a 7): o
   // código vai nas centenas do ângulo
   const lp = c.lamps;
-  const groups: number[][] = Array.from({ length: 8 }, () => []);
-  for (let i = 0; i < lp.length / 4; i++) groups[Math.min(7, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
+  const groups: number[][] = Array.from({ length: STREET_KINDS }, () => []);
+  for (let i = 0; i < lp.length / 4; i++) groups[Math.min(STREET_KINDS - 1, Math.floor((lp[i * 4 + 3] + 10) / 100))].push(i);
   groups.forEach((list, code) =>
     source(`street${code}`, list.length, k => {
       const i = list[k];

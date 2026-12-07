@@ -8,6 +8,7 @@ import { DETAIL, GROUND } from '../../src/cidade/data/format.ts';
 import type { ChunkSet } from './chunks.ts';
 import type { P2, Ring } from './osm.ts';
 import { pointInRing } from './osm.ts';
+import { historicWeight } from './buildings.ts';
 import type { Terrain } from './terrain.ts';
 
 /** Onde cada cabo se prende ao apoio, em frações da altura: o lado (ao longo do braço) e a altura. Têm de bater com
@@ -134,6 +135,9 @@ export function buildStreetWires(roads: { id: number; pts: P2[]; cls: number; wi
   for (const r of roads) {
     if (r.cls < 3 || r.cls > 5 || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
     if (rnd(r.id, 1) >= share) continue;
+    // nos centros históricos os cabos vão enterrados
+    const mid = r.pts[Math.floor(r.pts.length / 2)];
+    if (historicWeight(mid[0], mid[1]) > 0.2) continue;
     const side = rnd(r.id, 2) < 0.5 ? 1 : -1;
     const off = r.width / 2 + 1.4;
     // os postes ao longo da via, a cada 32 m (o primeiro a 6 m da ponta)

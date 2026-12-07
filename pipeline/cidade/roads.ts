@@ -14,7 +14,7 @@ import { sideVectors } from '../../src/cidade/gen/roads.ts';
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
 /** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
-export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700 } as const;
+export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700, stop: 800, yield: 900 } as const;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64, bus: 128 } as const;
 
@@ -465,6 +465,47 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
       // o poste à direita de quem chega, antes do cruzamento, com as luzes viradas para ele
       const yaw = Math.atan2(-r.tz, r.tx) + (sgn < 0 ? Math.PI : 0);
       putProp(x + r.tx * sgn * 1.5, terrain.at(x, z) + 0.25, z + r.tz * sgn * 1.5, yaw, PROP.signal);
+    }
+  }
+  // as placas de STOP e de cedência de passagem: na ponta da via que chega a um cruzamento com uma via mais importante
+  // e sem semáforo (a menos de 25 m), 4 m antes dele, à direita de quem chega, virada para ele; STOP quando a outra é
+  // primária ou secundária, ou duas classes acima
+  {
+    const SG = 25;
+    const sigGrid = new Set<string>();
+    for (const s of osm.signals) for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) sigGrid.add(`${Math.floor(s.x / SG) + dx},${Math.floor(s.z / SG) + dz}`);
+    const best = new Map<number, number>();
+    for (const r of roads) {
+      if (r.cls > ROAD.service || r.bridge || r.tunnel) continue;
+      for (const id of [r.nodes[0], r.nodes[r.nodes.length - 1]]) best.set(id, Math.min(best.get(id) ?? 99, r.cls));
+      for (let k = 1; k + 1 < r.nodes.length; k++) best.set(r.nodes[k], Math.min(best.get(r.nodes[k]) ?? 99, r.cls));
+    }
+    for (const r of roads) {
+      if (r.cls < ROAD.tertiary || r.cls > ROAD.service || r.bridge || r.tunnel || r.air || r.rail || r.pts.length < 2) continue;
+      for (const end of [0, 1]) {
+        // o sentido único que sai do cruzamento por esta ponta não precisa de placa
+        if ((r.oneway === 1 && end === 0) || (r.oneway === -1 && end === 1)) continue;
+        const n = r.nodes.length;
+        const id = end ? r.nodes[n - 1] : r.nodes[0];
+        if ((use.get(id) || 0) < 2) continue;
+        // a classe da via mais importante no nó (se for esta, não há placa)
+        const other = best.get(id) ?? 99;
+        if (other >= r.cls) continue;
+        const [jx, jz] = end ? r.pts[n - 1] : r.pts[0];
+        if (sigGrid.has(`${Math.floor(jx / SG)},${Math.floor(jz / SG)}`)) continue;
+        const [ox, oz] = end ? r.pts[n - 2] : r.pts[1];
+        const L = Math.hypot(jx - ox, jz - oz);
+        if (L < 6) continue;
+        // o sentido de quem chega (do vértice anterior para o cruzamento)
+        const dx = (jx - ox) / L,
+          dz = (jz - oz) / L;
+        const back = Math.min(4 + (widest.get(id) || 6) / 2, L - 1);
+        const off = r.width / 2 + 0.8;
+        const x = jx - dx * back - dz * off,
+          z = jz - dz * back + dx * off;
+        const stop = other <= ROAD.secondary || r.cls - other >= 2;
+        putProp(x, terrain.at(x, z) + 0.15, z, Math.atan2(-dx, -dz), stop ? PROP.stop : PROP.yield);
+      }
     }
   }
   // bancos, papeleiras, pilaretes e paragens do OSM

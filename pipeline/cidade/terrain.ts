@@ -892,6 +892,30 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
     for (const ring of built) rasterPolygon([ring], x0, z0, step, nx, nz, (i, j) => (bmask[i + nx * j] = 1));
     const plaza = new Uint8Array(nx * nz);
     for (const a of areas) if (a.kind === 'plaza') rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => (plaza[i + nx * j] = 1));
+    // e a faixa de 5 m além da borda das ruas (o passeio e a frente dos prédios): calçada, não quintal
+    const nearRoad = new Uint8Array(nx * nz);
+    for (const r of roads) {
+      if (r.bridge || r.tunnel || r.cls > ROAD.steps) continue;
+      const rr = r.width / 2 + 5;
+      for (let s = 0; s + 1 < r.pts.length; s++) {
+        const [ax, az] = r.pts[s],
+          [bx, bz] = r.pts[s + 1];
+        const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - rr - x0) / step)),
+          i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + rr - x0) / step));
+        const j0 = Math.max(0, Math.floor((Math.min(az, bz) - rr - z0) / step)),
+          j1 = Math.min(nz - 1, Math.ceil((Math.max(az, bz) + rr - z0) / step));
+        const vx = bx - ax,
+          vz = bz - az,
+          l2 = vx * vx + vz * vz || 1;
+        for (let j = j0; j <= j1; j++)
+          for (let i = i0; i <= i1; i++) {
+            const px = x0 + i * step,
+              pz = z0 + j * step;
+            const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
+            if (Math.hypot(ax + vx * t - px, az + vz * t - pz) <= rr) nearRoad[i + nx * j] = 1;
+          }
+      }
+    }
     // soma em janela (imagem integral)
     const S = new Uint32Array((nx + 1) * (nz + 1));
     for (let j = 0; j < nz; j++)
@@ -909,8 +933,11 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
           b1 = Math.min(nz, j + R + 1);
         const sum = S[a1 + (nx + 1) * b1] - S[a0 + (nx + 1) * b1] - S[a1 + (nx + 1) * b0] + S[a0 + (nx + 1) * b0];
         if (sum > (a1 - a0) * (b1 - b0) * 0.12) {
-          gnd[k] = GROUND.yard;
-          yards++;
+          if (nearRoad[k]) gnd[k] = GROUND.urban;
+          else {
+            gnd[k] = GROUND.yard;
+            yards++;
+          }
         }
       }
     console.log(`  quintais e lotes: ${((yards * step * step) / 1e6).toFixed(1)} km²`);

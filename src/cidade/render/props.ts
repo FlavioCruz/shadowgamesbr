@@ -121,6 +121,27 @@ export function trafficLight(): THREE.BufferGeometry {
   ]);
 }
 
+/** Placa de STOP: o octógono vermelho com a orla branca numa haste cinzenta (virada para +z; uma faixa branca no meio
+ * fazia-a parecer o sentido proibido). */
+export function stopSign(): THREE.BufferGeometry {
+  const grey: RGB = [0.45, 0.46, 0.47];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.035, 0.035, 2.4, 8), color: grey, surf: 3, m: at(0, 1.2, 0) },
+    { geo: new THREE.CylinderGeometry(0.4, 0.4, 0.02, 8), color: [0.92, 0.92, 0.9], m: at(0, 2.1, 0.04, Math.PI / 2, Math.PI / 8, 0) },
+    { geo: new THREE.CylinderGeometry(0.36, 0.36, 0.02, 8), color: [0.72, 0.06, 0.06], m: at(0, 2.1, 0.055, Math.PI / 2, Math.PI / 8, 0) }
+  ]);
+}
+
+/** Placa de cedência de passagem: o triângulo branco com a orla vermelha, de bico para baixo (virada para +z). */
+export function yieldSign(): THREE.BufferGeometry {
+  const grey: RGB = [0.45, 0.46, 0.47];
+  return merge([
+    { geo: new THREE.CylinderGeometry(0.035, 0.035, 2.4, 8), color: grey, surf: 3, m: at(0, 1.2, 0) },
+    { geo: new THREE.CylinderGeometry(0.52, 0.52, 0.02, 3), color: [0.75, 0.07, 0.07], m: at(0, 2.15, 0.04, Math.PI / 2, 0, 0) },
+    { geo: new THREE.CylinderGeometry(0.38, 0.38, 0.02, 3), color: [0.94, 0.94, 0.92], m: at(0, 2.15, 0.055, Math.PI / 2, 0, 0) }
+  ]);
+}
+
 /** Abrigo de paragem de autocarro: vidro, cobertura, banco e um anúncio iluminado (virado para +z local). */
 export function busShelter(): THREE.BufferGeometry {
   const frame: RGB = [0.12, 0.13, 0.14];
