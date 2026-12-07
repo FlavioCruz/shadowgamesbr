@@ -708,7 +708,9 @@ export function buildingMaterial(): THREE.ShaderMaterial {
         float wallRough = -1.0;
         bool tiles = abs(cell - ${CELL.azulejo}.0) < 0.5;
         bool stone = abs(cell - ${CELL.granito}.0) < 0.5 || abs(cell - ${CELL.muralha}.0) < 0.5 || abs(cell - ${CELL.cornija}.0) < 0.5 || estacao;
-        if (stone) { wallLayer = TEX_ASHLAR; wallTint = tint * vec3(1.0, 0.98, 0.94); }
+        // a cantaria: o granito dos prédios (cell granito) 20% mais claro que a fotografia da pedra (o granito cinzento-claro
+        // da Baixa do Porto; saía castanho-escuro); as muralhas e as cornijas ficam como estavam
+        if (stone) { wallLayer = TEX_ASHLAR; wallTint = tint * vec3(1.0, 0.98, 0.94) * (abs(cell - ${CELL.granito}.0) < 0.5 ? 1.2 : 1.0); }
         else if (abs(cell - ${CELL.betao}.0) < 0.5 || abs(cell - ${CELL.moderno}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint; }
         else if (abs(cell - ${CELL.industrial}.0) < 0.5) { wallLayer = TEX_CONCRETE; wallTint = tint * 0.9; }
         // favelas: tijolo à vista, ou reboco pintado em 40% das casas
