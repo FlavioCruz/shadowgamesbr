@@ -56,6 +56,8 @@ export interface City {
   /** As espécies de árvore (índices de SPECIES em render/trees.ts) que o mapa pede como folhosa, pinheiro e palmeira;
    * cada árvore escolhe uma da lista pelo sítio onde está. Sem isto: plátano, pinheiro-manso e coqueiro. */
   trees?: { broad: number[]; conifer: number[]; palm: number[]; shrub?: number[] };
+  /** A cor da água funda (linear; sem isto, o verde-escuro do Douro). */
+  waterTint?: [number, number, number];
   /** A cor da relva (multiplica a foto; 1 = como está). */
   grassTint?: [number, number, number];
   /** Areia clara mesmo à beira da água (as praias de mar); sem isto, a areia baixa é pedra e lodo (as margens do Douro). */

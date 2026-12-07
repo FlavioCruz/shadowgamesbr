@@ -20,6 +20,8 @@ export const YARD = [0.62, 0.38, 0.52];
 export const shared = {
   /** A cor da relva e da mata da cidade (multiplica a foto: o Rio é mais verde que o Porto). */
   grassTint: { value: new THREE.Vector3(1, 1, 1) },
+  /** A cor da água funda (o Douro verde-escuro; o mar do Rio azul-esverdeado). */
+  waterTint: { value: new THREE.Vector3(0.012, 0.035, 0.032) },
   /** 1: areia clara até à água (praias de mar); 0: a areia baixa é pedra e lodo (o Douro). */
   seaBeaches: { value: 0 },
   sunDir: { value: new THREE.Vector3(0.4, 0.8, 0.3).normalize() },
@@ -86,6 +88,7 @@ uniform float fogFalloff;
 uniform vec2 worldFade;
 uniform float night;
 uniform vec3 grassTint;
+uniform vec3 waterTint;
 uniform float seaBeaches;
 uniform float time;
 uniform float frame;
@@ -999,7 +1002,8 @@ export function terrainMaterial(): THREE.ShaderMaterial {
         // (na borda com o pavimento, a cor de vértice fica a meio caminho: vale a mais perto, para não sair o branco
         // das lajes em triângulos)
         float dYard = distance(vColor, vec3(${YARD.join(', ')}));
-        float yard = (1.0 - smoothstep(0.25, 0.32, dYard)) * smoothstep(-0.02, 0.02, distance(vColor, vec3(${URBAN.join(', ')})) - dYard);
+        // (só perto da cor do quintal: a areia, a 0,29, apanhava metade do mosaico)
+        float yard = (1.0 - smoothstep(0.1, 0.16, dYard)) * smoothstep(-0.02, 0.02, distance(vColor, vec3(${URBAN.join(', ')})) - dYard);
         urban *= 1.0 - yard;
         if (yard > 0.0) {
           // células irregulares (Voronoi de pontos a ~9 m): cada uma é um talhão
@@ -1393,8 +1397,8 @@ export function waterMaterial(): THREE.ShaderMaterial {
         vec3 R = reflect(-V, n);
         R.y = abs(R.y);
         vec3 refl = envSpec(R, mix(0.06, 0.14, 1.0 - big));
-        // o Douro: verde-escuro, com a luz do céu a entrar
-        vec3 deep = vec3(0.012, 0.035, 0.032) * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05);
+        // a água funda da cidade (o Douro verde-escuro, o mar do Rio azul-esverdeado), com a luz do céu a entrar
+        vec3 deep = waterTint * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05);
         vec3 c = mix(deep, refl, F);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
         vec3 H = normalize(V + sunDir);

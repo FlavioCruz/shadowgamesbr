@@ -17,7 +17,9 @@ Quintais, fiação e as árvores do Rio.
   quintais, com buganvílias.
 
 ### Corrigido
-- **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, sem mata por cima.
+- **Os penhascos de granito** (Pão de Açúcar, Corcovado, Dois Irmãos) ficam na rocha nua, cinzenta e com as
+  listras escuras da água que escorre, sem mata por cima.
+- **O mar** azul-esverdeado (era o verde-escuro do Douro).
 
 ### Mudado
 - **O céu de dia** mais claro, com a névoa de calor.

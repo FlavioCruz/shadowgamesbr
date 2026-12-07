@@ -61,6 +61,7 @@ export async function boot(city: City): Promise<void> {
   settingsFor(city.settingsKey, city.start.id);
   setSunPlace(city.sun.lat, city.sun.lon, city.sun.utc, city.sun.day);
   if (city.grassTint) shared.grassTint.value.set(...city.grassTint);
+  if (city.waterTint) shared.waterTint.value.set(...city.waterTint);
   if (city.seaBeaches) shared.seaBeaches.value = 1;
   const settings = loadSettings();
   const canvas = $<HTMLCanvasElement>('view');
