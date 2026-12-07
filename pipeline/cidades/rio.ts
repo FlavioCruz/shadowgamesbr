@@ -137,6 +137,8 @@ export const CITY: CityDef = {
   streetWires: 0.85,
   // a pichação nos muros
   graffiti: 0.45,
+  // os camelôs nas ruas de pedestres (o Saara, o Centro, Madureira)
+  vendors: 0.6,
   informalFloors: [1, 4],
   informalAuto: { maxArea: 110, minNeighbours: 10, minSlope: 0.1, flatNeighbours: 17 },
   // condomínios com regra própria: o Tijolinho (Vila Isabel/Andaraí, da Rua Mendes Tavares 121 até em frente ao

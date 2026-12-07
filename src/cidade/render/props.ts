@@ -160,6 +160,38 @@ function guideSign(panel: RGB): THREE.BufferGeometry {
 export const guideGreen = (): THREE.BufferGeometry => guideSign([0.04, 0.36, 0.2]);
 export const guideBlue = (): THREE.BufferGeometry => guideSign([0.06, 0.22, 0.55]);
 
+/**
+ * Banca de camelô: a mesa com a mercadoria (caixas de várias cores) e o guarda-sol de lona listrado em cima, numa
+ * haste; a frente (onde fica o vendedor) para +z.
+ */
+export function vendorStall(): THREE.BufferGeometry {
+  const wood: RGB = [0.45, 0.33, 0.22];
+  const parts: Parameters<typeof merge>[0] = [
+    { geo: new THREE.BoxGeometry(1.4, 0.05, 0.75), color: wood, m: at(0, 0.85, 0) },
+    { geo: new THREE.BoxGeometry(0.05, 0.85, 0.05), color: wood, m: at(-0.65, 0.42, -0.32) },
+    { geo: new THREE.BoxGeometry(0.05, 0.85, 0.05), color: wood, m: at(0.65, 0.42, -0.32) },
+    { geo: new THREE.BoxGeometry(0.05, 0.85, 0.05), color: wood, m: at(-0.65, 0.42, 0.32) },
+    { geo: new THREE.BoxGeometry(0.05, 0.85, 0.05), color: wood, m: at(0.65, 0.42, 0.32) },
+    { geo: new THREE.CylinderGeometry(0.025, 0.025, 2.3, 6), color: [0.6, 0.6, 0.6], surf: 3, m: at(0, 1.15, -0.25) }
+  ];
+  // a mercadoria: caixas e pilhas de várias cores
+  const goods: RGB[] = [
+    [0.8, 0.15, 0.12],
+    [0.15, 0.35, 0.7],
+    [0.95, 0.8, 0.2],
+    [0.2, 0.6, 0.3],
+    [0.9, 0.9, 0.88],
+    [0.85, 0.45, 0.15]
+  ];
+  for (let i = 0; i < 6; i++) parts.push({ geo: new THREE.BoxGeometry(0.36, 0.12 + (i % 3) * 0.06, 0.28), color: goods[i], m: at(-0.48 + (i % 3) * 0.48, 0.94 + (i % 3) * 0.03, i < 3 ? -0.15 : 0.18) });
+  // o guarda-sol: um cone baixo de 8 gomos, listrado
+  for (let g = 0; g < 8; g++) {
+    const a0 = (g / 8) * Math.PI * 2;
+    parts.push({ geo: new THREE.CylinderGeometry(0.01, 1.1, 0.35, 1, 1, true, a0, Math.PI / 4), color: g % 2 ? [0.95, 0.95, 0.92] : [0.85, 0.18, 0.16], m: at(0, 2.2, -0.25) });
+  }
+  return merge(parts);
+}
+
 /** Abrigo de paragem de autocarro: vidro, cobertura, banco e um anúncio iluminado (virado para +z local). */
 export function busShelter(): THREE.BufferGeometry {
   const frame: RGB = [0.12, 0.13, 0.14];

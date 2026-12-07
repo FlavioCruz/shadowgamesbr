@@ -74,8 +74,8 @@ export interface ChunkView {
 }
 
 /** Os tipos de mobiliário da rua (o candeeiro, a lanterna de parede e os de `kit.street`: pilarete, papeleira, banco,
- * semáforo, paragem, mupi, STOP, cedência, direção verde e azul). */
-const STREET_KINDS = 12;
+ * semáforo, paragem, mupi, STOP, cedência, direção verde e azul, camelô). */
+const STREET_KINDS = 13;
 
 const GROUND_COLOR: Record<number, [number, number, number]> = {
   [GROUND.urban]: URBAN as [number, number, number],

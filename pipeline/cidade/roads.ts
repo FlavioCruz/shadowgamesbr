@@ -15,7 +15,7 @@ import { sideVectors } from '../../src/cidade/gen/roads.ts';
 /** As lanternas de parede vão nos candeeiros com o ângulo + WALL_LAMP (o jogo desenha-as sem coluna). */
 export const WALL_LAMP = 100;
 /** Os outros objetos da rua vão no mesmo sítio, com o ângulo + o código (o jogo separa-os). */
-export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700, stop: 800, yield: 900, guideGreen: 1000, guideBlue: 1100 } as const;
+export const PROP = { bollard: 200, bin: 300, bench: 400, signal: 500, bus: 600, mupi: 700, stop: 800, yield: 900, guideGreen: 1000, guideBlue: 1100, stall: 1200 } as const;
 
 export const FLAG = { oneway: 1, cobble: 2, sidewalk: 4, bridge: 8, tunnel: 16, street: 32, curb: 64, bus: 128 } as const;
 
@@ -553,6 +553,37 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         const px = x - dz * off,
           pz = z + dx * off;
         putProp(px, terrain.at(px, pz) + 0.1, pz, Math.atan2(-dx, -dz), code);
+      }
+    }
+  }
+  // os camelôs: bancas com guarda-sol nas ruas de pedestres (uma parte delas, `vendors` da cidade), a cada ~12 m,
+  // alternando os lados
+  if (city().vendors) {
+    const rnd = (id: number, k: number) => {
+      const x = Math.sin(id * 12.9898 + k * 78.233) * 43758.5453;
+      return x - Math.floor(x);
+    };
+    for (const r of roads) {
+      if (r.cls !== ROAD.pedestrian || r.bridge || r.tunnel || r.pts.length < 2 || r.width < 4) continue;
+      if (rnd(r.id, 1) >= city().vendors!) continue;
+      let carry = 5,
+        k = 0;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const [ax, az] = r.pts[i],
+          [bx, bz] = r.pts[i + 1];
+        const L = Math.hypot(bx - ax, bz - az);
+        if (L < 0.01) continue;
+        const dx = (bx - ax) / L,
+          dz = (bz - az) / L;
+        let s = carry;
+        for (; s < L; s += 12, k++) {
+          const sgn = k % 2 ? 1 : -1;
+          const off = sgn * (r.width / 2 - 1);
+          const x = ax + dx * s - dz * off,
+            z = az + dz * s + dx * off;
+          putProp(x, terrain.at(x, z), z, Math.atan2(dz * sgn, -dx * sgn), PROP.stall);
+        }
+        carry = s - L;
       }
     }
   }
