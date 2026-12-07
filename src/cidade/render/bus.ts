@@ -257,6 +257,17 @@ export function busMaterial(): THREE.ShaderMaterial {
         // o condutor (o banco à frente à esquerda) e o painel
         float t = boxHit(ro, rd, vec3(-0.75, 1.0, -BHL + 1.2), vec3(0.3, 0.35, 0.3), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
         t = boxHit(ro, rd, vec3(0.0, 0.95, -BHL + 0.35), vec3(1.1, 0.2, 0.25), nr); if (t < best) { best = t; nb = nr; kind = 3.0; }
+        // o volante: um aro inclinado à frente do condutor (o plano do aro, e o raio entre 0,19 e 0,23 m do centro)
+        {
+          vec3 wc = vec3(-0.75, 1.32, -BHL + 0.75);
+          vec3 wn = normalize(vec3(0.0, 0.55, 1.0));
+          float dn = dot(rd, wn);
+          if (abs(dn) > 1e-4) {
+            float tw = dot(wc - ro, wn) / dn;
+            float rr = length(ro + rd * tw - wc);
+            if (tw > 0.0 && tw < best && rr > 0.19 && rr < 0.23) { best = tw; nb = wn; kind = 3.0; }
+          }
+        }
         vec3 c;
         if (best > 50.0) {
           // o forro claro em cima, o chão cinzento em baixo, as paredes do salão
@@ -268,8 +279,10 @@ export function busMaterial(): THREE.ShaderMaterial {
           c = vec3(0.05, 0.09, 0.22) * (0.75 + 0.5 * hash12(floor(hp.xz * 30.0 + hp.y * 7.0)));
         } else if (kind == 2.0) c = vec3(0.75, 0.55, 0.05);
         else c = vec3(0.03);
-        vec3 amb = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * (0.75 + 0.35 * nb.y);
-        return c * (amb + sunRadiance * 0.03 * max(sunDir.y, 0.0)) + vec3(1.0, 0.95, 0.85) * night * 0.06 * c;
+        // lá dentro chega pouca luz (o tejadilho por cima, só os vidros dos lados): de dia o salão visto de fora é
+        // bem mais escuro que a rua (a frente parecia um painel cinzento liso)
+        vec3 amb = texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * (0.75 + 0.35 * nb.y) * 0.45;
+        return c * (amb + sunRadiance * 0.015 * max(sunDir.y, 0.0)) + vec3(1.0, 0.95, 0.85) * night * 0.06 * c;
       }
 
       void main() {
@@ -357,9 +370,35 @@ export function busMaterial(): THREE.ShaderMaterial {
           }
           // atrás: o vidro de trás, a grelha do motor e os farolins de lado a lado
           if (rearF) {
-            if (Lc.y > 1.9 && Lc.y < 2.7 && ax < BHW - 0.2) { glass = true; coat = false; seeIn = true; }
-            if (Lc.y > 0.55 && Lc.y < 1.4 && ax < BHW - 0.35) { albedo = vec3(0.04) * (0.6 + 0.4 * step(0.5, fract(Lc.y * 18.0))); coat = false; rough = 0.6; }
-            if (ax > BHW - 0.32 && Lc.y > 0.6 && Lc.y < 1.6) { albedo = vec3(0.25, 0.02, 0.02); glass = true; coat = false; emissive = vec3(1.0, 0.05, 0.02) * 2.5; }
+            // o vidro de trás com o número da linha aceso no alto
+            if (Lc.y > 1.9 && Lc.y < 2.7 && ax < BHW - 0.2) {
+              glass = true; coat = false; seeIn = true;
+              if (Lc.y > 2.42 && ax < 0.32) {
+                seeIn = false; albedo = vec3(0.02);
+                vec2 q = vec2((Lc.x + 0.3) / 0.02, (Lc.y - 2.47) / 0.02);
+                float on = step(0.45, hash12(floor(q / vec2(6.0, 8.0)) * 3.1 + mod(floor(q), vec2(6.0, 8.0)) * vec2(1.7, 2.3) + vSeed * 11.0)) * step(mod(floor(q.x), 6.0), 4.0) * step(0.0, q.y) * step(q.y, 7.0);
+                emissive = vec3(1.0, 0.55, 0.05) * on * 2.0;
+              }
+            }
+            // a tampa do motor na cor da carroçaria, com as juntas e a grelha só ao meio
+            if (Lc.y > 0.55 && Lc.y < 1.75 && ax < BHW - 0.35) {
+              float seam = min(min(abs(Lc.y - 0.6), abs(Lc.y - 1.7)), abs(ax - (BHW - 0.4)));
+              if (seam < 0.012) { albedo *= 0.35; coat = false; }
+              if (Lc.y > 1.05 && Lc.y < 1.5 && ax < BHW - 0.7) { albedo = vec3(0.05) * (0.5 + 0.5 * step(0.45, fract(Lc.y * 22.0))); coat = false; rough = 0.55; }
+            }
+            // os farolins: vermelho em cima, laranja (pisca) a meio, branco (marcha-atrás) em baixo; acesos de noite
+            if (ax > BHW - 0.3 && Lc.y > 0.62 && Lc.y < 1.6) {
+              glass = true; coat = false; seeIn = false;
+              vec3 lamp = Lc.y > 1.15 ? vec3(0.9, 0.04, 0.03) : Lc.y > 0.86 ? vec3(1.0, 0.45, 0.02) : vec3(0.9, 0.9, 0.85);
+              albedo = lamp * 0.35;
+              emissive = lamp * (Lc.y > 1.15 ? 0.25 + 2.2 * night : 0.05);
+            }
+            // a matrícula
+            if (abs(Lc.y - 0.78) < 0.06 && ax < 0.26) {
+              coat = false; rough = 0.4;
+              albedo = vec3(0.92);
+              if (ax < 0.22 && abs(Lc.y - 0.78) < 0.03 && fract(Lc.x * 9.0) > 0.35) albedo = vec3(0.05);
+            }
             if (Lc.y < 0.55) { albedo = vec3(0.05); rough = 0.6; coat = false; }
           }
           // as saias e o para-choques em baixo, a toda a volta
