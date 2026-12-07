@@ -103,7 +103,8 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 - **Frentes das casas:** além do muro alto, sebe ou muro baixo com gradil (Porto 25% e 35%, Rio 5% e 40%).
 - **Luz contra o sol** (`caps/f6/luz2-contrasol-foz.png`, Foz às 18h37): o brilho na lente, os raios de luz por entre as árvores, o reflexo no mar e as sombras compridas já existiam; o item da luz fica dado como feito (o sol ainda é pouco quente antes das 19h, como o real em maio).
 - **Avenidas de palmeiras** (`avenuePalms`: Rio 30% das avenidas arborizadas, Porto 8%).
-- **Ainda por fazer na Fase 6:** os pares aéreos do Rio; a segunda nota das duas cidades.
+- **Pares aéreos do Rio** (16 de `dados/rio-a1.json`; `trabalho/notas/f6-rio-aereo.tsv`): o traçado, a densidade das favelas, os marcos (Maracanã, Sambódromo, Central) e as pistas do Santos Dumont batem; telhados 3,0, chão 3,0, vegetação 2,8, água 2,0. Corrigido: as lajes das favelas eram todas do mesmo cinzento (agora betão, betão manchado, tijolo, claro, com limo; o shader passou a usar a cor do telhado nas lajes). Por fazer: o mar turquesa junto às praias (o shader da água não sabe a profundidade), os navios e as barcas nos cais, as ruas arborizadas de Ipanema, o cerrado do Fundão. **Segunda volta das ruas do Rio:** Madureira, Lapa e Icaraí já com a fila de lojas e toldos; a Penha ganhou palmeiras que a foto não tem (o sorteio das avenidas).
+- **Estado da Fase 6:** a meta (4 ou mais em tudo em 90% dos pares) está longe nas duas cidades; os veículos e as pessoas (uma das cinco notas) esperam os modelos 3D, por isso nenhum par a pode cumprir por inteiro antes disso. Sigo com as correções de regra que os pares mostram, por ordem de frequência.
 
 ### 06/12 — Comparar com o mundo real (pedido do dono)
 
