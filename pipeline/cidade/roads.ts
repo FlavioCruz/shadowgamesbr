@@ -3,7 +3,7 @@
  * dos dois lados nas ruas da cidade (cortados perto dos cruzamentos), candeeiros a cada ~28 m, o nome da
  * rua (para o minimapa) e o grafo de vias (para o trânsito).
  */
-import { ROAD } from '../../src/cidade/data/format.ts';
+import { ROAD, GROUND } from '../../src/cidade/data/format.ts';
 import type { Terrain, Profiled } from './terrain.ts';
 import type { Road, OsmData } from './osm.ts';
 import type { ChunkSet } from './chunks.ts';
@@ -327,8 +327,10 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
       for (let dx = -1; dx <= 1; dx++) for (const [jx, jz, r] of grid.get(`${cx + dx},${cz + dz}`) || []) if (Math.hypot(x - jx, z - jz) < r + extra) return true;
     return false;
   };
-  // a água de um curso estreito (terrain.stream) em (x, z): o peso dos pontos com ela à volta
+  // água em (x, z): o peso dos pontos com água à volta (os cursos estreitos em fita, terrain.stream, e o tipo de chão
+  // água: os rios largos, os canais e o mar; o Maracanã na Tijuca é um rio largo do OSM)
   const S = terrain.stream;
+  const G = terrain.ground;
   const wetAt = S
     ? (x: number, z: number): boolean => {
         const fx = (x - terrain.x0) / terrain.step,
@@ -339,7 +341,7 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         const tx = fx - i,
           tz = fz - j,
           nx = terrain.nx;
-        const w = (k: number, f: number) => (Number.isNaN(S[k]) ? 0 : f);
+        const w = (k: number, f: number) => (Number.isNaN(S[k]) && G[k] !== GROUND.water ? 0 : f);
         return w(i + nx * j, (1 - tx) * (1 - tz)) + w(i + 1 + nx * j, tx * (1 - tz)) + w(i + nx * (j + 1), (1 - tx) * tz) + w(i + 1 + nx * (j + 1), tx * tz) >= 0.3;
       }
     : undefined;

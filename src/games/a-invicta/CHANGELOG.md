@@ -2,6 +2,23 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.25.0] — 2026-12-08
+
+A cidade transitável: as passagens inferiores, as passagens por baixo dos prédios e os rios à vista.
+
+### Corrigido
+- **Passagens inferiores que fechavam a estrada**: onde uma via passa por cima de um túnel raso (as autoestradas e as
+  ruas por cima das passagens inferiores), o chão abria-se e o carro parava, com os muros do túnel atravessados na
+  pista. Agora a via de cima tem chão e o túnel passa por baixo dela.
+- **Ruas que acabavam numa parede**: as passagens por baixo dos prédios (as entradas das ilhas, as ruas que atravessam
+  um prédio) estão abertas, e os muros que cortavam uma via têm o vão do portão.
+- **Rampas dos viadutos aos degraus**: o carro já não salta nas rampas dos viadutos e das pontes.
+- **Rios que pareciam calçada**: os ribeiros, as valas e os rios estreitos aparecem como água ao longo do curso (o Rio
+  Febros, o Rio Tinto, o Rio Torto), e a beira da água deixou de sair aos degraus.
+- **Caminhos dos jardins rompidos** pelo chão nas encostas (o Palácio de Cristal).
+- **Menos trânsito e menos peões**: 45 carros à volta (eram 70) e menos gente a pé, quase ninguém longe dos prédios e
+  menos ainda de noite.
+
 ## [0.24.0] — 2026-12-08
 
 Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.

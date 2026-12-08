@@ -87,6 +87,46 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
       add(rgrid, Math.min(ax, bx) - h, Math.min(az, bz) - h, Math.max(ax, bx) + h, Math.max(az, bz) + h, [ax, az, bx, bz, h]);
     }
   }
+  // as vias grandes (autoestradas, vias expressas e principais) que atravessam um polígono: o IPP desenha
+  // como edificação coberturas e estruturas por cima delas (na Transolímpica, em Magalhães Bastos, uma laje de 2 900 m²
+  // em cima das pistas: o carro batia nela). O centro desses polígonos não cai na via, e passavam
+  const mgrid = new Map<string, [number, number, number, number][]>();
+  // e os viadutos (de rua até às terciárias, de metro e de comboio): visto do ar o tabuleiro é um telhado, e o IPP
+  // desenha-o como edificação, à altura dele (o carro batia nela em cima do viaduto)
+  for (const r of roads) {
+    if (r.tunnel) continue;
+    if (r.bridge ? r.cls > ROAD.tertiary && r.cls !== ROAD.rail && r.cls !== ROAD.tram : r.cls > ROAD.primary) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const sgm: [number, number, number, number] = [r.pts[i][0], r.pts[i][1], r.pts[i + 1][0], r.pts[i + 1][1]];
+      add(mgrid, Math.min(sgm[0], sgm[2]), Math.min(sgm[1], sgm[3]), Math.max(sgm[0], sgm[2]), Math.max(sgm[1], sgm[3]), sgm);
+    }
+  }
+  const crossedByMajor = (outer: Ring): boolean => {
+    const [x0, z0, x1, z1] = bbox(outer);
+    const seen = new Set<[number, number, number, number]>();
+    for (let gx = Math.floor(x0 / G); gx <= Math.floor(x1 / G); gx++)
+      for (let gz = Math.floor(z0 / G); gz <= Math.floor(z1 / G); gz++)
+        for (const sg of mgrid.get(`${gx},${gz}`) ?? []) {
+          if (seen.has(sg)) continue;
+          seen.add(sg);
+          const [ax, az, bx, bz] = sg;
+          if (pointInRing((ax + bx) / 2, (az + bz) / 2, outer) || pointInRing(ax, az, outer)) return true;
+          for (let k = 0; k < outer.length; k++) {
+            const [px, pz] = outer[k],
+              [qx, qz] = outer[(k + 1) % outer.length];
+            const d1x = bx - ax,
+              d1z = bz - az,
+              d2x = qx - px,
+              d2z = qz - pz;
+            const den = d1x * d2z - d1z * d2x;
+            if (Math.abs(den) < 1e-9) continue;
+            const t = ((px - ax) * d2z - (pz - az) * d2x) / den,
+              u = ((px - ax) * d1z - (pz - az) * d1x) / den;
+            if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return true;
+          }
+        }
+    return false;
+  };
   const onRoad = (x: number, z: number) => {
     for (const [ax, az, bx, bz, h] of rgrid.get(`${Math.floor(x / G)},${Math.floor(z / G)}`) ?? []) {
       const vx = bx - ax,
@@ -153,7 +193,7 @@ export function ippBuildings(file: URL, osm: Building[], roads: Road[]): { added
       skipped++;
       continue;
     }
-    if (onRoad(cx, cz)) {
+    if (onRoad(cx, cz) || crossedByMajor(f.outer)) {
       if (!f.proj) dropped.add(f);
       skipped++;
       continue;

@@ -2,6 +2,26 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.17.0] — 2026-12-08
+
+A cidade transitável: as passagens inferiores, os becos e os rios à vista.
+
+### Corrigido
+- **Passagens inferiores que fechavam a pista**: onde uma via passa por cima de um túnel raso (as vias expressas e as
+  ruas por cima das passagens inferiores), o chão abria-se e o carro parava, com os muros do túnel atravessados na
+  pista. Agora a via de cima tem chão e o túnel passa por baixo dela.
+- **Ruas que acabavam numa parede**: as passagens por baixo dos prédios estão abertas, os becos das favelas passam
+  entre as casas, e os muros que cortavam uma rua têm o vão do portão.
+- **Rampas dos viadutos em degraus**: o carro já não pula nas rampas dos viadutos e das pontes.
+- **Prédios em cima das pistas**: em viadutos como o da Transolímpica, em Magalhães Bastos, o tabuleiro vinha também
+  como uma edificação da base da Prefeitura, à altura dele, e o carro batia nela; essas edificações saíram.
+- **Rios que pareciam calçada**: os córregos, os canais e os rios estreitos aparecem como água ao longo do curso, e os
+  que correm entre as pistas de uma avenida (o Maracanã, o Joana, o canal do Leblon) já não ficam debaixo das calçadas.
+  A beira da água deixou de sair em degraus.
+- **Caminhos dos parques rompidos** pelo chão nas encostas.
+- **Menos trânsito e menos pedestres**: 60 carros em volta (eram 90) e menos gente a pé, quase ninguém longe dos
+  prédios e menos ainda de noite.
+
 ## [0.16.0] — 2026-12-08
 
 Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e trânsito onde se vê.
