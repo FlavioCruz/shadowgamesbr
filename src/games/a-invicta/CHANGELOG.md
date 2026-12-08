@@ -2,6 +2,17 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.26.0] — por publicar
+
+### Novo
+- **Cúpulas nas esquinas** dos prédios altos de ardósia da Baixa (a Avenida dos Aliados, Sá da Bandeira): a torre
+  redonda no canto entre duas ruas, com o tambor de janelas, a cornija, a cúpula de ardósia e a lanterna; também nas
+  esquinas cortadas e redondas.
+
+### Corrigido
+- As fachadas viradas para passeios largos e praças (como os Aliados) passam a contar como fachadas de rua (as
+  montras, as trapeiras e as cúpulas não apareciam lá).
+
 ## [0.25.0] — 2026-12-08
 
 A cidade transitável: as passagens inferiores, as passagens por baixo dos prédios e os rios à vista.

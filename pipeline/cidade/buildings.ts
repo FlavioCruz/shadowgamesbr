@@ -685,7 +685,11 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       const len = Math.hypot(bx - ax, bz - az) || 1;
       const nx = (bz - az) / len,
         nz = -(bx - ax) / len;
-      if (nearRoad((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) {
+      // (o ponto a 6 m da fachada na rua; ou a 12 m, nos passeios largos e praças, como a Avenida dos Aliados, se não há
+      // outro prédio pelo meio: lá as fachadas ficavam sem nenhum lado de rua e sem as montras, as trapeiras e as cúpulas)
+      const mx = (ax + bx) / 2,
+        mz = (az + bz) / 2;
+      if (nearRoad(mx + nx * 6, mz + nz * 6, 3) || (len > 4 && nearRoad(mx + nx * 12, mz + nz * 12, 3) && !inSolid(mx + nx * 4, mz + nz * 4) && !inSolid(mx + nx * 9, mz + nz * 9))) {
         street[i >> 3] |= 1 << (i & 7);
         if (len > 4 && nearMain((ax + bx) / 2 + nx * 6, (az + bz) / 2 + nz * 6, 3)) mainFront = true;
       }

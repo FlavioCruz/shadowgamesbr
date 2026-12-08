@@ -82,6 +82,20 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Rodadas
 
+### 08/12 — Fase 6, de volta: os prédios (a nota que segura mais pares)
+
+- **As cúpulas dos Aliados** (o par `aliados`, nota P 2: "prédios sem as cúpulas"): os prédios altos de ardósia da Baixa
+  (os que o pipeline já marca: `slateRoofs`, h ≥ 15, centro histórico) levam, em 85%, uma torre redonda no canto entre
+  duas fachadas de rua: o tambor com as janelas do prédio (os UV em vãos e andares), a cornija, a cúpula de ardósia e a
+  lanterna (`cornerCupola` e `findCupolaCorner` em `src/cidade/gen/buildings.ts`, no jogo: sem refazer o mapa). O canto
+  procura-se de cada lado de rua para a frente, pelos lados seguintes que viram pouco, até a volta somar 60° a 120° em
+  30 m: canto vivo, chanfro ou esquina redonda (a torre fica no meio da curva). Medido (`tests/.cupulas2.ts`): à volta
+  dos Aliados 4 dos 29 prédios altos de ardósia; na Baixa toda 31 de 144. Achado no caminho: **86 dos 113 prédios de
+  ardósia à volta dos Aliados não tinham nenhum lado de rua**: o teste (um ponto a 6 m da fachada em cima de uma via)
+  falhava nos passeios largos e nas praças; agora também a 12 m se não há prédio pelo meio (`pipeline/cidade/buildings.ts`;
+  os lados de rua no centro do Porto 23,1% → 24,0%). O mapa do Porto foi refeito; o do Rio fica para o próximo lote.
+  Na captura dos Aliados (`scratchpad` cup5) a torre com a cúpula aparece na esquina da esquerda, como na foto.
+
 ### 08/12 — PoC do shopping de Vila Isabel (pedido do dono: foco total até cumprir os requisitos)
 
 - **Fim da PoC (08/12, 19h40): as 8 iterações pedidas ("retrabalhe nisso até mais 8 iterações e então volte para a fase 6; publique ao final de cada iteração") feitas e publicadas, Cidade Maravilhosa 0.18.0 a 0.25.0**, cada uma com o `verificar-publicado` a passar: (1) o modelo inteiro; (2) a fachada ao lado das fotos (a saída de veículos no canto sudoeste, o arco do norte, as palmeiras); (3) a gente lá dentro, o teto, as lojas variadas; (4) o estacionamento com carros que se levam e o piloto da rua ao terraço; (5) a noite; (6) o desempenho (de +11 ms para ~+2 ms) e o teste a pé, que achou a queda no átrio à saída das escadas rolantes; (7) o elevador, o cinema (que nunca chegara a existir), os sanitários, os totens; (8) os pares com as fotos e o acabamento. A avaliação pelos cinco critérios está no fim de `auditoria/POC-BOULEVARD.md` (o menos cumprido é o 5: por dentro ainda há caixas simples à vista). Os testes da PoC (fora do repositório, em `tests/`): `.mall-fisica.mjs`, `.mall-conduzir.mjs`, `.mall-andar.mjs`, `.mall-elevador.mjs`, `.mall-perf.mjs`, `.mall.mjs`. **Volta-se à Fase 6** (o estado dela está na rodada de 07/12 abaixo); a publicação volta à regra normal (juntar o lote e propor ao dono).

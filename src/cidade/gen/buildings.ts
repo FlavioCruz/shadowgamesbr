@@ -388,6 +388,10 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
         }
       }
     }
+    // a cúpula da esquina (os prédios altos do centro histórico do Porto com ardósia: a Avenida dos Aliados, Sá da
+    // Bandeira): uma torre redonda no canto que dá para duas ruas, com o tambor de janelas, a cornija, a cúpula de
+    // ardósia e a lanterna (os pares da Avenida dos Aliados: "prédios sem as cúpulas")
+    if (!lm && !st.spire && st.roof === CELL.ardosia && h >= 16 && !holes.length && rnd(id, 230) < 0.85) cornerCupola(m, plan, streetEdge, g0, floorH, wallA, [...st.roofColor, CELL.ardosia] as const);
     if (!lm && !st.spire) {
       if (tiled) {
         // chaminés a sair do telhado
@@ -908,6 +912,177 @@ function roofSpire(m: MB, r: Ring, y: number, height: number, a: readonly [numbe
     const ids = [m.vert(p, n, 0, 0, a), m.vert(s, n, Math.hypot(ex, ez) / 4, 0, a), m.vert(apex, n, Math.hypot(ex, ez) / 8, height / 4, a)];
     m.tri(ids[0], ids[1], ids[2], n);
   }
+}
+
+/** A torre redonda da esquina: no canto convexo (60° a 120°) entre dois lados da rua (o de pares mais compridos), um
+ * tambor de 3,4 m acima da cornija, tangente às duas fachadas, com as janelas do prédio (o shader desenha-as pelos UV:
+ * vãos e andares), a cornija saliente, a cúpula de ardósia e a lanterna com o pináculo. */
+/** O canto da cúpula de um prédio (exportado para os testes): o canto virtual V, as direções das duas fachadas (u1,
+ * u2, de V para as pontas delas) e, numa esquina cortada ou redonda, o meio dela (M); ou null. */
+export function findCupolaCorner(outer: Ring, streetEdge: (i: number) => boolean): { V: [number, number]; u1: [number, number]; u2: [number, number]; M: [number, number] | null } | null {
+  const n = outer.length;
+  const L = (k: number) => Math.hypot(outer[(k + 1) % n][0] - outer[k][0], outer[(k + 1) % n][1] - outer[k][1]);
+  // os cantos possíveis: o vértice entre dois lados de rua, ou o chanfro (um lado curto de rua entre dois compridos: a
+  // esquina cortada, comum nos Aliados), com o canto virtual onde as duas fachadas se cruzam
+  let best: { V: [number, number]; u1: [number, number]; u2: [number, number]; score: number; M: [number, number] | null } | null = null;
+  const consider = (V: [number, number], A: [number, number], B: [number, number], score: number, M: [number, number] | null = null) => {
+    const u1: [number, number] = [A[0] - V[0], A[1] - V[1]],
+      u2: [number, number] = [B[0] - V[0], B[1] - V[1]];
+    const l1 = Math.hypot(u1[0], u1[1]),
+      l2 = Math.hypot(u2[0], u2[1]);
+    if (l1 < 5 || l2 < 5) return;
+    const ang = Math.acos(Math.max(-1, Math.min(1, (u1[0] * u2[0] + u1[1] * u2[1]) / (l1 * l2))));
+    if (ang < (60 * Math.PI) / 180 || ang > (120 * Math.PI) / 180) return;
+    const mx = V[0] + (u1[0] / l1 + u2[0] / l2) * 1.5,
+      mz = V[1] + (u1[1] / l1 + u2[1] / l2) * 1.5;
+    if (!pointInRing(mx, mz, outer)) return;
+    if (!best || score > best.score) best = { V, u1, u2, score, M };
+  };
+  // de cada lado de rua para a frente, pelos lados de rua seguintes, cada um a virar pouco (menos de 40°), até a
+  // volta somar 60° a 120° em menos de 30 m de curva: um canto vivo (nenhum lado pelo meio), um chanfro ou uma esquina
+  // redonda (feita de lados curtos ou médios); o canto virtual é o cruzamento das retas do primeiro e do último lado
+  const dir = (k: number): [number, number] => {
+    const l = L(k) || 1;
+    return [(outer[(k + 1) % n][0] - outer[k][0]) / l, (outer[(k + 1) % n][1] - outer[k][1]) / l];
+  };
+  for (let k0 = 0; k0 < n; k0++) {
+    if (!streetEdge(k0) || L(k0) < 4) continue;
+    const d0 = dir(k0);
+    let prev = d0,
+      arc = 0,
+      k = (k0 + 1) % n,
+      steps = 0;
+    // (nas curvas feitas de lados muito curtos o teste da rua falha nalguns: os curtos passam sem ele)
+    for (; steps < 40 && k !== k0; steps++, k = (k + 1) % n) {
+      if (!streetEdge(k) && L(k) >= 3) break;
+      const dk = dir(k);
+      const step = Math.acos(Math.max(-1, Math.min(1, prev[0] * dk[0] + prev[1] * dk[1])));
+      if (step > (40 * Math.PI) / 180 && steps > 0) break;
+      const turn = Math.acos(Math.max(-1, Math.min(1, d0[0] * dk[0] + d0[1] * dk[1])));
+      if (turn >= (60 * Math.PI) / 180 && turn <= (120 * Math.PI) / 180 && L(k) >= 4 && streetEdge(k)) {
+        const P0 = outer[k0],
+          P1 = outer[(k0 + 1) % n],
+          Q1 = outer[k],
+          Q0 = outer[(k + 1) % n];
+        let V: [number, number],
+          M: [number, number] | null = null;
+        if (steps === 0) V = [P1[0], P1[1]];
+        else {
+          const d1x = P1[0] - P0[0],
+            d1z = P1[1] - P0[1],
+            d2x = Q1[0] - Q0[0],
+            d2z = Q1[1] - Q0[1];
+          const den = d1x * d2z - d1z * d2x;
+          if (Math.abs(den) < 1e-6) break;
+          const t = ((Q0[0] - P0[0]) * d2z - (Q0[1] - P0[1]) * d2x) / den;
+          V = [P0[0] + d1x * t, P0[1] + d1z * t];
+          // (a frente da torre no meio da curva: tangente às retas, numa esquina redonda larga saía para fora dela)
+          let sx = 0,
+            sz = 0,
+            c = 0;
+          for (let q = (k0 + 1) % n; ; q = (q + 1) % n) {
+            sx += outer[q][0];
+            sz += outer[q][1];
+            c++;
+            if (q === k) break;
+          }
+          M = [sx / c, sz / c];
+        }
+        consider(V, P0 as [number, number], Q0 as [number, number], L(k0) + L(k), M);
+        break;
+      }
+      if (turn > (120 * Math.PI) / 180) break;
+      arc += L(k);
+      if (arc > 30) break;
+      prev = dk;
+    }
+  }
+  return best;
+}
+
+function cornerCupola(m: MB, plan: BuildingPlan, streetEdge: (i: number) => boolean, g0: number, floorH: number, wallA: readonly [number, number, number, number], slateA: readonly [number, number, number, number]): void {
+  const { outer, h, id } = plan;
+  const top = plan.top;
+  const best = findCupolaCorner(outer, streetEdge);
+  if (!best) return;
+  const { V, u1, u2, M } = best as { V: [number, number]; u1: [number, number]; u2: [number, number]; M: [number, number] | null };
+  const [vx0, vz0] = V;
+  const l1 = Math.hypot(u1[0], u1[1]),
+    l2 = Math.hypot(u2[0], u2[1]);
+  const dx = u1[0] / l1 + u2[0] / l2,
+    dz = u1[1] / l1 + u2[1] / l2;
+  const dl = Math.hypot(dx, dz) || 1;
+  const half = Math.acos(Math.max(-1, Math.min(1, (u1[0] * u2[0] + u1[1] * u2[1]) / (l1 * l2)))) / 2;
+  const R = Math.max(2.2, Math.min(3.4, h * 0.11));
+  // (o centro a R das duas fachadas; 0,25 m para fora, a torre sobressai um pouco)
+  const dist = R / Math.sin(half) - 0.25;
+  const cx = M ? M[0] + (dx / dl) * (R - 0.25) : vx0 + (dx / dl) * dist,
+    cz = M ? M[1] + (dz / dl) * (R - 0.25) : vz0 + (dz / dl) * dist;
+  const K = 16;
+  const sgn = Math.sign(ringArea(outer)) || 1;
+  const circle = (r: number): Ring => {
+    const c: Ring = [];
+    for (let k = 0; k < K; k++) {
+      const t = (k / K) * Math.PI * 2;
+      c.push([cx + Math.cos(t) * r, cz + Math.sin(t) * r]);
+    }
+    return Math.sign(ringArea(c)) === sgn ? c : c.reverse();
+  };
+  const drumH = 3.4,
+    y0 = top - 0.05,
+    y1 = top + drumH;
+  const c0 = circle(R);
+  // o tambor: as janelas do prédio continuam (u em vãos, v em andares a partir do rés-do-chão)
+  let arc = 0;
+  for (let k = 0; k < K; k++) {
+    const j = (k + 1) % K;
+    const L = Math.hypot(c0[j][0] - c0[k][0], c0[j][1] - c0[k][1]);
+    const mx = (c0[k][0] + c0[j][0]) / 2 - cx,
+      mz = (c0[k][1] + c0[j][1]) / 2 - cz;
+    const ml = Math.hypot(mx, mz) || 1;
+    m.quad(
+      [
+        [c0[k][0], y0, c0[k][1]],
+        [c0[j][0], y0, c0[j][1]],
+        [c0[j][0], y1, c0[j][1]],
+        [c0[k][0], y1, c0[k][1]]
+      ],
+      [mx / ml, 0, mz / ml],
+      [
+        [arc / BAY, (y0 - g0) / floorH],
+        [(arc + L) / BAY, (y0 - g0) / floorH],
+        [(arc + L) / BAY, (y1 - g0) / floorH],
+        [arc / BAY, (y1 - g0) / floorH]
+      ],
+      wallA
+    );
+    arc += L;
+  }
+  // a cornija: um anel saliente por cima do tambor (a face de baixo, a de fora e a de cima)
+  const CORN = [...tint(0xd8d0c0, 1), CELL.cornija] as const;
+  const c1 = circle(R + 0.35);
+  for (let k = 0; k < K; k++) {
+    const j = (k + 1) % K;
+    const mx = (c1[k][0] + c1[j][0]) / 2 - cx,
+      mz = (c1[k][1] + c1[j][1]) / 2 - cz;
+    const ml = Math.hypot(mx, mz) || 1;
+    m.quad([[c0[k][0], y1, c0[k][1]], [c0[j][0], y1, c0[j][1]], [c1[j][0], y1, c1[j][1]], [c1[k][0], y1, c1[k][1]]], [0, -1, 0], [[0, 0], [0.1, 0], [0.1, 1], [0, 1]], CORN);
+    m.quad([[c1[k][0], y1, c1[k][1]], [c1[j][0], y1, c1[j][1]], [c1[j][0], y1 + 0.4, c1[j][1]], [c1[k][0], y1 + 0.4, c1[k][1]]], [mx / ml, 0, mz / ml], [[0, 0], [0.5, 0], [0.5, 0.1], [0, 0.1]], CORN);
+  }
+  // a cúpula de ardósia (começa dentro da cornija) e a lanterna com o pináculo
+  const dh = R * (0.9 + rnd(id, 231) * 0.25);
+  roofDome(m, circle(R + 0.1), y1 + 0.4, dh, slateA);
+  const domeTop = y1 + 0.4 + dh;
+  const lr = Math.max(0.5, R * 0.2);
+  const lan = circle(lr).map(([x, z]) => [cx + (x - cx), cz + (z - cz)] as [number, number]);
+  for (let k = 0; k < K; k += 2) {
+    const j = (k + 2) % K;
+    const mx = (lan[k][0] + lan[j][0]) / 2 - cx,
+      mz = (lan[k][1] + lan[j][1]) / 2 - cz;
+    const ml = Math.hypot(mx, mz) || 1;
+    m.quad([[lan[k][0], domeTop - 0.3, lan[k][1]], [lan[j][0], domeTop - 0.3, lan[j][1]], [lan[j][0], domeTop + 1.1, lan[j][1]], [lan[k][0], domeTop + 1.1, lan[k][1]]], [mx / ml, 0, mz / ml], [[0, 0], [0.3, 0], [0.3, 0.4], [0, 0.4]], CORN);
+  }
+  roofSpire(m, lan.filter((_, k) => k % 2 === 0), domeTop + 1.1, 1.3, slateA);
 }
 
 /** Cúpula: a planta a encolher para o centro em anéis, num quarto de círculo (semiesfera achatada pela planta). */
