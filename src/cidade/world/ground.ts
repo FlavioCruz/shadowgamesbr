@@ -252,6 +252,16 @@ export class Ground {
       // troços) vale a altura da junta
       if (tt >= 1 && covered(x, z, s, 1)) continue;
       if (tt <= 0 && covered(x, z, s, -1)) continue;
+      // além da ponta de verdade do tabuleiro (a última junta, sem vizinho), só até 1 m: antes valia até meia largura
+      // (6 m nos largos), um disco plano à altura da ponta; numa encosta, o chão a seguir à ponta ficava um degrau
+      // (nos túneis fica como era: a boca encosta ao buraco do terreno, que vai um pouco além da ponta)
+      if (s.kind !== 2 && ((tt <= 0 && !s.prev) || (tt >= 1 && !s.next))) {
+        const vx = s.bx - s.ax,
+          vz = s.bz - s.az;
+        const l = Math.hypot(vx, vz) || 1;
+        const along = ((x - s.ax) * vx + (z - s.az) * vz) / l;
+        if (along < -1 || along > l + 1) continue;
+      }
       take(s.ay + (s.by - s.ay) * tt, true);
     }
     if (best > -Infinity) return { y: best, deck: bestDeck };
