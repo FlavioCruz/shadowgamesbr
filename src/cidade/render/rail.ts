@@ -38,9 +38,11 @@ export interface RailSpec {
   frame?: [number, number, number];
   /** O elétrico histórico: as duas pontas arredondadas e direitas, a lanterna no tejadilho e o trólei. */
   heritage?: boolean;
+  /** Aberto dos lados (o bonde de Santa Teresa): as janelas sem vidro e os bancos de lado a lado. */
+  open?: boolean;
 }
 
-export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritage' | 'subway' | 'subwayCab', RailSpec> = {
+export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritage' | 'bonde' | 'subway' | 'subwayCab', RailSpec> = {
   metro: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: false, bellows: true, doors: [0], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-2.3, 2.3], wheelR: 0.36, pantograph: false, upper: [0.93, 0.93, 0.92] },
   metroCab: { L: 7.3, W: 2.65, roof: 3.35, floor: 0.38, cab: true, bellows: true, doors: [1.2], doorW: 1.3, winLo: 1.15, winHi: 2.55, bogies: [-1.6, 2.6], wheelR: 0.36, pantograph: true, upper: [0.93, 0.93, 0.92] },
   train: { L: 25.3, W: 2.9, roof: 3.9, floor: 0.6, cab: false, bellows: false, doors: [-8.2, 0, 8.2], doorW: 1.6, winLo: 1.55, winHi: 2.75, bogies: [-9.6, -7.6, 7.6, 9.6], wheelR: 0.45, pantograph: false, upper: [0.8, 0.81, 0.83] },
@@ -50,7 +52,9 @@ export const RAIL: Record<'metro' | 'metroCab' | 'train' | 'trainCab' | 'heritag
   subway: { L: 22, W: 3.0, roof: 3.8, floor: 1.1, cab: false, bellows: true, doors: [-7.4, -2.5, 2.5, 7.4], doorW: 1.4, winLo: 1.9, winHi: 2.95, bogies: [-8.6, -6.6, 6.6, 8.6], wheelR: 0.42, pantograph: false, upper: [0.78, 0.79, 0.8] },
   subwayCab: { L: 22, W: 3.0, roof: 3.8, floor: 1.1, cab: true, bellows: false, doors: [-5.2, -0.4, 4.4, 9.0], doorW: 1.4, winLo: 1.9, winHi: 2.95, bogies: [-8.6, -6.6, 6.6, 8.6], wheelR: 0.42, pantograph: false, upper: [0.78, 0.79, 0.8] },
   // o elétrico histórico do Porto (8,5 m): grená e creme, caixilhos de madeira, a lanterna no tejadilho, o trólei
-  heritage: { L: 8.5, W: 2.2, roof: 3.05, floor: 0.55, cab: false, bellows: false, doors: [-3.6, 3.6], doorW: 0.9, winLo: 1.5, winHi: 2.45, bogies: [-1.5, 1.5], wheelR: 0.4, pantograph: false, upper: [0.88, 0.83, 0.68], pitch: 1.02, frame: [0.33, 0.19, 0.09], heritage: true }
+  heritage: { L: 8.5, W: 2.2, roof: 3.05, floor: 0.55, cab: false, bellows: false, doors: [-3.6, 3.6], doorW: 0.9, winLo: 1.5, winHi: 2.45, bogies: [-1.5, 1.5], wheelR: 0.4, pantograph: false, upper: [0.88, 0.83, 0.68], pitch: 1.02, frame: [0.33, 0.19, 0.09], heritage: true },
+  // o bonde de Santa Teresa: todo amarelo, aberto dos lados (só os prumos), com os bancos de madeira de lado a lado
+  bonde: { L: 8.5, W: 2.2, roof: 3.05, floor: 0.55, cab: false, bellows: false, doors: [-3.6, 3.6], doorW: 0.9, winLo: 1.1, winHi: 2.45, bogies: [-1.5, 1.5], wheelR: 0.4, pantograph: false, upper: [0.93, 0.74, 0.16], pitch: 0.95, frame: [0.85, 0.66, 0.12], heritage: true, open: true }
 };
 
 /** A caixa por secções. */
@@ -286,6 +290,7 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
       const float PITCH = ${(s.pitch ?? 1.8).toFixed(2)};
       const vec3 FRAME = vec3(${(s.frame ?? [0.02, 0.02, 0.02]).map(v => v.toFixed(3)).join(', ')});
       const float HERITAGE = ${s.heritage ? '1.0' : '0.0'};
+      const float OPEN = ${s.open ? '1.0' : '0.0'};
       varying vec3 vNormal;
       varying vec3 vLocal;
       varying vec3 vLN;
@@ -307,7 +312,16 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
         float best = 1e9;
         vec3 nb = vec3(0.0, 1.0, 0.0), nr;
         float kind = 0.0;
+        // aberto (o bonde): bancos de madeira de lado a lado, a cada 0,9 m, todos virados para a frente
+        if (OPEN > 0.5)
+          for (int r = 0; r < 4; r++) {
+            float z0 = floor((ro.z + 0.45) / 0.9) * 0.9 + float(r - 1) * 0.9;
+            if (abs(z0) > HL - 0.9) continue;
+            float t = boxHit(ro, rd, vec3(0.0, FLOOR + 0.45, z0), vec3(HW - 0.2, 0.05, 0.2), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+            t = boxHit(ro, rd, vec3(0.0, FLOOR + 0.75, z0 + 0.2), vec3(HW - 0.2, 0.28, 0.03), nr); if (t < best) { best = t; nb = nr; kind = 1.0; }
+          }
         for (int sd = 0; sd < 2; sd++) {
+          if (OPEN > 0.5) break;
           float sx = sd == 0 ? -(HW - 0.55) : (HW - 0.55);
           for (int r = 0; r < 4; r++) {
             float z0 = floor((ro.z + 0.9) / 1.8) * 1.8 + float(r - 1) * 1.8;
@@ -454,6 +468,8 @@ export function railMaterial(s: RailSpec): THREE.ShaderMaterial {
           vec3 inside = seeIn ? (CAB > 0.5 && vLocal.z < -HL + 1.75 ? cabin(vLocal, rdIn) : saloon(vLocal, rdIn)) * vec3(0.78, 0.82, 0.84) : albedo * 0.05;
           c = vec4(mix(inside, refl, min(1.0, F + 0.1)) + emissive, 0.05);
           gSSR = F;
+          // aberto: sem vidro (nem reflexo), e lá dentro entra a luz do dia
+          if (OPEN > 0.5) { c = vec4(inside * 1.8 + emissive, 0.05); gSSR = 0.0; }
         } else {
           c = lit(albedo, n, rough, metal, 1.0, emissive, sh);
           if (coat) {

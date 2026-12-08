@@ -15,7 +15,8 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
 - **Pedestres nas ruas de pedestres e nas praças**: o Saara, as ruas do Centro e os caminhos dos parques deixaram de
   estar vazios; há mais gente nas ruas de mais movimento.
 - **Entrar no carro**: o jogador vai até a porta do motorista e se senta ao volante antes de arrancar.
-- **O bonde de Santa Teresa** amarelo, de madeira, com o trólei (antes aparecia um VLT na linha dele).
+- **O bonde de Santa Teresa** amarelo e aberto dos lados, com os bancos de madeira de lado a lado e o trólei (antes
+  aparecia um VLT na linha dele).
 - **Ônibus com traseira de verdade**: o vidro com o número da linha, a tampa do motor, as lanternas e a placa; o
   interior aparece mais escuro pelos vidros, como de dia.
 - **Retrovisores** arredondados nos carros, e a cabine do metrô e do trem vista pelo para-brisa, com o letreiro aceso.

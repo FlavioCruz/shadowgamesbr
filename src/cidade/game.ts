@@ -678,7 +678,7 @@ export async function boot(city: City): Promise<void> {
     metroNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.metro ?? 0xf2b200),
     metroMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 18, city.rail?.metro ?? 0xf2b200),
     tram: fleet(railGeometry(RAIL.heritage), Object.assign(railMaterial(RAIL.heritage), { name: 'carril' }), 5, 0x5e0f12),
-    bonde: fleet(railGeometry(RAIL.heritage), Object.assign(railMaterial(RAIL.heritage), { name: 'carril' }), 3, 0xe0b010),
+    bonde: fleet(railGeometry(RAIL.bonde), Object.assign(railMaterial(RAIL.bonde), { name: 'carril' }), 3, 0xe0b010),
     vltNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
     vltMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 12, city.rail?.tram ?? 0xffffff),
     trainCab: fleet(railGeometry(RAIL.trainCab), Object.assign(railMaterial(RAIL.trainCab), { name: 'carril' }), 8, city.rail?.train ?? 0xc8102e),
