@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { MallData } from '../data/format.ts';
 import type { Ground } from './ground.ts';
-import { buildMall, ESC_LANDING, helixClosed, helixY, parkingPillars, passageWalls, PASSAGE, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
+import { buildMall, ESC_LANDING, helixClosed, helixY, liftDoorAt, liftState, parkingPillars, passageWalls, PASSAGE, totems, foodPlanters, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
 import { shared } from '../render/shaders.ts';
 
 interface Wall {
@@ -18,6 +18,8 @@ interface Wall {
   bz: number;
   y0: number;
   y1: number;
+  /** a porta do elevador neste piso: só fecha com a cabina noutro piso ou a andar */
+  door?: number;
 }
 
 /** Círculo contra segmento: o ponto mais perto e a distância. */
@@ -35,6 +37,11 @@ export class Mall {
   readonly group: THREE.Group;
   readonly plan: MallPlan;
   private inside: THREE.Group;
+  private cab: THREE.Mesh;
+  private time = 0;
+  /** a cota da cabina do elevador (a partir do térreo) e o piso em que está parada (−1 a andar) */
+  liftY = 0;
+  liftStop = 0;
   private walls: Wall[] = [];
   private grid = new Map<string, Wall[]>();
   private base: number;
@@ -47,6 +54,7 @@ export class Mall {
     this.group = built.group;
     this.plan = built.plan;
     this.inside = built.inside;
+    this.cab = built.cab;
     this.base = data.base;
     this.outer = data.outer;
     let x0 = Infinity,
@@ -70,10 +78,10 @@ export class Mall {
     return [p.cx + a * p.ux + b * p.vx, p.cz + a * p.uz + b * p.vz];
   }
 
-  private wall(a0: number, b0: number, a1: number, b1: number, y0: number, y1: number): void {
+  private wall(a0: number, b0: number, a1: number, b1: number, y0: number, y1: number, door?: number): void {
     const [ax, az] = this.world(a0, b0),
       [bx, bz] = this.world(a1, b1);
-    const w = { ax, az, bx, bz, y0: this.base + y0, y1: this.base + y1 };
+    const w: Wall = { ax, az, bx, bz, y0: this.base + y0, y1: this.base + y1, door };
     this.walls.push(w);
     const G = 10;
     for (let i = Math.floor(Math.min(ax, bx) / G) - 1; i <= Math.floor(Math.max(ax, bx) / G) + 1; i++)
@@ -205,6 +213,38 @@ export class Mall {
       this.wall(ta - 0.3, tb - 0.3, ta + 0.3, tb - 0.3, -0.2, 1.4);
       this.wall(ta - 0.3, tb + 0.85, ta + 0.3, tb + 0.85, -0.2, 1.4);
     }
+    // os totens das praças e os vasos da praça de alimentação
+    for (let level = 0; level < 3; level++)
+      for (const t of totems(p)) {
+        const y = LEVELS[level].y;
+        const ta = -t.nb,
+          tb = t.na;
+        const c = (u: number, v: number): [number, number] => [t.a + ta * u + t.na * v, t.b + tb * u + t.nb * v];
+        const pts = [c(-0.45, -0.1), c(0.45, -0.1), c(0.45, 0.1), c(-0.45, 0.1)];
+        for (let k = 0; k < 4; k++) this.wall(pts[k][0], pts[k][1], pts[(k + 1) % 4][0], pts[(k + 1) % 4][1], y, y + 2.3);
+      }
+    for (const [a, b] of foodPlanters(p)) {
+      const y = LEVELS[2].y;
+      for (let k = 0; k < 8; k++) {
+        const t0 = (k / 8) * Math.PI * 2,
+          t1 = ((k + 1) / 8) * Math.PI * 2;
+        this.wall(a + Math.cos(t0) * 0.55, b + Math.sin(t0) * 0.55, a + Math.cos(t1) * 0.55, b + Math.sin(t1) * 0.55, y, y + 0.8);
+      }
+    }
+    // o poço do elevador: o vidro à volta em cada piso (até ao piso de cima), com a porta que só abre com a cabina parada
+    // nesse piso (contain)
+    {
+      const L = p.lift;
+      for (const [i, lv] of LEVELS.entries()) {
+        const y1 = i < 5 ? LEVELS[i + 1].y : lv.y + 3;
+        for (let k = 0; k < 24; k++) {
+          const t0 = (k / 24) * Math.PI * 2,
+            t1 = ((k + 1) / 24) * Math.PI * 2;
+          const door = liftDoorAt(p, (t0 + t1) / 2);
+          this.wall(L.a + Math.cos(t0) * L.r, L.b + Math.sin(t0) * L.r, L.a + Math.cos(t1) * L.r, L.b + Math.sin(t1) * L.r, lv.y - 0.2, door ? lv.y + 2.6 : y1, door ? i : undefined);
+        }
+      }
+    }
     // os pilares do estacionamento (quadrados de 0,6 m)
     for (let level = 3; level < 5; level++) {
       const y = LEVELS[level].y,
@@ -227,6 +267,10 @@ export class Mall {
     const hx = p.helix;
     const rh = Math.hypot(a - hx.a, b - hx.b);
     const cands: number[] = [];
+    // dentro do poço do elevador o chão é só o da cabina
+    if (Math.hypot(a - p.lift.a, b - p.lift.b) < p.lift.r) {
+      return this.liftY <= feet - this.base + 1.1 ? this.base + this.liftY : null;
+    }
     if (inRing) {
       for (const [i, L] of LEVELS.entries()) {
         if ((i === 1 || i === 2) && p.voids.some(v => Math.hypot(a - v.a, b - v.b) < v.r)) continue;
@@ -279,6 +323,7 @@ export class Mall {
       if (seen.has(w)) continue;
       seen.add(w);
       if (w.y1 < y0 || w.y0 > y1) continue;
+      if (w.door !== undefined && w.door === this.liftStop) continue;
       const [qx, qz, dd] = segNear(px, pz, w);
       if (dd >= r) continue;
       let dx = px - qx,
@@ -311,7 +356,13 @@ export class Mall {
   }
 
   /** O interior só de perto (a 260 m). */
-  update(camX: number, camZ: number): void {
+  update(camX: number, camZ: number, dt = 0): void {
+    // o elevador (anda sempre: quem está lá dentro sobe e desce com ele)
+    this.time += dt;
+    const ls = liftState(this.time);
+    this.liftY = ls.y;
+    this.liftStop = ls.stop;
+    this.cab.position.y = ls.y;
     const d = Math.hypot(camX - this.plan.cx, camZ - this.plan.cz);
     this.inside.visible = d < 260;
     if (!this.inside.visible) return;

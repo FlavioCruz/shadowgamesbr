@@ -180,3 +180,15 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   (`ESC_LANDING`, na colisão e no desenho). Depois: da rua pela porta do tambor, o hall, o corredor de oeste, as duas
   escadas, a volta aos átrios, o corredor do sul e a praça de alimentação, 652 de 654 pontos em 42 s. O piloto do carro
   e a sonda da física continuam a passar.
+- 08/12 17h50: **0.23.0 publicada**, `verificar-publicado` a passar.
+- 08/12 18h40: iteração 7 (0.24.0). **O elevador** (`lift` na planta, `liftState`: na praça de sudeste, 1,6 m/s, 6 s
+  em cada piso, do L1 ao terraço e de volta): os buracos nas lajes, as colunas, as guardas e a cabina que se move
+  (`Mall.update`); na colisão, o chão dentro do poço é o da cabina e a porta de cada piso só abre com ela parada lá
+  (`Wall.door`). Era o que faltava para "estaciona-se e sai-se a pé" (antes, do G4 às lojas só pela rampa dos carros).
+  Testado (`tests/.mall-elevador.mjs`): entra no L1, sobe ao G4, sai, volta a entrar e desce ao L1. **O cinema não
+  existia** desde a iteração 1: pedia a faixa do norte toda, de praça a praça, e nunca cabia; agora entre as praças
+  (22 × 25,5 m) com o átrio (bilheteira, filas, bombonnière, cartazes, as 7 salas). Os sanitários (uma loja da ilha
+  por piso, a mais perto da praça de nordeste: frente de azulejo, pictograma, lavatórios, cabines), os pendentes e os
+  vasos da praça de alimentação (folhagem em bolas com o material de dentro: as árvores da rua ficavam pretas debaixo do
+  telhado), os totens do diretório nas praças (do lado de fora: do lado da ilha estavam no caminho da gente). Medido:
+  +0,0 a +1,7 ms; o teste a pé, a sonda e o elevador a passar.

@@ -46,7 +46,8 @@ function buildLoop(p: MallPlan): Loop {
       prev = corners[(i + 3) % 4],
       next = corners[(i + 1) % 4];
     const voidCorner = p.voids.some(v => Math.hypot(v.a - P[0], v.b - P[1]) < 1);
-    const R = voidCorner ? 20 : 6;
+    // (largo também no canto do elevador, que está no meio da praça de sudeste)
+    const R = voidCorner || Math.hypot(p.lift.a - P[0], p.lift.b - P[1]) < 1 ? 20 : 6;
     const li = Math.hypot(P[0] - prev[0], P[1] - prev[1]),
       lo = Math.hypot(next[0] - P[0], next[1] - P[1]);
     const di: P2 = [(P[0] - prev[0]) / li, (P[1] - prev[1]) / li],
@@ -158,6 +159,7 @@ export class MallPeople {
         for (let k = 0; k < 5; k++) add(fx + fa * (1.5 + hash(sd, k, 1) * 3) + fb * (hash(sd, k, 2) - 0.5) * 8, fy + fb * (1.5 + hash(sd, k, 1) * 3) + fa * (hash(sd, k, 2) - 0.5) * 8, s.level, -fa, -fb, 'esperar', sd + k);
         continue;
       }
+      if (s.kind === 'banheiro') continue;
       const n = s.kind === 'ancora' ? 2 + (sd % 3) : sd % 3;
       for (let k = 0; k < n; k++) {
         const a = s.a0 + 1.5 + hash(sd, k, 7) * Math.max(0, s.a1 - s.a0 - 3),

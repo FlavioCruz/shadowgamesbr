@@ -37,7 +37,7 @@ export interface Shop {
   b1: number;
   front: 'a0' | 'a1' | 'b0' | 'b1';
   level: number;
-  kind: 'loja' | 'ancora' | 'comida' | 'cinema';
+  kind: 'loja' | 'ancora' | 'comida' | 'cinema' | 'banheiro';
   name: string;
   color: RGB;
   /** a célula do letreiro no atlas */
@@ -83,6 +83,8 @@ export interface MallPlan {
   westDoor: { a: number; b: number };
   /** a entrada em arco do lado norte (as fotos da Rua Luís Barbosa) */
   northDoor: { a: number; b: number };
+  /** o elevador panorâmico (na praça redonda de sudeste): do L1 ao terraço, com a porta virada para o meio do prédio */
+  lift: { a: number; b: number; r: number; door: number };
 }
 
 const NAMES = ['Lumina', 'Casa Ipê', 'Maré Alta', 'Doce Aldeia', 'Ótica Prisma', 'Passo Leve', 'Tecido Vivo', 'Pão & Prosa', 'Livraria Sabiá', 'Brinca', 'Vinil 28', 'Farmácia Arco', 'Sabor da Vila', 'Moda Noel', 'Esporte Sul', 'Relojoaria Hora', 'Mundo Pet', 'Café Aldeia', 'Joia Rara', 'Celular Já', 'Bossa Calçados', 'Ateliê Rosa', 'Linha Fina', 'Perfumaria Brisa', 'Óculos Já', 'Kids Arara', 'Fio de Ouro', 'Jeans 61', 'Chocolates Serra', 'Papelaria Traço', 'Bolsa Nova', 'Surf Leme', 'Sapataria Aldeia', 'Lingerie Lua', 'Casa & Cia', 'Bijou Bela', 'Tênis Turbo', 'Presentes Vila', 'Moda Praia Onda', 'Eletro Fácil', 'Sorvetes Gelo', 'Cosméticos Íris', 'Barbearia Navalha', 'Bazar 28', 'Malas & Mapas', 'Ótica Lince', 'Livros & Cia', 'Games Pixel'];
@@ -178,6 +180,7 @@ export function mallPlan(d: MallData): MallPlan {
   let na = amax;
   while (na > aN && !inRing(na - 0.3, nb, ring)) na -= 0.25;
   const northDoor = { a: na, b: nb };
+  const lift = { a: aS, b: bE, r: 1.5, door: Math.atan2(-bE, -aS) };
   const plazas = [
     { a: aN, b: bE, r: 11 },
     { a: aS, b: bW, r: 11 },
@@ -272,7 +275,11 @@ export function mallPlan(d: MallData): MallPlan {
       // no norte
       stripA(aS + hw, aN - hw, bE + hw + 9, 1, level, 12, 7, 'comida');
       seating.push([aS + hw, aN - hw, bE + hw, bE + hw + 9]);
-      stripB(bW + hw, hi, aN + hw, 1, level, 40, Math.max(16, hi - bW - hw - 1), 'cinema');
+      // (o cinema entre as praças de noroeste e de nordeste: antes pedia a faixa toda, de uma praça à outra, e nunca
+      // cabia; o Cine Aldeia não existia)
+      const c0 = bW + 8.5,
+        c1 = bE - 11.5;
+      stripB(c0, c1, aN + hw, 1, level, 30, c1 - c0, 'cinema');
     } else {
       stripA(aS + hw, aN - hw, bE + hw, 1, level, 24, 8, 'loja');
       stripB(bW + hw, hi, aN + hw, 1, level, 30, 16, level === 0 ? 'ancora' : 'loja');
@@ -280,13 +287,24 @@ export function mallPlan(d: MallData): MallPlan {
     // a ponta sul: as âncoras (lojas grandes), viradas para o corredor do sul
     stripB(lo, hi, aS - hw, -1, level, 40, 18, 'ancora');
   }
+  // os sanitários: em cada piso, a loja da ilha mais perto da praça de nordeste (a do átrio)
+  for (let level = 0; level < 3; level++) {
+    let best: Shop | null = null,
+      bd = Infinity;
+    for (const s of shops) {
+      if (s.level !== level || s.kind !== 'loja' || s.b0 < bW || s.b1 > bE) continue;
+      const d = Math.hypot((s.a0 + s.a1) / 2 - aN, (s.b0 + s.b1) / 2 - bE);
+      if (d < bd) (bd = d), (best = s);
+    }
+    if (best) (best.kind = 'banheiro'), (best.name = 'Sanitários'), (best.color = [0.12, 0.3, 0.58]);
+  }
   let area2 = 0;
   for (let i = 0; i < ring.length; i++) {
     const [a0, b0] = ring[i],
       [a1, b1] = ring[(i + 1) % ring.length];
     area2 += a0 * b1 - a1 * b0;
   }
-  return { cx, cz, base: d.base, height: d.height, ux, uz, vx, vz, ring, orient: area2 > 0 ? 1 : -1, amin, amax, aN, aS, bW, bE, hw, plazas, voids, shops, seating, escalators, helix, helixDoor, drum, westDoor, northDoor };
+  return { cx, cz, base: d.base, height: d.height, ux, uz, vx, vz, ring, orient: area2 > 0 ? 1 : -1, amin, amax, aN, aS, bW, bE, hw, plazas, voids, shops, seating, escalators, helix, helixDoor, drum, westDoor, northDoor, lift };
 }
 
 /** A cota da rampa da hélice `t` radianos depois da partida: `pitch` (5,5 m) por volta até ao G4, os pisos de lojas,
@@ -304,7 +322,7 @@ export function parkingPillars(p: MallPlan): P2[] {
   const hx = p.helix;
   for (let a = p.amin + 4; a < p.amax; a += 8)
     for (let b = -60; b <= 60; b += 8)
-      if ([[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([da, db]) => inRing(a + da, b + db, p.ring)) && Math.hypot(a - hx.a, b - hx.b) >= hx.r1 + 1) out.push([a, b]);
+      if ([[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([da, db]) => inRing(a + da, b + db, p.ring)) && Math.hypot(a - hx.a, b - hx.b) >= hx.r1 + 1 && Math.hypot(a - p.lift.a, b - p.lift.b) >= p.lift.r + 1.2) out.push([a, b]);
   return out;
 }
 
@@ -321,7 +339,7 @@ export function parkingBays(p: MallPlan): { a: number; b: number; level: number;
         const ca = a + 1.25,
           cb = b + 2.5;
         if (![[-1.3, -2.6], [1.3, -2.6], [-1.3, 2.6], [1.3, 2.6]].every(([da, db]) => inRing(ca + da, cb + db, p.ring))) continue;
-        if (Math.hypot(ca - hx.a, cb - hx.b) < hx.r1 + 3.5) continue;
+        if (Math.hypot(ca - hx.a, cb - hx.b) < hx.r1 + 3.5 || Math.hypot(ca - p.lift.a, cb - p.lift.b) < p.lift.r + 4.5) continue;
         if (ca > hx.a - 4 && ca < hx.a + 30 && cb < hx.b - hx.r1 + 1.5) continue;
         if (level < 5 && pillars.some(([pa, pb]) => Math.abs(pa - ca) < 1.7 && Math.abs(pb - cb) < 2.9)) continue;
         out.push({ a: ca, b: cb, level, dir: row % 2 ? 1 : -1 });
@@ -346,6 +364,62 @@ export function parkedCars(p: MallPlan): { x: number; y: number; z: number; yaw:
   return out;
 }
 
+/** Os vasos grandes da praça de alimentação: à beira da esplanada, virados para o corredor, a cada 9 m. */
+export function foodPlanters(p: MallPlan): P2[] {
+  const out: P2[] = [];
+  for (const [a0, a1, b0] of p.seating)
+    for (let a = a0 + 4; a < a1 - 2; a += 9) if (!p.plazas.some(pz => Math.hypot(a - pz.a, b0 + 0.7 - pz.b) < pz.r + 1)) out.push([a, b0 + 0.7]);
+  return out;
+}
+
+/** Os totens do diretório: em cada praça redonda (nos três pisos de lojas), a 1,5 m da borda, do lado de fora (o da
+ * ilha é o do caminho da gente, que curva para lá); a direção (na, nb) é a da praça para o meio da ilha (as faces
+ * olham para os dois lados dela). */
+export function totems(p: MallPlan): { a: number; b: number; na: number; nb: number }[] {
+  const ca = (p.aN + p.aS) / 2,
+    cb = (p.bW + p.bE) / 2;
+  return p.plazas.map(pz => {
+    const l = Math.hypot(ca - pz.a, cb - pz.b) || 1;
+    const na = (ca - pz.a) / l,
+      nb = (cb - pz.b) / l;
+    return { a: pz.a - na * (pz.r - 1.5), b: pz.b - nb * (pz.r - 1.5), na, nb };
+  });
+}
+
+/** O texto do totem de um piso de lojas (o piso, o que há nele, o que há nos outros e o elevador). */
+function totemTexture(level: number): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 1024;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#16294a';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#f2c46b';
+  g.fillRect(0, 0, c.width, 200);
+  g.fillStyle = '#16294a';
+  g.font = 'bold 110px sans-serif';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  g.fillText(`PISO ${level + 1}`, 256, 104);
+  const lines = [
+    ['Lojas · Âncoras', 'Piso 3 ↑ Praça de alimentação', 'Piso 3 ↑ Cine Aldeia', 'Elevador ↑ G4 · G5 · Terraço', 'Sanitários'],
+    ['Lojas', 'Piso 3 ↑ Praça de alimentação', 'Piso 3 ↑ Cine Aldeia', 'Elevador ↑ G4 · G5 · Terraço', 'Sanitários'],
+    ['Praça de alimentação', 'Cine Aldeia', 'Lojas', 'Elevador ↑ G4 · G5 · Terraço', 'Sanitários']
+  ][level];
+  g.fillStyle = '#ffffff';
+  g.textAlign = 'left';
+  lines.forEach((l, i) => {
+    g.font = `${i === 0 ? 'bold ' : ''}${l.length > 22 ? 34 : 44}px sans-serif`;
+    g.fillText(l, 36, 300 + i * 150);
+    g.fillStyle = 'rgba(255,255,255,0.25)';
+    g.fillRect(36, 370 + i * 150, 440, 3);
+    g.fillStyle = '#ffffff';
+  });
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
 /** As mesas da praça de alimentação (o centro de cada uma; quatro cadeiras a 0,72 m, ao longo de a e de b). */
 export function foodTables(p: MallPlan): P2[] {
   const out: P2[] = [];
@@ -353,6 +427,31 @@ export function foodTables(p: MallPlan): P2[] {
     for (let a = a0 + 1.5; a < a1 - 1; a += 2.6)
       for (let b = b0 + 1.5; b < b1 - 1; b += 2.4) if (!p.plazas.some(pz => Math.hypot(a - pz.a, b - pz.b) < pz.r + 1)) out.push([a, b]);
   return out;
+}
+
+/** As paragens do elevador (os pisos, a subir e a descer) e o estado dele no tempo t (s): a cota da cabina e o piso
+ * em que está parado (−1 a andar). 1,6 m/s, 6 s em cada piso, a arrancar e a parar devagar. */
+export const LIFT_STOPS = [0, 1, 2, 3, 4, 5, 4, 3, 2, 1];
+export function liftState(t: number): { y: number; stop: number } {
+  const SPEED = 1.6,
+    DWELL = 6;
+  const n = LIFT_STOPS.length;
+  let total = 0;
+  for (let i = 0; i < n; i++) total += DWELL + Math.abs(LEVELS[LIFT_STOPS[(i + 1) % n]].y - LEVELS[LIFT_STOPS[i]].y) / SPEED;
+  let u = ((t % total) + total) % total;
+  for (let i = 0; i < n; i++) {
+    const a = LEVELS[LIFT_STOPS[i]].y,
+      b = LEVELS[LIFT_STOPS[(i + 1) % n]].y;
+    if (u < DWELL) return { y: a, stop: LIFT_STOPS[i] };
+    u -= DWELL;
+    const d = Math.abs(b - a) / SPEED;
+    if (u < d) {
+      const s = u / d;
+      return { y: a + (b - a) * s * s * (3 - 2 * s), stop: -1 };
+    }
+    u -= d;
+  }
+  return { y: 0, stop: 0 };
 }
 
 /** A meia largura do corredor dos carros no L1, da porta à hélice (entre duas paredes: os carros não entram nas lojas). */
@@ -467,6 +566,45 @@ const STEEL: RGB = [0.5, 0.52, 0.54];
 const HEDGE: RGB = [0.13, 0.25, 0.08];
 const PORTAL: RGB = [0.8, 0.8, 0.78];
 const POT: RGB = [0.24, 0.12, 0.08];
+
+/** Um anel de caixas à volta de (ca, cb): raio r, de y0 a y1, espessura th; keep(ângulo) escolhe os gomos. */
+function ringParts(parts: Parts, p: MallPlan, ca: number, cb: number, r: number, y0: number, y1: number, th: number, color: RGB, opts: { surf?: number; glow?: number; seg?: number; keep?: (t: number) => boolean } = {}): void {
+  const seg = opts.seg ?? 24;
+  for (let k = 0; k < seg; k++) {
+    const t0 = (k / seg) * Math.PI * 2,
+      t1 = ((k + 1) / seg) * Math.PI * 2,
+      tm = (t0 + t1) / 2;
+    if (opts.keep && !opts.keep(tm)) continue;
+    const [x, z] = toXZ(p, ca + Math.cos(tm) * r, cb + Math.sin(tm) * r);
+    const [wx, wz] = toXZ(p, -Math.sin(tm), Math.cos(tm));
+    parts.push({ geo: new THREE.BoxGeometry(th, y1 - y0, r * (t1 - t0) + 0.04), color, surf: opts.surf, glow: opts.glow, m: new THREE.Matrix4().compose(new THREE.Vector3(x, (y0 + y1) / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(wx, wz), 0)), new THREE.Vector3(1, 1, 1)) });
+  }
+}
+
+/** Se o ângulo t (à volta do elevador) está na porta dele (±0,5 rad). */
+export function liftDoorAt(p: MallPlan, t: number): boolean {
+  const d = Math.abs(((t - p.lift.door + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  return d < 0.5;
+}
+
+/** A cabina do elevador (no referencial dela: o centro do poço, o chão a 0): o chão, a luz do teto, o vidro até à
+ * cintura com o corrimão, o painel do fundo; a porta virada para p.lift.door. O grupo move-se (world/mall.ts). */
+function liftCab(p: MallPlan, material: THREE.Material): THREE.Mesh {
+  const parts: Parts = [];
+  const L = p.lift;
+  // (no referencial do grupo do shopping, com o centro do poço na origem: toXZ só roda)
+  const keep = (t: number) => !liftDoorAt(p, t);
+  const disc = (r: number, y: number, h: number, color: RGB, extra: { glow?: number; surf?: number } = {}) => parts.push({ geo: new THREE.CylinderGeometry(r, r, h, 24), color, glow: extra.glow, surf: extra.surf, m: new THREE.Matrix4().makeTranslation(0, y, 0) });
+  disc(L.r - 0.08, -0.04, 0.08, [0.55, 0.55, 0.57], { surf: 3 });
+  disc(L.r - 0.08, 2.62, 0.08, [0.85, 0.85, 0.85]);
+  disc(L.r - 0.5, 2.56, 0.03, [1, 0.97, 0.9], { glow: 1.3 });
+  ringParts(parts, p, 0, 0, L.r - 0.1, 0.05, 1.0, 0.04, [0.45, 0.6, 0.62], { surf: 2, keep });
+  ringParts(parts, p, 0, 0, L.r - 0.12, 0.98, 1.04, 0.08, FRAME, { surf: 3, keep });
+  // o painel do fundo (o lado oposto à porta)
+  ringParts(parts, p, 0, 0, L.r - 0.1, 1.0, 2.6, 0.05, [0.3, 0.32, 0.34], { surf: 3, keep: t => Math.abs(((t - L.door + Math.PI * 2) % (Math.PI * 2)) - Math.PI) < 1.0 });
+  const mesh = new THREE.Mesh(merge(parts), material);
+  return mesh;
+}
 
 /** Uma barra de A a B (local a, b, y), de secção quadrada (as treliças). */
 function beam(parts: Parts, p: MallPlan, A: [number, number, number], B: [number, number, number], thick: number, color: RGB, surf?: number): void {
@@ -972,21 +1110,27 @@ function signQuad(p: MallPlan, a: number, b: number, y: number, w: number, h: nu
 
 /** O interior: os pisos de lojas (o anel, as praças, a ilha, as filas, as âncoras, a praça de alimentação e o cinema) e
  * o estacionamento. */
-function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; z: number; level: number }[]; extra: THREE.BufferGeometry[]; signs: THREE.Mesh } {
+function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; z: number; level: number }[]; extra: THREE.BufferGeometry[]; signs: THREE.Mesh; meshes: THREE.Mesh[] } {
   const parts: Parts = [];
   const extra: THREE.BufferGeometry[] = [];
   const holes = p.voids.map(v => circle(v.a, v.b, v.r));
   const helixHole = circle(p.helix.a, p.helix.b, p.helix.r1 + 0.2, 36);
+  const liftHole = circle(p.lift.a, p.lift.b, p.lift.r + 0.15, 24);
   const STONE: RGB = [0.62, 0.58, 0.52];
   const CEIL: RGB = [0.9, 0.89, 0.86];
   const WALL: RGB = [0.82, 0.8, 0.76];
   const CONCRETE: RGB = [0.36, 0.36, 0.35];
   const signs = { pos: [] as number[], uv: [] as number[], nor: [] as number[], idx: [] as number[] };
+  // as placas do interior com textura própria (os pictogramas dos sanitários, os números das salas do cinema)
+  type Plate = { a: number; b: number; y: number; w: number; h: number; na: number; nb: number };
+  const wcPlates: Plate[] = [];
+  const salaPlates: Plate[][] = Array.from({ length: 7 }, () => []);
+  const totemPlates: Plate[][] = [[], [], []];
   // as lajes
   for (const [i, L] of LEVELS.entries()) {
     if (i === 5) continue;
     // (os átrios no L2 e no L3; o buraco da hélice de cima a baixo: a rampa passava pelas lajes)
-    const hs = [...(i === 1 || i === 2 ? holes : []), ...(i >= 1 ? [helixHole] : [])];
+    const hs = [...(i === 1 || i === 2 ? holes : []), ...(i >= 1 ? [helixHole, liftHole] : [])];
     if (L.kind === 'loja') extra.push(...slab(p, L.y, hs, STONE, CEIL, 7));
     else extra.push(...slab(p, L.y, hs, CONCRETE, i === 3 ? CEIL : [0.5, 0.5, 0.48], 8));
   }
@@ -1122,6 +1266,15 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
       fbox(0.4, fw - 0.4, 0, 1.1, 0.7, -0.4, [0.75, 0.74, 0.7], { surf: 1 });
       fbox(0.4, fw - 0.4, 1.1, 1.14, 0.8, -0.4, [0.3, 0.3, 0.32], { surf: 1 });
       fbox(0.8, fw - 0.8, 2.3, 3.3, 0.06, -(Math.abs(fa ? la : lb) - 0.3), [0.95, 0.85, 0.55], { glow: 0.9 });
+    } else if (s.kind === 'banheiro') {
+      // os sanitários: a frente de azulejo claro, a porta no meio e o pictograma ao lado
+      const door = 3,
+        TILE: RGB = [0.86, 0.88, 0.9];
+      fbox(0, fw / 2 - door / 2, 0, 3.7, 0.25, 0, TILE);
+      fbox(fw / 2 + door / 2, fw, 0, 3.7, 0.25, 0, TILE);
+      fbox(fw / 2 - door / 2, fw / 2 + door / 2, 3.0, 3.7, 0.25, 0, TILE);
+      const t = fw / 2 - door / 2 - 0.9;
+      wcPlates.push({ a: fa ? frontA + fa * 0.14 : s.a0 + t, b: fa ? s.b0 + t : frontB + fb * 0.14, y: y + 1.9, w: 1.1, h: 0.55, na: fa, nb: fb });
     } else if (s.kind === 'cinema') {
       // a fachada escura com os cartazes acesos e as portas largas
       fbox(0, fw * 0.3, 0, 3.7, 0.3, 0, [0.1, 0.1, 0.12]);
@@ -1181,7 +1334,7 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
         }
       }
     }
-    const floorC: RGB = s.kind === 'cinema' ? [0.25, 0.08, 0.1] : seed % 3 === 0 ? [0.5, 0.36, 0.24] : seed % 3 === 1 ? [0.75, 0.74, 0.72] : [0.35, 0.33, 0.32];
+    const floorC: RGB = s.kind === 'cinema' ? [0.25, 0.08, 0.1] : s.kind === 'banheiro' ? [0.82, 0.84, 0.85] : seed % 3 === 0 ? [0.5, 0.36, 0.24] : seed % 3 === 1 ? [0.75, 0.74, 0.72] : [0.35, 0.33, 0.32];
     lbox(parts, p, am, bm, y + 0.01, la - 0.4, lb - 0.4, 0.02, floorC, { surf: 1 });
     for (let a = s.a0 + 2; a < s.a1 - 1; a += 3.5) for (let b = s.b0 + 2; b < s.b1 - 1; b += 3.5) lbox(parts, p, a, b, y + H - 0.08, 0.6, 0.6, 0.05, [1, 0.95, 0.85], { glow: 1.5 });
     // o recheio, conforme a loja: araras de roupa, prateleiras com caixas, mesas com produtos, manequins, o caixa
@@ -1278,15 +1431,80 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
       lbox(parts, p, ca, cb, y, 1.4, 1.4, 1.05, [0.3, 0.28, 0.27], { surf: 1 });
       lbox(parts, p, ca, cb, y + 1.05, 0.4, 0.3, 0.3, [0.08, 0.08, 0.1], { glow: 0.4 });
     } else if (s.kind === 'cinema') {
-      // o átrio do cinema: a bombonnière e as filas de cadeiras ao fundo não se veem; a bilheteira
+      // o átrio do cinema: a bilheteira com o painel aceso, as filas de postes com fita, a bombonnière (o balcão com a
+      // vitrine acesa e a máquina das pipocas), os cartazes acesos nas paredes de lado e as portas das 7 salas ao fundo
       lbox(parts, p, am, bm, y, fa ? 1 : la * 0.5, fa ? lb * 0.5 : 1, 1.1, [0.35, 0.1, 0.12], { surf: 1 });
       lbox(parts, p, am, bm, y + 2.4, fa ? 0.1 : la * 0.5, fa ? lb * 0.5 : 0.1, 0.9, [0.9, 0.75, 0.25], { glow: 1.0 });
+      const depthIn = fa ? la : lb;
+      const at = (d: number, t: number): P2 => [fa ? frontA - fa * d : s.a0 + t, fa ? s.b0 + t : frontB - fb * d];
+      for (let k = 0; k < 6; k++) {
+        const [qa, qb] = at(depthIn / 2 - 2.5, fw / 2 - 5 + k * 2);
+        const [x, z] = toXZ(p, qa, qb);
+        parts.push({ geo: new THREE.CylinderGeometry(0.04, 0.04, 0.95, 8), color: FRAME, surf: 3, m: new THREE.Matrix4().makeTranslation(x, y + 0.48, z) });
+        if (k < 5) {
+          const [ra, rb] = at(depthIn / 2 - 2.5, fw / 2 - 4 + k * 2);
+          lbox(parts, p, ra, rb, y + 0.85, fa ? 0.03 : 2, fa ? 2 : 0.03, 0.06, [0.6, 0.08, 0.1]);
+        }
+      }
+      {
+        const [ca, cb] = at(depthIn * 0.7, fw * 0.18);
+        lbox(parts, p, ca, cb, y, fa ? 0.9 : 4.5, fa ? 4.5 : 0.9, 1.0, [0.4, 0.08, 0.1], { surf: 1 });
+        lbox(parts, p, ca, cb, y + 1.0, fa ? 0.8 : 4.3, fa ? 4.3 : 0.8, 0.45, [1, 0.85, 0.6], { glow: 0.9 });
+        const [pa, pb] = at(depthIn * 0.7 + 1.2, fw * 0.18 - 1.5);
+        lbox(parts, p, pa, pb, y, 0.8, 0.8, 1.8, [0.8, 0.12, 0.1], { surf: 1 });
+        lbox(parts, p, pa, pb, y + 1.1, 0.7, 0.7, 0.6, [1, 0.9, 0.5], { glow: 1.1 });
+      }
+      for (let k = 0; k < Math.floor((depthIn - 4) / 3); k++)
+        for (const t of [0.26, fw - 0.26]) {
+          const [qa, qb] = at(2.5 + k * 3, t);
+          lbox(parts, p, qa, qb, y + 0.9, fa ? 1.1 : 0.06, fa ? 0.06 : 1.1, 1.6, COLORS[(k * 3 + (t > 1 ? 4 : 0)) % COLORS.length], { glow: 1.0 });
+        }
+      for (let k = 0; k < 7; k++) {
+        const t = fw * ((k + 0.5) / 7);
+        const [qa, qb] = at(depthIn - 0.25, t);
+        lbox(parts, p, qa, qb, y, fa ? 0.1 : 1.8, fa ? 1.8 : 0.1, 2.4, [0.16, 0.12, 0.13]);
+        const [la2, lb2] = at(depthIn - 0.32, t);
+        salaPlates[k].push({ a: la2, b: lb2, y: y + 2.75, w: 1.3, h: 0.32, na: fa, nb: fb });
+      }
+    } else if (s.kind === 'banheiro') {
+      // dentro: o balcão dos lavatórios com o espelho numa parede de lado e as cabines ao fundo
+      const depthIn = fa ? la : lb;
+      const at = (d: number, t: number): P2 => [fa ? frontA - fa * d : s.a0 + t, fa ? s.b0 + t : frontB - fb * d];
+      for (let d = 1.5; d < depthIn - 3; d += 1.2) {
+        const [qa, qb] = at(d, 0.55);
+        lbox(parts, p, qa, qb, y, fa ? 1.1 : 0.7, fa ? 0.7 : 1.1, 0.85, [0.9, 0.9, 0.9], { surf: 1 });
+        const [ma, mb] = at(d, 0.22);
+        lbox(parts, p, ma, mb, y + 1.15, fa ? 1.0 : 0.04, fa ? 0.04 : 1.0, 1.0, [0.7, 0.78, 0.82], { surf: 2 });
+      }
+      for (let t = 1.2; t < fw - 1; t += 1.3) {
+        const [qa, qb] = at(depthIn - 1.1, t);
+        lbox(parts, p, qa, qb, y, fa ? 2.0 : 0.05, fa ? 0.05 : 2.0, 2.1, [0.45, 0.55, 0.65]);
+      }
     }
   }
   // a esplanada da praça de alimentação: mesas e cadeiras
   {
     const y = LEVELS[2].y;
+    // os pendentes por cima das mesas (o fio e a cúpula acesa) e os vasos à beira da esplanada (a planta é à parte)
+    const Hc = LEVELS[2].h - SLAB;
+    // (a folhagem em bolas de sebe, no material de dentro: as árvores da rua ficavam escuras debaixo do telhado)
+    for (const [a, b] of foodPlanters(p)) {
+      const [x, z] = toXZ(p, a, b);
+      parts.push({ geo: new THREE.CylinderGeometry(0.55, 0.45, 0.8, 14), color: POT, m: new THREE.Matrix4().makeTranslation(x, y + 0.4, z) });
+      for (const [dx, dy, dz, r] of [
+        [0, 1.25, 0, 0.55],
+        [0.3, 1.0, 0.2, 0.42],
+        [-0.28, 1.05, -0.15, 0.45],
+        [0.05, 1.7, -0.05, 0.38]
+      ])
+        parts.push({ geo: new THREE.IcosahedronGeometry(r, 1), color: HEDGE, surf: 6, m: new THREE.Matrix4().makeTranslation(x + dx, y + dy, z + dz) });
+    }
     for (const [a, b] of foodTables(p)) {
+        lbox(parts, p, a, b, y + 2.75, 0.02, 0.02, Hc - 2.75, [0.15, 0.15, 0.16]);
+        {
+          const [x, z] = toXZ(p, a, b);
+          parts.push({ geo: new THREE.CylinderGeometry(0.12, 0.3, 0.22, 12), color: [0.95, 0.6, 0.25], glow: 0.9, m: new THREE.Matrix4().makeTranslation(x, y + 2.64, z) });
+        }
         lbox(parts, p, a, b, y, 0.12, 0.12, 0.72, [0.3, 0.3, 0.32], { surf: 3 });
         const [x, z] = toXZ(p, a, b);
         parts.push({ geo: new THREE.CylinderGeometry(0.42, 0.42, 0.04, 16), color: [0.92, 0.92, 0.9], surf: 1, m: new THREE.Matrix4().makeTranslation(x, y + 0.74, z) });
@@ -1310,6 +1528,15 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
         }
       }
   }
+  // os totens do diretório nas praças (o corpo; as faces com o texto são placas)
+  for (let level = 0; level < 3; level++)
+    for (const t of totems(p)) {
+      const [x, z] = toXZ(p, t.a, t.b);
+      const [dx, dz] = toXZ(p, t.na, t.nb);
+      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(dx, dz), 0));
+      parts.push({ geo: new THREE.BoxGeometry(0.9, 2.3, 0.2), color: [0.12, 0.2, 0.36], m: new THREE.Matrix4().compose(new THREE.Vector3(x, LEVELS[level].y + 1.15, z), q, new THREE.Vector3(1, 1, 1)) });
+      for (const s of [-1, 1]) totemPlates[level].push({ a: t.a + t.na * s * 0.105, b: t.b + t.nb * s * 0.105, y: LEVELS[level].y + 1.2, w: 0.8, h: 1.6, na: t.na * s, nb: t.nb * s });
+    }
   // as escadas rolantes: os degraus, as saias de aço e os corrimãos
   for (const e of p.escalators) {
     const y0 = LEVELS[e.level].y,
@@ -1397,6 +1624,25 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
     lbox(parts, p, ta, tb + 0.6, 0, 0.35, 0.35, 1.1, [0.3, 0.3, 0.32], { surf: 1 });
     for (let k = 0; k < 8; k++) lbox(parts, p, ta - 0.05, tb + 0.6, 1.1 + k * 0.4, 0.08, 0.08, 0.4, k % 2 ? [0.9, 0.12, 0.1] : [0.95, 0.95, 0.95])
   }
+  // o elevador panorâmico: seis colunas de aço do L1 até 3 m acima do terraço (duas são os umbrais da porta), o aro de
+  // cada laje, a guarda de vidro baixa em cada piso (aberta na porta), o lintel da porta e a tampa
+  {
+    const L = p.lift;
+    const top = LEVELS[5].y + 3;
+    for (let k = 0; k < 6; k++) {
+      const t = L.door + 0.52 + (k / 6) * Math.PI * 2;
+      const [x, z] = toXZ(p, L.a + Math.cos(t) * (L.r + 0.12), L.b + Math.sin(t) * (L.r + 0.12));
+      parts.push({ geo: new THREE.CylinderGeometry(0.08, 0.08, top, 8), color: FRAME, surf: 3, m: new THREE.Matrix4().makeTranslation(x, top / 2, z) });
+    }
+    for (const [i, lv] of LEVELS.entries()) {
+      if (i >= 1) ringParts(parts, p, L.a, L.b, L.r + 0.2, lv.y - SLAB, lv.y, 0.12, [0.82, 0.81, 0.78]);
+      ringParts(parts, p, L.a, L.b, L.r + 0.15, lv.y, lv.y + 1.1, 0.03, [0.45, 0.6, 0.62], { surf: 2, keep: t => !liftDoorAt(p, t) });
+      ringParts(parts, p, L.a, L.b, L.r + 0.15, lv.y + 1.07, lv.y + 1.13, 0.08, FRAME, { surf: 3, keep: t => !liftDoorAt(p, t) });
+      ringParts(parts, p, L.a, L.b, L.r + 0.15, lv.y + 2.6, lv.y + 2.8, 0.1, FRAME, { surf: 3, keep: t => liftDoorAt(p, t) });
+    }
+    const [x, z] = toXZ(p, L.a, L.b);
+    parts.push({ geo: new THREE.CylinderGeometry(L.r + 0.4, L.r + 0.4, 0.2, 24), color: FRAME, surf: 3, m: new THREE.Matrix4().makeTranslation(x, top + 0.1, z) });
+  }
   // à volta do buraco da hélice: nos pisos de lojas a parede (no L1 com a passagem para a porta dos carros), nos de
   // estacionamento e no terraço o parapeito, aberto onde a rampa chega ao piso (helixClosed, a mesma da colisão)
   for (const [i, L] of LEVELS.entries()) {
@@ -1440,7 +1686,11 @@ function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; 
     const [level, i, j] = key.split(',').map(Number);
     return { geo: merge(list), x: (i + 0.5) * 32, z: (j + 0.5) * 32, level };
   });
-  return { geos, extra, signs: signMesh };
+  const meshes: THREE.Mesh[] = [];
+  if (wcPlates.length) meshes.push(plates(p, wcTexture(), wcPlates));
+  salaPlates.forEach((l, k) => l.length && meshes.push(plates(p, panelTexture([`SALA ${k + 1}`], '#141018', '#f2c46b'), l)));
+  totemPlates.forEach((l, k) => l.length && meshes.push(plates(p, totemTexture(k), l)));
+  return { geos, extra, signs: signMesh, meshes };
 }
 
 /** O letreiro (canvas): "SHOPPING" pequeno por cima de "ALDEIA" grande, e o símbolo inventado (um A em arco). */
@@ -1541,6 +1791,39 @@ function panelTexture(lines: string[], bg: string, fg: string): THREE.CanvasText
   const n = lines.length;
   g.font = `bold ${n > 1 ? 64 : 96}px sans-serif`;
   lines.forEach((l, i) => g.fillText(l, c.width / 2, (c.height * (i + 0.5)) / n + 4));
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+/** O pictograma dos sanitários: o homem e a mulher em branco sobre azul. */
+function wcTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#1e4f9a';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#ffffff';
+  const person = (x: number, dress: boolean) => {
+    g.beginPath();
+    g.arc(x, 52, 24, 0, Math.PI * 2);
+    g.fill();
+    if (dress) {
+      g.beginPath();
+      g.moveTo(x - 14, 84);
+      g.lineTo(x + 14, 84);
+      g.lineTo(x + 40, 170);
+      g.lineTo(x - 40, 170);
+      g.closePath();
+      g.fill();
+    } else g.fillRect(x - 26, 84, 52, 90);
+    g.fillRect(x - 20, 168, 14, 66);
+    g.fillRect(x + 6, 168, 14, 66);
+  };
+  person(150, false);
+  person(362, true);
+  g.fillRect(253, 30, 6, 200);
   const t = new THREE.CanvasTexture(c);
   t.anisotropy = 4;
   return t;
@@ -1712,7 +1995,7 @@ function parkingSigns(p: MallPlan): THREE.Mesh[] {
 }
 
 /** Monta o shopping: o grupo no centro do contorno (o chamador põe-no à cota do térreo). */
-export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.Material): { group: THREE.Group; plan: MallPlan; inside: THREE.Group } {
+export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.Material): { group: THREE.Group; plan: MallPlan; inside: THREE.Group; cab: THREE.Mesh } {
   const plan = mallPlan(d);
   const group = new THREE.Group();
   group.position.set(plan.cx, plan.base, plan.cz);
@@ -1725,7 +2008,7 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   group.add(flatSign(plan, logoTexture(d.name), plan.northDoor.a, plan.northDoor.b, 0.97, 7.75, 5.6, 1.4));
   group.add(flatSign(plan, panelTexture(['↓ Estacionamento', 'Saída de Veículos →'], '#f2f2ee', '#1d2a3a'), plan.helixDoor.a, plan.helixDoor.b, 0.83, 4.65, 5.0, 0.94));
   // o terraço (o estacionamento a céu aberto do 6.º piso): betão com as linhas dos lugares
-  for (const g of slab(plan, LEVELS[5].y, [circle(plan.helix.a, plan.helix.b, plan.helix.r1 + 0.2, 36)], [0.4, 0.4, 0.39], [0.5, 0.5, 0.48], 8)) {
+  for (const g of slab(plan, LEVELS[5].y, [circle(plan.helix.a, plan.helix.b, plan.helix.r1 + 0.2, 36), circle(plan.lift.a, plan.lift.b, plan.lift.r + 0.15, 24)], [0.4, 0.4, 0.39], [0.5, 0.5, 0.48], 8)) {
     const m = new THREE.Mesh(g, material);
     m.layers.enable(CAST);
     group.add(m);
@@ -1739,7 +2022,21 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   }
   const inside = new THREE.Group();
   for (const m of parkingSigns(plan)) inside.add(m);
-  const { geos, extra, signs } = interior(plan);
+  // a cabina do elevador (anda: world/mall.ts) e a placa por cima da porta em cada piso
+  const cab = liftCab(plan, indoor);
+  {
+    const [x, z] = toXZ(plan, plan.lift.a, plan.lift.b);
+    cab.position.set(x, 0, z);
+    inside.add(cab);
+    const L = plan.lift;
+    const na = Math.cos(L.door),
+      nb = Math.sin(L.door);
+    LEVELS.forEach((lv, i) =>
+      inside.add(plates(plan, panelTexture([`Elevador · ${['L1', 'L2', 'L3', 'G4', 'G5', 'Terraço'][i]}`], '#1d3a6e', '#ffffff'), [{ a: L.a + na * (L.r + 0.22), b: L.b + nb * (L.r + 0.22), y: lv.y + 3.0, w: 1.7, h: 0.36, na, nb }]))
+    );
+  }
+  const { geos, extra, signs, meshes } = interior(plan);
+  for (const m of meshes) inside.add(m);
   for (const g of geos) {
     const m = new THREE.Mesh(g.geo, indoor);
     m.userData.cell = [g.x, g.z, g.level];
@@ -1748,7 +2045,7 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   for (const g of extra) inside.add(new THREE.Mesh(g, indoor));
   inside.add(signs);
   group.add(inside);
-  return { group, plan, inside };
+  return { group, plan, inside, cab };
 }
 
 export { inRing as mallInRing, toXZ as mallToXZ };

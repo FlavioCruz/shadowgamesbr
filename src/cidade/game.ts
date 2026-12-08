@@ -1019,7 +1019,7 @@ export async function boot(city: City): Promise<void> {
         }
       }
     }
-    mall?.update(camera.position.x, camera.position.z);
+    mall?.update(camera.position.x, camera.position.z, dt);
     // os carros do shopping: os de cada piso coberto só com a câmara nesse piso; os do terraço só com ela fora do prédio
     // ou acima do telhado (de dentro não se veem)
     if (mall && mallCovered && mallPeopleOn && mallCarsOn) {
@@ -1163,7 +1163,7 @@ export async function boot(city: City): Promise<void> {
     mall: () => {
       if (!mall) return null;
       const p = mall.plan;
-      return { cx: p.cx, cz: p.cz, base: p.base, ux: p.ux, uz: p.uz, vx: p.vx, vz: p.vz, amin: p.amin, amax: p.amax, aN: p.aN, aS: p.aS, bW: p.bW, bE: p.bE, hw: p.hw, voids: p.voids, helix: p.helix, drum: p.drum, westDoor: p.westDoor, northDoor: p.northDoor, helixDoor: p.helixDoor, shops: p.shops.length, ring: p.ring };
+      return { cx: p.cx, cz: p.cz, base: p.base, ux: p.ux, uz: p.uz, vx: p.vx, vz: p.vz, amin: p.amin, amax: p.amax, aN: p.aN, aS: p.aS, bW: p.bW, bE: p.bE, hw: p.hw, voids: p.voids, helix: p.helix, drum: p.drum, westDoor: p.westDoor, northDoor: p.northDoor, helixDoor: p.helixDoor, lift: p.lift, shops: p.shops.length, ring: p.ring, cinema: p.shops.find(s => s.kind === 'cinema') };
     },
     /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
     parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),
@@ -1250,6 +1250,8 @@ export async function boot(city: City): Promise<void> {
     },
     speed: () => (car ? car.forward : 0),
     /** Mostra ou esconde as malhas de um material ('terrain', 'road', 'building'). */
+    /** O elevador do shopping: a cota da cabina e o piso em que está parada (−1 a andar). */
+    mallLift: () => (mall ? { y: mall.liftY, stop: mall.liftStop } : null),
     /** Os triângulos das malhas do shopping (para medir). */
     mallStats: () => {
       const out: [string, number, boolean][] = [];

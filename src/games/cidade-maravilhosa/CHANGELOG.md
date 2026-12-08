@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.24.0] — 2026-12-08
+
+O cinema, os sanitários e o elevador do Shopping Aldeia (sétima iteração da prova de conceito).
+
+### Novo
+- **O elevador panorâmico** na praça de sudeste: anda sozinho do 1.º piso ao terraço e volta, para em cada piso com a
+  porta aberta; entra-se, sobe-se e sai-se (do estacionamento às lojas a pé).
+- **O Cine Aldeia** no 3.º piso (não chegava a aparecer): a bilheteira com o painel aceso, as filas com fita, a
+  bombonnière com a vitrine e a máquina das pipocas, os cartazes acesos e as portas das sete salas.
+- **Os sanitários** em cada piso de lojas: a frente de azulejo com o pictograma, os lavatórios com espelho e as
+  cabines.
+- **A praça de alimentação** com pendentes acesos por cima das mesas e vasos com plantas à beira da esplanada.
+- **Totens com o diretório** nas praças de cada piso (o que há no piso, o cinema e a praça de alimentação no 3.º, o
+  elevador para o estacionamento, os sanitários).
+
 ## [0.23.0] — 2026-12-08
 
 O Shopping Aldeia mais leve (sexta iteração da prova de conceito).
