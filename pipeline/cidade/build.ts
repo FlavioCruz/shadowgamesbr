@@ -24,6 +24,7 @@ import { buildRoads } from './roads.ts';
 import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
 import { buildStreams } from './streams.ts';
+import { extendShortBridges } from './extend.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildStairs } from './stairs.ts';
 import { buildProps } from './props.ts';
@@ -140,6 +141,11 @@ osm.roads = fit.roads;
   lap(`${ramps} rampas de túnel sem passeio`);
 }
 lap(`vias: ${fit.narrowed} estreitadas entre as fachadas, ${fit.cut} acessos cortados na parede`);
+{
+  const ext = extendShortBridges(osm.roads);
+  lap(`pontes curtas alongadas: ${ext.extended} pontas, ${ext.meters.toFixed(0)} m`);
+  if (process.env.PONTAS) console.log(JSON.stringify(ext.where.slice(0, 12).map(([x, z]) => [Math.round(x), Math.round(z)])));
+}
 const { terrain, profiled, anchors, needs } = buildTerrain(dem, range, osm.areas, osm.roads, osm.peaks, osm.coastlines, osm.buildings.filter(b => !b.part).map(b => b.outer), fine, osm.waterways, aqueducts, surface);
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
