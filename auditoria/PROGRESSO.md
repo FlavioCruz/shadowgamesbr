@@ -99,6 +99,10 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   Resultado: Drummond do clique ao jogo sem a paragem de 15 s (jogo aos 23 s contra 30 s), Copacabana 19 s contra 30 s,
   São Bento 16 s; a maior paragem passou de 15–26 s para 2–3,5 s. Com `?shaders` na morada fica como antes (com os erros
   dos shaders na consola).
+- **A Invicta 0.26.0 e Cidade Maravilhosa 0.26.0 publicadas (08/12, a mandado do dono: "yes")**, com o lote da Fase 6
+  (as cúpulas, as coberturas de vidro, os lados de rua, a habitação, as arquibancadas, o Paço Episcopal) e os dois
+  mapas; `verificar-publicado` a passar nas duas. No site: Copacabana do carregamento ao jogo em 21–23 s (antes 38 a
+  68 s, com paragens de até 17 s); a maior paragem agora 3 s.
 
 ### 08/12 — Fase 6, de volta: os prédios (a nota que segura mais pares)
 
