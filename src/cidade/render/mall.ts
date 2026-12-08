@@ -175,8 +175,9 @@ export function mallPlan(d: MallData): MallPlan {
   // patamar de 72° à cota do terraço, onde o carro sai: sem ele caía no buraco da laje para a volta de baixo)
   const helix = { a: ha, b: loS + 13, r0: 3.5, r1: 9.5, pitch: 5.5, turns: 5.2, start: -Math.PI / 2 };
   const helixDoor = { a: ha, b: loS };
-  // a entrada do norte: um pouco a leste do meio do lado norte
-  const nb = (bW + bE) / 2 + 2;
+  // a entrada do norte: a leste do meio do lado norte, já perto da praça de nordeste (os pares das fotos `mly-07` e
+  // `-08` põem o arco a 15–22 m a leste do meio; o hall dela dá para a praça)
+  const nb = bE - 11;
   let na = amax;
   while (na > aN && !inRing(na - 0.3, nb, ring)) na -= 0.25;
   const northDoor = { a: na, b: nb };
@@ -806,8 +807,11 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
         // o corpo: as pilastras salientes e, entre elas, a parede creme, a faixa de pano de vidro ou a janela em arco
         edgeBox(parts, p, P, Q, t0, t0 + 1.3, 0.45, 5.5, top, 0.9, CREAM);
         edgeBox(parts, p, P, Q, t1 - 1.3, t1, 0.45, 5.5, top, 0.9, CREAM);
-        const glass = kind === 'normal' && seed % 4 === 2;
-        const arch = kind === 'normal' && seed % 4 === 0;
+        // (a oeste, junto do tambor, como na foto da esquina `mly-00`: a janela alta em arco no vão ao lado dele e as faixas
+        // de vidro a seguir; nos outros lados, conforme o vão)
+        const nearDrum = west ? Math.hypot(ma - p.drum.a, mb - p.drum.b) : Infinity;
+        const glass = kind === 'normal' && (west ? nearDrum >= p.drum.r + 9 : seed % 4 === 2);
+        const arch = kind === 'normal' && (west ? nearDrum < p.drum.r + 9 : seed % 4 === 0);
         const square = kind === 'normal' && seed % 4 === 1 && !west;
         if (glass) {
           edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, 7.5, 0.4, CREAM);

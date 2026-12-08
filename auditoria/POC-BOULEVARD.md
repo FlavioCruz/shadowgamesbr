@@ -192,3 +192,38 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   vasos da praça de alimentação (folhagem em bolas com o material de dentro: as árvores da rua ficavam pretas debaixo do
   telhado), os totens do diretório nas praças (do lado de fora: do lado da ilha estavam no caminho da gente). Medido:
   +0,0 a +1,7 ms; o teste a pé, a sonda e o elevador a passar.
+- 08/12 18h50: **0.24.0 publicada**, `verificar-publicado` a passar.
+- 08/12 19h30: iteração 8 (0.25.0), os pares e o acabamento. Os pares (`captura-rua.mjs` com `blv/pts.json`; lado a
+  lado em `auditoria/trabalho/caps/blv/par8-lado-0N.jpg` e `par9-lado-0N.jpg`): das 9 fotos do Mapillary só 5 mostram o
+  shopping (00, 02, 05, 07, 08: as outras quatro, a 150–205 m, olham para outras ruas). Neles: o tambor da esquina com o
+  embasamento, os vasos, o vidro, a faixa do letreiro e a cornija (00); a fachada da Barão de São Francisco com o
+  granito, as pilastras e os panos de vidro (02, tapada em parte pelas árvores do canteiro central, que a rua do OSM
+  tem e a foto não); a ponta sudoeste com a "Saída de Veículos", as palmeiras e as torres com treliças (05); o canto
+  nordeste redondo e a fachada do norte com as portas verdes (07, 08). A câmara da foto (dashcam) vê ~120° e a do jogo
+  ~70°: o arco do norte fica fora do quadro do jogo nos pares 07 e 08. Feito: a gente lá dentro com a luz do shopping
+  (o shader da multidão usa a máscara do contorno: `inMall`), o arco do norte mais a leste (os pares 07 e 08 põem-no a
+  15–22 m a leste do meio; está a bE − 11), a fachada de oeste junto do tambor como na foto 00 (o arco ao lado do tambor,
+  as faixas de vidro a seguir). Medido no fim: GPU +0,3 a +1,9 ms dentro e de cima, +0,5 a +2,6 na rua de oeste (o
+  trânsito varia de passagem para passagem), o piloto 977/980, o teste a pé 652/654, o elevador e a sonda a passar.
+
+## Avaliação pelos critérios (08/12, no fim das 8 iterações; o dono decide)
+
+1. **Fora, ao lado das fotos:** volume (o contorno do OSM, 25,8 m) e estilo (granito bordô, corpo creme com pilastras
+   e panos de vidro, o tambor com o letreiro, a platibanda com a faixa de janelas, as palmeiras) presentes nos 5 pares
+   que mostram o prédio; a minha nota: 4 em volume, 4 em estilo. Fica de fora: a entrada do estacionamento no canto
+   nordeste (a porta dos carros de sudoeste serve as duas) e o canteiro central da rua, que vem do OSM.
+2. **Dentro, as lojas:** cumprido (a pé da entrada pelos três pisos, escadas rolantes, átrios de pé-direito triplo
+   com cúpula de luz — não pode ser claraboia, por cima é o estacionamento —, guarda-corpos de vidro, montras com
+   letreiros inventados e lojas acesas, a praça de alimentação e o cinema no L3, chão de pedra, teto com caixotões e
+   luminárias, pilares, totens).
+3. **Dentro, o estacionamento:** cumprido (da rua pela rampa ao G4, ao G5 e ao terraço, carros estacionados que se
+   podem levar, pilares, lugares pintados, luz, sinalização; desce-se pela rampa; a pé, o elevador até às lojas).
+4. **Sem regressões:** os testes passam, a consola sem erros (`verificar-publicado`), o detetor de vias não piorou
+   (115 898 contra 116 007 pontos bloqueados), a GPU sobe até ~2 ms (a praça de alimentação e a rua de oeste no limite,
+   com o ruído da medida).
+5. **Maquete/low poly:** por fora, a fachada tem relevo (pilastras, caixilhos, treliças, o tambor em camadas) e não
+   parece maquete; por dentro ainda há caixas simples à vista (o recheio das lojas, as cadeiras) — é o critério menos
+   cumprido. O que faria a seguir: texturas nos panos de vidro e nos azulejos, recheio das lojas com modelos, o teto
+   com mais variação e a gente a usar as escadas e o elevador.
+
+Fim da PoC (as 8 iterações pedidas). O trabalho volta à Fase 6 (`PROGRESSO.md`).

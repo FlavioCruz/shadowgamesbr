@@ -2,6 +2,16 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.25.0] — 2026-12-08
+
+O acabamento do Shopping Aldeia ao lado das fotos (oitava e última iteração da prova de conceito).
+
+### Melhorado
+- **A gente lá dentro** com a luz das luminárias do shopping (ficava escura, com a sombra do telhado).
+- **A entrada em arco do norte** mais a leste, onde as fotos da rua a mostram, com o hall até à praça de nordeste.
+- **A fachada de oeste junto do tambor** como na foto da esquina: a janela alta em arco ao lado dele e as faixas de
+  vidro a seguir.
+
 ## [0.24.0] — 2026-12-08
 
 O cinema, os sanitários e o elevador do Shopping Aldeia (sétima iteração da prova de conceito).

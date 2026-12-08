@@ -101,9 +101,13 @@ function crowdMaterial(boneTex: THREE.Texture, atlas: THREE.Texture, oneFrame: b
         if (t.a < 0.4) discard;
         vec3 n = normalize(vNormal);
         if (!gl_FrontFacing) n = -n;
-        float sh = sunShadow(vWorld, n);
         vec3 albedo = pow(t.rgb, vec3(2.2));
-        vec4 c = lit(albedo, n, 0.75, 0.0, 1.0, vec3(0.0), sh);
+        // dentro do shopping (a máscara do contorno, abaixo do terraço) a luz das luminárias, como no material de lá, e
+        // sem o sol: com a sombra do telhado e só o céu, a gente lá dentro ficava escura
+        float im = inMall(vWorld) * step(vWorld.y, mallY.x + 23.0);
+        float sh = im > 0.5 ? 0.0 : sunShadow(vWorld, n);
+        vec3 fill = albedo * vec3(1.0, 0.95, 0.86) * (1.0 + 0.2 * max(n.y, 0.0)) * 1.05 * im;
+        vec4 c = lit(albedo, n, 0.75, 0.0, im > 0.5 ? 0.2 : 1.0, fill, sh);
         c.a += 2.0;
         gl_FragColor = fogged(c);
       }`,
