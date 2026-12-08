@@ -12,6 +12,8 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 ### Corrigido
 - As fachadas viradas para passeios largos e praças (como os Aliados) passam a contar como fachadas de rua (as
   montras, as trapeiras e as cúpulas não apareciam lá).
+- Menos prédios de habitação com cara de escritório (o centro de Gaia): os de habitação do OSM nunca, os outros
+  menos vezes.
 
 ## [0.25.0] — 2026-12-08
 

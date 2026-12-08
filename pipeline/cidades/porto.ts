@@ -60,19 +60,24 @@ export const CITY: CityDef = {
           : r < 0.55
             ? CELL.moderno
             : CELL.reboco
+        // (os de habitação do OSM nunca de escritório; os outros altos com menos: o par do centro de Gaia)
         : h > 22
-          ? r < 0.45
-            ? CELL.pastilha
-            : r < 0.75
-              ? CELL.reboco
-              : r < 0.9
-                ? CELL.moderno
-                : CELL.vidro
+          ? /^(apartments|residential|dormitory)$/.test(ctx.kind)
+            ? r < 0.6
+              ? CELL.pastilha
+              : CELL.reboco
+            : r < 0.5
+              ? CELL.pastilha
+              : r < 0.82
+                ? CELL.reboco
+                : r < 0.94
+                  ? CELL.moderno
+                  : CELL.vidro
           : r < 0.5
             ? CELL.reboco
             : r < 0.66
               ? CELL.azulejo
-              : r < 0.86
+              : r < 0.94 || /^(apartments|residential|dormitory)$/.test(ctx.kind)
                 ? CELL.pastilha
                 : CELL.moderno,
   // a telha em três quartos dos telhados que a podem ter (nos pares aéreos dos Aliados e de São Bento o jogo tinha o dobro

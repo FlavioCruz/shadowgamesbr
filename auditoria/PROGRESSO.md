@@ -95,6 +95,11 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   falhava nos passeios largos e nas praças; agora também a 12 m se não há prédio pelo meio (`pipeline/cidade/buildings.ts`;
   os lados de rua no centro do Porto 23,1% → 24,0%). O mapa do Porto foi refeito; o do Rio fica para o próximo lote.
   Na captura dos Aliados (`scratchpad` cup5) a torre com a cúpula aparece na esquina da esquerda, como na foto.
+- **Habitação com cara de escritório** (os pares `gaia-centro`, P 2, e `santa-teresa`, P 2): os prédios que o OSM diz
+  de habitação (`apartments`, `residential`, `dormitory`) já não levam vidro nem betão em banda, nas duas cidades; os
+  outros altos levam menos (Porto acima de 22 m: 25% → 18%; até 22 m: 14% → 6%; Rio acima de 13 m fora do Centro:
+  28% → 18%). No centro de Gaia o prédio da direita passou de banda de escritório a habitação com varandas, como na
+  foto. O Porto foi refeito; o Rio entra no próximo lote (junto com o teste do lado de rua).
 
 ### 08/12 — PoC do shopping de Vila Isabel (pedido do dono: foco total até cumprir os requisitos)
 

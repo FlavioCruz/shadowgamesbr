@@ -97,10 +97,14 @@ export const CITY: CityDef = {
   facade: (r, _hw, h, ctx) =>
     ctx.informal
       ? CELL.tijolo
+      // (os de habitação do OSM nunca de escritório, nem no Centro; os outros altos fora do Centro com menos: o par de
+      // Santa Teresa, "o prédio de escritórios no lugar do de apartamentos")
+      : h > 13 && /^(apartments|residential|dormitory)$/.test(ctx.kind)
+        ? r < 0.8 ? CELL.pastilha : CELL.reboco
       : h > 13 && inCentro(ctx.x, ctx.z)
         ? r < 0.45 ? CELL.vidro : r < 0.85 ? CELL.moderno : CELL.granito
       : h > 13
-        ? r < 0.72 ? CELL.pastilha : r < 0.9 ? CELL.moderno : CELL.vidro
+        ? r < 0.82 ? CELL.pastilha : r < 0.94 ? CELL.moderno : CELL.vidro
         : ctx.kind === 'house' || ctx.kind === 'detached' || ctx.kind === 'terrace'
           ? CELL.reboco
           : // azulejo português só em algum sobrado antigo do Centro (no resto do Rio é raro; era 7,5% dos prédios)
