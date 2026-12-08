@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { MallData } from '../data/format.ts';
 import type { Ground } from './ground.ts';
-import { buildMall, helixClosed, helixY, parkingPillars, passageWalls, PASSAGE, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
+import { buildMall, ESC_LANDING, helixClosed, helixY, parkingPillars, passageWalls, PASSAGE, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
 import { shared } from '../render/shaders.ts';
 
 interface Wall {
@@ -235,9 +235,11 @@ export class Mall {
         if (i === 0 && rh < hx.r1 && rh > hx.r0) continue;
         cands.push(L.y);
       }
+      // as escadas rolantes, com um patamar de 1,2 m em cada ponta (a ponta fica dentro do buraco do átrio, que tem 6,2 m
+      // de raio, e a laje só começa aí: sem o patamar caía-se no átrio ao sair da escada)
       for (const e of p.escalators) {
-        if (a < e.a0 || a > e.a1 || Math.abs(b - e.b) > 0.65) continue;
-        const t = (a - e.a0) / (e.a1 - e.a0);
+        if (a < e.a0 - ESC_LANDING || a > e.a1 + ESC_LANDING || Math.abs(b - e.b) > 0.65) continue;
+        const t = Math.max(0, Math.min(1, (a - e.a0) / (e.a1 - e.a0)));
         const y0 = LEVELS[e.level].y,
           y1 = LEVELS[e.level + 1].y;
         cands.push(e.dir > 0 ? y0 + (y1 - y0) * t : y1 - (y1 - y0) * t);
@@ -294,6 +296,13 @@ export class Mall {
     return near ? null : undefined;
   }
 
+  /** Se (x, z) está dentro do contorno. */
+  holdsXZ(x: number, z: number): boolean {
+    if (x < this.bbox[0] || z < this.bbox[1] || x > this.bbox[2] || z > this.bbox[3]) return false;
+    const [a, b] = this.local(x, z);
+    return mallInRing(a, b, this.plan.ring);
+  }
+
   /** Se (x, y, z) está dentro dos pisos de lojas (para o som). */
   holds(x: number, y: number, z: number): boolean {
     if (x < this.bbox[0] || z < this.bbox[1] || x > this.bbox[2] || z > this.bbox[3]) return false;
@@ -305,6 +314,15 @@ export class Mall {
   update(camX: number, camZ: number): void {
     const d = Math.hypot(camX - this.plan.cx, camZ - this.plan.cz);
     this.inside.visible = d < 260;
+    if (!this.inside.visible) return;
+    // os pedaços do interior (render/mall.ts, interior): só a menos de 100 m da câmara (mais longe, por dentro, as
+    // paredes das lojas tapam; por fora vê-se pouco pelas portas)
+    const lx = camX - this.plan.cx,
+      lz = camZ - this.plan.cz;
+    for (const o of this.inside.children) {
+      const c = o.userData.cell as [number, number, number] | undefined;
+      if (c) o.visible = Math.hypot(lx - c[0], lz - c[1]) < 100;
+    }
   }
 }
 

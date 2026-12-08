@@ -2,6 +2,19 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.23.0] — 2026-12-08
+
+O Shopping Aldeia mais leve (sexta iteração da prova de conceito).
+
+### Melhorado
+- **Desempenho:** perto e dentro do shopping o jogo pesa agora no máximo cerca de 2 ms a mais por quadro (antes eram
+  até 11 ms): o interior em pedaços que só se desenham perto e à vista, a gente lá dentro limitada às 50 mais perto do
+  piso da câmara e sem sombra, os carros dos pisos cobertos só quando se está nesse piso, e sem as sombras do sol lá
+  dentro (o telhado tapa-as).
+
+### Corrigido
+- As escadas rolantes têm patamar nas duas pontas: ao sair delas no 2.º e no 3.º piso já não se cai no átrio.
+
 ## [0.22.0] — 2026-12-08
 
 O Shopping Aldeia de noite (quinta iteração da prova de conceito).

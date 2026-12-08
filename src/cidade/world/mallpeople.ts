@@ -6,8 +6,14 @@
  * (render/crowd.ts) no mesmo quadro que a da rua (People.extras); só de perto (o interior também só se mostra perto).
  */
 import type * as THREE from 'three';
-import { CROWD_NEAR, type Crowd } from '../render/crowd.ts';
-import { LEVELS, foodTables, type MallPlan } from '../render/mall.ts';
+import type { Crowd } from '../render/crowd.ts';
+
+/** A malha de perto só até 8 m (a da rua vai a 26: lá dentro há muita gente perto e cada uma de perto pesa) e sem
+ * sombra (debaixo do telhado o sol não chega): a gente do shopping custava 2 a 4 ms de sombras na praça de alimentação. */
+const MALL_NEAR = 8;
+/** Quantas pessoas do shopping se desenham por quadro, no máximo (as mais perto). */
+const MAX = 50;
+import { LEVELS, foodTables, mallInRing, type MallPlan } from '../render/mall.ts';
 
 type P2 = [number, number];
 
@@ -168,7 +174,7 @@ export class MallPeople {
         [0, 0.72],
         [0, -0.72]
       ]) {
-        if (hash(a + da, b + db, 11) > 0.36) continue;
+        if (hash(a + da, b + db, 11) > 0.24) continue;
         add(a + da * 0.95, b + db * 0.95, 2, -da, -db, 'sentado', 12);
       }
   }
@@ -211,11 +217,18 @@ export class MallPeople {
     const p = this.p;
     if (Math.hypot(cam.x - p.cx, cam.z - p.cz) > 160) return;
     this.time += dt;
-    const R = 75;
+    // (só a menos de 55 m e no piso da câmara ou nos vizinhos, que se veem pelos átrios: as lajes tapam o resto; de fora
+    // só a menos de 30 m, que se veem pelas portas)
+    const la = (cam.x - p.cx) * p.ux + (cam.z - p.cz) * p.uz,
+      lb = (cam.x - p.cx) * p.vx + (cam.z - p.cz) * p.vz;
+    const R = mallInRing(la, lb, p.ring) ? 55 : 30;
+    // (no máximo as 50 mais perto: na praça de alimentação eram mais de 150 à vista, 2 ms)
+    const cand: [number, number, number, number, number, number, string, number, number][] = [];
     const put = (kind: number, x: number, y: number, z: number, yaw: number, clip: string, off: number, rate: number) => {
+      if (Math.abs(y + 1.6 - cam.y) > 7.5) return;
       const d = Math.hypot(x - cam.x, y - cam.y, z - cam.z);
       if (d > R) return;
-      crowd.add(kind, d < CROWD_NEAR, x, y, z, yaw, crowd.has(kind, clip) ? clip : 'parado', off, rate, false);
+      cand.push([d, kind, x, y, z, yaw, clip, off, rate]);
     };
     for (const w of this.walkers) {
       let q = this.at(w.s, w.o);
@@ -254,5 +267,8 @@ export class MallPeople {
       put(r.kind, x, p.base + y + 0.05, z, Math.atan2(dx, dz), 'parado', r.off, 1);
     }
     for (const s of this.still) put(s.kind, s.x, s.y + (s.clip === 'sentado' ? 0 : -0.02), s.z, s.yaw, s.clip, s.off, 1);
+    cand.sort((u, v) => u[0] - v[0]);
+    for (const [d, kind, x, y, z, yaw, clip, off, rate] of cand.slice(0, MAX))
+      crowd.add(kind, d < MALL_NEAR, x, y, z, yaw, crowd.has(kind, clip) ? clip : 'parado', off, rate, false);
   }
 }

@@ -26,6 +26,8 @@ export const LEVELS = [
   { name: 'terraço', y: 23.5, kind: 'terraco' as const, h: 0 }
 ];
 const SLAB = 0.45;
+/** O patamar de cada ponta das escadas rolantes (m): liga a ponta à laje, à beira do átrio. */
+export const ESC_LANDING = 1.2;
 
 /** Uma loja: o retângulo local, o lado da frente (a porta dá para o corredor), o piso, o tipo e o letreiro. */
 export interface Shop {
@@ -970,7 +972,7 @@ function signQuad(p: MallPlan, a: number, b: number, y: number, w: number, h: nu
 
 /** O interior: os pisos de lojas (o anel, as praças, a ilha, as filas, as âncoras, a praça de alimentação e o cinema) e
  * o estacionamento. */
-function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.BufferGeometry[]; signs: THREE.Mesh } {
+function interior(p: MallPlan): { geos: { geo: THREE.BufferGeometry; x: number; z: number; level: number }[]; extra: THREE.BufferGeometry[]; signs: THREE.Mesh } {
   const parts: Parts = [];
   const extra: THREE.BufferGeometry[] = [];
   const holes = p.voids.map(v => circle(v.a, v.b, v.r));
@@ -1312,6 +1314,14 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   for (const e of p.escalators) {
     const y0 = LEVELS[e.level].y,
       y1 = LEVELS[e.level + 1].y;
+    // os patamares de chapa nas duas pontas (até à laje)
+    for (const [ac, y] of [
+      [e.a0 - ESC_LANDING / 2, e.dir > 0 ? y0 : y1],
+      [e.a1 + ESC_LANDING / 2, e.dir > 0 ? y1 : y0]
+    ] as [number, number][]) {
+      lbox(parts, p, ac, e.b, y - 0.06, ESC_LANDING + 0.1, 1.3, 0.06, [0.62, 0.63, 0.65], { surf: 3 });
+      lbox(parts, p, ac, e.b, y - SLAB, ESC_LANDING + 0.1, 1.3, SLAB - 0.06, [0.82, 0.81, 0.78]);
+    }
     const run = e.a1 - e.a0;
     const steps = 24;
     for (let k = 0; k < steps; k++) {
@@ -1412,7 +1422,25 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   sg.setAttribute('normal', new THREE.Float32BufferAttribute(signs.nor, 3));
   sg.setIndex(signs.idx);
   const signMesh = new THREE.Mesh(sg, signMaterial(signAtlas(p.shops)));
-  return { geo: merge(parts), extra, signs: signMesh };
+  // em pedaços por piso e por células de 32 m (eram 400 mil triângulos numa malha só: sem recorte nenhum, desenhava-se
+  // tudo de qualquer sítio); cada pedaço com o centro, para o recorte pela distância (world/mall.ts, update)
+  const buckets = new Map<string, Parts>();
+  for (const part of parts) {
+    const e = part.m?.elements;
+    const x = e ? e[12] : 0,
+      y = e ? e[13] : 0,
+      z = e ? e[14] : 0;
+    let level = 0;
+    for (const [i, L] of LEVELS.entries()) if (y >= L.y - 0.6) level = i;
+    const key = `${level},${Math.floor(x / 32)},${Math.floor(z / 32)}`;
+    if (!buckets.has(key)) buckets.set(key, []);
+    buckets.get(key)!.push(part);
+  }
+  const geos = [...buckets.entries()].map(([key, list]) => {
+    const [level, i, j] = key.split(',').map(Number);
+    return { geo: merge(list), x: (i + 0.5) * 32, z: (j + 0.5) * 32, level };
+  });
+  return { geos, extra, signs: signMesh };
 }
 
 /** O letreiro (canvas): "SHOPPING" pequeno por cima de "ALDEIA" grande, e o símbolo inventado (um A em arco). */
@@ -1711,8 +1739,12 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   }
   const inside = new THREE.Group();
   for (const m of parkingSigns(plan)) inside.add(m);
-  const { geo, extra, signs } = interior(plan);
-  inside.add(new THREE.Mesh(geo, indoor));
+  const { geos, extra, signs } = interior(plan);
+  for (const g of geos) {
+    const m = new THREE.Mesh(g.geo, indoor);
+    m.userData.cell = [g.x, g.z, g.level];
+    inside.add(m);
+  }
   for (const g of extra) inside.add(new THREE.Mesh(g, indoor));
   inside.add(signs);
   group.add(inside);

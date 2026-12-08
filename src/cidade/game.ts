@@ -27,7 +27,7 @@ import { Mall, attachMall } from './world/mall.ts';
 import { mallLamps, mallPlants, parkedCars } from './render/mall.ts';
 import { MallPeople } from './world/mallpeople.ts';
 import { Traffic } from './world/traffic.ts';
-import { Instances } from './world/instances.ts';
+import { Instances, type Source } from './world/instances.ts';
 import { FacadeLayer } from './world/facade.ts';
 import { People } from './world/people.ts';
 import { personGeometry, peopleMaterial, peopleDepthMaterial } from './render/people.ts';
@@ -331,7 +331,8 @@ export async function boot(city: City): Promise<void> {
     if (!near) return;
     if (near.parked && near.view) {
       if (car) dropCar(car);
-      takeParked(near.view, near.parked);
+      if (mallCovered?.set.has(near.parked)) (near.parked.taken = true), ((mallCovered.g5.has(near.parked) ? mallCovered.alive5 : mallCovered.alive)[near.parked.index] = 0);
+      else takeParked(near.view, near.parked);
       instances.touch();
       car = newCar(near.parked.color);
       car.place(near.parked.x, near.parked.y, near.parked.z, near.parked.yaw);
@@ -730,6 +731,10 @@ export async function boot(city: City): Promise<void> {
   // o capim nas células de relva, só perto (não faz sombra)
   instances.define('grass', kit.grass, kit.prop, { far: 45, cast: false });
   instances.define('parked', carWholeGeometry(true), kit.carMat, { near: 90, far: 350, colored: true, cast: false });
+  // os carros dos pisos cobertos do shopping: sem sombra (debaixo das lajes o sol não chega), só de perto e só quando a
+  // câmara está no piso deles (as lajes tapam; desenhados de qualquer sítio custavam 3 ms lá dentro)
+  instances.define('parkedIn', kit.car, kit.carMat, { far: 40, colored: true, cast: false });
+  instances.define('parkedIn', carWholeGeometry(true), kit.carMat, { near: 40, far: 140, colored: true, cast: false });
   // os peões nos passeios
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
   people.builtNear = (x, z) => ground.builtNear(x, z, 35);
@@ -773,8 +778,14 @@ export async function boot(city: City): Promise<void> {
   // os carros estacionados do shopping: uma vista à parte com a camada 'parked' (como a de um bloco), para se desenharem
   // e se poderem levar como os da rua
   let mallView: ChunkView | null = null;
+  // os carros dos pisos cobertos (a camada 'parkedIn', com a lista alive dela)
+  let mallCovered: { set: Set<Parked>; alive: Uint8Array; alive5: Uint8Array; g5: Set<Parked>; sources: Record<'out' | 'g4' | 'g5', Source>; state: string } | null = null;
   // as luzes de noite do shopping (os projetores das fachadas e os postes do terraço), como as dos candeeiros
   let mallLights: Float32Array | null = null;
+  // (para medir: as plantas do shopping e se a gente de lá dentro se desenha; __invicta.mallShow)
+  const mallExtras: THREE.Object3D[] = [];
+  let mallPeopleOn = true,
+    mallCarsOn = true;
   const mallMaterial = propMaterial(),
     mallIndoor = propMaterial({ indoor: true, mall: true });
   const lampPick: [number, number, number, number][] = [];
@@ -946,21 +957,35 @@ export async function boot(city: City): Promise<void> {
         {
           const cars = parkedCars(mall.plan);
           const parked: Parked[] = cars.map((c, index) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, color: new THREE.Color(c.color), index, taken: false }));
-          const mats = new Float32Array(parked.length * 16),
-            pos = new Float32Array(parked.length * 2),
-            cols = new Float32Array(parked.length * 3);
+          // duas camadas: os do terraço com sombra (a 'parked' da rua), os dos pisos cobertos sem ela ('parkedIn'); a
+          // marca de levado (alive) é a mesma lista para as duas, cada uma com os seus
+          const roof = mall.plan.base + 23;
           const o = new THREE.Object3D();
-          parked.forEach((pk, i) => {
-            o.position.set(pk.x, pk.y, pk.z);
-            o.rotation.set(0, pk.yaw, 0);
-            o.updateMatrix();
-            o.matrix.toArray(mats, i * 16);
-            pos[i * 2] = pk.x;
-            pos[i * 2 + 1] = pk.z;
-            pk.color.toArray(cols, i * 3);
-          });
-          const alive = new Uint8Array(parked.length).fill(1);
-          const mv: ChunkView = { group: new THREE.Group(), parked, parkedAlive: alive, sources: { parked: { mats, cols, pos, alive } }, lights: new Float32Array(0), details: new Float32Array(0), origin: [0, 0], graph: null, seats: new Float32Array(0), triangles: 0, dispose() {} };
+          const layer = (list: Parked[]) => {
+            const mats = new Float32Array(list.length * 16),
+              pos = new Float32Array(list.length * 2),
+              cols = new Float32Array(list.length * 3);
+            list.forEach((pk, i) => {
+              o.position.set(pk.x, pk.y, pk.z);
+              o.rotation.set(0, pk.yaw, 0);
+              o.updateMatrix();
+              o.matrix.toArray(mats, i * 16);
+              pos[i * 2] = pk.x;
+              pos[i * 2 + 1] = pk.z;
+              pk.color.toArray(cols, i * 3);
+            });
+            return { mats, cols, pos, alive: new Uint8Array(list.length).fill(1) };
+          };
+          const outside = parked.filter(pk => pk.y > roof),
+            g4 = parked.filter(pk => pk.y <= roof && pk.y < roof - 5),
+            g5 = parked.filter(pk => pk.y <= roof && pk.y >= roof - 5);
+          const sOut = layer(outside),
+            s4 = layer(g4),
+            s5 = layer(g5);
+          // (o índice de cada carro aponta para a lista da camada dele: takeParked marca alive[index])
+          for (const l of [outside, g4, g5]) l.forEach((pk, i) => (pk.index = i));
+          const mv: ChunkView = { group: new THREE.Group(), parked, parkedAlive: sOut.alive, sources: { parked: sOut }, lights: new Float32Array(0), details: new Float32Array(0), origin: [0, 0], graph: null, seats: new Float32Array(0), triangles: 0, dispose() {} };
+          mallCovered = { set: new Set([...g4, ...g5]), alive: s4.alive, alive5: s5.alive, g5: new Set(g5), sources: { out: sOut, g4: s4, g5: s5 }, state: '' };
           mallView = mv;
           registered.set('mall', mv);
           instances.set('mall', mv.sources);
@@ -968,7 +993,7 @@ export async function boot(city: City): Promise<void> {
         mallLights = mallLamps(mall.plan);
         // a gente lá dentro (desenhada pela multidão da rua, no mesmo quadro)
         const mp = new MallPeople(mall.plan);
-        people.extras.push((c, cam, dt) => mp.draw(c, cam, dt));
+        people.extras.push((c, cam, dt) => mallPeopleOn && mp.draw(c, cam, dt));
         // as palmeiras-imperiais do passeio e as árvores dos vasos do tambor (as espécies e o material das árvores)
         const bySp = new Map<number, ReturnType<typeof mallPlants>>();
         for (const pl of mallPlants(mall.plan)) {
@@ -990,10 +1015,25 @@ export async function boot(city: City): Promise<void> {
           im.userData.depthMat = kit.treeDepth;
           im.frustumCulled = false;
           scene.add(im);
+          mallExtras.push(im);
         }
       }
     }
     mall?.update(camera.position.x, camera.position.z);
+    // os carros do shopping: os de cada piso coberto só com a câmara nesse piso; os do terraço só com ela fora do prédio
+    // ou acima do telhado (de dentro não se veem)
+    if (mall && mallCovered && mallPeopleOn && mallCarsOn) {
+      const cy = camera.position.y - mall.plan.base;
+      const inside = mall.holdsXZ(camera.position.x, camera.position.z);
+      const st = `${inside && cy < 23 ? '' : 'T'}${inside && cy > 16 && cy < 20.3 ? '4' : ''}${inside && cy > 19.8 && cy < 24 ? '5' : ''}`;
+      if (st !== mallCovered.state) {
+        mallCovered.state = st;
+        const src = mallCovered.sources;
+        instances.set('mall', st.includes('T') ? { parked: src.out } : null);
+        instances.set('mall4', st.includes('4') ? { parkedIn: src.g4 } : null);
+        instances.set('mall5', st.includes('5') ? { parkedIn: src.g5 } : null);
+      }
+    }
     // o interior aberto (perto, a pé)
     {
       const me = driving && car ? car.pos : walker.pos;
@@ -1111,7 +1151,7 @@ export async function boot(city: City): Promise<void> {
     },
     player: () => {
       const me = driving && car ? car : walker;
-      return { x: me.pos.x, y: me.pos.y, z: me.pos.z, yaw: me.yaw, driving: !!(driving && car) };
+      return { x: me.pos.x, y: me.pos.y, z: me.pos.z, yaw: me.yaw, driving: !!(driving && car), camYaw: chase.facing };
     },
     stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),
@@ -1210,6 +1250,37 @@ export async function boot(city: City): Promise<void> {
     },
     speed: () => (car ? car.forward : 0),
     /** Mostra ou esconde as malhas de um material ('terrain', 'road', 'building'). */
+    /** Os triângulos das malhas do shopping (para medir). */
+    mallStats: () => {
+      const out: [string, number, boolean][] = [];
+      mall?.group.traverse(o => {
+        if (!(o instanceof THREE.Mesh)) return;
+        const g = o.geometry as THREE.BufferGeometry;
+        out.push([o.parent === mall!.group ? 'fora' : 'dentro', Math.round((g.index ? g.index.count : g.getAttribute('position').count) / 3), (o.layers.mask & (1 << CAST)) !== 0]);
+      });
+      return out;
+    },
+    /** Mostra ou esconde uma parte do shopping (para medir): gente, dentro, carros, fora. */
+    mallPart: (name: string, on: boolean) => {
+      if (name === 'gente') mallPeopleOn = on;
+      if (name === 'carros') {
+        mallCarsOn = on;
+        if (mallCovered) mallCovered.state = '-';
+        if (!on) for (const k of ['mall', 'mall4', 'mall5']) instances.set(k, null);
+      }
+      mall?.group.children.forEach(o => {
+        const inside = o.children.length > 0;
+        if ((name === 'dentro' && inside) || (name === 'fora' && !inside)) o.visible = on;
+      });
+    },
+    /** Mostra ou esconde o shopping todo (o prédio, as plantas, a gente e os carros estacionados), para medir. */
+    mallShow: (on: boolean) => {
+      if (mall) mall.group.visible = on;
+      for (const o of mallExtras) o.visible = on;
+      mallPeopleOn = mallCarsOn = on;
+      if (mallCovered) mallCovered.state = '-';
+      if (!on) for (const k of ['mall', 'mall4', 'mall5']) instances.set(k, null);
+    },
     show: (name: string, on: boolean) => scene.traverse(o => {
       if (o instanceof THREE.Mesh && (o.material as THREE.Material).name === name) o.visible = on;
     }),

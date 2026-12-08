@@ -1630,7 +1630,12 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
           n = normalize(n + (vec3(noise2(q.xy * 0.9), noise2(q.yz * 1.1), noise2(q.zx * 0.8)) - 0.5) * 1.2);
           rough = 0.8;
         }
-        float sh = sunShadow(vWorld, n);
+        // (no shopping o sol não entra: o telhado tapa tudo; sem a sombra, cada píxel lá dentro poupa as amostras dela)
+        #ifdef MALL
+          float sh = 0.0;
+        #else
+          float sh = sunShadow(vWorld, n);
+        #endif
         #ifdef MALL
           // as luminárias do teto: uma luz quente que vem de cima, igual em todo o lado (mais nas faces viradas para cima)
           vec4 c = lit(albedo, n, rough, metal, 0.2, albedo * vec3(1.0, 0.95, 0.86) * (1.0 + 0.2 * max(n.y, 0.0) + 0.15 * max(-n.y, 0.0)) * 1.05, sh);

@@ -162,3 +162,21 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   no tambor; cada vão com a sua força (0,8 a 1,2). As luzes da cidade: `mallLamps` (projetores a 2,5 m das fachadas de
   oeste e de norte, a cada 16 m, com a peça no chão; os postes do terraço) entram nos candeeiros (`game.ts`: o mapa de
   luz e as 24 luzes de perto), e lavam a fachada de luz. O letreiro já se acendia (`logoMaterial`).
+- 08/12 17h00: **0.22.0 publicada** (a noite), `verificar-publicado` a passar.
+- 08/12 17h40: iteração 6 (0.23.0), desempenho e o teste a pé. Medido com `tests/.mall-perf.mjs` (1920×1080, Alto,
+  GPU com e sem o shopping, `__invicta.mallShow`/`mallPart`): no início +4,5 ms na rua de oeste, +3,6 na esquina,
+  +7,7 no anel do L1, +10,7 na praça de alimentação, +7,1 no G4. As causas: o interior numa malha só de 405 mil
+  triângulos (sem recorte), a gente de perto com sombra, os ~250 carros dos pisos cobertos desenhados de qualquer sítio
+  (3 ms dentro, tapados pelas lajes), a amostragem da sombra do sol em cada píxel de dentro. Feito: o interior em
+  pedaços por piso e células de 32 m (recorte pela vista e a 100 m), a gente do shopping no máximo as 50 mais perto, no
+  piso da câmara e nos vizinhos, malha de perto só a 8 m e sem sombra (de fora só a 30 m), os carros em três camadas (o
+  terraço com sombra, só de fora ou de cima; G4 e G5 sem sombra, só com a câmara nesse piso; `parkedIn`), sem sombra do
+  sol no shader do shopping. Agora (três passagens, ±0,5 ms de ruído): rua de oeste +1,0 a 1,6, esquina +0,7 a 1,7,
+  anel L1 +1,2 a 1,6, praça de alimentação +1,7 a 2,3, G4 +1,3 a 1,9, de cima +0,3 a 0,7. A praça de alimentação fica
+  no limite do critério (2 ms). O detetor de vias (`vias-bloqueadas.ts`) no mapa com o shopping: 115 898 pontos
+  bloqueados (0,58%) contra 116 007 antes: não piorou. **O teste a pé** (`tests/.mall-andar.mjs`: W/A/S/D à volta do
+  rumo da câmara, com Shift) achou um erro: as pontas das escadas rolantes ficam dentro do buraco do átrio (raio 6,2 m;
+  a escada vai de −5 a +5 m) e ao sair no L2 caía-se no átrio; agora há um patamar de 1,2 m em cada ponta
+  (`ESC_LANDING`, na colisão e no desenho). Depois: da rua pela porta do tambor, o hall, o corredor de oeste, as duas
+  escadas, a volta aos átrios, o corredor do sul e a praça de alimentação, 652 de 654 pontos em 42 s. O piloto do carro
+  e a sonda da física continuam a passar.
