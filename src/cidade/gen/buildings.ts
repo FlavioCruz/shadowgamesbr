@@ -522,6 +522,32 @@ function grandstand(m: MB, outer: Ring, front: number, bottom: number, gmin: num
     const y0 = k === 0 ? bottom : front0 + ((top - front0) * k) / n;
     m.box(cx, y0, cz, ux, uz, W, depth, y1 - y0, k % 2 ? blank : wall);
   }
+  // por trás (o lado da rua): a estrutura de betão à vista (as nervuras a cada 7,5 m e duas vigas ao comprido), as
+  // arcadas escuras do corredor por baixo e os mastros dos holofotes a cada 60 m (o par do Sambódromo: "uma caixa")
+  if (W < 20 || top - gmin < 8) return;
+  const back = (s: number, out: number): [number, number] => [ax + ux * s + ix * (d1 + out), az + uz * s + iz * (d1 + out)];
+  const dark: Attr = [46, 46, 50, blank[3]];
+  const steel: Attr = [150, 152, 156, blank[3]];
+  // (as nervuras e as vigas um pouco mais claras que a parede: da cor dela quase não se viam)
+  const rib: Attr = [Math.min(255, Math.round(wall[0] * 1.2)), Math.min(255, Math.round(wall[1] * 1.2)), Math.min(255, Math.round(wall[2] * 1.2)), wall[3]];
+  for (let s = s0 + 3.75; s < s1 - 0.5; s += 7.5) {
+    const [x, z] = back(s, 0.3);
+    m.box(x, gmin - 0.5, z, ux, uz, 0.9, 0.6, top - gmin + 0.5, rib);
+  }
+  for (const f of [0.36, 0.7]) {
+    const [x, z] = back(sm, 0.15);
+    m.box(x, gmin + (top - gmin) * f, z, ux, uz, W, 0.3, 0.7, rib);
+  }
+  for (let s = s0 + 3.75; s + 7.5 < s1; s += 7.5) {
+    const [x, z] = back(s + 3.75, 0.03);
+    m.box(x, gmin, z, ux, uz, 5.6, 0.06, Math.min(4.2, (top - gmin) * 0.3), dark);
+  }
+  for (let s = s0 + 20; s < s1 - 10; s += 60) {
+    const [x, z] = back(s, 4);
+    const H = top - gmin + 16;
+    m.box(x, gmin - 0.5, z, ux, uz, 0.7, 0.7, H + 0.5, steel);
+    m.box(x - ix * 0.6, gmin + H - 0.4, z - iz * 0.6, ux, uz, 4.2, 0.5, 2.2, [236, 236, 228, blank[3]]);
+  }
 }
 
 /**

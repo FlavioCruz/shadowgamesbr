@@ -107,6 +107,10 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   baixo das coberturas de vidro também é vidro (`gen/buildings.ts`). Porto: 100 coberturas com mais de 600 m². No sítio
   do par, a câmara está debaixo do tabuleiro da via das partidas (não de uma cobertura): esse par não muda; a cobertura
   do terminal vista de cima ficou em chapa clara e as palas mais pequenas em vidro (`scratchpad` term-cima2).
+- **As arquibancadas por trás** (o par `sambodromo`, P 2: "o Sambódromo é uma caixa"): o lado de trás das bancadas
+  (`grandstand` em `gen/buildings.ts`, a rua) era uma parede lisa; agora nervuras de betão a cada 7,5 m e duas vigas,
+  as arcadas escuras do corredor por baixo e os mastros dos holofotes a cada 60 m (`scratchpad` samba-olhar). No sítio
+  do par, a caixa lisa da esquerda não é bancada (o OSM não a marca): fica.
 - **Lote pronto (08/12, 20h): A Invicta 0.26.0 e Cidade Maravilhosa 0.26.0** (as cúpulas, os lados de rua nos passeios
   largos, a habitação sem cara de escritório, as coberturas de vidro), os dois mapas refeitos, os testes a passar; os
   históricos estão escritos como "por publicar". À espera do "publica" do dono (a regra normal, fora da PoC). No par de

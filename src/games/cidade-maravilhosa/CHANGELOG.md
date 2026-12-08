@@ -7,6 +7,8 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 ### Novo
 - **Coberturas de vidro**: as palas e as coberturas grandes (600 a 8000 m²: gares, terminais) de vidro em caixilhos
   brancos, com mais pilares brancos; as enormes de chapa clara.
+- **As arquibancadas por trás** (o Sambódromo): a estrutura de betão à vista, as arcadas escuras por baixo e os mastros
+  dos holofotes, em vez de uma parede lisa.
 
 ### Corrigido
 - Menos prédios de habitação com cara de escritório (Santa Teresa): os de habitação do OSM nunca, os outros altos fora
