@@ -74,4 +74,6 @@ export interface City {
   weather?: { rain: number };
   /** As cores dos transportes sobre carris (0xRRGGBB) e se os elétricos são modernos e articulados (o VLT). */
   rail?: { metro?: number; train?: number; tram?: number; modernTram?: boolean };
+  /** Quantos carros do trânsito à volta do jogador (o Rio tem as ruas mais cheias que o Porto). */
+  trafficCars?: number;
 }

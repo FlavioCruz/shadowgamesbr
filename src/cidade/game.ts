@@ -673,7 +673,7 @@ export async function boot(city: City): Promise<void> {
     return im;
   };
   const traffic = new Traffic({
-    car: fleet(carWholeGeometry(), trafficCarMat, 64, 0xffffff),
+    car: fleet(carWholeGeometry(), trafficCarMat, Math.max(64, (city.trafficCars ?? 60) + 4), 0xffffff),
     bus: fleet(busModel(), Object.assign(busMaterial(), { name: 'bus' }), 6, 0x1c5a9a),
     metroNose: fleet(railGeometry(RAIL.metroCab), Object.assign(railMaterial(RAIL.metroCab), { name: 'carril' }), 12, city.rail?.metro ?? 0xf2b200),
     metroMid: fleet(railGeometry(RAIL.metro), Object.assign(railMaterial(RAIL.metro), { name: 'carril' }), 18, city.rail?.metro ?? 0xf2b200),
@@ -687,6 +687,7 @@ export async function boot(city: City): Promise<void> {
     subwayMid: fleet(railGeometry(RAIL.subway), Object.assign(railMaterial(RAIL.subway), { name: 'carril' }), 8, city.rail?.metro ?? 0xe86a1c)
   });
   traffic.modernTram = !!city.rail?.modernTram;
+  traffic.maxCars = city.trafficCars ?? 60;
   // as camadas globais de instâncias (uma malha por tipo para o mundo todo) e até onde cada uma se vê
   const instances = new Instances(scene);
   const registered = new Map<string, ChunkView>();

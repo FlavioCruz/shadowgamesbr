@@ -24,7 +24,7 @@ Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.
 - **Comboios e metro em toda a cidade**: só apareciam perto de onde o jogo começava, e sumiam sempre que um bloco
   do mapa carregava. Agora há composições nas linhas perto de onde se está.
 - **Trânsito nas autoestradas e pontes**: a Ponte da Arrábida e as vias rápidas ficavam vazias; os carros entram
-  agora nas vias perto, pela importância de cada uma.
+  agora nas vias perto, pela importância de cada uma, e há mais carros (70 à volta do jogador; eram 60).
 - **Carros estacionados** em cima dos muros das rampas dos túneis e por baixo dos viadutos.
 - **Socalcos nas praças em declive** (Miragaia): os caminhos pedonais seguem o chão.
 - **Palmeiras** só junto ao mar (havia uma fila ao pé do Dragão).

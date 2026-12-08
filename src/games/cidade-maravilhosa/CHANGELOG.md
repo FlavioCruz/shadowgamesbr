@@ -26,7 +26,8 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
   metrô, compridos e sem pantógrafo, na cor da linha.
 - **Trens, metrô e VLT em toda a cidade**: só apareciam perto de onde o jogo começava, e sumiam sempre que um bloco do
   mapa carregava.
-- **Trânsito nas vias expressas e pontes**: os carros entram agora nas vias perto, pela importância de cada uma.
+- **Trânsito nas vias expressas e pontes**: os carros entram agora nas vias perto, pela importância de cada uma, e há
+  mais carros nas ruas (90 à volta do jogador; eram 60).
 - **Carros estacionados** em cima dos muros das rampas dos túneis e embaixo dos viadutos.
 - **Degraus nas praças em declive**: os caminhos de pedestres seguem o chão.
 - **Água onde não devia**: o mar aparecia em qualquer buraco abaixo do nível do mar (a passagem da estação do
