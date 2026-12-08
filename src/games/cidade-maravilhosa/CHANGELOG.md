@@ -2,6 +2,14 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.26.0] — por publicar
+
+### Corrigido
+- Menos prédios de habitação com cara de escritório (Santa Teresa): os de habitação do OSM nunca, os outros altos fora
+  do Centro menos vezes.
+- As fachadas viradas para passeios largos e praças passam a contar como fachadas de rua (as montras e os letreiros
+  não apareciam lá).
+
 ## [0.25.0] — 2026-12-08
 
 O acabamento do Shopping Aldeia ao lado das fotos (oitava e última iteração da prova de conceito).
