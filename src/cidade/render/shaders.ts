@@ -1644,10 +1644,17 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boo
       attribute float wet;
       varying float vWet;
       #endif
+      #ifdef STREAM
+      attribute vec2 flow;
+      varying vec2 vFlow;
+      #endif
       void main() {
         vec3 p = position;
         #ifdef WET
         vWet = wet;
+        #endif
+        #ifdef STREAM
+        vFlow = flow;
         #endif
         ${VERT_TAIL}
       }`,
@@ -1660,6 +1667,9 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boo
       #ifdef WET
       varying float vWet;
       #endif
+      #ifdef STREAM
+      varying vec2 vFlow;
+      #endif
       void main() {
         #ifdef WET
         if (vWet < 0.5) discard;
@@ -1667,6 +1677,10 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boo
         float dist = length(vWorld - cameraPosition);
         // as cristas torcidas por ruído (duas ondas regulares cruzadas fazem um xadrez ao longe)
         vec2 p = vWorld.xz + (vec2(noise2(vWorld.xz * 0.02), noise2(vWorld.xz * 0.02 + 17.0)) - 0.5) * 14.0;
+        #ifdef STREAM
+        // a corrente: as ondas descem o rio (0,9 m/s)
+        p -= normalize(vFlow + 1e-4) * time * 0.9;
+        #endif
         // as ondas pequenas somem ao longe (senão cintilam); as grandes também, mais longe, e a superfície fica
         // mais áspera no lugar delas (a média das ondas que já não cabem num pixel)
         float fine = 1.0 - smoothstep(60.0, 400.0, dist);

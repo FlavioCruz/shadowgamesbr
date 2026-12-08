@@ -6,6 +6,9 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 A cidade transitável: as passagens inferiores, as passagens por baixo dos prédios e os rios à vista.
 
+### Novo
+- **Rios com corrente**: a água dos ribeiros e dos rios estreitos corre rio abaixo.
+
 ### Corrigido
 - **Passagens inferiores que fechavam a estrada**: onde uma via passa por cima de um túnel raso (as autoestradas e as
   ruas por cima das passagens inferiores), o chão abria-se e o carro parava, com os muros do túnel atravessados na

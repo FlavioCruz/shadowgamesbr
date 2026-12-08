@@ -215,11 +215,13 @@ function waterGeometry(c: ChunkData): THREE.BufferGeometry | null {
   return g;
 }
 
-/** Os cursos d'água estreitos (c.streams): uma fita por linha, com a meia largura dela, à altura da água de cada ponto. */
+/** Os cursos d'água estreitos (c.streams): uma fita por linha, com a meia largura dela, à altura da água de cada ponto, e
+ * o sentido da corrente em cada ponto (`flow`: as linhas do OSM vão rio abaixo), para a água correr. */
 function streamGeometry(c: ChunkData): THREE.BufferGeometry | null {
   const S = c.streams;
   if (!S?.length) return null;
   const pos: number[] = [],
+    flow: number[] = [],
     idx: number[] = [];
   for (let o = 0; o < S.length; ) {
     const n = S[o],
@@ -238,6 +240,7 @@ function streamGeometry(c: ChunkData): THREE.BufferGeometry | null {
         y = S[p + i * 3 + 1],
         z = S[p + i * 3 + 2];
       pos.push(x - tz * h, y, z + tx * h, x + tz * h, y, z - tx * h);
+      flow.push(tx, tz, tx, tz);
       if (i) {
         const q = base + (i - 1) * 2;
         idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
@@ -247,6 +250,7 @@ function streamGeometry(c: ChunkData): THREE.BufferGeometry | null {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('flow', new THREE.Float32BufferAttribute(flow, 2));
   g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
   g.setIndex(idx);
   g.computeBoundingSphere();
