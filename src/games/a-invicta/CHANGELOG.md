@@ -2,7 +2,7 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
-## [0.24.0] — 2026-12-07
+## [0.24.0] — 2026-12-08
 
 Gente sentada nos bancos, comboios em toda a cidade e trânsito onde se vê.
 

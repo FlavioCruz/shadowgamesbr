@@ -2,14 +2,14 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
-## [0.16.0] — 2026-12-07
+## [0.16.0] — 2026-12-08
 
 Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e trânsito onde se vê.
 
 ### Novo
 - **Noite com as ruas acesas**: a luz de todos os postes chega ao chão também ao longe, há postes nas ruas de
-  paralelepípedo e de pedestres, e o céu da cidade tem o brilho alaranjado e quase nenhuma estrela; os carros do trânsito andam de
-  faróis acesos.
+  paralelepípedo e de pedestres, o céu da cidade tem o brilho alaranjado e quase nenhuma estrela, e os carros do
+  trânsito andam de faróis acesos.
 - **Pessoas sentadas e à espera**: um terço dos lugares dos bancos tem alguém sentado, e nos pontos de ônibus há
   quem espere, sentado ou de pé.
 - **Pedestres nas ruas de pedestres e nas praças**: o Saara, as ruas do Centro e os caminhos dos parques deixaram de
@@ -20,6 +20,7 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
 - **Ônibus com traseira de verdade**: o vidro com o número da linha, a tampa do motor, as lanternas e a placa; o
   interior aparece mais escuro pelos vidros, como de dia.
 - **Retrovisores** arredondados nos carros, e a cabine do metrô e do trem vista pelo para-brisa, com o letreiro aceso.
+- **Ar-condicionado nas janelas** dos prédios de apartamentos, como nas ruas da Tijuca, do Grajaú e de Copacabana.
 
 ### Corrigido
 - **O metrô na superfície** (a Linha 2, perto do Maracanã) aparecia como trem da SuperVia; agora são carros de
