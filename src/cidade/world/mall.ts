@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { MallData } from '../data/format.ts';
 import type { Ground } from './ground.ts';
-import { buildMall, helixClosed, helixY, passageWalls, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
+import { buildMall, helixClosed, helixY, parkingPillars, passageWalls, PASSAGE, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
 import { shared } from '../render/shaders.ts';
 
 interface Wall {
@@ -197,14 +197,19 @@ export class Mall {
       }
     }
     for (const [a0, b0, a1, b1] of passageWalls(p)) this.wall(a0, b0, a1, b1, -0.2, LEVELS[0].h);
+    // o totem da cancela (render/mall.ts): encostado à parede de norte do corredor
+    {
+      const ta = hx.a + PASSAGE - 0.55,
+        tb = p.helixDoor.b + 3.2;
+      this.wall(ta - 0.3, tb - 0.3, ta - 0.3, tb + 0.85, -0.2, 1.4);
+      this.wall(ta - 0.3, tb - 0.3, ta + 0.3, tb - 0.3, -0.2, 1.4);
+      this.wall(ta - 0.3, tb + 0.85, ta + 0.3, tb + 0.85, -0.2, 1.4);
+    }
     // os pilares do estacionamento (quadrados de 0,6 m)
     for (let level = 3; level < 5; level++) {
       const y = LEVELS[level].y,
         H = LEVELS[level].h;
-      for (let a = p.amin + 4; a < p.amax; a += 8)
-        for (let b = -60; b <= 60; b += 8) {
-          // (a 1 m do contorno, pelo menos: senão o pilar saía da parede)
-        if (![[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([da, db]) => mallInRing(a + da, b + db, p.ring)) || Math.hypot(a - hx.a, b - hx.b) < hx.r1 + 1) continue;
+      for (const [a, b] of parkingPillars(p)) {
           this.wall(a - 0.3, b - 0.3, a + 0.3, b - 0.3, y, y + H);
           this.wall(a + 0.3, b - 0.3, a + 0.3, b + 0.3, y, y + H);
           this.wall(a + 0.3, b + 0.3, a - 0.3, b + 0.3, y, y + H);
@@ -242,6 +247,7 @@ export class Mall {
         let th = Math.atan2(b - hx.b, a - hx.a) - hx.start;
         th = ((th % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
         for (let k = 0; k <= Math.ceil(hx.turns); k++) {
+          if (th + k * Math.PI * 2 > hx.turns * Math.PI * 2) break;
           const y = helixY(p, th + k * Math.PI * 2);
           if (y <= LEVELS[5].y + 0.01) cands.push(y);
         }

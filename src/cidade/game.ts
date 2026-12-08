@@ -24,7 +24,7 @@ import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carSh
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Mall, attachMall } from './world/mall.ts';
-import { mallPlants } from './render/mall.ts';
+import { mallPlants, parkedCars } from './render/mall.ts';
 import { MallPeople } from './world/mallpeople.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
@@ -312,6 +312,12 @@ export async function boot(city: City): Promise<void> {
         const d = Math.hypot(pk.x - p.x, pk.z - p.z);
         if (d < bestD && Math.abs(pk.y - p.y) < 2) (best = { parked: pk, view }), (bestD = d);
       }
+    }
+    // (e os do estacionamento do shopping)
+    for (const pk of mallView?.parked ?? []) {
+      if (pk.taken) continue;
+      const d = Math.hypot(pk.x - p.x, pk.z - p.z);
+      if (d < bestD && Math.abs(pk.y - p.y) < 2) (best = { parked: pk, view: mallView! }), (bestD = d);
     }
     return best;
   };
@@ -764,6 +770,9 @@ export async function boot(city: City): Promise<void> {
   let luizMesh: THREE.Mesh | null = null;
   // o shopping com modelo próprio (a PoC de auditoria/POC-BOULEVARD.md)
   let mall: Mall | null = null;
+  // os carros estacionados do shopping: uma vista à parte com a camada 'parked' (como a de um bloco), para se desenharem
+  // e se poderem levar como os da rua
+  let mallView: ChunkView | null = null;
   const mallMaterial = propMaterial(),
     mallIndoor = propMaterial({ indoor: true, mall: true });
   const lampPick: [number, number, number, number][] = [];
@@ -932,6 +941,28 @@ export async function boot(city: City): Promise<void> {
         mall.group.updateMatrixWorld(true);
         scene.add(mall.group);
         attachMall(ground, mall);
+        {
+          const cars = parkedCars(mall.plan);
+          const parked: Parked[] = cars.map((c, index) => ({ x: c.x, y: c.y, z: c.z, yaw: c.yaw, color: new THREE.Color(c.color), index, taken: false }));
+          const mats = new Float32Array(parked.length * 16),
+            pos = new Float32Array(parked.length * 2),
+            cols = new Float32Array(parked.length * 3);
+          const o = new THREE.Object3D();
+          parked.forEach((pk, i) => {
+            o.position.set(pk.x, pk.y, pk.z);
+            o.rotation.set(0, pk.yaw, 0);
+            o.updateMatrix();
+            o.matrix.toArray(mats, i * 16);
+            pos[i * 2] = pk.x;
+            pos[i * 2 + 1] = pk.z;
+            pk.color.toArray(cols, i * 3);
+          });
+          const alive = new Uint8Array(parked.length).fill(1);
+          const mv: ChunkView = { group: new THREE.Group(), parked, parkedAlive: alive, sources: { parked: { mats, cols, pos, alive } }, lights: new Float32Array(0), details: new Float32Array(0), origin: [0, 0], graph: null, seats: new Float32Array(0), triangles: 0, dispose() {} };
+          mallView = mv;
+          registered.set('mall', mv);
+          instances.set('mall', mv.sources);
+        }
         // a gente lá dentro (desenhada pela multidão da rua, no mesmo quadro)
         const mp = new MallPeople(mall.plan);
         people.extras.push((c, cam, dt) => mp.draw(c, cam, dt));
@@ -1026,7 +1057,7 @@ export async function boot(city: City): Promise<void> {
         facades.set(key, slot.view.facade, slot.view.origin);
       }
     for (const [key, view] of registered)
-      if (streamer.slots.get(key)?.view !== view) {
+      if (view !== mallView && streamer.slots.get(key)?.view !== view) {
         registered.delete(key);
         instances.set(key, null);
         facades.set(key, null, [0, 0]);
@@ -1077,7 +1108,7 @@ export async function boot(city: City): Promise<void> {
     },
     player: () => {
       const me = driving && car ? car : walker;
-      return { x: me.pos.x, y: me.pos.y, z: me.pos.z };
+      return { x: me.pos.x, y: me.pos.y, z: me.pos.z, yaw: me.yaw, driving: !!(driving && car) };
     },
     stats: () => ({ ...streamer.stats(), instanced: Math.round(instances.triangles), facade: facades.count, facadeTris: Math.round(facades.triangles), people: people.count, layers: instances.calls, calls: post.sceneCalls, drawn: post.sceneTriangles, traffic: traffic.stats }),
     surface: (x: number, z: number, feet?: number) => ground.surface(x, z, feet ?? Infinity),

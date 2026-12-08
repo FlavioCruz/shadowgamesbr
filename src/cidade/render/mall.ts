@@ -167,8 +167,9 @@ export function mallPlan(d: MallData): MallPlan {
     if (Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI * 2).every(t => inRing(ha + Math.cos(t) * 10.2, l + 13 + Math.sin(t) * 10.2, ring))) break;
   }
   const [loS] = widthAt(ha);
-  // (5,5 m por volta até ao G4 e 3,5 m daí ao terraço: helixY; 3 + 2 voltas, as saídas todas do lado da partida)
-  const helix = { a: ha, b: loS + 13, r0: 3.5, r1: 9.5, pitch: 5.5, turns: 5, start: -Math.PI / 2 };
+  // (5,5 m por volta até ao G4 e 3,5 m daí ao terraço: helixY; 3 + 2 voltas, as saídas todas do lado da partida; e um
+  // patamar de 72° à cota do terraço, onde o carro sai: sem ele caía no buraco da laje para a volta de baixo)
+  const helix = { a: ha, b: loS + 13, r0: 3.5, r1: 9.5, pitch: 5.5, turns: 5.2, start: -Math.PI / 2 };
   const helixDoor = { a: ha, b: loS };
   // a entrada do norte: um pouco a leste do meio do lado norte
   const nb = (bW + bE) / 2 + 2;
@@ -292,7 +293,55 @@ export function mallPlan(d: MallData): MallPlan {
 export function helixY(p: MallPlan, t: number): number {
   const T = Math.PI * 2;
   const k = LEVELS[3].y / p.helix.pitch;
-  return t < k * T ? (t / T) * p.helix.pitch : LEVELS[3].y + ((t - k * T) / T) * LEVELS[3].h;
+  return t < k * T ? (t / T) * p.helix.pitch : Math.min(LEVELS[5].y, LEVELS[3].y + ((t - k * T) / T) * LEVELS[3].h);
+}
+
+/** Os pilares do estacionamento (G4 e G5): a grelha de 8 m, a 1 m do contorno pelo menos, fora da hélice. */
+export function parkingPillars(p: MallPlan): P2[] {
+  const out: P2[] = [];
+  const hx = p.helix;
+  for (let a = p.amin + 4; a < p.amax; a += 8)
+    for (let b = -60; b <= 60; b += 8)
+      if ([[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([da, db]) => inRing(a + da, b + db, p.ring)) && Math.hypot(a - hx.a, b - hx.b) >= hx.r1 + 1) out.push([a, b]);
+  return out;
+}
+
+/** Os lugares pintados do estacionamento (G4, G5 e o terraço): 2,5 × 5 m, em filas a cada 16 m ao longo de b (o carro
+ * virado para +b ou −b, fila sim fila não); sem os que caem num pilar, à volta da hélice ou na faixa de saída dela (a
+ * oeste da hélice, para norte). */
+export function parkingBays(p: MallPlan): { a: number; b: number; level: number; dir: 1 | -1 }[] {
+  const out: { a: number; b: number; level: number; dir: 1 | -1 }[] = [];
+  const hx = p.helix;
+  const pillars = parkingPillars(p);
+  for (const level of [3, 4, 5])
+    for (let a = p.amin + 6; a < p.amax - 2; a += 2.5)
+      for (let b = -56, row = 0; b <= 56; b += 16, row++) {
+        const ca = a + 1.25,
+          cb = b + 2.5;
+        if (![[-1.3, -2.6], [1.3, -2.6], [-1.3, 2.6], [1.3, 2.6]].every(([da, db]) => inRing(ca + da, cb + db, p.ring))) continue;
+        if (Math.hypot(ca - hx.a, cb - hx.b) < hx.r1 + 3.5) continue;
+        if (ca > hx.a - 4 && ca < hx.a + 30 && cb < hx.b - hx.r1 + 1.5) continue;
+        if (level < 5 && pillars.some(([pa, pb]) => Math.abs(pa - ca) < 1.7 && Math.abs(pb - cb) < 2.9)) continue;
+        out.push({ a: ca, b: cb, level, dir: row % 2 ? 1 : -1 });
+      }
+  return out;
+}
+
+/** Os carros estacionados (no mundo: x, y, z, o rumo como o dos carros da rua, a cor): 70% dos lugares do G4, 55% dos
+ * do G5 e 35% dos do terraço. */
+export function parkedCars(p: MallPlan): { x: number; y: number; z: number; yaw: number; color: number }[] {
+  const COLORS = [0xd8d8d4, 0x1f2023, 0x8c9096, 0x23364f, 0x7a1c1c, 0xb8b2a2, 0x2c4a3a, 0x4a4f57, 0xe8e8e4, 0x5a6c88];
+  const h = (a: number, b: number, c: number) => {
+    const v = Math.sin(a * 12.9898 + b * 78.233 + c * 37.719) * 43758.5453;
+    return v - Math.floor(v);
+  };
+  const out: { x: number; y: number; z: number; yaw: number; color: number }[] = [];
+  for (const s of parkingBays(p)) {
+    if (h(s.a, s.b, s.level) > [0.7, 0.55, 0.35][s.level - 3]) continue;
+    const [dx, dz] = toXZ(p, 0, s.dir);
+    out.push({ x: p.cx + s.a * p.ux + s.b * p.vx, y: p.base + LEVELS[s.level].y, z: p.cz + s.a * p.uz + s.b * p.vz, yaw: Math.atan2(-dx, -dz), color: COLORS[Math.floor(h(s.b, s.a, s.level + 9) * COLORS.length)] });
+  }
+  return out;
 }
 
 /** As mesas da praça de alimentação (o centro de cada uma; quatro cadeiras a 0,72 m, ao longo de a e de b). */
@@ -327,6 +376,7 @@ export function helixClosed(p: MallPlan, level: number, ang: number): boolean {
   if (level <= 2) return true;
   const y = LEVELS[level].y;
   for (let n = 0; n <= Math.ceil(hx.turns); n++) {
+    if (rel + n * T > hx.turns * T) break;
     const yr = helixY(p, rel + n * T);
     if (yr - y > -0.9 && yr - y < 0.6) return false;
   }
@@ -1276,10 +1326,7 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   for (let level = 3; level < 5; level++) {
     const y = LEVELS[level].y;
     const H = LEVELS[level].h - SLAB;
-    for (let a = p.amin + 4; a < p.amax; a += 8)
-      for (let b = -60; b <= 60; b += 8) {
-        // (a 1 m do contorno, pelo menos: senão o pilar saía da parede)
-        if (![[0, 0], [1, 1], [-1, 1], [1, -1], [-1, -1]].every(([da, db]) => inRing(a + da, b + db, p.ring)) || Math.hypot(a - hx.a, b - hx.b) < hx.r1 + 1) continue;
+    for (const [a, b] of parkingPillars(p)) {
         lbox(parts, p, a, b, y, 0.6, 0.6, H, [0.5, 0.5, 0.48]);
         lbox(parts, p, a, b, y + 0.15, 0.62, 0.62, 0.5, [0.75, 0.58, 0.08]);
         lbox(parts, p, a, b, y + 0.65, 0.62, 0.62, 0.15, [0.08, 0.08, 0.08]);
@@ -1301,8 +1348,11 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
     const rm = (hx.r0 + hx.r1) / 2;
     const [x, z] = toXZ(p, hx.a + Math.cos(thm) * rm, hx.b + Math.sin(thm) * rm);
     const [tx, tz] = toXZ(p, -Math.sin(thm), Math.cos(thm));
-    const len = (th1 - th0) * hx.r1 + 0.1;
-    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(tx, tz), 0));
+    // (cada gomo inclinado com a rampa: direitos, faziam uma escada de degraus de 15 cm)
+    const dy = helixY(p, ((k + 1) / 36) * Math.PI * 2) - helixY(p, (k / 36) * Math.PI * 2);
+    const slope = Math.atan2(dy, (th1 - th0) * rm);
+    const len = ((th1 - th0) * hx.r1 + 0.1) / Math.cos(slope);
+    const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(-slope, Math.atan2(tx, tz), 0, 'YXZ'));
     parts.push({ geo: new THREE.BoxGeometry(hx.r1 - hx.r0, 0.4, len), color: CONCRETE, surf: 8, m: new THREE.Matrix4().compose(new THREE.Vector3(x, ym - 0.2, z), q, new THREE.Vector3(1, 1, 1)) });
     const [gx, gz] = toXZ(p, hx.a + Math.cos(thm) * (hx.r1 + 0.1), hx.b + Math.sin(thm) * (hx.r1 + 0.1));
     parts.push({ geo: new THREE.BoxGeometry(0.2, 1.0, len), color: [0.55, 0.55, 0.53], m: new THREE.Matrix4().compose(new THREE.Vector3(gx, ym + 0.5, gz), q, new THREE.Vector3(1, 1, 1)) });
@@ -1316,6 +1366,13 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
       b1 = hx.b - hx.r1;
     lbox(parts, p, hx.a, (b0 + b1) / 2, -0.015, 6.4, Math.abs(b1 - b0) + 0.4, 0.03, CONCRETE, { surf: 8 });
     for (const [a0, w0, , w1] of passageWalls(p)) lbox(parts, p, a0, (w0 + w1) / 2, 0, 0.3, Math.abs(w1 - w0), LEVELS[0].h - SLAB, WALL);
+    // a cancela: o totem dos bilhetes encostado à parede de norte do corredor e a barra levantada (às riscas)
+    const ta = hx.a + PASSAGE - 0.55,
+      tb = p.helixDoor.b + 3.2;
+    lbox(parts, p, ta, tb, 0, 0.5, 0.45, 1.35, [0.85, 0.62, 0.1], { surf: 1 });
+    lbox(parts, p, ta - 0.26, tb, 0.9, 0.04, 0.3, 0.25, [0.05, 0.05, 0.07], { glow: 0.5 });
+    lbox(parts, p, ta, tb + 0.6, 0, 0.35, 0.35, 1.1, [0.3, 0.3, 0.32], { surf: 1 });
+    for (let k = 0; k < 8; k++) lbox(parts, p, ta - 0.05, tb + 0.6, 1.1 + k * 0.4, 0.08, 0.08, 0.4, k % 2 ? [0.9, 0.12, 0.1] : [0.95, 0.95, 0.95])
   }
   // à volta do buraco da hélice: nos pisos de lojas a parede (no L1 com a passagem para a porta dos carros), nos de
   // estacionamento e no terraço o parapeito, aberto onde a rampa chega ao piso (helixClosed, a mesma da colisão)
@@ -1480,6 +1537,103 @@ function flatSign(p: MallPlan, tex: THREE.Texture, a: number, b: number, off: nu
   return mesh;
 }
 
+/** Várias placas com a mesma textura numa malha: cada uma no ponto (a, b), à cota y (o meio), virada para (na, nb). */
+function plates(p: MallPlan, tex: THREE.Texture, list: { a: number; b: number; y: number; w: number; h: number; na: number; nb: number }[]): THREE.Mesh {
+  const geos = list.map(q => {
+    const g = new THREE.PlaneGeometry(q.w, q.h);
+    const [x, z] = toXZ(p, q.a, q.b);
+    const [nx, nz] = toXZ(p, q.na, q.nb);
+    g.applyMatrix4(new THREE.Matrix4().compose(new THREE.Vector3(x, q.y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(nx, nz), 0)), new THREE.Vector3(1, 1, 1)));
+    return g;
+  });
+  const pos: number[] = [],
+    uv: number[] = [],
+    nor: number[] = [],
+    idx: number[] = [];
+  for (const g of geos) {
+    const base = pos.length / 3;
+    pos.push(...(g.getAttribute('position').array as Float32Array));
+    uv.push(...(g.getAttribute('uv').array as Float32Array));
+    nor.push(...(g.getAttribute('normal').array as Float32Array));
+    for (const i of g.getIndex()!.array as Uint16Array) idx.push(base + i);
+  }
+  const out = new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  out.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  out.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  out.setIndex(idx);
+  return new THREE.Mesh(out, logoMaterial(tex));
+}
+
+/** O terraço: os lugares pintados, os postes de luz e as setas (no exterior: vê-se de longe e de cima). */
+function terrace(p: MallPlan): THREE.BufferGeometry {
+  const parts: Parts = [];
+  const y = LEVELS[5].y;
+  const hx = p.helix;
+  const LINE: RGB = [0.85, 0.85, 0.8];
+  const bays = parkingBays(p).filter(s => s.level === 5);
+  for (const s of bays) {
+    lbox(parts, p, s.a - 1.25, s.b, y + 0.01, 0.1, 5, 0.012, LINE);
+    lbox(parts, p, s.a + 1.25, s.b, y + 0.01, 0.1, 5, 0.012, LINE);
+  }
+  // os postes: a cada 16 m ao longo de a, atrás das filas, onde não há lugar
+  for (let a = p.amin + 12; a < p.amax - 4; a += 16)
+    for (let b = -56; b <= 56; b += 16) {
+      const pb = b - 0.6;
+      if (!inRing(a, pb, p.ring) || !inRing(a + 1, pb + 1, p.ring) || !inRing(a - 1, pb - 1, p.ring)) continue;
+      if (Math.hypot(a - hx.a, pb - hx.b) < hx.r1 + 2 || bays.some(s => Math.abs(s.a - a) < 1.5 && Math.abs(s.b - pb) < 2.8)) continue;
+      const [x, z] = toXZ(p, a, pb);
+      parts.push({ geo: new THREE.CylinderGeometry(0.09, 0.13, 7, 8), color: [0.45, 0.47, 0.48], surf: 3, m: new THREE.Matrix4().makeTranslation(x, y + 3.5, z) });
+      parts.push({ geo: new THREE.CylinderGeometry(0.35, 0.35, 0.5, 8), color: [0.85, 0.85, 0.82], m: new THREE.Matrix4().makeTranslation(x, y + 0.25, z) });
+      for (const s of [-1, 1]) lbox(parts, p, a, pb + s * 0.55, y + 6.85, 0.35, 0.9, 0.18, [1, 0.96, 0.85], { glow: 1.0 });
+    }
+  // as setas de sentido nas faixas entre as filas (para a saída, a oeste da hélice)
+  for (let a = p.amin + 20; a < p.amax - 8; a += 24)
+    for (let b = -56; b <= 40; b += 16) {
+      const ab = b + 10.5;
+      if (!inRing(a, ab, p.ring) || Math.hypot(a - hx.a, ab - hx.b) < hx.r1 + 3) continue;
+      lbox(parts, p, a, ab, y + 0.01, 3, 0.25, 0.012, LINE);
+      for (const s of [-1, 1]) lbox(parts, p, a - 1.2, ab + s * 0.35, y + 0.01, 0.8, 0.22, 0.012, LINE, { yaw: s * 0.6 });
+    }
+  return merge(parts);
+}
+
+/** A sinalização do estacionamento (no grupo de dentro): os nomes dos pisos nos pilares perto da rampa, as placas
+ * verdes da saída na faixa da hélice (em cada piso e no terraço) e a do térreo. */
+function parkingSigns(p: MallPlan): THREE.Mesh[] {
+  const hx = p.helix;
+  const pillars = parkingPillars(p)
+    .map(q => ({ q, d: Math.hypot(q[0] - hx.a, q[1] - hx.b) }))
+    .sort((u, v) => u.d - v.d)
+    .slice(0, 10)
+    .map(u => u.q);
+  const out: THREE.Mesh[] = [];
+  for (const [level, name] of [
+    [3, 'G4'],
+    [4, 'G5']
+  ] as [number, string][]) {
+    const list: { a: number; b: number; y: number; w: number; h: number; na: number; nb: number }[] = [];
+    for (const [a, b] of pillars)
+      for (const [na, nb] of [
+        [1, 0],
+        [-1, 0],
+        [0, 1],
+        [0, -1]
+      ])
+        list.push({ a: a + na * 0.32, b: b + nb * 0.32, y: LEVELS[level].y + 1.9, w: 0.56, h: 0.56, na, nb });
+    out.push(plates(p, panelTexture([name], '#f2c21b', '#111111'), list));
+  }
+  // as placas verdes da saída, penduradas por cima da faixa da hélice, viradas para quem vem do norte
+  const exits: { a: number; b: number; y: number; w: number; h: number; na: number; nb: number }[] = [];
+  const lane = (hx.b - hx.r1 + p.helixDoor.b) / 2;
+  for (const level of [3, 4, 5]) {
+    const y = LEVELS[level].y + (level === 5 ? 3.2 : LEVELS[level].h - SLAB - 0.55);
+    exits.push({ a: hx.a + 16, b: lane, y, w: 3.0, h: 0.6, na: 1, nb: 0 });
+  }
+  out.push(plates(p, panelTexture(['↓  SAÍDA  ·  RAMPA'], '#1e7a3c', '#ffffff'), exits));
+  return out;
+}
+
 /** Monta o shopping: o grupo no centro do contorno (o chamador põe-no à cota do térreo). */
 export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.Material): { group: THREE.Group; plan: MallPlan; inside: THREE.Group } {
   const plan = mallPlan(d);
@@ -1501,7 +1655,13 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   }
   // o telhado (o terraço) e a laje de cobertura vista de fora ficam no exterior; o resto do interior fica num grupo à
   // parte, que só se mostra perto
+  {
+    const t = new THREE.Mesh(terrace(plan), material);
+    t.layers.enable(CAST);
+    group.add(t);
+  }
   const inside = new THREE.Group();
+  for (const m of parkingSigns(plan)) inside.add(m);
   const { geo, extra, signs } = interior(plan);
   inside.add(new THREE.Mesh(geo, indoor));
   for (const g of extra) inside.add(new THREE.Mesh(g, indoor));

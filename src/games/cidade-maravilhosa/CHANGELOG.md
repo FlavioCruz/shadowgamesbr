@@ -2,6 +2,21 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.21.0] — 2026-12-08
+
+O estacionamento do Shopping Aldeia (quarta iteração da prova de conceito).
+
+### Novo
+- **Carros estacionados** nos dois pisos cobertos e no terraço (mais cheios em baixo); como os da rua, pode-se
+  entrar num e sair com ele.
+- **O terraço** com os lugares pintados, os postes de luz e as setas; vê-se de cima.
+- **A sinalização:** o nome do piso nos pilares perto da rampa, as placas verdes da saída em cada piso e no terraço,
+  e a cancela com o totem dos bilhetes à entrada.
+
+### Corrigido
+- A rampa em hélice é lisa (parecia uma escada) e tem um patamar à chegada ao terraço: o carro já não cai para a volta
+  de baixo ao sair dela.
+
 ## [0.20.0] — 2026-12-08
 
 O Shopping Aldeia com gente (terceira iteração da prova de conceito).

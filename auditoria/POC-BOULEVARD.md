@@ -144,3 +144,13 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   claraboia), as lojas com a cor ao fundo, paredes em tons, montras com estrado e o recheio pelo nome (cafés,
   livrarias, farmácias, barbearias). A notar: as pessoas lá dentro ficam escuras (o material delas não sabe que está
   dentro: só a luz do céu e a sombra do telhado); fica para a iteração 5 (a luz) ou 6.
+- 08/12 16h45: iteração 4 (0.21.0), o estacionamento. Os lugares (`parkingBays`: 2,5 × 5 m em filas a cada 16 m, sem
+  os que caem num pilar, à volta da hélice ou na faixa de saída dela) e os carros (`parkedCars`: 70% no G4, 55% no G5,
+  35% no terraço) entram no jogo como uma vista à parte na camada 'parked' (`game.ts`, `mallView`): desenham-se como os
+  da rua e o jogador pode entrar num deles. O terraço (`terrace`, no exterior: vê-se de cima) com os lugares, postes e
+  setas; a sinalização (`parkingSigns`: G4/G5 nos pilares perto da rampa, as placas verdes "↓ SAÍDA · RAMPA"); a
+  cancela com o totem (com colisão). A rampa: os gomos inclinados (era uma escada de degraus de 15 cm) e um patamar de
+  72° à cota do terraço (o piloto caía no buraco da laje para a volta de baixo ao sair). **O piloto**
+  (`tests/.mall-conduzir.mjs`: perseguição pura com A/D e W/S a ~15 km/h, o caminho com a cota, porque as voltas da
+  hélice se sobrepõem): da rua pela porta dos carros, sobe as 5 voltas, anda no terraço, vira, desce e sai para a rua —
+  977 de 980 pontos em 100 s, sem quedas nem paredes. Escolha: os carros não se mexem (não há trânsito lá dentro).
