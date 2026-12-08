@@ -18,6 +18,9 @@ interface DeckSeg {
   bz: number;
   half: number;
   kind: number;
+  /** Os troços vizinhos do mesmo tabuleiro (nas juntas do meio). */
+  prev?: DeckSeg;
+  next?: DeckSeg;
 }
 interface SolidPoly {
   bottom: number;
@@ -48,6 +51,7 @@ class ChunkPhys {
     this.holes = t.holes;
     for (const d of c.decks) {
       const half = d.width / 2 + 0.4;
+      let last: DeckSeg | undefined;
       for (let i = 0; i + 1 < d.pts.length / 3; i++) {
         const s: DeckSeg = {
           ax: d.pts[i * 3] + this.ox,
@@ -57,8 +61,11 @@ class ChunkPhys {
           by: d.pts[i * 3 + 4],
           bz: d.pts[i * 3 + 5] + this.oz,
           half,
-          kind: d.kind
+          kind: d.kind,
+          prev: last
         };
+        if (last) last.next = s;
+        last = s;
         this.decks.push(s);
       }
     }
@@ -99,6 +106,25 @@ class ChunkPhys {
       d = h[i + 1 + n * (j + 1)];
     return (a * (1 - tx) + b * tx) * (1 - tz) + (c * (1 - tx) + d * tx) * tz;
   }
+}
+
+/** O ponto cai num dos troços seguintes (dir 1) ou anteriores (-1) do mesmo tabuleiro, até quatro (os troços têm uns 4 m
+ * e a meia largura chega aos 10). */
+function covered(x: number, z: number, s: DeckSeg, dir: 1 | -1): boolean {
+  let q = dir > 0 ? s.next : s.prev;
+  for (let k = 0; q && k < 4; k++, q = dir > 0 ? q.next : q.prev) if (within(x, z, q, dir)) return true;
+  return false;
+}
+
+/** O ponto cai no troço (projeção dentro dele e a menos de meia largura). Em cima da junta (t = 0 de um, 1 do outro)
+ * conta só um dos dois lados, para os dois troços não se darem a vez um ao outro e o tabuleiro sumir ali. */
+function within(x: number, z: number, s: DeckSeg, dir: 1 | -1): boolean {
+  const vx = s.bx - s.ax,
+    vz = s.bz - s.az;
+  const l2 = vx * vx + vz * vz;
+  if (!l2) return false;
+  const t = ((x - s.ax) * vx + (z - s.az) * vz) / l2;
+  return (dir > 0 ? t > 0 && t <= 1 : t >= 0 && t < 1) && Math.hypot(s.ax + vx * t - x, s.az + vz * t - z) <= s.half;
 }
 
 /** Distância de p ao segmento e o parâmetro t. */
@@ -219,7 +245,14 @@ export class Ground {
     if (!Number.isNaN(t)) take(t, false);
     for (const s of this.cell(x, z)?.decks ?? []) {
       const [d, tt] = seg(x, z, s.ax, s.az, s.bx, s.bz);
-      if (d <= s.half) take(s.ay + (s.by - s.ay) * tt, true);
+      if (d > s.half) continue;
+      // além da ponta de um troço, numa junta do meio do tabuleiro, quem decide é o troço vizinho se o ponto cai nele:
+      // com a ponta presa, até meia largura antes de cada junta o chão ficava à altura dela, e as rampas dos viadutos
+      // eram escadas de 0,3 m a cada 4 m (o carro saltava). Só no lado de fora das curvas (o ponto fora dos dois
+      // troços) vale a altura da junta
+      if (tt >= 1 && covered(x, z, s, 1)) continue;
+      if (tt <= 0 && covered(x, z, s, -1)) continue;
+      take(s.ay + (s.by - s.ay) * tt, true);
     }
     if (best > -Infinity) return { y: best, deck: bestDeck };
     if (lowest < Infinity) return { y: lowest, deck: lowestDeck };

@@ -31,7 +31,8 @@ export const SECTION = {
   woods: 15, // as matas e os parques por ponto do terreno: as árvores deles nascem na leitura (versão 5)
   boxes: 16, // caixas simples (muros, cais, pilares) que o jogo monta (versão 5)
   signals: 17, // os semáforos (x, z do bloco), para o trânsito; opcional
-  wires: 18 // os cabos das linhas elétricas (do bloco do meio do vão), que o jogo monta; opcional
+  wires: 18, // os cabos das linhas elétricas (do bloco do meio do vão), que o jogo monta; opcional
+  streams: 19 // os cursos d'água estreitos em fita (rios, córregos, canais e valas com menos de 12 m); opcional
 } as const;
 
 /** Pormenores dos prédios (desenhados em instâncias, só de perto). */
@@ -491,6 +492,9 @@ export interface ChunkData {
   details?: Float32Array;
   /** Os cabos das linhas elétricas: x0, y0, z0, x1, y1, z1 (do bloco), flecha e espessura por cabo. */
   wires?: Float32Array;
+  /** Os cursos d'água estreitos (a fita de água ao longo da linha do OSM): por linha, o número de pontos, a meia
+   * largura e x, y, z de cada ponto (x e z do bloco, y à superfície da água). */
+  streams?: Float32Array;
   /** Prédios por montar (o worker monta-os e junta-os a buildings, details e solids). */
   plans?: BuildingPlan[];
   /** As peças das fachadas em relevo, montadas com os prédios (gen/facade.ts, PIECE números cada). */
@@ -878,6 +882,13 @@ export function encodeChunk(c: ChunkData): Uint8Array {
       w.array(wr);
     });
   }
+  if (c.streams?.length) {
+    const st = c.streams;
+    section(SECTION.streams, () => {
+      w.u32(st.length);
+      w.array(st);
+    });
+  }
   if (c.signals?.length) {
     const sg = c.signals;
     section(SECTION.signals, () => {
@@ -1015,6 +1026,9 @@ export function decodeChunk(buf: ArrayBuffer): ChunkData {
         break;
       case SECTION.wires:
         out.wires = new Float32Array(buf, at + 4, view.getUint32(at, true) * 8);
+        break;
+      case SECTION.streams:
+        out.streams = new Float32Array(buf, at + 4, view.getUint32(at, true));
         break;
       case SECTION.boxes: {
         const nb = view.getUint32(at, true);

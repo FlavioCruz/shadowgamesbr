@@ -23,6 +23,7 @@ import { fillLots } from './fill.ts';
 import { buildRoads } from './roads.ts';
 import { buildQuays } from './quays.ts';
 import { buildBridges } from './bridges.ts';
+import { buildStreams } from './streams.ts';
 import { isAqueduct, aqueductOf, buildAqueducts } from './aqueducts.ts';
 import { buildStairs } from './stairs.ts';
 import { buildProps } from './props.ts';
@@ -152,6 +153,8 @@ lap(`${br.bridges} pontes e viadutos, ${br.arches} arcos, ${br.tunnels} túneis`
 for (const d of br.decks.filter(d => def.reportBridges?.test(d.name))) console.log(`    ${d.name} (camada ${d.layer}): tabuleiro a ${d.midY.toFixed(1)} m no meio`);
 const rd = buildRoads(profiled, osm.roads, terrain, chunks, osm);
 lap(`ruas: ${rd.segments} troços, ${rd.props} objetos de rua`);
+const sm = buildStreams(osm.waterways, terrain, chunks);
+lap(`cursos d'água estreitos em fita: ${sm.lines} troços, ${sm.km.toFixed(1)} km`);
 // com os contornos do Overture, os vazios que sobram junto às ruas são reais (terrenos, muros, parques de
 // estacionamento): não se inventam prédios
 const filled = def.overture ? 0 : fillLots(osm.buildings, osm.roads, osm.areas, terrain);

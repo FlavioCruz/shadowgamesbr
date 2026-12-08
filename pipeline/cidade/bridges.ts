@@ -573,6 +573,40 @@ export function buildBridges(
         y[i] = Math.max(Math.min(y[i], deep), yA - 0.5 * s[i], yB - 0.5 * (L - s[i]));
       }
     }
+    // as vias em terra que passam por cima de um túnel de carros ou de comboio (a rua por cima de uma passagem inferior):
+    // ali o terreno fica, como a laje da rua (antes abria-se por baixo dela o buraco da boca e o carro parava sem chão ou
+    // caía na vala: as autoestradas do Porto paravam em cada passagem inferior), os muros acabam debaixo dela e o teto é a
+    // laje; o chão do túnel desce até 4,8 m abaixo dela (4,2 m de pé-direito e a laje), no máximo 2,5 m além do perfil.
+    // As vias que vão ao comprido por cima de um túnel raso (a Avenida da República, em Gaia, por cima do metro) também
+    // ficam com o chão: a vala da boca fica mais estreita, mas a rua não acaba num buraco
+    const over: { pts: P2[]; half: number }[] = [];
+    if (!foot) {
+      const mine = new Set(c.roads.flatMap(r => r.nodes));
+      const [cx0, cz0, cx1, cz1] = box(dense);
+      const marks: { s: number; y: number }[] = [];
+      for (let oi = 0; oi < overRoads.length; oi++) {
+        const o = overRoads[oi],
+          ob = overBox[oi];
+        if (o.bridge || ob[2] < cx0 || ob[0] > cx1 || ob[3] < cz0 || ob[1] > cz1) continue;
+        if (o.nodes.some(n => mine.has(n))) continue;
+        let hit = false;
+        const reach2 = (o.width / 2 + c.width / 2 + 1) ** 2;
+        for (let k = 0; k + 1 < o.pts.length; k++)
+          for (let i = 0; i + 1 < dense.length; i++) {
+            const x = segCross(dense[i], dense[i + 1], o.pts[k], o.pts[k + 1]);
+            if (!x) {
+              if (!hit && segDist2(dense[i][0], dense[i][1], o.pts[k], o.pts[k + 1]) <= reach2) hit = true;
+              continue;
+            }
+            hit = true;
+            marks.push({ s: s[i] + Math.hypot(x[0] - dense[i][0], x[1] - dense[i][1]), y: terrain.at(x[0], x[1]) - 4.8 });
+          }
+        if (hit) over.push({ pts: o.pts, half: o.width / 2 + 0.6 });
+      }
+      const y0 = y.slice();
+      for (let i = 0; i < y.length; i++) for (const m of marks) y[i] = Math.max(Math.min(y[i], m.y + 0.1 * Math.abs(s[i] - m.s)), y0[i] - 2.5);
+    }
+    const underOver = (x: number, z: number): boolean => over.some(o => o.pts.some((p, k) => k + 1 < o.pts.length && segDist2(x, z, p, o.pts[k + 1]) <= o.half * o.half));
     const pts: V3[] = dense.map(([x, z], i) => [x, y[i], z]);
     const half = c.width / 2;
     const road = c.roads[0];
@@ -584,6 +618,8 @@ export function buildBridges(
     const wallTop = (x: number, z: number, i: number) => {
       const g = terrain.at(x, z);
       if (foot) return g > y[i] + H + 0.6 ? y[i] + H : Math.max(y[i] + 1.1, g + 1);
+      // debaixo de uma via que passa por cima, o muro acaba debaixo dela (antes subia 1 m acima e fechava-a)
+      if (g <= y[i] + H + 1.5 && underOver(x, z)) return Math.max(y[i] + 2.5, g - 0.25);
       // na rampa aberta das bocas, um parapeito de 1 m acima do chão (antes subiam até ao teto e ficavam à vista)
       return g > y[i] + H + 1.5 ? y[i] + H : Math.max(y[i] + 1.1, g + 1);
     };
@@ -598,15 +634,22 @@ export function buildBridges(
         q = pts[i + 1];
       const parts = chunks.at((p[0] + q[0]) / 2, (p[2] + q[2]) / 2);
       if (!parts) continue;
-      // sem teto onde ele ficaria à vista (acima do chão): a rampa aberta das bocas
-      if (Math.min(terrain.at(p[0], p[2]) - p[1], terrain.at(q[0], q[2]) - q[1]) < H + 0.6) continue;
+      // sem teto onde ele ficaria à vista (acima do chão): a rampa aberta das bocas; debaixo de uma via que passa por cima,
+      // o teto é a laje dela, logo abaixo do chão (só a face de baixo)
+      const cover = Math.min(terrain.at(p[0], p[2]) - p[1], terrain.at(q[0], q[2]) - q[1]);
+      let top = H;
+      if (cover < H + 0.6) {
+        if (!underOver((p[0] + q[0]) / 2, (p[2] + q[2]) / 2)) continue;
+        top = Math.min(H, cover - 0.7);
+        if (top < 2.5) continue;
+      }
       const len = Math.hypot(q[0] - p[0], q[2] - p[2]) || 1;
       const sx = (-(q[2] - p[2]) / len) * (half + 0.9),
         sz = ((q[0] - p[0]) / len) * (half + 0.9);
-      for (const [dy, ny] of [
+      for (const [dy, ny] of (top < H ? [[top, -1]] : [
         [H, -1],
         [H + 0.6, 1]
-      ] as [number, number][])
+      ]) as [number, number][])
         parts.buildings.quad(
           [
             [p[0] + sx, p[1] + dy, p[2] + sz],
@@ -676,7 +719,7 @@ export function buildBridges(
         for (let ii = Math.max(0, i0); ii < Math.min(terrain.nx - 1, i1); ii++) {
           const ccx = terrain.x0 + (ii + 0.5) * terrain.step,
             ccz = terrain.z0 + (j + 0.5) * terrain.step;
-          if (Math.hypot(ccx - x, ccz - z) <= r + terrain.step * 0.5 && inward(i, ccx, ccz)) terrain.holes[ii + (terrain.nx - 1) * j] = 1;
+          if (Math.hypot(ccx - x, ccz - z) <= r + terrain.step * 0.5 && inward(i, ccx, ccz) && !underOver(ccx, ccz)) terrain.holes[ii + (terrain.nx - 1) * j] = 1;
         }
     }
     // na rampa aberta das bocas, uma faixa de 2,8 m à altura do chão por fora de cada muro: os buracos do terreno vão um

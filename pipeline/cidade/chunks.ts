@@ -32,6 +32,8 @@ export interface Parts {
   signals: number[];
   /** Cabos das linhas elétricas: x0, y0, z0, x1, y1, z1 (do bloco), flecha, espessura. */
   wires: number[];
+  /** Cursos d'água estreitos em fita: por linha, o número de pontos, a meia largura e x, y, z (do bloco). */
+  streams: number[];
 }
 
 export class ChunkSet {
@@ -68,7 +70,8 @@ export class ChunkSet {
         graph: { ids: [], nodes: [], edges: [], info: [], index: new Map() },
         labels: [],
         signals: [],
-        wires: []
+        wires: [],
+        streams: []
       };
       this.map.set(key, p);
     }
@@ -170,7 +173,8 @@ export function encodeAll(set: ChunkSet, terrain: Terrain): Map<string, Uint8Arr
         graph: { ids: Float64Array.from(p.graph.ids), nodes: Float32Array.from(p.graph.nodes), edges: Uint32Array.from(p.graph.edges), info: Uint8Array.from(p.graph.info) },
         labels: p.labels,
         signals: p.signals.length ? Float32Array.from(p.signals) : undefined,
-        wires: p.wires.length ? Float32Array.from(p.wires) : undefined
+        wires: p.wires.length ? Float32Array.from(p.wires) : undefined,
+        streams: p.streams.length ? Float32Array.from(p.streams) : undefined
       };
       out.set(chunkKey(cx, cz), encodeChunk(data));
     }

@@ -36,10 +36,16 @@ export interface Terrain {
   at0?(x: number, z: number): number;
   /** O nível da água interior (lagos, açudes, rios acima do mar) em cada ponto; NaN no resto (terra e o mar, a 0). */
   wl?: Float32Array;
+  /** O nível da água dos pontos que só têm um curso estreito (desenhado em fita, streams.ts, e não na grelha); NaN no
+   * resto. */
+  stream?: Float32Array;
   /** A classe de mata de cada ponto (props.ts) e as regras de cada classe: as árvores nascem na leitura do bloco. */
   woods?: Uint8Array;
   woodRules?: WoodRule[];
 }
+
+/** Os cursos d'água em linha mais estreitos que isto (m) desenham-se em fita (streams.ts) e não na grelha. */
+export const STREAM_MAX = 12;
 
 /**
  * O nível da água acima do mar, ponto a ponto. O relevo nas células de água (o Lidar regista a superfície da água nos
@@ -830,10 +836,17 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       }
     });
   }
-  // os cursos d'água em linha (rios, córregos, canais, valas): as células a meia largura do eixo (no mínimo meia
-  // célula, para os estreitos não sumirem na grelha de 4 m)
+  // os cursos d'água em linha (rios, córregos, canais, valas): os pontos a meia largura do eixo menos meia célula (o
+  // jogo desenha a água até meio caminho dos pontos sem água: com o raio inteiro mais meia célula, como antes, um
+  // córrego de 3 m saía com 11) e no mínimo a pouco mais de meia célula, para cada curso ter pelo menos uma fila de
+  // pontos com água
+  const lineWater = new Uint8Array(nx * nz);
+  // os pontos com água só de um curso estreito (abaixo de STREAM_MAX: córregos, valas, canais e rios estreitos): a água
+  // deles desenha-se em fita, ao longo da linha (streams.ts), e não na grelha (aos degraus de 4 m)
+  const areaWater = water.slice();
+  const narrow = new Uint8Array(nx * nz);
   for (const wy of waterways) {
-    const r = wy.width / 2 + step * 0.5;
+    const r = Math.max(wy.width / 2 - step * 0.5, step * 0.55);
     for (let s = 0; s + 1 < wy.pts.length; s++) {
       const [ax, az] = wy.pts[s],
         [bx, bz] = wy.pts[s + 1];
@@ -852,6 +865,10 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
           if (Math.hypot(ax + vx * t - px, az + vz * t - pz) > r) continue;
           const k = i + nx * j;
           water[k] = 1;
+          // (um ponto de um curso largo nunca é só de um estreito)
+          if (wy.width < STREAM_MAX && lineWater[k] !== 2) narrow[k] = 1;
+          else narrow[k] = 0;
+          lineWater[k] = wy.width < STREAM_MAX ? Math.max(lineWater[k], 1) : 2;
           gnd[k] = GROUND.water;
           prio[k] = PRIORITY.water;
         }
@@ -860,7 +877,15 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   // terra firme: debaixo dos prédios e das ruas (fora das pontes e dos túneis). Nunca é água: as áreas de rio do OSM
   // que passam por cima da rua do cais afundavam-na, e o mar entrava pela orla por uma falha na linha da costa
   const blocked = new Uint8Array(nx * nz);
-  for (const ring of built) rasterPolygon([ring], x0, z0, step, nx, nz, (i, j) => (blocked[i + nx * j] = 1));
+  // só a faixa (mais 1 m) e os prédios: o que tira a água dos cursos em linha (os rios entre as duas faixas de uma
+  // avenida, o Maracanã, o canal do Leblon: com os 2 m de passeio de cada lado sobrava uma fila de pontos e o rio
+  // sumia)
+  const blockedCore = new Uint8Array(nx * nz);
+  for (const ring of built)
+    rasterPolygon([ring], x0, z0, step, nx, nz, (i, j) => {
+      blocked[i + nx * j] = 1;
+      blockedCore[i + nx * j] = 1;
+    });
   for (const r of roads) {
     if (r.bridge || r.tunnel || r.cls > ROAD.steps) continue;
     // a faixa e mais 2 m de cada lado (a borda e o passeio também não podem ficar na água)
@@ -880,7 +905,9 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
           const px = x0 + i * step,
             pz = z0 + j * step;
           const t = Math.max(0, Math.min(1, ((px - ax) * vx + (pz - az) * vz) / l2));
-          if (Math.hypot(ax + vx * t - px, az + vz * t - pz) <= rr) blocked[i + nx * j] = 1;
+          const d = Math.hypot(ax + vx * t - px, az + vz * t - pz);
+          if (d <= rr) blocked[i + nx * j] = 1;
+          if (d <= r.width / 2 + 1) blockedCore[i + nx * j] = 1;
         }
     }
   }
@@ -975,7 +1002,7 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   }
   let unflooded = 0;
   for (let k = 0; k < nx * nz; k++)
-    if (water[k] && blocked[k]) {
+    if (water[k] && (lineWater[k] ? blockedCore[k] : blocked[k])) {
       water[k] = 0;
       gnd[k] = city().bareGround === 'grass' ? GROUND.grass : GROUND.urban;
       unflooded++;
@@ -1306,7 +1333,17 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
   }
   for (let k = 0; k < nx * nz; k++) if (weight[k] > 0) h[k] = Math.max(LAND_MIN, h[k] + (target[k] - h[k]) * weight[k]);
   const holes = new Uint8Array((nx - 1) * (nz - 1));
-  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, at0, wl }, profiled, anchors, needs, targets };
+  // os pontos só de cursos estreitos: o nível deles passa para `stream` (a fita) e sai da grelha da água
+  const stream = new Float32Array(nx * nz).fill(NaN);
+  let streamPts = 0;
+  for (let k = 0; k < nx * nz; k++)
+    if (narrow[k] && water[k] && !areaWater[k] && !seaCell[k] && !Number.isNaN(wl[k])) {
+      stream[k] = wl[k];
+      wl[k] = NaN;
+      streamPts++;
+    }
+  if (streamPts) console.log(`  cursos estreitos em fita: ${streamPts} pontos tirados da grelha da água`);
+  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, at0, wl, stream }, profiled, anchors, needs, targets };
 }
 
 const smooth = (t: number): number => {

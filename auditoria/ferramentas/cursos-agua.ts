@@ -1,6 +1,6 @@
 // node auditoria/ferramentas/cursos-agua.ts <jogo>/<escala> <osm-<escala>.json do cache>
 // Que parte dos quilómetros de rios, córregos, canais e valas a céu aberto do OSM aparece como água no jogo: amostra
-// cada curso a cada 8 m e olha o tipo de chão do ponto do terreno mais perto (ou o nível de água interior).
+// cada curso a cada 8 m e olha se a célula do terreno onde cai fica desenhada como água (ver isWater).
 import { fileURLToPath } from 'node:url';
 import { readFileSync, existsSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -26,23 +26,52 @@ const chunk = (cx: number, cz: number) => {
   }
   return cache.get(key);
 };
+// à vista como água: a água interior do jogo (src/cidade/world/chunkview.ts, waterGeometry) vai até meio caminho entre
+// os pontos com água e os sem; aqui, a fração dos cantos com água pesada pela posição na célula (bilinear) a 0,5 ou
+// mais, ou dentro da fita de um curso estreito (os com menos de 12 m: pipeline/cidade/streams.ts). O mar (tipo água)
+// conta da mesma maneira. Antes bastava um dos quatro cantos, e um rio de uma só fila de pontos
+// contava como presente sem nenhum triângulo desenhado (o jogo de então pedia três cantos)
 const isWater = (x: number, z: number): boolean | null => {
   const cx = Math.floor(x / 500),
     cz = Math.floor(z / 500);
   const c = chunk(cx, cz);
   if (!c?.terrain) return null;
   const t = c.terrain;
-  // o ponto da grelha mais perto e os vizinhos (um curso estreito pode cair entre dois pontos)
-  const fi = (x - cx * 500) / t.step,
-    fj = (z - cz * 500) / t.step;
-  for (const [di, dj] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-    const i = Math.min(t.n - 1, Math.floor(fi) + di),
-      j = Math.min(t.n - 1, Math.floor(fj) + dj);
-    const k = i + t.n * j;
-    if (t.ground[k] === GROUND.water || (t.water && !Number.isNaN(t.water[k]))) return true;
+  const fx = (x - cx * 500) / t.step,
+    fz = (z - cz * 500) / t.step;
+  const i = Math.min(t.n - 2, Math.floor(fx)),
+    j = Math.min(t.n - 2, Math.floor(fz));
+  const tx = fx - i,
+    tz = fz - j;
+  const w = (k: number) => (t.water && !Number.isNaN(t.water[k])) || t.ground[k] === GROUND.water ? 1 : 0;
+  const k = i + t.n * j;
+  const v = (w(k) * (1 - tx) + w(k + 1) * tx) * (1 - tz) + (w(k + t.n) * (1 - tx) + w(k + t.n + 1) * tx) * tz;
+  if (v >= 0.5) return true;
+  // ou dentro da fita de um curso estreito (c.streams)
+  const S = c.streams as Float32Array | undefined;
+  if (!S) return false;
+  const lx = x - cx * 500,
+    lz = z - cz * 500;
+  for (let o = 0; o < S.length; ) {
+    const n = S[o],
+      h = S[o + 1],
+      p = o + 2;
+    for (let q = 0; q + 1 < n; q++) {
+      const ax = S[p + q * 3],
+        az = S[p + q * 3 + 2],
+        bx = S[p + q * 3 + 3],
+        bz = S[p + q * 3 + 5];
+      const vx = bx - ax,
+        vz = bz - az,
+        l2 = vx * vx + vz * vz || 1;
+      const u = Math.max(0, Math.min(1, ((lx - ax) * vx + (lz - az) * vz) / l2));
+      if (Math.hypot(ax + vx * u - lx, az + vz * u - lz) <= h + 0.5) return true;
+    }
+    o = p + n * 3;
   }
   return false;
 };
+const lost = new Map<string, number>();
 const KINDS = new Set(['river', 'stream', 'canal', 'drain', 'ditch', 'tidal_channel']);
 const osm = JSON.parse(readFileSync(osmFile, 'utf8'));
 const tot: Record<string, [number, number]> = {};
@@ -67,6 +96,11 @@ for (const e of osm) {
       const r = (tot[t.waterway] ??= [0, 0]);
       r[0] += L / n;
       if (w) r[1] += L / n;
+      else if (t.name) {
+        lost.set(t.name, (lost.get(t.name) ?? 0) + L / n);
+        // NOME=<nome>: os pontos desse curso que não se veem
+        if (process.env.NOME === t.name && Math.random() < 0.15) console.log('  falta em', Math.round(x), Math.round(z));
+      }
     }
   }
 }
@@ -77,4 +111,6 @@ for (const [k, [l, w]] of Object.entries(tot).sort((a, b) => b[1][0] - a[1][0]))
   all += l;
   ok += w;
 }
-console.log(`${target}: cursos d'água a céu aberto ${(all / 1000).toFixed(1)} km; presentes como água ${((100 * ok) / all).toFixed(1)}%`);
+console.log(`${target}: cursos d'água a céu aberto ${(all / 1000).toFixed(1)} km; à vista como água ${((100 * ok) / all).toFixed(1)}%`);
+console.log('os com nome que mais faltam (km):');
+for (const [k, l] of [...lost].sort((a, b) => b[1] - a[1]).slice(0, 25)) console.log(`  ${(l / 1000).toFixed(2).padStart(6)}  ${k}`);

@@ -1631,14 +1631,22 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
 
 /** A água: a dos blocos (rios, lagos, o mar junto à costa) e, com `sea`, o plano do mar que segue a câmara (só onde o
  * mapa geral diz que há mar). */
-export function waterMaterial(opts: { sea?: boolean } = {}): THREE.ShaderMaterial {
+export function waterMaterial(opts: { sea?: boolean; wet?: boolean } = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: U,
-    defines: opts.sea ? { SEA_PLANE: 1 } : {},
+    // WET: a água interior, cortada onde o atributo `wet` interpolado fica abaixo de 0,5 (a beira, ver chunkview.ts)
+    defines: { ...(opts.sea ? { SEA_PLANE: 1 } : {}), ...(opts.wet ? { WET: 1 } : {}) },
     vertexShader: /* glsl */ `
       ${VERT_HEAD}
+      #ifdef WET
+      attribute float wet;
+      varying float vWet;
+      #endif
       void main() {
         vec3 p = position;
+        #ifdef WET
+        vWet = wet;
+        #endif
         ${VERT_TAIL}
       }`,
     fragmentShader: /* glsl */ `
@@ -1647,7 +1655,13 @@ export function waterMaterial(opts: { sea?: boolean } = {}): THREE.ShaderMateria
         float ph = dot(p, dir) * freq + time * speed;
         return dir * cos(ph) * freq * amp;
       }
+      #ifdef WET
+      varying float vWet;
+      #endif
       void main() {
+        #ifdef WET
+        if (vWet < 0.5) discard;
+        #endif
         float dist = length(vWorld - cameraPosition);
         // as cristas torcidas por ruído (duas ondas regulares cruzadas fazem um xadrez ao longe)
         vec2 p = vWorld.xz + (vec2(noise2(vWorld.xz * 0.02), noise2(vWorld.xz * 0.02 + 17.0)) - 0.5) * 14.0;

@@ -16,6 +16,8 @@ export interface Kit {
   terrain: THREE.Material;
   /** A água interior (lagos, açudes, rios acima do mar): o mesmo material do plano do mar. */
   water: THREE.Material;
+  /** Os cursos d'água estreitos em fita (o material da água sem o corte da beira). */
+  stream: THREE.Material;
   road: THREE.Material;
   prop: THREE.Material;
   sway: THREE.Material;
@@ -153,41 +155,100 @@ function terrainGeometry(c: ChunkData): THREE.BufferGeometry {
   return g;
 }
 
-/** A superfície da água interior: as células com os quatro cantos com água, ao nível de cada canto (os rios descem). */
+/**
+ * A superfície da água interior, ao nível de cada ponto (os rios descem): as células com algum canto com água, e o
+ * atributo `wet` (1 nos pontos com água, 0 nos outros) corta-a a meio caminho (o material da água com WET). A beira sai
+ * em diagonal e não aos degraus da grelha de 4 m, e um rio de uma só fila de pontos vê-se (antes só as células com três
+ * cantos com água tinham triângulos: um rio estreito sumia e via-se o chão, a calçada no Porto). Os pontos sem água ficam
+ * ao nível médio dos vizinhos com água (debaixo da margem, que os tapa).
+ */
 function waterGeometry(c: ChunkData): THREE.BufferGeometry | null {
   const t = c.terrain!;
   const W = t.water;
   if (!W) return null;
   const n = t.n,
     step = t.step;
+  const has = (k: number) => !Number.isNaN(W[k]);
   const pos = new Float32Array(n * n * 3);
+  const wet = new Float32Array(n * n);
   for (let j = 0; j < n; j++)
     for (let i = 0; i < n; i++) {
       const k = i + n * j;
+      let y = 0;
+      if (has(k)) {
+        y = W[k];
+        wet[k] = 1;
+      } else {
+        let sum = 0,
+          cnt = 0;
+        for (let dj = -1; dj <= 1; dj++)
+          for (let di = -1; di <= 1; di++) {
+            const a = i + di,
+              b = j + dj;
+            if (a < 0 || b < 0 || a >= n || b >= n) continue;
+            const q = a + n * b;
+            if (has(q)) (sum += W[q]), cnt++;
+          }
+        if (cnt) y = sum / cnt;
+      }
       pos[k * 3] = i * step;
-      pos[k * 3 + 1] = Number.isNaN(W[k]) ? 0 : W[k];
+      pos[k * 3 + 1] = y;
       pos[k * 3 + 2] = j * step;
     }
   const idx: number[] = [];
-  const has = (k: number) => !Number.isNaN(W[k]);
   for (let j = 0; j < n - 1; j++)
     for (let i = 0; i < n - 1; i++) {
       const a = i + n * j,
         b = a + 1,
         d = a + n,
         e = d + 1;
-      // a célula inteira, ou o triângulo que tem os três cantos com água (as margens em diagonal)
-      if (has(a) && has(b) && has(d) && has(e)) idx.push(a, d, b, b, d, e);
-      else if (has(a) && has(d) && has(b)) idx.push(a, d, b);
-      else if (has(b) && has(d) && has(e)) idx.push(b, d, e);
-      else if (has(a) && has(d) && has(e)) idx.push(a, d, e);
-      else if (has(a) && has(e) && has(b)) idx.push(a, e, b);
+      if (has(a) || has(d) || has(b)) idx.push(a, d, b);
+      if (has(b) || has(d) || has(e)) idx.push(b, d, e);
     }
   if (!idx.length) return null;
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('wet', new THREE.BufferAttribute(wet, 1));
   g.setIndex(idx);
   g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return g;
+}
+
+/** Os cursos d'água estreitos (c.streams): uma fita por linha, com a meia largura dela, à altura da água de cada ponto. */
+function streamGeometry(c: ChunkData): THREE.BufferGeometry | null {
+  const S = c.streams;
+  if (!S?.length) return null;
+  const pos: number[] = [],
+    idx: number[] = [];
+  for (let o = 0; o < S.length; ) {
+    const n = S[o],
+      h = S[o + 1];
+    const p = o + 2;
+    const base = pos.length / 3;
+    for (let i = 0; i < n; i++) {
+      const a = Math.max(0, i - 1),
+        b = Math.min(n - 1, i + 1);
+      let tx = S[p + b * 3] - S[p + a * 3],
+        tz = S[p + b * 3 + 2] - S[p + a * 3 + 2];
+      const l = Math.hypot(tx, tz) || 1;
+      tx /= l;
+      tz /= l;
+      const x = S[p + i * 3],
+        y = S[p + i * 3 + 1],
+        z = S[p + i * 3 + 2];
+      pos.push(x - tz * h, y, z + tx * h, x + tz * h, y, z - tx * h);
+      if (i) {
+        const q = base + (i - 1) * 2;
+        idx.push(q, q + 2, q + 1, q + 1, q + 2, q + 3);
+      }
+    }
+    o = p + n * 3;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
+  g.setIndex(idx);
   g.computeBoundingSphere();
   return g;
 }
@@ -271,6 +332,8 @@ export function buildChunkView(c: ChunkData, kit: Kit, surface: (x: number, z: n
     const wg = waterGeometry(c);
     if (wg) add(wg, kit.water, 0, false);
   }
+  const sg = streamGeometry(c);
+  if (sg) add(sg, kit.stream, 0, false);
   if (c.roads && c.roads.idx.length) add(meshGeometry(c.roads), kit.road, 1, false);
   if (c.buildings && c.buildings.idx.length) add(meshGeometry(c.buildings), kit.building).layers.enable(PREPASS);
 

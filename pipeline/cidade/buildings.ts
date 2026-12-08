@@ -8,7 +8,7 @@ import { project } from '../../src/cidade/data/geo.ts';
 import { city } from './city.ts';
 import { CELL, FLOOR } from '../../src/cidade/data/atlas.ts';
 import type { Terrain } from './terrain.ts';
-import type { Building, Ring, Wall, Road, Area } from './osm.ts';
+import type { Building, Ring, Wall, Road, Area, P2 } from './osm.ts';
 import { ROAD, DETAIL, quantRing } from '../../src/cidade/data/format.ts';
 import { rnd, rgb, tint, centroid } from '../../src/cidade/gen/geom.ts';
 import { ringArea, pointInRing } from './osm.ts';
@@ -199,6 +199,36 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
 }
 
 /** Deixa o contorno externo no sentido positivo e os pátios no negativo (a normal da parede sai certa). */
+/** O parâmetro (0 a 1) em p-q onde o segmento p-q corta a-b, ou null. */
+function segX(p: P2, q: P2, a: P2, b: P2): number | null {
+  const d1x = q[0] - p[0],
+    d1z = q[1] - p[1],
+    d2x = b[0] - a[0],
+    d2z = b[1] - a[1];
+  const den = d1x * d2z - d1z * d2x;
+  if (Math.abs(den) < 1e-9) return null;
+  const t = ((a[0] - p[0]) * d2z - (a[1] - p[1]) * d2x) / den,
+    u = ((a[0] - p[0]) * d1z - (a[1] - p[1]) * d1x) / den;
+  return t >= 0 && t <= 1 && u >= 0 && u <= 1 ? t : null;
+}
+
+/** O contorno cortado pelo semiplano f(v) ≥ 0 (Sutherland-Hodgman). */
+function clipHalf(ring: P2[], f: (v: P2) => number): P2[] {
+  const out: P2[] = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i],
+      b = ring[(i + 1) % ring.length];
+    const fa = f(a),
+      fb = f(b);
+    if (fa >= 0) out.push(a);
+    if (fa >= 0 !== fb >= 0) {
+      const t = fa / (fa - fb);
+      out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+    }
+  }
+  return out;
+}
+
 function orient(r: Ring, positive: boolean): Ring {
   return ringArea(r) > 0 === positive ? r : r.slice().reverse();
 }
@@ -435,12 +465,111 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const hb = num(b.tags.height) || 0;
     for (const [p, par] of parent) if (par === b && !(num(p.tags.min_height) >= hb - 0.5)) skipPart.add(p);
   }
+  // as passagens por baixo dos prédios: uma via em terra (de carro ou pedonal) que atravessa o contorno de um lado ao
+  // outro passa num vão de 4,5 m de altura; a parte do prédio por cima dela fica no ar (num prédio de um piso, sai).
+  // Antes o prédio era sólido do chão ao telhado e a rua acabava contra a parede (no Porto, 4,7 km de ruas com um
+  // prédio em cima do eixo: as passagens para as ilhas, as ruas por baixo de prédios)
+  const parents = new Set(parent.values());
+  const passGrid = new Map<string, Road[]>();
+  const RGP = 50;
+  for (const r of roads) {
+    if (r.tunnel || r.bridge || r.pts.length < 2) continue;
+    const seen = new Set<string>();
+    for (const [x, z] of r.pts) {
+      const k = `${Math.floor(x / RGP)},${Math.floor(z / RGP)}`;
+      if (seen.has(k)) continue;
+      seen.add(k);
+      if (!passGrid.has(k)) passGrid.set(k, []);
+      passGrid.get(k)!.push(r);
+    }
+  }
+  // (os troços longos também caem nas células do meio)
+  for (const r of roads) {
+    if (r.tunnel || r.bridge) continue;
+    for (let i = 0; i + 1 < r.pts.length; i++) {
+      const [ax, az] = r.pts[i],
+        [bx, bz] = r.pts[i + 1];
+      const n = Math.ceil(Math.hypot(bx - ax, bz - az) / (RGP / 2));
+      for (let k = 1; k < n; k++) {
+        const key = `${Math.floor((ax + ((bx - ax) * k) / n) / RGP)},${Math.floor((az + ((bz - az) * k) / n) / RGP)}`;
+        const l = passGrid.get(key) ?? [];
+        if (!l.includes(r)) passGrid.set(key, [...l, r]);
+      }
+    }
+  }
+  const roadsNear = (x0: number, z0: number, x1: number, z1: number): Road[] => {
+    const out = new Set<Road>();
+    for (let gx = Math.floor(x0 / RGP); gx <= Math.floor(x1 / RGP); gx++) for (let gz = Math.floor(z0 / RGP); gz <= Math.floor(z1 / RGP); gz++) for (const r of passGrid.get(`${gx},${gz}`) ?? []) out.add(r);
+    return [...out];
+  };
+  const work: Building[] = [];
+  let passages = 0;
+  for (const b of list) {
+    if (b.part || covered.has(b) || b.holes.length || parents.has(b) || isCanopy(b.tags) || landmarkOf(b, b.tags.name || '')) {
+      work.push(b);
+      continue;
+    }
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (const [x, z] of b.outer) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+    let cut: { p: P2; u: P2; hw: number } | null = null;
+    for (const r of roadsNear(x0, z0, x1, z1)) {
+      if (r.cls > ROAD.pedestrian) continue;
+      // os pontos onde a via corta o contorno, pela distância ao longo dela
+      const xs: { s: number; p: P2 }[] = [];
+      let acc = 0;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const a = r.pts[i],
+          c = r.pts[i + 1];
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+        for (let k = 0; k < b.outer.length; k++) {
+          const e0 = b.outer[k],
+            e1 = b.outer[(k + 1) % b.outer.length];
+          const x = segX(a, c, e0, e1);
+          if (x !== null) xs.push({ s: acc + L * x, p: [a[0] + (c[0] - a[0]) * x, a[1] + (c[1] - a[1]) * x] });
+        }
+        acc += L;
+      }
+      if (xs.length < 2) continue;
+      xs.sort((m, n) => m.s - n.s);
+      const p = xs[0].p,
+        q = xs[xs.length - 1].p;
+      const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
+      if (L < 2) continue;
+      cut = { p, u: [(q[0] - p[0]) / L, (q[1] - p[1]) / L], hw: Math.max(1.6, r.width / 2 + 0.4) };
+      break;
+    }
+    if (!cut) {
+      work.push(b);
+      continue;
+    }
+    const { p, u, hw } = cut;
+    const side = (v: P2) => -(v[0] - p[0]) * u[1] + (v[1] - p[1]) * u[0];
+    const left = clipHalf(b.outer, v => -side(v) - hw),
+      right = clipHalf(b.outer, v => side(v) - hw),
+      mid = clipHalf(clipHalf(b.outer, v => side(v) + hw), v => hw - side(v));
+    const lv = num(b.tags['building:levels']),
+      ht = num(b.tags.height);
+    const low = (ht > 0 && ht < 7) || (lv > 0 && lv < 2) || /^(garage|garages|shed|hut|kiosk|roof)$/.test(b.tags.building ?? '');
+    const g = groundOf(b);
+    for (const [ring, air] of [
+      [left, false],
+      [right, false],
+      [mid, true]
+    ] as [P2[], boolean][]) {
+      if (ring.length < 3 || Math.abs(ringArea(ring)) < 6 || (air && low)) continue;
+      const piece: Building = { ...b, outer: ring, tags: air ? { ...b.tags, min_height: '4.5' } : b.tags };
+      grounds.set(piece, g);
+      work.push(piece);
+    }
+    passages++;
+  }
+  if (passages) console.log(`  passagens por baixo de prédios: ${passages}`);
   let made = 0;
   // os prédios primeiro e as partes depois: a parte por cima de um prédio que subiu (o telhado acima do terreno à
   // volta, mais abaixo) sobe o mesmo
   const raised = new Map<Building, number>(),
     tops = new Map<Building, number>();
-  for (const b of [...list.filter(b => !b.part), ...list.filter(b => b.part)]) {
+  for (const b of [...work.filter(b => !b.part), ...work.filter(b => b.part)]) {
     if (covered.has(b) || skipPart.has(b)) continue;
     const raw = orient(simplify(b.outer), true);
     if (raw.length < 3 || Math.abs(ringArea(raw)) < 4) continue;
@@ -691,11 +820,33 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     }
     made++;
   }
-  // muralhas e muros
+  // muralhas e muros; onde um muro corta uma via (em terra), fica o vão dela (o portão do OSM aberto): antes o muro
+  // fechava a via, e no Porto 4,9 km de vias de serviço acabavam num muro
+  const wallPieces = (w: Wall, ax: number, az: number, bx: number, bz: number): [number, number, number, number][] => {
+    const gaps: [number, number][] = [];
+    const len = Math.hypot(bx - ax, bz - az) || 1;
+    for (const r of roadsNear(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz))) {
+      if (r.cls > ROAD.track || r.cls === ROAD.tram || r.cls === ROAD.rail) continue;
+      const g = (Math.max(1.2, r.width / 2 + 0.5) + w.thick / 2) / len;
+      for (let i = 0; i + 1 < r.pts.length; i++) {
+        const t = segX([ax, az], [bx, bz], r.pts[i], r.pts[i + 1]);
+        if (t !== null) gaps.push([t - g, t + g]);
+      }
+    }
+    if (!gaps.length) return [[ax, az, bx, bz]];
+    gaps.sort((m, n) => m[0] - n[0]);
+    const out: [number, number, number, number][] = [];
+    let t0 = 0;
+    for (const [g0, g1] of gaps) {
+      if (g0 > t0) out.push([ax + (bx - ax) * t0, az + (bz - az) * t0, ax + (bx - ax) * Math.min(1, g0), az + (bz - az) * Math.min(1, g0)]);
+      t0 = Math.max(t0, g1);
+    }
+    if (t0 < 1) out.push([ax + (bx - ax) * t0, az + (bz - az) * t0, bx, bz]);
+    return out;
+  };
   for (const w of walls) {
-    for (let i = 0; i + 1 < w.pts.length; i++) {
-      const [ax, az] = w.pts[i],
-        [bx, bz] = w.pts[i + 1];
+    for (let i = 0; i + 1 < w.pts.length; i++)
+      for (const [ax, az, bx, bz] of wallPieces(w, w.pts[i][0], w.pts[i][1], w.pts[i + 1][0], w.pts[i + 1][1])) {
       const len = Math.hypot(bx - ax, bz - az);
       if (len < 0.3) continue;
       const mx = (ax + bx) / 2,
