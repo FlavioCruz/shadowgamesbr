@@ -115,6 +115,11 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   de ponta a ponta; a foto mostra reboco branco com as molduras de granito. Os marcos da cidade passam a aceitar a cor
   (`Landmark.color`) e o Paço tem a entrada própria: reboco branco, com os cunhais e as molduras de pedra da regra do
   centro histórico (`scratchpad` se2). Falta o portal barroco do meio e a varanda corrida.
+- **Matosinhos** (o par `matosinhos`, P 2: "palmeiras numa rua do centro; azulejo em vez de pedra clara"): duas regras
+  do Porto, que fazem sentido em geral mas não mudam este par: o azulejo só nas casas até 15 m nas zonas históricas
+  (as mais altas com reboco, pedra clara ou pastilha) e as palmeiras inteiras só até 150 m do mar (eram 400). Neste
+  sítio o prédio da direita tem ~13 m no mapa (fica de azulejo) e as palmeiras ficam (a 300 m do mar o fator mal desce,
+  ou são palmeiras do OSM). Fica como está.
 - **Lote pronto (08/12, 20h): A Invicta 0.26.0 e Cidade Maravilhosa 0.26.0** (as cúpulas, os lados de rua nos passeios
   largos, a habitação sem cara de escritório, as coberturas de vidro), os dois mapas refeitos, os testes a passar; os
   históricos estão escritos como "por publicar". À espera do "publica" do dono (a regra normal, fora da PoC). No par de

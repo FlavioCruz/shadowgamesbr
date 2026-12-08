@@ -47,12 +47,20 @@ export const CITY: CityDef = {
         : r < 0.85
           ? CELL.reboco
           : CELL.azulejo
+      // (o azulejo nas casas antigas estreitas, até 15 m; os mais altos destas zonas com reboco, pedra clara ou pastilha: o
+      // par da marginal de Matosinhos, um prédio de pedra clara que saía de azulejo)
       : hw > 0.15 && h < 26
-      ? r < 0.62
-        ? CELL.reboco
-        : r < 0.86
-          ? CELL.azulejo
-          : CELL.granito
+      ? h < 15
+        ? r < 0.62
+          ? CELL.reboco
+          : r < 0.86
+            ? CELL.azulejo
+            : CELL.granito
+        : r < 0.45
+          ? CELL.reboco
+          : r < 0.8
+            ? CELL.granito
+            : CELL.pastilha
       // (commercial e retail não: no Porto e em Gaia são quase sempre prédios de habitação com lojas em baixo, e saíam como
       // escritórios de vidro: o par do centro de Gaia)
       : /^(office|hotel|hospital|university|college|public|government|civic|industrial)$/.test(ctx.kind)
@@ -86,7 +94,8 @@ export const CITY: CityDef = {
   // a telha em três quartos dos telhados que a podem ter (nos pares aéreos dos Aliados e de São Bento o jogo tinha o dobro
   // dos píxeis cor de telha do ortofoto: no Porto antigo há muitas coberturas planas e de zinco)
   tileRoofs: 0.75,
-  trees: { street: 0.15, avenue: 0.7, avenuePalms: 0.08, palmCoast: [400, 1500, 0.03] },
+  // (as palmeiras inteiras só na marginal, até 150 m do mar; eram 400 m e chegavam às ruas do centro de Matosinhos)
+  trees: { street: 0.15, avenue: 0.7, avenuePalms: 0.08, palmCoast: [150, 1500, 0.03] },
   // fiação aérea nos bairros de fora (no centro os cabos vão enterrados)
   streetWires: 0.3,
   acUnits: 0.08,
