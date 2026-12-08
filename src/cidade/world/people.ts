@@ -77,6 +77,8 @@ export class People {
   crowd: Crowd | null = null;
   /** O jogador a pé, desenhado como mais uma pessoa da multidão (posição, rumo para +z, clipe e ritmo). */
   player: { x: number; y: number; z: number; yaw: number; clip: string; t: number; kind: number } | null = null;
+  /** Mais gente desenhada pela mesma multidão no mesmo quadro (a do shopping: world/mall.ts). */
+  extras: ((crowd: Crowd, cam: THREE.Vector3, dt: number) => void)[] = [];
   max = 160;
   /** O máximo de dia (a qualidade); de noite há menos gente na rua. */
   maxBase = 160;
@@ -362,6 +364,7 @@ export class People {
         if (d > this.radius) continue;
         crowd.add(p.kind, d < CROWD_NEAR, p.x, p.y + (p.clip === 'sentado' ? SEAT_DROP : -0.02), p.z, p.yaw, crowd.has(p.kind, p.clip) ? p.clip : 'parado', p.offset, 1, d < CROWD_SHADOW);
       }
+    if (crowd) for (const f of this.extras) f(crowd, cam, dt);
     const pl = this.player;
     // o tempo do clipe é o do jogador (acumulado ao ritmo dele: acelerar não faz a animação saltar)
     if (crowd && pl) crowd.add(pl.kind, true, pl.x, pl.y, pl.z, pl.yaw, pl.clip, pl.t, 0);

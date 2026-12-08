@@ -131,3 +131,16 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   Medido (`tests/.mall-fisica.mjs`): a rampa com 1 881 pontos todos à cota e sem paredes, as três saídas com 12 m
   livres em frente, as quatro portas sem paredes nem buracos. Escolha: o letreiro na fachada de oeste não entrou (as
   fotos não o mostram; só o do tambor e o do norte).
+- 08/12 16h05: **0.19.0 publicada** com o mapa novo (as árvores da rua a 12 m da fachada de oeste fora, as palmeiras
+  à vista). Ficou uma árvore na praça de alimentação: não era das árvores dos blocos, mas das matas, que a escrita dos
+  blocos semeia a partir da grelha `woods` com até 2 m de desvio (a mata do morro, a leste, encosta à parede). O
+  pipeline passa a tirar a mata a menos de 6,5 m do contorno e os quintais a menos de 3 m (entra no mapa da 0.20.0).
+- 08/12 16h10: iteração 3 (0.20.0), a vida lá dentro (`world/mallpeople.ts`): 40 pessoas por piso no anel (um
+  retângulo de cantos curvos; nos cantos dos átrios a curva tem 20 m de raio e passa entre o buraco e as lojas), que
+  param às montras; 3 em cada escada rolante; clientes dentro das lojas (mais nas âncoras), filas nos balcões, um terço
+  das cadeiras da praça de alimentação ocupadas, gente à porta do cinema. Desenhadas pela multidão da rua
+  (`People.extras`), só a menos de 160 m do centro e cada uma a menos de 75 m. O burburinho (`Sound.mall`), os
+  caixotões do teto dos corredores, a cúpula de luz por cima dos átrios (por cima é o estacionamento: não pode ser
+  claraboia), as lojas com a cor ao fundo, paredes em tons, montras com estrado e o recheio pelo nome (cafés,
+  livrarias, farmácias, barbearias). A notar: as pessoas lá dentro ficam escuras (o material delas não sabe que está
+  dentro: só a luz do céu e a sombra do telhado); fica para a iteração 5 (a luz) ou 6.

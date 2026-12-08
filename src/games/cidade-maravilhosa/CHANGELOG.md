@@ -2,6 +2,22 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.20.0] — 2026-12-08
+
+O Shopping Aldeia com gente (terceira iteração da prova de conceito).
+
+### Novo
+- **Gente lá dentro:** quem anda no corredor de cada piso (nos dois sentidos, a contornar os átrios) e pára às
+  montras, quem sobe e desce nas escadas rolantes, clientes dentro das lojas, filas nos balcões e gente sentada às
+  mesas da praça de alimentação e à espera à porta do cinema.
+- **O burburinho** de dentro do shopping.
+- **O teto:** caixotões ao longo dos corredores e, por cima de cada átrio, uma cúpula de luz com nervuras.
+- **Lojas mais variadas:** cada uma com a sua cor ao fundo e paredes de lado em tons diferentes, montras com estrado,
+  manequins e produtos, e recheio próprio nos cafés, livrarias, farmácias e barbearias.
+
+### Corrigido
+- As árvores da mata do morro, a leste, já não entram no shopping (uma aparecia na praça de alimentação).
+
 ## [0.19.0] — 2026-12-08
 
 O Shopping Aldeia mais parecido com o da rua (segunda iteração da prova de conceito).

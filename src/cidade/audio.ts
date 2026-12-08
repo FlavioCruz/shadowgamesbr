@@ -13,6 +13,7 @@ export class Sound {
   private windGain!: GainNode;
   private hornGain!: GainNode;
   private rainGain!: GainNode;
+  private mallGain!: GainNode;
   volume = 0.7;
   start(): void {
     if (this.ctx) {
@@ -71,6 +72,32 @@ export class Sound {
     this.rainGain.gain.value = 0;
     rs.connect(rh).connect(rl).connect(this.rainGain).connect(this.master);
     rs.start();
+    // o burburinho de dentro do shopping: ruído na banda das vozes, com o volume a ondular devagar (duas ondas lentas)
+    const ms = ctx.createBufferSource();
+    ms.buffer = noise;
+    ms.loop = true;
+    ms.playbackRate.value = 0.61;
+    const mb = ctx.createBiquadFilter();
+    mb.type = 'bandpass';
+    mb.frequency.value = 620;
+    mb.Q.value = 0.9;
+    const mod = ctx.createGain();
+    mod.gain.value = 0.6;
+    for (const [f, g] of [
+      [0.37, 0.25],
+      [1.7, 0.12]
+    ]) {
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = f;
+      const lg = ctx.createGain();
+      lg.gain.value = g;
+      lfo.connect(lg).connect(mod.gain);
+      lfo.start();
+    }
+    this.mallGain = ctx.createGain();
+    this.mallGain.gain.value = 0;
+    ms.connect(mb).connect(mod).connect(this.mallGain).connect(this.master);
+    ms.start();
     // buzina: duas notas (como as dos carros europeus, fá e lá)
     this.hornGain = ctx.createGain();
     this.hornGain.gain.value = 0;
@@ -113,6 +140,11 @@ export class Sound {
   rain(level: number, inCar: boolean): void {
     if (!this.ctx) return;
     this.rainGain.gain.setTargetAtTime(level * (inCar ? 0.16 : 0.1), this.ctx.currentTime, 0.4);
+  }
+  /** O burburinho de dentro do shopping (0 fora, 1 lá dentro). */
+  mall(level: number): void {
+    if (!this.ctx) return;
+    this.mallGain.gain.setTargetAtTime(level * 0.09, this.ctx.currentTime, 0.8);
   }
   horn(on: boolean): void {
     if (!this.ctx) return;

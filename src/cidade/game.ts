@@ -25,6 +25,7 @@ import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Mall, attachMall } from './world/mall.ts';
 import { mallPlants } from './render/mall.ts';
+import { MallPeople } from './world/mallpeople.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
 import { FacadeLayer } from './world/facade.ts';
@@ -791,6 +792,10 @@ export async function boot(city: City): Promise<void> {
     }
     rainFx.update();
     sound.rain(weather.rain, driving);
+    {
+      const me = driving && car ? car.pos : walker.pos;
+      sound.mall(mall?.holds(me.x, me.y, me.z) ? 1 : 0);
+    }
     if (mode === 'menu') {
       menuAngle += dt * 0.05;
       const r = 260;
@@ -927,6 +932,9 @@ export async function boot(city: City): Promise<void> {
         mall.group.updateMatrixWorld(true);
         scene.add(mall.group);
         attachMall(ground, mall);
+        // a gente lá dentro (desenhada pela multidão da rua, no mesmo quadro)
+        const mp = new MallPeople(mall.plan);
+        people.extras.push((c, cam, dt) => mp.draw(c, cam, dt));
         // as palmeiras-imperiais do passeio e as árvores dos vasos do tambor (as espécies e o material das árvores)
         const bySp = new Map<number, ReturnType<typeof mallPlants>>();
         for (const pl of mallPlants(mall.plan)) {

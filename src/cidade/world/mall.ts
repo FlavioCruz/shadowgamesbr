@@ -288,6 +288,13 @@ export class Mall {
     return near ? null : undefined;
   }
 
+  /** Se (x, y, z) está dentro dos pisos de lojas (para o som). */
+  holds(x: number, y: number, z: number): boolean {
+    if (x < this.bbox[0] || z < this.bbox[1] || x > this.bbox[2] || z > this.bbox[3]) return false;
+    const [a, b] = this.local(x, z);
+    return y > this.base - 1 && y < this.base + LEVELS[3].y && mallInRing(a, b, this.plan.ring);
+  }
+
   /** O interior só de perto (a 260 m). */
   update(camX: number, camZ: number): void {
     const d = Math.hypot(camX - this.plan.cx, camZ - this.plan.cz);

@@ -290,11 +290,34 @@ if (def.mall && mallRing) {
   let lo = Infinity,
     hi = -Infinity,
     lowered = 0;
-  for (let j = Math.floor((z0 - terrain.z0) / terrain.step); j <= Math.ceil((z1 - terrain.z0) / terrain.step); j++)
-    for (let i = Math.floor((x0 - terrain.x0) / terrain.step); i <= Math.ceil((x1 - terrain.x0) / terrain.step); i++) {
+  // a mata e os quintais à volta também (as árvores das matas, feitas na escrita dos blocos a partir da grelha, caem até
+  // 2 m ao lado do ponto dela e a copa tem 4: a mata do morro, a leste, punha árvores dentro da praça de alimentação)
+  const ringDist = (x: number, z: number) => {
+    let m = Infinity;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i],
+        [xj, zj] = ring[j];
+      const dx = xi - xj,
+        dz = zi - zj,
+        l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - xj) * dx + (z - zj) * dz) / l2));
+      m = Math.min(m, Math.hypot(x - xj - t * dx, z - zj - t * dz));
+    }
+    return m;
+  };
+  let clearedWoods = 0;
+  for (let j = Math.floor((z0 - 8 - terrain.z0) / terrain.step); j <= Math.ceil((z1 + 8 - terrain.z0) / terrain.step); j++)
+    for (let i = Math.floor((x0 - 8 - terrain.x0) / terrain.step); i <= Math.ceil((x1 + 8 - terrain.x0) / terrain.step); i++) {
       if (i < 0 || j < 0 || i >= terrain.nx || j >= terrain.nz) continue;
       const k = i + terrain.nx * j;
-      if (!inside(terrain.x0 + i * terrain.step, terrain.z0 + j * terrain.step)) continue;
+      const gx = terrain.x0 + i * terrain.step,
+        gz = terrain.z0 + j * terrain.step;
+      if (!inside(gx, gz)) {
+        const d = ringDist(gx, gz);
+        if (d < 6.5 && terrain.woods && terrain.woods[k]) (terrain.woods[k] = 0), clearedWoods++;
+        if (d < 3 && terrain.ground[k] === GROUND.yard) terrain.ground[k] = GROUND.urban;
+        continue;
+      }
       lo = Math.min(lo, terrain.h[k]);
       hi = Math.max(hi, terrain.h[k]);
       if (terrain.h[k] > base - 0.1) (terrain.h[k] = base - 0.1), lowered++;
@@ -302,7 +325,7 @@ if (def.mall && mallRing) {
       terrain.ground[k] = GROUND.urban;
     }
   mallInfo = { name: def.mall.name, outer: ring.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]), base: Math.round(base * 100) / 100, height: def.mall.height, entrance: [Math.round(ex * 100) / 100, Math.round(ez * 100) / 100] };
-  lap(`${def.mall.name}: piso térreo a ${base.toFixed(2)} m (o terreno dentro ia de ${lo.toFixed(1)} a ${hi.toFixed(1)} m; ${lowered} pontos rebaixados)`);
+  lap(`${def.mall.name}: piso térreo a ${base.toFixed(2)} m (o terreno dentro ia de ${lo.toFixed(1)} a ${hi.toFixed(1)} m; ${lowered} pontos rebaixados; ${clearedWoods} de mata tirados à volta)`);
 }
 
 
