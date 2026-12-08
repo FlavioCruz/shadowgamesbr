@@ -426,11 +426,13 @@ export const SPECIES: ((detail: 'near' | 'far') => THREE.BufferGeometry)[] = [
   d => tallTree(d, 23, { H: 16, crown: 5, r: 3, cards: 60, needles: true, tone: 1 }),
   d => tallTree(d, 24, { H: 19, crown: 8, r: 3.6, cards: 55, needles: false, tone: 3 }),
   d => crownTree(d, 25, { trunk: 2.6, trunkR: 0.34, limbs: 7, spread: 3.2, cy: 7, r: 4.4, h: 5.5, cards: 16, size: 1.5, tone: 2 }),
-  d => crownTree(d, 26, { trunk: 2.4, trunkR: 0.26, limbs: 9, spread: 4.2, cy: 6, r: 2.4, h: 4, cards: 9, size: 1.5, tiers: 3, tone: 4 }),
+  // (a amendoeira e o pau-ferro com mais folhas e os ramos menos compridos: com a escala grande das ruas do Rio as copas
+  // saíam em guarda-chuva, os ramos retos à mostra por baixo de uma camada fina de folhas)
+  d => crownTree(d, 26, { trunk: 2.4, trunkR: 0.26, limbs: 9, spread: 3.4, cy: 6, r: 2.8, h: 4, cards: 16, size: 1.8, tiers: 3, tone: 4 }),
   d => crownTree(d, 27, { trunk: 2, trunkR: 0.24, limbs: 6, spread: 2, cy: 5.2, r: 3, h: 4.6, cards: 22, size: 1.2, tone: 2 }),
   d => imperialPalm(d),
   d => crownTree(d, 28, { trunk: 2.2, trunkR: 0.4, limbs: 8, spread: 3.4, cy: 7, r: 5, h: 6, cards: 22, size: 1.5, tone: 2 }),
-  d => crownTree(d, 29, { trunk: 3.2, trunkR: 0.3, limbs: 7, spread: 4, cy: 8.5, r: 4.6, h: 4.5, cards: 12, size: 1.4, tone: 3 }),
+  d => crownTree(d, 29, { trunk: 3.2, trunkR: 0.3, limbs: 7, spread: 3.2, cy: 8.5, r: 4.6, h: 5, cards: 20, size: 1.6, tone: 3 }),
   // os arbustos dos quintais: o verde e o florido (buganvília, hortênsia)
   d => crownTree(d, 31, { trunk: 0.2, trunkR: 0.06, limbs: 4, spread: 0.5, cy: 0.9, r: 1.1, h: 1.5, cards: 9, size: 0.9, tone: 2 }),
   d => crownTree(d, 32, { trunk: 0.2, trunkR: 0.06, limbs: 4, spread: 0.6, cy: 1.1, r: 1.2, h: 1.7, cards: 9, size: 0.9, tone: 5 })
