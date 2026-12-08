@@ -120,6 +120,8 @@ export interface FacadeBuilding {
   shops?: boolean;
   /** Prédio sobre pilotis: o rés-do-chão é aberto (sem peças). */
   pilotis?: boolean;
+  /** Com ar condicionado de janela (bit 6 do trim, sorteado pela cidade). */
+  ac?: boolean;
 }
 
 const pack = (c: readonly number[]) => (c[0] << 16) | (c[1] << 8) | c[2];
@@ -160,7 +162,7 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
           piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, o.hi[0] - o.lo[0], (o.hi[1] - o.lo[1]) * yk, FKIT.surround, bit(P.sill), false, white);
           // o ar condicionado de janela por baixo do peitoril (nos prédios de apartamentos do Rio estão por todo o lado:
           // os pares de Copacabana, da Tijuca, do Grajaú); um terço das janelas, sempre as mesmas
-          if (rnd(b.id * 7 + bay * 131 + fl * 7919, 77) < 0.33) piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, 1, 1, FKIT.ac, 1, false, pack([226, 226, 220]));
+          if (b.ac && rnd(b.id * 7 + bay * 131 + fl * 7919, 77) < 0.33) piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, 1, 1, FKIT.ac, 1, false, pack([226, 226, 220]));
         }
       }
     }
@@ -212,6 +214,8 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
       if (keystone && fl >= 1) parts |= bit(P.keystone);
       if (o.kind === 2 && r(9) < 0.5) parts |= bit(P.hood);
       piece(cx, k, y, ww, hh, FKIT.surround, parts, stone, color);
+      // o ar condicionado de janela (nas janelas, não nas portas nem nas sacadas)
+      if (b.ac && o.kind === 0 && fl >= 1 && rnd(b.id * 7 + bay * 131 + fl * 7919, 77) < 0.3) piece(cx, k, y, 1, 1, FKIT.ac, 1, false, pack([226, 226, 220]));
     }
   }
 }

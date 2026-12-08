@@ -110,6 +110,8 @@ export interface CityDef {
   /** A parte das vias principais (classe 2) com fiação: nos subúrbios do Rio as avenidas também a têm (as avenidas da
    * orla não: lá os cabos vão enterrados). */
   streetWiresPrimary?: number;
+  /** A parte dos prédios de habitação com ar condicionado de janela (o Rio quase todos, o Porto poucos). */
+  acUnits?: number;
   /** Quantos andares têm as casas dos bairros informais (favelas) sem altura no OSM: mínimo e máximo. */
   informalFloors?: [number, number];
   /**

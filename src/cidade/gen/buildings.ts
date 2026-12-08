@@ -57,7 +57,7 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     // sobre pilotis (bit 5 do trim): o rés-do-chão aberto, com colunas, o átrio de vidro recuado e a laje por cima
     const pilotis = (plan.trim & 32) !== 0 && !lm && !steep && apartmentCell(st.cell) && top - g0 > floorH * 3;
     const pf = g0 + floorH;
-    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color, shops: shopsAll, pilotis };
+    const kitB: FacadeBuilding = { id, cell: st.cell, code, french, gmin: g0, floorH, floors: floorsW, surround, color: st.color, shops: shopsAll, pilotis, ac: (plan.trim & 64) !== 0 };
     const kits = !lm && (surround > 0 || apartmentCell(st.cell) || st.cell === CELL.vidro || st.cell === CELL.moderno);
     const shopSign = facade || apartmentCell(st.cell) || shopsAll;
     const m = parts.buildings;

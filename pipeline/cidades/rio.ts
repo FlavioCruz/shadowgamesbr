@@ -137,6 +137,7 @@ export const CITY: CityDef = {
   // a fiação aérea em postes de concreto: a cara das ruas do Rio
   streetWires: 0.85,
   streetWiresPrimary: 0.6,
+  acUnits: 0.75,
   // a pichação nos muros
   graffiti: 0.45,
   fenceRailing: 0.6,

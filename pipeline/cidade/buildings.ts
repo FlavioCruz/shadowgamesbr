@@ -584,9 +584,11 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
           : null,
       street,
       // bits 0-1: cunhais e cinta; bits 2-3: molduras das janelas e portas (pedra ou pintadas); bit 4: rés-do-chão
-      // comercial; bit 5: sobre pilotis (os prédios de apartamentos altos, a parte da cidade)
+      // comercial; bit 5: sobre pilotis (os prédios de apartamentos altos, a parte da cidade); bit 6: ar condicionado de
+      // janela (City.acUnits: no Rio em quase todos os prédios de habitação)
       trim:
         (commercial ? 16 : 0) |
+        (!lm && !b.part && h > 5 && h < 60 && (st.cell === CELL.reboco || st.cell === CELL.pastilha || st.cell === CELL.tijolinho || st.cell === CELL.azulejo) && rnd(b.id, 154) < (city().acUnits ?? 0) ? 64 : 0) |
         (!commercial && !lm && !b.part && (st.cell === CELL.pastilha || st.cell === CELL.tijolinho) && h >= 15 && area > 150 && area < 2500 && rnd(b.id, 153) < (city().pilotis ?? 0) ? 32 : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo) && !lm && h > 6 && rnd(b.id, 150) < 0.25 + hw * 0.6 ? (city().trims === 'paint' ? 2 : 1) : 0) |
         ((st.cell === CELL.reboco || st.cell === CELL.azulejo || st.cell === CELL.granito) && !lm && rnd(b.id, 151) < 0.8 + hw * 0.2 ? (city().trims === 'paint' && st.cell !== CELL.granito ? 2 : 1) << 2 : 0)
