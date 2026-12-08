@@ -1703,6 +1703,7 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boo
         // a água funda da cidade (o Douro verde-escuro, o mar do Rio azul-esverdeado), com a luz do céu a entrar
         vec3 deep = waterTint * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.05);
         // a água rasa junto às praias: turquesa sobre a areia, e a areia quase à vista na beira
+        float foam = 0.0;
         if (shallowRect.z > 1.0) {
           vec2 suv = (vWorld.xz - shallowRect.xy) / shallowRect.zw;
           bool inMap = suv.x > 0.0 && suv.y > 0.0 && suv.x < 1.0 && suv.y < 1.0;
@@ -1716,16 +1717,27 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boo
           vec3 sandy = vec3(0.4, 0.5, 0.38) * light;
           // (a areia à vista só a meio: por inteiro, a beira dela marcava as células da máscara)
           deep = mix(deep, mix(turq, sandy, smoothstep(0.6, 1.0, sh0) * 0.5), smoothstep(0.0, 0.7, sh0));
+          // a arrebentação (só no mar; sh0 vai de 0 a 140 m da areia a 1 na beira): faixas de espuma que vêm para a
+          // praia, rotas pelo ruído, e a espuma da beira sempre lá; ao longe somem (cintilavam)
+          #ifdef SEA_PLANE
+          float fNoise = noise2(vWorld.xz * 0.045 + vec2(time * 0.02, 0.0));
+          float fPhase = sh0 * 5.0 - time * 0.22 + fNoise * 0.9;
+          float fBand = pow(0.5 + 0.5 * sin(fPhase * 6.2832), 14.0) * smoothstep(0.5, 0.85, sh0) * smoothstep(0.2, 0.5, noise2(vWorld.xz * 0.025 + vec2(time * 0.01)));
+          float fEdge = smoothstep(0.86, 0.97, sh0) * (0.55 + 0.45 * noise2(vWorld.xz * 0.3 + vec2(time * 0.15)));
+          foam = clamp(max(fBand, fEdge), 0.0, 1.0) * (1.0 - smoothstep(250.0, 900.0, dist));
+          #endif
         }
         #ifdef STREAM
         deep = vec3(0.13, 0.14, 0.08) * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.06);
         #endif
         vec3 c = mix(deep, refl, F);
+        // a espuma é branca e fosca (sem o brilho do sol)
+        c = mix(c, vec3(0.9, 0.92, 0.93) * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.06), foam * 0.85);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
         vec3 H = normalize(V + sunDir);
         float a2 = mix(0.004, 0.02, 1.0 - big);
         float d = pow(max(dot(n, H), 0.0), 2.0) * (a2 - 1.0) + 1.0;
-        c += sunRadiance * sh * F * min(a2 / (PI * d * d), 300.0) * 0.25;
+        c += sunRadiance * sh * F * min(a2 / (PI * d * d), 300.0) * 0.25 * (1.0 - foam);
         gWater = true;
         gl_FragColor = fogged(vec4(c, 0.0));
       }`

@@ -8,6 +8,7 @@ A cidade transitável: as passagens inferiores, as passagens por baixo dos préd
 
 ### Novo
 - **Rios com corrente**: a água dos ribeiros e dos rios estreitos corre rio abaixo.
+- **Espuma na rebentação**: faixas de espuma vêm para a praia pela água rasa (Matosinhos, a Foz).
 
 ### Corrigido
 - **Passagens inferiores que fechavam a estrada**: onde uma via passa por cima de um túnel raso (as autoestradas e as
