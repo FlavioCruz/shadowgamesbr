@@ -169,7 +169,10 @@ export function genBuilding(plan: BuildingPlan, parts: BuildingSink): void {
     }
     // as partes que começam no ar (passadiços entre prédios, coberturas, andares em balanço: o min_height do OSM): a face
     // de baixo; sem ela, vistas de baixo só se viam as paredes, como barras soltas no céu
-    if (!pilotis && bottom > gmin + 2) slabUnder(m, outer, bottom, [212, 208, 200, CELL.betao], holes);
+    // (as coberturas grandes de vidro, o pipeline marca-as com o telhado de vidro e as paredes de betão: vidro também por
+    // baixo, como nas gares e no aeroporto; antes eram betão cinzento visto de baixo)
+    const glassCanopy = st.roof === CELL.vidro && st.cell === CELL.betao;
+    if (!pilotis && bottom > gmin + 2) slabUnder(m, outer, bottom, glassCanopy ? [...st.roofColor, CELL.vidro] : [212, 208, 200, CELL.betao], holes);
     // os pilotis: a laje do primeiro andar vista de baixo, o átrio de vidro recuado 2,4 m e as colunas de betão nos cantos
     // e a cada ~5 m (o prédio de apartamentos do Rio dos anos 50 a 80)
     if (pilotis) {

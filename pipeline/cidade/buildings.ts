@@ -634,12 +634,17 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
     const st = styleOf(b, hw, h, area, informal, cx, cz);
     if (lm) st.cell = lm.cell;
     if (rule) st.cell = ruleBlock ? rule.cell : CELL.reboco;
-    // a cobertura é uma laje lisa de betão (sem telha nem águas)
+    // a cobertura é uma laje lisa de betão (sem telha nem águas); as grandes (600 a 8000 m²: as palas das partidas, as
+    // gares) de vidro sobre a estrutura branca (o par do aeroporto do Porto: "a cobertura é uma laje lisa"); as enormes
+    // (a cobertura do terminal) de chapa clara: de vidro pareciam um campo de painéis solares
     if (isCanopy(b.tags) && !lm) {
-      st.roof = CELL.terraco;
+      const big = area >= 600;
+      const glass = big && area <= 8000;
+      st.roof = glass ? CELL.vidro : CELL.terraco;
       st.hip = false;
       st.cell = CELL.betao;
-      st.roofColor = tint(0xffffff, 0.9);
+      st.color = big ? tint(0xf2f2ee, 1) : st.color;
+      st.roofColor = glass ? [205, 220, 228] : big ? tint(0xffffff, 1.0) : tint(0xffffff, 0.9);
     }
     // as projeções do IPP numa igreja com a planta redonda ou octogonal (o tambor da cúpula, o alto das torres da
     // Candelária) levam cúpula: a base do IPP só tem a planta e a altura do topo
@@ -811,16 +816,36 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
         }
       }
     }
-    // os pilares da cobertura: nos cantos do contorno (no máximo 12, os mais afastados entre si), um pouco para dentro
+    // os pilares da cobertura: nos cantos do contorno (no máximo 12, os mais afastados entre si), um pouco para dentro;
+    // nas grandes, brancos e mais grossos, a cada 14 m ao longo da borda, 1,5 m para dentro
     if (isCanopy(b.tags) && area > 12 && minH > 2) {
-      const step = Math.max(1, Math.ceil(outer.length / 12));
-      for (let i = 0; i < outer.length; i += step) {
-        const [x, z] = outer[i];
-        const l = Math.hypot(cx - x, cz - z) || 1;
-        const px = x + ((cx - x) / l) * 0.5,
-          pz = z + ((cz - z) / l) * 0.5;
+      const big = area >= 600;
+      const spots: [number, number][] = [];
+      if (big)
+        for (let i = 0; i < outer.length; i++) {
+          const [ax, az] = outer[i],
+            [bx, bz] = outer[(i + 1) % outer.length];
+          const len = Math.hypot(bx - ax, bz - az);
+          for (let t = 0; t < len; t += 14) {
+            const x = ax + ((bx - ax) * t) / len,
+              z = az + ((bz - az) * t) / len;
+            const l = Math.hypot(cx - x, cz - z) || 1;
+            spots.push([x + ((cx - x) / l) * 1.5, z + ((cz - z) / l) * 1.5]);
+          }
+        }
+      else {
+        const step = Math.max(1, Math.ceil(outer.length / 12));
+        for (let i = 0; i < outer.length; i += step) {
+          const [x, z] = outer[i];
+          const l = Math.hypot(cx - x, cz - z) || 1;
+          spots.push([x + ((cx - x) / l) * 0.5, z + ((cz - z) / l) * 0.5]);
+        }
+      }
+      const col = big ? ([...tint(0xf4f4f0, 1), CELL.betao] as const) : ([...tint(0xd8d8d4, 1), CELL.betao] as const);
+      for (const [px, pz] of spots) {
+        if (!pointInRing(px, pz, outer)) continue;
         const g = terrain.at(px, pz);
-        if (base + minH - g > 0.5) parts.buildings.box(px, g - 0.3, pz, 1, 0, 0.35, 0.35, base + minH - g + 0.3, [...tint(0xd8d8d4, 1), CELL.betao] as const);
+        if (base + minH - g > 0.5) parts.buildings.box(px, g - 0.3, pz, 1, 0, big ? 0.6 : 0.35, big ? 0.6 : 0.35, base + minH - g + 0.3, col);
       }
     }
     made++;

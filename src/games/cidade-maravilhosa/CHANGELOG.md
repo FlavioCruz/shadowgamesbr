@@ -4,6 +4,10 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.26.0] — por publicar
 
+### Novo
+- **Coberturas de vidro**: as palas e as coberturas grandes (600 a 8000 m²: gares, terminais) de vidro em caixilhos
+  brancos, com mais pilares brancos; as enormes de chapa clara.
+
 ### Corrigido
 - Menos prédios de habitação com cara de escritório (Santa Teresa): os de habitação do OSM nunca, os outros altos fora
   do Centro menos vezes.

@@ -677,6 +677,26 @@ void opening(float style, float fl, float bay, out vec2 lo, out vec2 hi, out flo
             vec2 along = vec2(-down.y, down.x);
             uv = vec2(dot(vWorld.xz, along), -dot(vWorld.xz, down) / max(n.y, 0.35));
           }
+          // a cobertura de vidro (as gares, o aeroporto: o pipeline marca-as com o telhado de vidro): os caixilhos brancos
+          // numa grelha de 3 × 1,5 m e, entre eles, o vidro; de cima reflete o céu, de baixo deixa passar a luz dele (antes
+          // caía no betão, de cima e de baixo)
+          if (abs(cell - ${CELL.vidro}.0) < 0.5 && abs(n.y) > 0.3) {
+            vec2 gq = fract(uv / vec2(3.0, 1.5));
+            float bar = 1.0 - step(0.03, gq.x) * step(0.03, 1.0 - gq.x) * step(0.05, gq.y) * step(0.05, 1.0 - gq.y);
+            vec4 fr = lit(vec3(0.85, 0.86, 0.85), n, 0.4, 0.0, 1.0, vec3(0.0), shadow);
+            vec4 gl;
+            if (n.y < 0.0) {
+              // de baixo: o céu por cima, através do vidro um pouco esverdeado
+              vec3 sky = envSpec(vec3(0.0, 1.0, 0.0), 0.4);
+              gl = vec4(sky * vec3(0.85, 0.95, 0.95) * 0.9, 0.0);
+            } else {
+              vec3 V = normalize(cameraPosition - vWorld);
+              float F = 0.08 + 0.92 * pow(1.0 - clamp(dot(n, V), 0.0, 1.0), 5.0);
+              gl = lit(vec3(0.05, 0.08, 0.09), n, 0.05, 0.0, 1.0, envSpec(reflect(-V, n), 0.05) * F, shadow);
+            }
+            gl_FragColor = fogged(mix(gl, fr, bar));
+            return;
+          }
           float layer = TEX_CONCRETE;
           float rough = 0.9;
           vec3 tintR = vec3(1.0);

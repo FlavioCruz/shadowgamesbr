@@ -100,6 +100,13 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   outros altos levam menos (Porto acima de 22 m: 25% → 18%; até 22 m: 14% → 6%; Rio acima de 13 m fora do Centro:
   28% → 18%). No centro de Gaia o prédio da direita passou de banda de escritório a habitação com varandas, como na
   foto. O Porto foi refeito; o Rio entra no próximo lote (junto com o teste do lado de rua).
+- **Coberturas** (o par `aeroporto`, P 2: "a cobertura é uma laje lisa"): as coberturas (`building=roof/canopy`) de 600 a
+  8000 m² passam a vidro em caixilhos brancos e as enormes a chapa clara, com pilares brancos a cada 14 m da borda
+  (antes só nos cantos). O vidro em lajes e telhados não existia no shader dos prédios (caía no betão, de cima e de
+  baixo): agora há a grelha de 3 × 1,5 m, o reflexo do céu por cima e a luz dele por baixo (`shaders.ts`); a face de
+  baixo das coberturas de vidro também é vidro (`gen/buildings.ts`). Porto: 100 coberturas com mais de 600 m². No sítio
+  do par, a câmara está debaixo do tabuleiro da via das partidas (não de uma cobertura): esse par não muda; a cobertura
+  do terminal vista de cima ficou em chapa clara e as palas mais pequenas em vidro (`scratchpad` term-cima2).
 
 ### 08/12 — PoC do shopping de Vila Isabel (pedido do dono: foco total até cumprir os requisitos)
 
