@@ -204,7 +204,8 @@ export class Ground {
   /** Interiores abertos (lojas, o átrio da estação): ver world/interiors.ts. */
   rooms: {
     contain(x: number, z: number, r: number, y0: number, y1: number): { x: number; z: number; nx: number; nz: number } | null | undefined;
-    floorAt?(x: number, z: number): number | null;
+    /** O chão em (x, z) para quem tem os pés a `feet` (os pisos do shopping: o mais alto ao alcance). */
+    floorAt?(x: number, z: number, feet?: number): number | null;
   }[] = [];
   has(x: number, z: number): boolean {
     return this.chunks.has(this.key(x, z));
@@ -222,7 +223,7 @@ export class Ground {
   surface(x: number, z: number, feet = Infinity, climb = 0.6): Surface | null {
     // o soalho de um interior aberto
     for (const room of this.rooms) {
-      const f = room.floorAt?.(x, z);
+      const f = room.floorAt?.(x, z, feet);
       if (f !== undefined && f !== null && f <= feet + climb + 0.5) return { y: f, deck: true };
     }
     const c = this.at(x, z);

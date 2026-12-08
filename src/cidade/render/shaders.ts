@@ -1515,9 +1515,11 @@ export function roadMaterial(): THREE.ShaderMaterial {
  * Árvores, candeeiros, carros e o boneco: cor por vértice, com ou sem instâncias; `glow` acende à noite e
  * `surf` diz que superfície é (0 baço, 1 pintura de carro, 2 vidro, 3 metal cromado, 4 folhagem).
  */
-export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?: boolean } = {}): THREE.ShaderMaterial {
+export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?: boolean; mall?: boolean } = {}): THREE.ShaderMaterial {
   const defines: Record<string, number> = {};
   if (opts.indoor) defines.INDOOR = 1;
+  // MALL: o interior do shopping (world/mall.ts), iluminado por igual pelas luminárias do teto, de dia e de noite
+  if (opts.mall) defines.MALL = 1;
   if (opts.sway) defines.SWAY = 1;
   if (opts.dynamic) defines.DYNAMIC = 1;
   return new THREE.ShaderMaterial({
@@ -1589,6 +1591,20 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
           // folhagem: variação de folha a folha e a luz que atravessa
           albedo *= 0.75 + 0.5 * noise2(vWorld.xz * 2.7 + vWorld.y * 1.9);
           rough = 0.75;
+        } else if (s == 7.0) {
+          // pedra polida em placas de 1,2 m (o chão do shopping): dois tons alternados, a junta fina e um veio
+          vec2 q = vWorld.xz / 1.2;
+          vec2 f = fract(q);
+          float jt = step(0.03, f.x) * step(0.03, f.y);
+          float alt = mod(floor(q.x) + floor(q.y), 2.0);
+          albedo *= mix(0.86, 1.0, alt) * (0.93 + 0.14 * noise2(vWorld.xz * 0.9)) * mix(0.55, 1.0, jt);
+          rough = 0.12;
+        } else if (s == 8.0) {
+          // betão do estacionamento: manchas, o desgaste das rodas e as juntas de 6 m
+          vec2 f = fract(vWorld.xz / 6.0);
+          float jt = step(0.006, f.x) * step(0.006, f.y);
+          albedo *= (0.8 + 0.3 * noise2(vWorld.xz * 0.35)) * (0.9 + 0.1 * noise2(vWorld.xz * 3.1)) * mix(0.6, 1.0, jt);
+          rough = 0.85;
         } else if (s == 6.0) {
           // sebe aparada: folhas miúdas em tufos, com fundos escuros entre eles, e a normal de cada tufo
           vec3 q = vWorld * 15.0;
@@ -1599,7 +1615,10 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
           rough = 0.8;
         }
         float sh = sunShadow(vWorld, n);
-        #ifdef INDOOR
+        #ifdef MALL
+          // as luminárias do teto: uma luz quente que vem de cima, igual em todo o lado (mais nas faces viradas para cima)
+          vec4 c = lit(albedo, n, rough, metal, 0.2, albedo * vec3(1.0, 0.95, 0.86) * (0.8 + 0.35 * max(n.y, 0.0)) * 1.1, sh);
+        #elif defined(INDOOR)
           // lá dentro: o céu entra pouco (só pela montra) e as luzes estão sempre acesas
           vec4 c = lit(albedo, n, rough, metal, 0.35, vec3(0.0), sh);
         #else

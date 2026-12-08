@@ -182,7 +182,8 @@ export class Interiors {
     group.updateMatrixWorld(true);
     group.traverse(o => (o.renderOrder = -1));
     this.scene.add(group);
-    this.ground.rooms = [room];
+    // (as outras salas ficam: o shopping de world/mall.ts)
+    this.ground.rooms = [...this.ground.rooms.filter(r => !(r instanceof Room)), room];
     this.lights = lights;
     // a fachada abre-se na porta (loja) ou nos arcos (estação)
     shared.cutCenter.value.set(room.cx, room.floorY, room.cz);
@@ -203,7 +204,7 @@ export class Interiors {
       this.group = null;
     }
     this.active = null;
-    this.ground.rooms = [];
+    this.ground.rooms = this.ground.rooms.filter(r => !(r instanceof Room));
     this.lights = [];
     shared.cutMode.value = 0;
     shared.roomOn.value = 0;

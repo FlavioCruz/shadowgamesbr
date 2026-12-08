@@ -9,6 +9,7 @@ import { mkdirSync, writeFileSync, rmSync, existsSync, readFileSync } from 'node
 import { gzipSync } from 'node:zlib';
 import { ORIGIN, CHUNK, chunkRange, project } from '../../src/cidade/data/geo.ts';
 import type { Manifest } from '../../src/cidade/data/format.ts';
+import { GROUND } from '../../src/cidade/data/format.ts';
 import { useCity } from './city.ts';
 import { fetchOsm, fetchDem, fetchOverture, cacheDir } from './fetch.ts';
 import { lidarDem } from './lidar.ts';
@@ -97,6 +98,34 @@ for (const s of def.statues ?? []) {
     return Math.hypot(cx / b.outer.length - sx, cz / b.outer.length - sz) > s.clear!;
   });
   if (before > osm.buildings.length) lap(`${s.kind}: ${before - osm.buildings.length} prédios substituídos pelo modelo`);
+}
+
+// o shopping com modelo próprio (a PoC): sai o prédio do OSM e o que está dentro do contorno dele (as partes, as
+// projeções do IPP no telhado); o contorno vai para o manifesto
+let mallRing: [number, number][] | null = null;
+if (def.mall) {
+  const m = osm.buildings.find(b => b.id === def.mall!.osmId && !b.part);
+  if (m) {
+    mallRing = m.outer.map(([x, z]) => [x, z] as [number, number]);
+    const inside = (x: number, z: number) => {
+      let c = false;
+      for (let i = 0, j = mallRing!.length - 1; i < mallRing!.length; j = i++) {
+        const [xi, zi] = mallRing![i],
+          [xj, zj] = mallRing![j];
+        if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+      }
+      return c;
+    };
+    const before = osm.buildings.length;
+    osm.buildings = osm.buildings.filter(b => {
+      if (b === m) return false;
+      let cx = 0,
+        cz = 0;
+      for (const [x, z] of b.outer) (cx += x), (cz += z);
+      return !inside(cx / b.outer.length, cz / b.outer.length);
+    });
+    lap(`${def.mall.name}: ${before - osm.buildings.length} prédios e partes substituídos pelo modelo`);
+  } else console.log(`  shopping ${def.mall.osmId} não encontrado no OSM`);
 }
 
 const range = chunkRange(scale.bbox);
@@ -208,6 +237,52 @@ for (const s of def.statues ?? []) {
 // a arrumação final: nada de árvore ou objeto de rua na faixa, nos trilhos ou dentro de um prédio
 const td = tidyChunks(chunks, terrain);
 lap(`arrumação: ${td.moved} árvores e objetos de rua afastados, ${td.removed} tirados, ${td.woods} pontos de mata sem árvores, ${td.hidden} partes escondidas dentro de prédios, ${td.fences} painéis de cerca tirados`);
+// nem árvores dentro do shopping (depois da arrumação, que afastava as das ruas para lá), o terreno lá dentro nunca
+// acima do piso térreo (o chão do modelo tapa-o) e o chão de cidade (o capim espetava no piso)
+let mallInfo: { name: string; outer: [number, number][]; base: number; height: number; entrance: [number, number] } | null = null;
+if (def.mall && mallRing) {
+  const ring = mallRing;
+  const inside = (x: number, z: number) => {
+    let c = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i],
+        [xj, zj] = ring[j];
+      if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) c = !c;
+    }
+    return c;
+  };
+  const [ex, ez] = project(def.mall.entrance[0], def.mall.entrance[1]);
+  const base = terrain.at(ex, ez);
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity;
+  for (const [x, z] of ring) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+  for (const parts of chunks.map.values()) {
+    if (parts.ox + 500 < x0 || parts.ox > x1 || parts.oz + 500 < z0 || parts.oz > z1) continue;
+    const keep: number[] = [];
+    for (let i = 0; i < parts.trees.length; i += 6) if (!inside(parts.trees[i] + parts.ox, parts.trees[i + 2] + parts.oz)) keep.push(...parts.trees.slice(i, i + 6));
+    parts.trees.length = 0;
+    for (const v of keep) parts.trees.push(v);
+  }
+  let lo = Infinity,
+    hi = -Infinity,
+    lowered = 0;
+  for (let j = Math.floor((z0 - terrain.z0) / terrain.step); j <= Math.ceil((z1 - terrain.z0) / terrain.step); j++)
+    for (let i = Math.floor((x0 - terrain.x0) / terrain.step); i <= Math.ceil((x1 - terrain.x0) / terrain.step); i++) {
+      if (i < 0 || j < 0 || i >= terrain.nx || j >= terrain.nz) continue;
+      const k = i + terrain.nx * j;
+      if (!inside(terrain.x0 + i * terrain.step, terrain.z0 + j * terrain.step)) continue;
+      lo = Math.min(lo, terrain.h[k]);
+      hi = Math.max(hi, terrain.h[k]);
+      if (terrain.h[k] > base - 0.1) (terrain.h[k] = base - 0.1), lowered++;
+      if (terrain.woods) terrain.woods[k] = 0;
+      terrain.ground[k] = GROUND.urban;
+    }
+  mallInfo = { name: def.mall.name, outer: ring.map(([x, z]) => [Math.round(x * 100) / 100, Math.round(z * 100) / 100]), base: Math.round(base * 100) / 100, height: def.mall.height, entrance: [Math.round(ex * 100) / 100, Math.round(ez * 100) / 100] };
+  lap(`${def.mall.name}: piso térreo a ${base.toFixed(2)} m (o terreno dentro ia de ${lo.toFixed(1)} a ${hi.toFixed(1)} m; ${lowered} pontos rebaixados)`);
+}
+
 
 const files = encodeAll(chunks, terrain);
 const dir = new URL(`../../public/${def.game}/${scale.id}/`, import.meta.url);
@@ -259,6 +334,7 @@ const manifest: Manifest = {
   areas: osm.places.filter(p => /^(suburb|quarter|neighbourhood|town|city|village)$/.test(p.tags.place || '')).map(p => ({ name: p.name, x: Math.round(p.x), z: Math.round(p.z) })),
   landmarks: {
     ...(br.luiz ? { luiz: br.luiz } : {}),
+    ...(mallInfo ? { mall: mallInfo } : {}),
     ...(def.statues?.length
       ? {
           statues: def.statues.map(s => {

@@ -234,6 +234,8 @@ export const CITY: CityDef = {
   // a Ponte Rio–Niterói: começar no tabuleiro, por cima da baía
   deckPlaces: [['ponte', 'Ponte Rio–Niterói', /^ponte rio[ -–]niter[óo]i$/i, 2]],
   // o Cristo Redentor, de frente para a baía e de braços abertos para a Zona Norte e a Zona Sul
+  // a PoC do shopping de Vila Isabel (o Boulevard Rio Shopping, OSM 49857359; no letreiro, um nome inventado)
+  mall: { osmId: 49857359, name: 'Shopping Aldeia', entrance: [-43.25064, -22.91873], height: 25.8 },
   statues: [
     { kind: 'cristo', lon: -43.2104585, lat: -22.9519173, heading: 90 },
     // o MAC de Niterói (o disco de Niemeyer substitui o contorno do OSM)

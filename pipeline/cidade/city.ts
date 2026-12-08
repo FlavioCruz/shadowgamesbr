@@ -170,6 +170,10 @@ export interface CityDef {
   /** Lugares nos tabuleiros das pontes: [id, nome, ponte, camada]. */
   deckPlaces?: [id: string, name: string, re: RegExp, layer: number][];
   /** Monumentos com modelo próprio (src/cidade/render/monuments.ts): o tipo, onde e para onde olham (graus, 0 = norte). */
+  /** O shopping com modelo próprio por dentro e por fora (a PoC de auditoria/POC-BOULEVARD.md): o prédio do OSM com este
+   * id sai, e o jogo monta o modelo (src/cidade/world/mall.ts) no contorno dele; `entrance` é a entrada principal (lon,
+   * lat), à cota da rua, que dá a cota do piso térreo. */
+  mall?: { osmId: number; name: string; entrance: [number, number]; height: number };
   statues?: { kind: string; lon: number; lat: number; heading: number; /** Raio (m) onde os prédios do OSM e do Overture saem: o modelo substitui-os. */ clear?: number }[];
   /** Teleféricos: as duas estações (lon, lat); os cabos saem 9 m acima do chão. */
   cables?: { name: string; a: [number, number]; b: [number, number] }[];

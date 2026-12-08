@@ -4,6 +4,18 @@ Pedido do dono (08/12, 13h30): "vamos fazer uma poc: foque 100% no shopping de v
 sua fachada e seu interior com os andares de loja e estacionamento; foque nele até cumprir os requisitos." Este ficheiro
 é a memória da PoC: os factos, as escolhas, os critérios e o estado. Quem retomar o trabalho começa aqui.
 
+**O dono (08/12, 14h20): "retrabalhe nisso até mais 8 iterações e então volte para a fase 6; publique ao final de cada
+iteração; quando eu voltar pra casa trato de como ficou contigo."** Cada iteração acaba publicada (Cidade Maravilhosa
+0.18.0, 0.19.0, …: o ramo `mapa` se o mapa mudou, o `main` e a etiqueta), com o histórico escrito e o
+`verificar-publicado.mjs` a passar. Depois da 8.ª, volta-se à Fase 6 (`PROGRESSO.md`).
+
+**As plantas do dono (08/12):** a planta do 1.º piso ("planta atual"; a parte de cima, "expansão", não existe, pelo
+formato do shopping) e o Google Maps dos três pisos: o corredor é um anel (retângulo de cantos redondos) à volta de uma
+ilha de lojas, com praças redondas nos cantos; o lado oeste corre ao longo da Rua Barão de São Francisco, o leste passa
+pela South e pela Srta. Joaninha, o norte pela Americanas, o sul pela Sonho e Sono e pela Kalunga; o Kinoplex no norte;
+no 3.º piso a praça de alimentação no lado leste (McDonald's, Vivenda do Camarão); a entrada em semicírculo da planta.
+No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o norte) e ~28% (o sul) do contorno.
+
 ## O prédio real
 
 - OSM: via 49857359, `building=commercial`, `shop=mall`, `height=25.8`, Rua Barão de São Francisco 236, Vila Isabel.
@@ -56,6 +68,20 @@ sua fachada e seu interior com os andares de loja e estacionamento; foque nele a
 4. **Sem regressões:** os testes passam, a consola sem erros, o detetor de vias (`vias-bloqueadas.ts`) não piora à
    volta, e o tempo de GPU perto e dentro do shopping sobe no máximo 2 ms (1080p, Alto).
 5. **Ninguém descreveria as capturas como maquete ou low poly** (a régua da Fase 6).
+
+## Onde está o código
+
+- Pipeline: `pipeline/cidades/rio.ts` (`mall`: id do OSM, nome, entrada, altura), `pipeline/cidade/build.ts` (tira o
+  prédio do OSM e o que está dentro do contorno, as árvores lá dentro, rebaixa o terreno ao piso térreo e escreve
+  `manifest.landmarks.mall`), `src/cidade/data/format.ts` (`MallData`).
+- Jogo: `src/cidade/render/mall.ts` (a planta `mallPlan` e a geometria: exterior, lajes, lojas, átrios, escadas
+  rolantes, estacionamento, hélice, letreiro), `src/cidade/world/mall.ts` (monta, mostra o interior de perto, colisão
+  por pisos: `floorAt` com os pés e `contain` com as paredes), `src/cidade/world/ground.ts` (`floorAt` recebe os pés),
+  `src/cidade/world/interiors.ts` (as salas das lojas já não apagam o shopping), `src/cidade/render/shaders.ts`
+  (`propMaterial({ mall: true })`: a luz das luminárias), `src/cidade/game.ts` (monta-o; `__invicta.mall()`).
+- Capturas: `tests/.mall.mjs <saída> <vistas.json>` (vistas em coordenadas da planta: a ao longo do eixo, b de lado,
+  y dos olhos, ya o rumo; aceitam expressões com amin, amax, c0, c1, t0m, t1m, ha, hb, da, db); os pares de fora com
+  `auditoria/ferramentas/captura-rua.mjs rio auditoria/trabalho/fotos/blv/pts.json <saída>`.
 
 ## Estado
 

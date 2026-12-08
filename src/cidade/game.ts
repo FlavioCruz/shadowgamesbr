@@ -23,6 +23,7 @@ import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, 
 import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carShared, plateTexture, WHEEL_SPOTS, WHEEL_Y } from './render/car.ts';
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
+import { Mall, attachMall } from './world/mall.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
 import { FacadeLayer } from './world/facade.ts';
@@ -759,6 +760,10 @@ export async function boot(city: City): Promise<void> {
   });
   let debugCam: number[] | null = null;
   let luizMesh: THREE.Mesh | null = null;
+  // o shopping com modelo próprio (a PoC de auditoria/POC-BOULEVARD.md)
+  let mall: Mall | null = null;
+  const mallMaterial = propMaterial(),
+    mallIndoor = propMaterial({ indoor: true, mall: true });
   const lampPick: [number, number, number, number][] = [];
   // a luz de todos os candeeiros perto no chão (as ruas acesas ao longe)
   const lampMap = new LampMap();
@@ -912,6 +917,18 @@ export async function boot(city: City): Promise<void> {
         scene.add(luizMesh);
       }
     }
+    // o shopping: montado quando os blocos do contorno estão carregados
+    const mallData = manifest.landmarks?.mall;
+    if (mallData && !mall) {
+      const [ex, ez] = mallData.entrance;
+      if (ground.has(ex, ez) && mallData.outer.every(([x, z]) => ground.has(x, z))) {
+        mall = new Mall(mallData, mallMaterial, mallIndoor);
+        mall.group.updateMatrixWorld(true);
+        scene.add(mall.group);
+        attachMall(ground, mall);
+      }
+    }
+    mall?.update(camera.position.x, camera.position.z);
     // o interior aberto (perto, a pé)
     {
       const me = driving && car ? car.pos : walker.pos;
@@ -1037,6 +1054,12 @@ export async function boot(city: City): Promise<void> {
     carsNear: (x: number, z: number, r: number, minY?: number) => traffic.carsNear(x, z, r, minY),
     /** Se um ponto (com 0,5 m de raio, de y a y + 1,7) está dentro de um prédio ou de um muro: para as capturas. */
     blocked: (x: number, z: number, y: number) => !!ground.push(x, z, 0.5, y + 0.2, y + 1.7),
+    // o shopping (a PoC): o referencial e a planta, para as capturas de dentro
+    mall: () => {
+      if (!mall) return null;
+      const p = mall.plan;
+      return { cx: p.cx, cz: p.cz, base: p.base, ux: p.ux, uz: p.uz, vx: p.vx, vz: p.vz, amin: p.amin, amax: p.amax, aN: p.aN, aS: p.aS, bW: p.bW, bE: p.bE, hw: p.hw, voids: p.voids, helix: p.helix, drum: p.drum, westDoor: p.westDoor, shops: p.shops.length };
+    },
     /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
     parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),
     places: manifest.places,

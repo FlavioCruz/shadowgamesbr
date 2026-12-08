@@ -1163,12 +1163,22 @@ export interface Manifest {
   /** Pontos de interesse com nome (estações, shoppings, estádios, hospitais, museus...), para o mapa. */
   pois?: { name: string; x: number; z: number; kind: string }[];
   /** Monumentos com modelo próprio no jogo. */
-  landmarks?: { luiz?: LuizData; statues?: { kind: string; x: number; y: number; z: number; heading: number }[]; cables?: { a: [number, number, number]; b: [number, number, number] }[] };
+  landmarks?: { luiz?: LuizData; mall?: MallData; statues?: { kind: string; x: number; y: number; z: number; heading: number }[]; cables?: { a: [number, number, number]; b: [number, number, number] }[] };
   /** Há far.bin (o horizonte: src/cidade/data/far.ts). */
   far?: boolean;
 }
 
 /** A Ponte Luiz I: o arco (arranques a e b, altura dos arranques e do fecho) e os perfis dos tabuleiros. */
+/** O shopping com modelo próprio (a PoC de auditoria/POC-BOULEVARD.md): o contorno (x, z do mundo), a cota do piso
+ * térreo, a altura e a entrada principal; o jogo monta-o (src/cidade/world/mall.ts). */
+export interface MallData {
+  name: string;
+  outer: [number, number][];
+  base: number;
+  height: number;
+  entrance: [number, number];
+}
+
 export interface LuizData {
   arch: { ax: number; az: number; bx: number; bz: number; spring: number; apex: number };
   upper: [number, number, number][];
