@@ -2,7 +2,7 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
-## [0.26.0] — por publicar
+## [0.26.0] — 2026-12-08
 
 ### Melhorado
 - **O carregamento sem a página parada:** os gráficos preparam-se todos de uma vez, em paralelo, antes do primeiro
