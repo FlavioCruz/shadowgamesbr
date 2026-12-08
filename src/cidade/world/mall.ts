@@ -8,7 +8,7 @@
 import * as THREE from 'three';
 import type { MallData } from '../data/format.ts';
 import type { Ground } from './ground.ts';
-import { buildMall, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
+import { buildMall, helixClosed, helixY, passageWalls, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
 import { shared } from '../render/shaders.ts';
 
 interface Wall {
@@ -87,12 +87,13 @@ export class Mall {
   private buildWalls(): void {
     const p = this.plan;
     const top = LEVELS[5].y;
-    // as paredes de fora: o contorno inteiro, menos as portas no térreo (o tambor da esquina, a entrada de oeste e a das
-    // garagens, a sul, onde começa a hélice)
+    // as paredes de fora: o contorno inteiro, menos as portas no térreo (o tambor da esquina, a entrada de oeste, a do
+    // norte e a dos carros, na ponta sul da fachada de oeste, onde começa a hélice)
     const gaps: { a: number; b: number; r: number }[] = [
       { a: p.drum.a, b: p.drum.b, r: p.drum.r + 1.5 },
       { a: p.westDoor.a, b: p.westDoor.b, r: 6 },
-      { a: p.amin, b: p.helix.b, r: 4.5 }
+      { a: p.northDoor.a, b: p.northDoor.b, r: 3.3 },
+      { a: p.helixDoor.a, b: p.helixDoor.b, r: 4.5 }
     ];
     for (let i = 0; i < p.ring.length; i++) {
       const [a0, b0] = p.ring[i],
@@ -107,7 +108,6 @@ export class Mall {
           pa1 = a0 + (a1 - a0) * s1,
           pb1 = b0 + (b1 - b0) * s1;
         const cm = [(pa0 + pa1) / 2, (pb0 + pb1) / 2];
-        // (a entrada da hélice pela ponta sul: perto da linha a = amin)
         const open = gaps.some(g => Math.hypot(cm[0] - g.a, cm[1] - g.b) < g.r);
         this.wall(pa0, pb0, pa1, pb1, open ? 5.0 : -1, top + 1.2);
       }
@@ -177,14 +177,26 @@ export class Mall {
     const hx = p.helix;
     const exits = [0, 3, 4, 5].map(l => LEVELS[l].y);
     for (let k = 0; k < Math.ceil(hx.turns * 36); k++) {
-      const th0 = Math.PI + (k / 36) * Math.PI * 2,
-        th1 = Math.PI + ((k + 1) / 36) * Math.PI * 2;
-      const ym = ((k + 0.5) / 36) * hx.pitch;
+      const th0 = hx.start + (k / 36) * Math.PI * 2,
+        th1 = hx.start + ((k + 1) / 36) * Math.PI * 2;
+      const ym = helixY(p, ((k + 0.5) / 36) * Math.PI * 2);
       // a saída: 30° antes de chegar à cota de um piso, a guarda abre (o carro sai para a laje)
       const open = exits.some(e => ym > e - 0.9 && ym < e + 0.6);
       if (!open) this.wall(hx.a + Math.cos(th0) * hx.r1, hx.b + Math.sin(th0) * hx.r1, hx.a + Math.cos(th1) * hx.r1, hx.b + Math.sin(th1) * hx.r1, ym - 0.4, ym + 1.0);
       this.wall(hx.a + Math.cos(th0) * hx.r0, hx.b + Math.sin(th0) * hx.r0, hx.a + Math.cos(th1) * hx.r0, hx.b + Math.sin(th1) * hx.r0, ym - 0.4, ym + 3.0);
     }
+    // à volta do buraco da hélice, em cada piso (como no desenho: render/mall.ts, helixClosed)
+    for (const [i, L] of LEVELS.entries()) {
+      const shop = i <= 2;
+      const r = shop ? hx.r1 + 1.2 : hx.r1 + 0.15;
+      for (let k = 0; k < 48; k++) {
+        const t0 = hx.start + (k / 48) * Math.PI * 2,
+          t1 = hx.start + ((k + 1) / 48) * Math.PI * 2;
+        if (!helixClosed(p, i, (t0 + t1) / 2)) continue;
+        this.wall(hx.a + Math.cos(t0) * r, hx.b + Math.sin(t0) * r, hx.a + Math.cos(t1) * r, hx.b + Math.sin(t1) * r, L.y - 0.2, shop ? L.y + L.h : L.y + 1.1);
+      }
+    }
+    for (const [a0, b0, a1, b1] of passageWalls(p)) this.wall(a0, b0, a1, b1, -0.2, LEVELS[0].h);
     // os pilares do estacionamento (quadrados de 0,6 m)
     for (let level = 3; level < 5; level++) {
       const y = LEVELS[level].y,
@@ -226,15 +238,17 @@ export class Mall {
         cands.push(e.dir > 0 ? y0 + (y1 - y0) * t : y1 - (y1 - y0) * t);
       }
       if (rh >= hx.r0 && rh <= hx.r1) {
-        // a hélice: começa no térreo virada para o lado da porta (ângulo π) e sobe `pitch` por volta
-        let th = Math.atan2(b - hx.b, a - hx.a) - Math.PI;
+        // a hélice: começa no térreo virada para o lado da porta (ângulo start) e sobe `pitch` por volta
+        let th = Math.atan2(b - hx.b, a - hx.a) - hx.start;
         th = ((th % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
         for (let k = 0; k <= Math.ceil(hx.turns); k++) {
-          const y = ((th + k * Math.PI * 2) / (Math.PI * 2)) * hx.pitch;
+          const y = helixY(p, th + k * Math.PI * 2);
           if (y <= LEVELS[5].y + 0.01) cands.push(y);
         }
       }
     } else if (rh >= hx.r0 && rh <= hx.r1) return null;
+    // o chão do tambor da esquina (a parte de fora do contorno, ao nível do térreo)
+    else if (Math.hypot(a - p.drum.a, b - p.drum.b) < p.drum.r) cands.push(0);
     if (!cands.length) return null;
     const rel = feet - this.base;
     let best = -Infinity;

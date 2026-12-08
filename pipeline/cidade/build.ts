@@ -251,7 +251,12 @@ if (def.mall && mallRing) {
     }
     return c;
   };
-  // e as de fora coladas à parede (a copa atravessava-a: 5 m)
+  // e as de fora coladas à parede (a copa atravessava-a: 5 m); no passeio da fachada de oeste (a da Rua Barão de São
+  // Francisco) as do OSM e da rua saem até 12 m, longe da esquina da entrada: lá são as palmeiras-imperiais das fotos,
+  // que o jogo põe (render/mall.ts, mallPlants)
+  const [ex, ez] = project(def.mall.entrance[0], def.mall.entrance[1]);
+  let area2 = 0;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) area2 += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
   const near = (x: number, z: number, r: number) => {
     for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
       const [xi, zi] = ring[i],
@@ -260,11 +265,15 @@ if (def.mall && mallRing) {
         dz = zi - zj,
         l2 = dx * dx + dz * dz || 1;
       const t = Math.max(0, Math.min(1, ((x - xj) * dx + (z - zj) * dz) / l2));
-      if (Math.hypot(x - xj - t * dx, z - zj - t * dz) < r) return true;
+      const d = Math.hypot(x - xj - t * dx, z - zj - t * dz);
+      if (d < r) return true;
+      // a normal de fora do lado (pelo sentido do contorno): oeste é x negativo
+      const L = Math.sqrt(l2);
+      const nx = area2 > 0 ? dz / L : -dz / L;
+      if (nx < -0.8 && d < 12 && t > 0 && t < 1 && Math.hypot(x - ex, z - ez) > 30) return true;
     }
     return false;
   };
-  const [ex, ez] = project(def.mall.entrance[0], def.mall.entrance[1]);
   const base = terrain.at(ex, ez);
   let x0 = Infinity,
     z0 = Infinity,

@@ -116,3 +116,18 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   (o L3 fica à cota da rua de trás) e o morro continua a subir; a câmara de captura "yg" mede a partir desse chão.
   Falta (iterações 2–8): a fachada ao lado das fotos, gente, o terraço (hoje um plano liso), carros estacionados, a
   noite, o desempenho e os pares.
+- 08/12 15h15: **0.18.0 publicada** (o mapa das 14h44, sem o afastamento de 5 m das árvores, que entra na 0.19.0),
+  `verificar-publicado` a passar.
+- 08/12 15h40: iteração 2 (0.19.0), a fachada ao lado das fotos. Factos novos das fotos (`mly-05`, `-07`, `-08`): a
+  "Saída de Veículos" é no canto **sudoeste**, na fachada de oeste (a hélice passou para lá; antes estava a sudeste),
+  a entrada do estacionamento ("Estacionamento") é no canto nordeste, no lado norte (não está: a nossa porta dos
+  carros serve as duas, com a placa das duas), e o lado norte tem a entrada em arco com o letreiro. O chão de fora
+  (`tests/.mall-chao.mjs`): oeste, norte e sul à cota do térreo (−0,6 a +1,2 m); a leste o morro sobe até +15 m.
+  Feito: a fachada da rua (granito até ao L2 com janelas em grelha, pilastras e panos de vidro em grelha, treliças na
+  ponta sul, sebes), palmeiras-imperiais (no jogo, `mallPlants`; o pipeline tira as árvores da rua a 12 m da fachada de
+  oeste, longe da esquina), o tambor nas proporções da foto, a entrada do norte, a saída de veículos com o corredor
+  fechado até à hélice, os buracos da hélice nas lajes com parede/parapeito, a rampa com 5,5 m por volta até ao G4 e
+  3,5 m daí para cima (as saídas todas a oeste, viradas para norte), a sombra do prédio (faltava a camada CAST).
+  Medido (`tests/.mall-fisica.mjs`): a rampa com 1 881 pontos todos à cota e sem paredes, as três saídas com 12 m
+  livres em frente, as quatro portas sem paredes nem buracos. Escolha: o letreiro na fachada de oeste não entrou (as
+  fotos não o mostram; só o do tambor e o do norte).

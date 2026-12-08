@@ -24,6 +24,7 @@ import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carSh
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Mall, attachMall } from './world/mall.ts';
+import { mallPlants } from './render/mall.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
 import { FacadeLayer } from './world/facade.ts';
@@ -926,6 +927,28 @@ export async function boot(city: City): Promise<void> {
         mall.group.updateMatrixWorld(true);
         scene.add(mall.group);
         attachMall(ground, mall);
+        // as palmeiras-imperiais do passeio e as árvores dos vasos do tambor (as espécies e o material das árvores)
+        const bySp = new Map<number, ReturnType<typeof mallPlants>>();
+        for (const pl of mallPlants(mall.plan)) {
+          if (!bySp.has(pl.species)) bySp.set(pl.species, []);
+          bySp.get(pl.species)!.push(pl);
+        }
+        const o = new THREE.Object3D();
+        for (const [sp, list] of bySp) {
+          const im = new THREE.InstancedMesh(kit.trees[sp][0], kit.tree, list.length);
+          list.forEach((pl, i) => {
+            const y = pl.potY >= 0 ? mall!.plan.base + pl.potY : (ground.surface(pl.x, pl.z, mall!.plan.base + 4)?.y ?? mall!.plan.base);
+            o.position.set(pl.x, y - 0.1, pl.z);
+            o.rotation.set(0, i * 2.1, 0);
+            o.scale.setScalar(pl.scale);
+            o.updateMatrix();
+            im.setMatrixAt(i, o.matrix);
+          });
+          im.layers.enable(CAST);
+          im.userData.depthMat = kit.treeDepth;
+          im.frustumCulled = false;
+          scene.add(im);
+        }
       }
     }
     mall?.update(camera.position.x, camera.position.z);
@@ -1058,7 +1081,7 @@ export async function boot(city: City): Promise<void> {
     mall: () => {
       if (!mall) return null;
       const p = mall.plan;
-      return { cx: p.cx, cz: p.cz, base: p.base, ux: p.ux, uz: p.uz, vx: p.vx, vz: p.vz, amin: p.amin, amax: p.amax, aN: p.aN, aS: p.aS, bW: p.bW, bE: p.bE, hw: p.hw, voids: p.voids, helix: p.helix, drum: p.drum, westDoor: p.westDoor, shops: p.shops.length };
+      return { cx: p.cx, cz: p.cz, base: p.base, ux: p.ux, uz: p.uz, vx: p.vx, vz: p.vz, amin: p.amin, amax: p.amax, aN: p.aN, aS: p.aS, bW: p.bW, bE: p.bE, hw: p.hw, voids: p.voids, helix: p.helix, drum: p.drum, westDoor: p.westDoor, northDoor: p.northDoor, helixDoor: p.helixDoor, shops: p.shops.length, ring: p.ring };
     },
     /** Os carros estacionados nos blocos carregados (para medir as regras dos lugares). */
     parkedCount: () => [...registered.values()].reduce((a, v) => a + v.parked.length, 0),

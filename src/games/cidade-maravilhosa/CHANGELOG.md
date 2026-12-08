@@ -2,6 +2,28 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.19.0] — 2026-12-08
+
+O Shopping Aldeia mais parecido com o da rua (segunda iteração da prova de conceito).
+
+### Novo
+- **A fachada da Rua Barão de São Francisco:** o embasamento de granito sobe até ao segundo piso, com janelas em
+  grelha; por cima, pilastras creme salientes e panos de vidro verde-azulado em grelha entre elas; na ponta sul as
+  pilastras passam acima da platibanda, ligadas por treliças de aço.
+- **Palmeiras-imperiais** no passeio da fachada e sebes em canteiros de granito encostadas ao embasamento.
+- **O tambor da esquina** nas proporções das fotos: o térreo de granito com janelas altas e a porta, vasos com
+  árvores, a faixa saliente do letreiro, a cornija funda e o tambor de vidro em grelha por cima.
+- **A entrada do norte:** um pórtico de granito com o arco, o letreiro por cima e o átrio até ao corredor.
+- **A saída de veículos** na ponta sul da fachada de oeste: o pórtico branco com a placa, as faixas no chão e o
+  corredor de betão até à rampa.
+
+### Corrigido
+- A rampa em hélice já não atravessa as lajes: cada piso tem o buraco dela, com a parede à volta nos pisos de lojas e
+  o parapeito nos de estacionamento, aberto onde a rampa chega; as saídas para os pisos de estacionamento e para o
+  terraço ficam todas do mesmo lado, viradas para o piso.
+- Os carros que entram pela saída de veículos já não chegam aos corredores das lojas.
+- O shopping faz sombra (o sol já não entra pelo telhado).
+
 ## [0.18.0] — 2026-12-08
 
 O shopping de Vila Isabel por dentro e por fora (primeira iteração da prova de conceito).

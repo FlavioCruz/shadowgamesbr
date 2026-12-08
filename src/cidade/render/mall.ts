@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { merge } from './props.ts';
 import { shared, COMMON } from './shaders.ts';
+import { CAST } from './shadows.ts';
 import type { MallData } from '../data/format.ts';
 
 type RGB = [number, number, number];
@@ -71,11 +72,15 @@ export interface MallPlan {
   seating: [number, number, number, number][];
   /** as escadas rolantes: do piso k para k+1, ao longo de a, em b, a subir no sentido dir */
   escalators: { a0: number; a1: number; b: number; level: number; dir: 1 | -1 }[];
-  /** a hélice do estacionamento: centro (a, b), raios, do térreo ao terraço */
-  helix: { a: number; b: number; r0: number; r1: number; pitch: number; turns: number };
+  /** a hélice do estacionamento: centro (a, b), raios, do térreo ao terraço; começa (y = 0) no ângulo start, virada
+   * para a porta dos carros (helixDoor, na fachada) */
+  helix: { a: number; b: number; r0: number; r1: number; pitch: number; turns: number; start: number };
+  helixDoor: { a: number; b: number };
   /** o tambor da esquina (a entrada principal) e a entrada em semicírculo da Rua Barão de São Francisco */
   drum: { a: number; b: number; r: number };
   westDoor: { a: number; b: number };
+  /** a entrada em arco do lado norte (as fotos da Rua Luís Barbosa) */
+  northDoor: { a: number; b: number };
 }
 
 const NAMES = ['Lumina', 'Casa Ipê', 'Maré Alta', 'Doce Aldeia', 'Ótica Prisma', 'Passo Leve', 'Tecido Vivo', 'Pão & Prosa', 'Livraria Sabiá', 'Brinca', 'Vinil 28', 'Farmácia Arco', 'Sabor da Vila', 'Moda Noel', 'Esporte Sul', 'Relojoaria Hora', 'Mundo Pet', 'Café Aldeia', 'Joia Rara', 'Celular Já', 'Bossa Calçados', 'Ateliê Rosa', 'Linha Fina', 'Perfumaria Brisa', 'Óculos Já', 'Kids Arara', 'Fio de Ouro', 'Jeans 61', 'Chocolates Serra', 'Papelaria Traço', 'Bolsa Nova', 'Surf Leme', 'Sapataria Aldeia', 'Lingerie Lua', 'Casa & Cia', 'Bijou Bela', 'Tênis Turbo', 'Presentes Vila', 'Moda Praia Onda', 'Eletro Fácil', 'Sorvetes Gelo', 'Cosméticos Íris', 'Barbearia Navalha', 'Bazar 28', 'Malas & Mapas', 'Ótica Lince', 'Livros & Cia', 'Games Pixel'];
@@ -152,9 +157,24 @@ export function mallPlan(d: MallData): MallPlan {
   const [ea, eb] = [(d.entrance[0] - cx) * ux + (d.entrance[1] - cz) * uz, (d.entrance[0] - cx) * vx + (d.entrance[1] - cz) * vz];
   const drum = { a: ea, b: eb, r: 9 };
   const westDoor = { a: am, b: lo };
-  // a hélice no canto sudeste (a "Saída de Veículos")
-  const [, hiS] = widthAt(amin + 14);
-  const helix = { a: amin + 14, b: hiS - 13, r0: 3.5, r1: 9.5, pitch: 5.5, turns: 23.5 / 5.5 };
+  // a hélice no canto sudoeste: a "Saída de Veículos" das fotos dá para a Rua Barão de São Francisco, na ponta sul da
+  // fachada de oeste; o centro o mais a sul que caiba, com folga, no contorno (a ponta sul do contorno é a de leste,
+  // que desce mais: só contam as linhas que chegam à fachada de oeste)
+  let ha = amin + 10;
+  for (; ha < aS; ha += 0.5) {
+    const [l] = widthAt(ha);
+    if (l > bW) continue;
+    if (Array.from({ length: 24 }, (_, k) => (k / 24) * Math.PI * 2).every(t => inRing(ha + Math.cos(t) * 10.2, l + 13 + Math.sin(t) * 10.2, ring))) break;
+  }
+  const [loS] = widthAt(ha);
+  // (5,5 m por volta até ao G4 e 3,5 m daí ao terraço: helixY; 3 + 2 voltas, as saídas todas do lado da partida)
+  const helix = { a: ha, b: loS + 13, r0: 3.5, r1: 9.5, pitch: 5.5, turns: 5, start: -Math.PI / 2 };
+  const helixDoor = { a: ha, b: loS };
+  // a entrada do norte: um pouco a leste do meio do lado norte
+  const nb = (bW + bE) / 2 + 2;
+  let na = amax;
+  while (na > aN && !inRing(na - 0.3, nb, ring)) na -= 0.25;
+  const northDoor = { a: na, b: nb };
   const plazas = [
     { a: aN, b: bE, r: 11 },
     { a: aS, b: bW, r: 11 },
@@ -168,22 +188,24 @@ export function mallPlan(d: MallData): MallPlan {
   const escalators: MallPlan['escalators'] = [];
   for (const v of voids)
     for (let level = 0; level < 2; level++) escalators.push({ a0: v.a - 5, a1: v.a + 5, b: v.b - 1.6, level, dir: 1 }, { a0: v.a - 5, a1: v.a + 5, b: v.b + 1.6, level, dir: -1 });
-  // onde não pode haver loja: as praças, a hélice, o tambor e o hall dele até ao anel, a entrada de oeste
-  const blocked = (a0: number, a1: number, b0: number, b1: number) => {
+  // onde não pode haver loja: as praças, a hélice e a porta dos carros, o tambor e o hall dele até ao anel, a entrada de
+  // oeste e, no térreo, o hall da entrada do norte
+  const blocked = (a0: number, a1: number, b0: number, b1: number, level: number) => {
     const near = (c: { a: number; b: number }, r: number) => {
       const qa = Math.max(a0, Math.min(a1, c.a)),
         qb = Math.max(b0, Math.min(b1, c.b));
       return Math.hypot(qa - c.a, qb - c.b) < r;
     };
     if (plazas.some(pz => near(pz, pz.r))) return true;
-    if (near(helix, helix.r1 + 1.5)) return true;
+    if (near(helix, helix.r1 + 1.5) || near(helixDoor, 5.5)) return true;
+    if (level === 0 && a1 > aN && b1 > northDoor.b - 4.5 && b0 < northDoor.b + 4.5) return true;
     if (near(drum, drum.r + 3)) return true;
     // o hall da entrada principal: do tambor ao canto noroeste do anel
     if (a1 > aN - hw && b0 < bW + hw && a0 < drum.a + drum.r && b1 > drum.b - drum.r) return true;
     if (a1 > westDoor.a - 7 && a0 < westDoor.a + 7 && b1 < bW - hw + 0.1) return true;
     return false;
   };
-  const fits = (a0: number, a1: number, b0: number, b1: number) => {
+  const fits = (a0: number, a1: number, b0: number, b1: number, level: number) => {
     for (const [a, b] of [
       [a0, b0],
       [a1, b0],
@@ -195,7 +217,7 @@ export function mallPlan(d: MallData): MallPlan {
       [a1, (b0 + b1) / 2]
     ] as P2[])
       if (!inRing(a, b, ring)) return false;
-    return !blocked(a0, a1, b0, b1);
+    return !blocked(a0, a1, b0, b1, level);
   };
   const shops: Shop[] = [];
   let k = 0,
@@ -213,7 +235,7 @@ export function mallPlan(d: MallData): MallPlan {
       for (let dd = maxD; dd >= 6; dd -= 0.5) {
         const b0 = Math.min(bf, bf + s * dd),
           b1 = Math.max(bf, bf + s * dd);
-        if (fits(a0 + 0.05, a1 - 0.05, b0 + 0.05, b1 - 0.05)) {
+        if (fits(a0 + 0.05, a1 - 0.05, b0 + 0.05, b1 - 0.05, level)) {
           add(a0, a1, b0, b1, s > 0 ? 'b0' : 'b1', level, kind);
           break;
         }
@@ -227,7 +249,7 @@ export function mallPlan(d: MallData): MallPlan {
       for (let dd = maxD; dd >= 6; dd -= 0.5) {
         const a0 = Math.min(af, af + s * dd),
           a1 = Math.max(af, af + s * dd);
-        if (fits(a0 + 0.05, a1 - 0.05, b0 + 0.05, b1 - 0.05)) {
+        if (fits(a0 + 0.05, a1 - 0.05, b0 + 0.05, b1 - 0.05, level)) {
           add(a0, a1, b0, b1, s > 0 ? 'a0' : 'a1', level, kind);
           break;
         }
@@ -261,7 +283,45 @@ export function mallPlan(d: MallData): MallPlan {
       [a1, b1] = ring[(i + 1) % ring.length];
     area2 += a0 * b1 - a1 * b0;
   }
-  return { cx, cz, base: d.base, height: d.height, ux, uz, vx, vz, ring, orient: area2 > 0 ? 1 : -1, amin, amax, aN, aS, bW, bE, hw, plazas, voids, shops, seating, escalators, helix, drum, westDoor };
+  return { cx, cz, base: d.base, height: d.height, ux, uz, vx, vz, ring, orient: area2 > 0 ? 1 : -1, amin, amax, aN, aS, bW, bE, hw, plazas, voids, shops, seating, escalators, helix, helixDoor, drum, westDoor, northDoor };
+}
+
+/** A cota da rampa da hélice `t` radianos depois da partida: `pitch` (5,5 m) por volta até ao G4, os pisos de lojas,
+ * e 3,5 m por volta daí ao terraço, os de estacionamento; assim chega a todos os pisos de estacionamento no ângulo da
+ * partida (do lado da fachada de oeste: o carro sai a direito para norte, para o piso). */
+export function helixY(p: MallPlan, t: number): number {
+  const T = Math.PI * 2;
+  const k = LEVELS[3].y / p.helix.pitch;
+  return t < k * T ? (t / T) * p.helix.pitch : LEVELS[3].y + ((t - k * T) / T) * LEVELS[3].h;
+}
+
+/** A meia largura do corredor dos carros no L1, da porta à hélice (entre duas paredes: os carros não entram nas lojas). */
+export const PASSAGE = 3.2;
+
+/** As duas paredes do corredor dos carros no L1: de onde à porta (b na fachada) até à volta da hélice. */
+export function passageWalls(p: MallPlan): [number, number, number, number][] {
+  const hx = p.helix;
+  const re = hx.r1 + 1.2;
+  const bIn = hx.b - Math.sqrt(re * re - PASSAGE * PASSAGE);
+  return [-1, 1].map(s => [hx.a + s * PASSAGE, p.helixDoor.b - 0.3, hx.a + s * PASSAGE, bIn] as [number, number, number, number]);
+}
+
+/** Se a volta da hélice está fechada no piso `level`, no ângulo `ang` (à volta do centro dela): no L1 abre-se a
+ * passagem para a porta dos carros (no ângulo de partida), no L2 e no L3 fecha-se toda, e nos pisos de estacionamento
+ * e no terraço abre-se onde a rampa chega à cota do piso (a guarda da rampa abre aí também). */
+export function helixClosed(p: MallPlan, level: number, ang: number): boolean {
+  const HELIX_GATE = Math.asin(PASSAGE / (p.helix.r1 + 1.2));
+  const hx = p.helix;
+  const T = Math.PI * 2;
+  const rel = (((ang - hx.start) % T) + T) % T;
+  if (level === 0) return rel > HELIX_GATE && rel < T - HELIX_GATE;
+  if (level <= 2) return true;
+  const y = LEVELS[level].y;
+  for (let n = 0; n <= Math.ceil(hx.turns); n++) {
+    const yr = helixY(p, rel + n * T);
+    if (yr - y > -0.9 && yr - y < 0.6) return false;
+  }
+  return true;
 }
 
 /** Local (a, b) para o referencial do grupo (x, z do mundo menos o centro). */
@@ -340,11 +400,71 @@ function sides(ring: P2[]): [P2, P2][] {
   return out;
 }
 
-/** O exterior: embasamento, corpo, faixas de vidro, janelas altas, faixa de janelas, platibanda e o tambor da esquina. */
+const GLASS_GRID: RGB = [0.05, 0.12, 0.13];
+const GLASS_TOP: RGB = [0.07, 0.15, 0.17];
+const STEEL: RGB = [0.5, 0.52, 0.54];
+const HEDGE: RGB = [0.13, 0.25, 0.08];
+const PORTAL: RGB = [0.8, 0.8, 0.78];
+const POT: RGB = [0.24, 0.12, 0.08];
+
+/** Uma barra de A a B (local a, b, y), de secção quadrada (as treliças). */
+function beam(parts: Parts, p: MallPlan, A: [number, number, number], B: [number, number, number], thick: number, color: RGB, surf?: number): void {
+  const [ax, az] = toXZ(p, A[0], A[1]),
+    [bx, bz] = toXZ(p, B[0], B[1]);
+  const d = new THREE.Vector3(bx - ax, B[2] - A[2], bz - az);
+  const L = d.length();
+  if (L < 1e-3) return;
+  const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 0, 1), d.divideScalar(L));
+  parts.push({ geo: new THREE.BoxGeometry(thick, thick, L), color, surf, m: new THREE.Matrix4().compose(new THREE.Vector3((ax + bx) / 2, (A[2] + B[2]) / 2, (az + bz) / 2), q, new THREE.Vector3(1, 1, 1)) });
+}
+
+/** Um pano de vidro em grelha num lado (de t0 a t1, de y0 a y1, recuado `off`): o vidro e os caixilhos claros. */
+function gridGlass(parts: Parts, p: MallPlan, P: P2, Q: P2, t0: number, t1: number, y0: number, y1: number, off: number, cell: number, glass: RGB): void {
+  edgeBox(parts, p, P, Q, t0, t1, off, y0, y1, 0.1, glass, 2);
+  const nx = Math.max(1, Math.round((t1 - t0) / cell)),
+    ny = Math.max(1, Math.round((y1 - y0) / cell));
+  for (let i = 0; i <= nx; i++) {
+    const x = t0 + (i * (t1 - t0)) / nx;
+    edgeBox(parts, p, P, Q, Math.max(t0, x - 0.05), Math.min(t1, x + 0.05), off + 0.07, y0, y1, 0.1, FRAME, 3);
+  }
+  for (let j = 0; j <= ny; j++) {
+    const y = y0 + (j * (y1 - y0)) / ny;
+    edgeBox(parts, p, P, Q, t0, t1, off + 0.07, Math.max(y0, y - 0.05), Math.min(y1, y + 0.05), 0.1, FRAME, 3);
+  }
+}
+
+type BayKind = 'normal' | 'oeste' | 'carros' | 'arco';
+/** Os vãos de um lado: as portas (de oeste, dos carros, do norte) num vão só delas, centrado na porta (as aberturas da
+ * colisão, world/mall.ts, ficam no mesmo sítio), e o resto em vãos de ~7,8 m. */
+function bays(L: number, fixed: { t: number; w: number; kind: BayKind }[]): { t0: number; t1: number; kind: BayKind }[] {
+  const out: { t0: number; t1: number; kind: BayKind }[] = [];
+  const fill = (a: number, b: number) => {
+    if (b - a < 0.05) return;
+    const n = Math.max(1, Math.round((b - a) / 7.8));
+    for (let i = 0; i < n; i++) out.push({ t0: a + ((b - a) * i) / n, t1: a + ((b - a) * (i + 1)) / n, kind: 'normal' });
+  };
+  let cur = 0;
+  for (const f of [...fixed].sort((x, y) => x.t - y.t)) {
+    const s0 = Math.max(cur, f.t - f.w / 2),
+      s1 = Math.min(L, f.t + f.w / 2);
+    if (s1 - s0 < 2) continue;
+    fill(cur, s0);
+    out.push({ t0: s0, t1: s1, kind: f.kind });
+    cur = s1;
+  }
+  fill(cur, L);
+  return out;
+}
+
+/** O exterior: embasamento, corpo, faixas de vidro, janelas altas, faixa de janelas, platibanda, as portas e o tambor
+ * da esquina. A fachada de oeste (a da Rua Barão de São Francisco, auditoria/trabalho/fotos/blv) tem o embasamento de
+ * granito até ao L2, com janelas em grelha, e por cima as pilastras creme com os panos de vidro em grelha entre elas;
+ * na ponta sul as pilastras sobem acima da platibanda, com treliças de aço. O norte tem a entrada em arco. */
 function exterior(p: MallPlan): THREE.BufferGeometry {
   const parts: Parts = [];
   const top = LEVELS[5].y;
   const H = p.height;
+  const GB = 9.4;
   for (const [P, Q] of sides(p.ring)) {
     const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
     // perto do tambor da esquina não há fachada (o tambor tapa)
@@ -356,84 +476,240 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
       edgeBox(parts, p, P, Q, 0, L, 0.1, 5.5, H, 0.4, CREAM);
       continue;
     }
-    const bays = Math.max(1, Math.round(L / 7.8));
-    const bw = L / bays;
-    for (let i = 0; i < bays; i++) {
-      const t0 = i * bw,
-        t1 = (i + 1) * bw;
-      const seed = Math.abs(Math.round(P[0] * 7 + P[1] * 13 + i * 31));
-      // a entrada de oeste (a do semicírculo da planta): o vão de vidro com as portas, sem o embasamento
-      const ta = (Q[0] - P[0]) / L,
-        tb = (Q[1] - P[1]) / L;
-      const ma = P[0] + ta * (t0 + t1) / 2,
-        mb = P[1] + tb * (t0 + t1) / 2;
-      if (Math.hypot(ma - p.westDoor.a, mb - p.westDoor.b) < 6) {
-        edgeBox(parts, p, P, Q, t0, t1, -0.6, 0, 0.12, 0.1, GRANITE_LIGHT, 1);
-        edgeBox(parts, p, P, Q, t0, t1, -0.6, 3.6, 5.5, 0.4, GRANITE, 1);
-        for (let x = t0; x <= t1 + 1e-3; x += (t1 - t0) / 4) edgeBox(parts, p, P, Q, x - 0.06, x + 0.06, -0.6, 0, 3.6, 0.14, FRAME, 3);
-        edgeBox(parts, p, P, Q, t0, t1, 0.1, 5.5, p.height, 0.4, CREAM);
+    const ta = (Q[0] - P[0]) / L,
+      tb = (Q[1] - P[1]) / L;
+    const na = p.orient > 0 ? tb : -tb,
+      nb = p.orient > 0 ? -ta : ta;
+    const west = nb < -0.8;
+    // as portas deste lado
+    const fixed: { t: number; w: number; kind: BayKind }[] = [];
+    for (const [door, w, kind] of [
+      [p.westDoor, 12, 'oeste'],
+      [p.helixDoor, 9, 'carros'],
+      [p.northDoor, 8, 'arco']
+    ] as [{ a: number; b: number }, number, BayKind][]) {
+      const t = (door.a - P[0]) * ta + (door.b - P[1]) * tb;
+      const dn = Math.abs((door.a - P[0]) * na + (door.b - P[1]) * nb);
+      if (dn < 1.5 && t > -1 && t < L + 1) fixed.push({ t, w, kind });
+    }
+    const at = (t: number, off: number): P2 => [P[0] + ta * t + na * off, P[1] + tb * t + nb * off];
+    for (const { t0, t1, kind } of bays(L, fixed)) {
+      const ma = P[0] + (ta * (t0 + t1)) / 2,
+        mb = P[1] + (tb * (t0 + t1)) / 2;
+      const seed = Math.abs(Math.round(P[0] * 7 + P[1] * 13 + t0 * 31));
+      // a parte de oeste junto do tambor fica como nas fotos da esquina (o corpo creme com a janela em arco)
+      const street = west && Math.hypot(ma - p.drum.a, mb - p.drum.b) > p.drum.r + 22;
+      const gb = street ? GB : 5.5;
+      if (t1 - t0 < 4) {
+        edgeBox(parts, p, P, Q, t0, t1, 0.2, 0, gb, 0.5, GRANITE, 1);
+        edgeBox(parts, p, P, Q, t0, t1, 0.1, gb, top, 0.4, CREAM);
         continue;
       }
-      // o embasamento: granito polido, com o painel cego creme recuado no meio (ou a montra de vidro)
-      edgeBox(parts, p, P, Q, t0, t1, 0.25, 0, 0.6, 0.6, GRANITE_LIGHT, 1);
-      edgeBox(parts, p, P, Q, t0, t0 + 1.1, 0.35, 0, 5.5, 0.7, GRANITE, 1);
-      edgeBox(parts, p, P, Q, t1 - 1.1, t1, 0.35, 0, 5.5, 0.7, GRANITE, 1);
-      edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 4.3, 5.5, 0.5, GRANITE, 1);
-      const shopFront = seed % 3 === 0;
-      if (shopFront) {
-        edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.05, 0.6, 4.3, 0.12, GLASS, 2);
-        for (let x = t0 + 1.1; x <= t1 - 1.1 + 1e-3; x += (t1 - t0 - 2.2) / 3) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, 0.12, 0.6, 4.3, 0.14, FRAME, 3);
-      } else if (seed % 5 === 1) {
-        // a porta de enrolar verde (cargas)
-        edgeBox(parts, p, P, Q, t0 + 1.4, t1 - 1.4, 0.1, 0.6, 3.6, 0.15, [0.12, 0.42, 0.2]);
-        edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.0, 3.6, 4.3, 0.2, CREAM_SHADE);
-      } else edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.0, 0.6, 4.3, 0.2, CREAM_SHADE);
-      // o corpo: as pilastras salientes e, entre elas, a parede creme ou a faixa de pano de vidro
-      edgeBox(parts, p, P, Q, t0, t0 + 1.3, 0.45, 5.5, top, 0.9, CREAM);
-      edgeBox(parts, p, P, Q, t1 - 1.3, t1, 0.45, 5.5, top, 0.9, CREAM);
-      const glass = seed % 4 === 2;
-      const arch = seed % 4 === 0;
-      if (glass) {
-        edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, 7.5, 0.4, CREAM);
-        edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, -0.2, 7.5, 21, 0.1, GLASS, 2);
-        for (let y = 7.5; y <= 21 + 1e-3; y += 1.5) edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, -0.12, y - 0.05, y + 0.05, 0.12, FRAME, 3);
-        for (let x = t0 + 1.3; x <= t1 - 1.3 + 1e-3; x += (t1 - t0 - 2.6) / 3) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, -0.12, 7.5, 21, 0.12, FRAME, 3);
-        edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 21, top, 0.4, CREAM);
-      } else if (arch) {
-        // a janela alta com o topo em arco (aproximado por degraus de vidro)
-        edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
-        const w = t1 - t0 - 3.6;
-        const c = (t0 + t1) / 2;
-        edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.16, 9, 16, 0.06, GLASS, 2);
-        for (let k = 0; k < 6; k++) {
-          const yy = 16 + (k * w) / 12;
-          const hw = (w / 2) * Math.sqrt(Math.max(0, 1 - ((k + 0.5) / 6) ** 2));
-          edgeBox(parts, p, P, Q, c - hw, c + hw, 0.16, yy, yy + w / 12, 0.06, GLASS, 2);
+      if (kind === 'oeste') {
+        // a entrada de oeste (a do semicírculo da planta): o vão de vidro com as portas, sem o embasamento
+        edgeBox(parts, p, P, Q, t0, t1, -0.6, 0, 0.12, 0.1, GRANITE_LIGHT, 1);
+        edgeBox(parts, p, P, Q, t0, t1, -0.6, 3.6, gb, 0.4, GRANITE, 1);
+        for (let x = t0; x <= t1 + 1e-3; x += (t1 - t0) / 4) edgeBox(parts, p, P, Q, x - 0.06, x + 0.06, -0.6, 0, 3.6, 0.14, FRAME, 3);
+      } else if (kind === 'carros') {
+        // a "Saída de Veículos": o vão aberto com o pórtico branco (o letreiro é à parte, em textPanel)
+        edgeBox(parts, p, P, Q, t0, t0 + 1.4, 0.35, 0, gb, 0.7, GRANITE, 1);
+        edgeBox(parts, p, P, Q, t1 - 1.4, t1, 0.35, 0, gb, 0.7, GRANITE, 1);
+        edgeBox(parts, p, P, Q, t0 + 1.4, t0 + 1.9, 0.5, 0, 4.6, 0.5, PORTAL);
+        edgeBox(parts, p, P, Q, t1 - 1.9, t1 - 1.4, 0.5, 0, 4.6, 0.5, PORTAL);
+        edgeBox(parts, p, P, Q, t0 + 1.4, t1 - 1.4, 0.5, 4.6, 5.6, 0.6, PORTAL);
+        edgeBox(parts, p, P, Q, t0 + 1.4, t1 - 1.4, 0.25, 5.6, gb, 0.5, GRANITE, 1);
+        // as faixas amarelas e pretas no chão da saída
+        for (let x = t0 + 2; x < t1 - 2; x += 0.8) edgeBox(parts, p, P, Q, x, x + 0.4, 0.2, 0, 0.03, 1.2, [0.75, 0.6, 0.05]);
+      } else if (kind === 'arco') {
+        // a entrada do norte: o pórtico de granito com o arco de volta inteira, recuado, e o letreiro por cima
+        const tc = (t0 + t1) / 2,
+          R = 3.0,
+          spring = 3.6;
+        const g2 = 9.6;
+        edgeBox(parts, p, P, Q, t0, tc - R, 0.45, 0, g2, 0.9, GRANITE, 1);
+        edgeBox(parts, p, P, Q, tc + R, t1, 0.45, 0, g2, 0.9, GRANITE, 1);
+        for (let k = 0; k < 10; k++) {
+          const y = spring + (k * R) / 10,
+            hwk = R * Math.sqrt(Math.max(0, 1 - ((k + 0.5) / 10) ** 2));
+          edgeBox(parts, p, P, Q, tc - R, tc - hwk, 0.45, y, y + R / 10, 0.9, GRANITE, 1);
+          edgeBox(parts, p, P, Q, tc + hwk, tc + R, 0.45, y, y + R / 10, 0.9, GRANITE, 1);
+          // o vidro do arco (o meio-círculo por cima das portas), recuado
+          edgeBox(parts, p, P, Q, tc - hwk, tc + hwk, -1.0, y, y + R / 10, 0.08, GLASS, 2);
         }
-        edgeBox(parts, p, P, Q, c - w / 2 - 0.15, c + w / 2 + 0.15, 0.2, 8.8, 9, 0.1, FRAME, 3);
-      } else edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
+        edgeBox(parts, p, P, Q, tc - R, tc + R, 0.45, spring + R, g2, 0.9, GRANITE, 1);
+        // a moldura do arco (uma aduela mais clara) e a bandeira de vidro por cima das portas abertas
+        edgeBox(parts, p, P, Q, tc - R, tc + R, -1.0, 2.9, spring, 0.08, GLASS, 2);
+        edgeBox(parts, p, P, Q, tc - R, tc + R, -0.95, 2.8, 2.95, 0.14, FRAME, 3);
+        for (const x of [tc - R, tc + R]) edgeBox(parts, p, P, Q, x - 0.08, x + 0.08, -0.95, 0, spring, 0.14, FRAME, 3);
+        edgeBox(parts, p, P, Q, t0, t1, 0.95, g2 - 0.4, g2, 0.3, GRANITE_LIGHT, 1);
+        edgeBox(parts, p, P, Q, t0, t1, 0.1, g2, top, 0.4, CREAM);
+      } else {
+        // o embasamento: granito polido, com o painel cego creme recuado no meio (ou a montra de vidro, ou a porta verde)
+        edgeBox(parts, p, P, Q, t0, t1, 0.25, 0, 0.6, 0.6, GRANITE_LIGHT, 1);
+        edgeBox(parts, p, P, Q, t0, t0 + 1.1, 0.35, 0, gb, 0.7, GRANITE, 1);
+        edgeBox(parts, p, P, Q, t1 - 1.1, t1, 0.35, 0, gb, 0.7, GRANITE, 1);
+        edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 4.3, 5.5, 0.5, GRANITE, 1);
+        const shopFront = seed % 3 === 0;
+        if (shopFront) {
+          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.05, 0.6, 4.3, 0.12, GLASS, 2);
+          for (let x = t0 + 1.1; x <= t1 - 1.1 + 1e-3; x += (t1 - t0 - 2.2) / 3) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, 0.12, 0.6, 4.3, 0.14, FRAME, 3);
+        } else if (seed % 5 === 1 && !street) {
+          // a porta de enrolar verde (cargas)
+          edgeBox(parts, p, P, Q, t0 + 1.4, t1 - 1.4, 0.1, 0.6, 3.6, 0.15, [0.12, 0.42, 0.2]);
+          for (let y = 0.8; y < 3.6; y += 0.25) edgeBox(parts, p, P, Q, t0 + 1.4, t1 - 1.4, 0.19, y, y + 0.04, 0.04, [0.09, 0.32, 0.15]);
+          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.0, 3.6, 4.3, 0.2, CREAM_SHADE);
+        } else edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.0, 0.6, 4.3, 0.2, CREAM_SHADE);
+        if (street) {
+          // o L2 ainda no granito: a janela recuada em grelha, entre a faixa de baixo e a de cima
+          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 5.5, 5.9, 0.5, GRANITE, 1);
+          gridGlass(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 5.9, 8.7, -0.15, 1.3, GLASS_GRID);
+          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 8.7, GB, 0.5, GRANITE, 1);
+          // a sebe no canteiro baixo de granito, encostada ao embasamento (as fotos da Barão de São Francisco)
+          edgeBox(parts, p, P, Q, t0 + 0.4, t1 - 0.4, 0.95, 0, 0.45, 1.3, GRANITE_LIGHT, 1);
+          edgeBox(parts, p, P, Q, t0 + 0.5, t1 - 0.5, 0.95, 0.45, 1.25, 1.1, HEDGE, 6);
+        }
+      }
+      if (street && kind !== 'arco') {
+        // o corpo da rua: as pilastras creme salientes e, entre elas, o pano de vidro em grelha; na ponta sul as
+        // pilastras sobem acima da platibanda, ligadas por uma treliça de aço
+        const south = ma < p.aS - 10;
+        const pilTop = south ? H + 3.2 : top;
+        edgeBox(parts, p, P, Q, t0, t0 + 1.5, 0.6, GB, pilTop, 1.2, CREAM);
+        edgeBox(parts, p, P, Q, t1 - 1.5, t1, 0.6, GB, pilTop, 1.2, CREAM);
+        if (south) for (const x of [t0, t1 - 1.5]) edgeBox(parts, p, P, Q, x - 0.05, x + 1.55, 0.6, pilTop, pilTop + 0.25, 1.3, CREAM_SHADE);
+        edgeBox(parts, p, P, Q, t0 + 1.5, t1 - 1.5, 0.1, GB, GB + 0.4, 0.4, CREAM_SHADE);
+        gridGlass(parts, p, P, Q, t0 + 1.5, t1 - 1.5, GB + 0.4, 22.4, -0.2, 1.35, GLASS_GRID);
+        edgeBox(parts, p, P, Q, t0 + 1.5, t1 - 1.5, 0.1, 22.4, top, 0.4, CREAM);
+        if (south) {
+          const ya = H + 1.3,
+            yb = H + 2.9;
+          const s0 = t0 + 1.5,
+            s1 = t1 - 1.5;
+          const A = at(s0, 0.6),
+            B = at(s1, 0.6);
+          beam(parts, p, [A[0], A[1], ya], [B[0], B[1], ya], 0.16, STEEL, 3);
+          beam(parts, p, [A[0], A[1], yb], [B[0], B[1], yb], 0.16, STEEL, 3);
+          const n = 4;
+          for (let i = 0; i < n; i++) {
+            const u0 = at(s0 + ((s1 - s0) * i) / n, 0.6),
+              u1 = at(s0 + ((s1 - s0) * (i + 1)) / n, 0.6);
+            beam(parts, p, [u0[0], u0[1], i % 2 ? yb : ya], [u1[0], u1[1], i % 2 ? ya : yb], 0.1, STEEL, 3);
+            if (i) beam(parts, p, [u0[0], u0[1], ya], [u0[0], u0[1], yb], 0.1, STEEL, 3);
+          }
+        }
+      } else if (kind !== 'arco') {
+        // o corpo: as pilastras salientes e, entre elas, a parede creme, a faixa de pano de vidro ou a janela em arco
+        edgeBox(parts, p, P, Q, t0, t0 + 1.3, 0.45, 5.5, top, 0.9, CREAM);
+        edgeBox(parts, p, P, Q, t1 - 1.3, t1, 0.45, 5.5, top, 0.9, CREAM);
+        const glass = kind === 'normal' && seed % 4 === 2;
+        const arch = kind === 'normal' && seed % 4 === 0;
+        const square = kind === 'normal' && seed % 4 === 1 && !west;
+        if (glass) {
+          edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, 7.5, 0.4, CREAM);
+          gridGlass(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 7.5, 21, -0.2, 1.5, GLASS);
+          edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 21, top, 0.4, CREAM);
+        } else if (arch) {
+          // a janela alta com o topo em arco (aproximado por degraus de vidro)
+          edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
+          const w = t1 - t0 - 3.6;
+          const c = (t0 + t1) / 2;
+          edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.16, 9, 16, 0.06, GLASS, 2);
+          for (let k = 0; k < 8; k++) {
+            const yy = 16 + (k * w) / 16;
+            const hw = (w / 2) * Math.sqrt(Math.max(0, 1 - ((k + 0.5) / 8) ** 2));
+            edgeBox(parts, p, P, Q, c - hw, c + hw, 0.16, yy, yy + w / 16, 0.06, GLASS, 2);
+          }
+          for (const x of [c - w / 6, c + w / 6]) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, 0.2, 9, 16 + w / 2 - 0.3, 0.06, FRAME, 3);
+          for (const y of [11.3, 13.6]) edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.2, y - 0.05, y + 0.05, 0.06, FRAME, 3);
+          edgeBox(parts, p, P, Q, c - w / 2 - 0.15, c + w / 2 + 0.15, 0.2, 8.8, 9, 0.1, FRAME, 3);
+        } else if (square) {
+          // as janelas quadradas em grelha do lado norte (2 × 2 m, duas por piso de lojas)
+          edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
+          const c = (t0 + t1) / 2;
+          for (const y of [7.2, 12.7]) gridGlass(parts, p, P, Q, c - 1.1, c + 1.1, y, y + 2.2, 0.0, 0.75, GLASS_GRID);
+        } else edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
+      }
       // a faixa de janelas pequenas debaixo da platibanda
-      for (let x = t0 + 1.6; x + 0.9 <= t1 - 1.4; x += 1.5) edgeBox(parts, p, P, Q, x, x + 0.9, 0.32, 21.9, 22.9, 0.05, GLASS, 2);
+      if (!street) for (let x = t0 + 1.6; x + 0.9 <= t1 - 1.4; x += 1.5) edgeBox(parts, p, P, Q, x, x + 0.9, 0.32, 21.9, 22.9, 0.05, GLASS, 2);
     }
     // a cornija e a platibanda
     edgeBox(parts, p, P, Q, 0, L, 0.6, top, top + 0.35, 1.2, CREAM_SHADE);
     edgeBox(parts, p, P, Q, 0, L, 0.3, top + 0.35, H, 0.45, CREAM);
   }
-  // o tambor da esquina: anel de granito com a porta, a pala, o vidro curvo, a faixa do letreiro, o vidro de cima
+  // o tambor da esquina (as fotos da esquina): o embasamento de granito com as janelas altas e a porta, o vidro do L2,
+  // a faixa saliente do letreiro, o vidro do L3, a cornija funda e, por cima, o tambor de vidro em grelha, mais estreito
   const d = p.drum;
-  const ring = (r: number, y0: number, y1: number, color: RGB, surf?: number, glow?: number, seg = 40) => {
+  const out = Math.atan2(d.b, d.a);
+  const SEG = 36;
+  // (a metade de dentro do contorno fica dentro do prédio: não se desenha, como na colisão)
+  const inner = (tm: number) => {
+    const ma = d.a + Math.cos(tm) * d.r,
+      mb = d.b + Math.sin(tm) * d.r;
+    return inRing(ma, mb, p.ring) && Math.hypot(ma, mb) < Math.hypot(d.a, d.b);
+  };
+  const arc = (r: number, y0: number, y1: number, color: RGB, surf?: number, th = 0.4, seg = SEG, keep: (tm: number) => boolean = () => true) => {
     for (let k = 0; k < seg; k++) {
       const a0 = (k / seg) * Math.PI * 2,
         a1 = ((k + 1) / seg) * Math.PI * 2;
-      const P: P2 = [d.a + Math.cos(a0) * r, d.b + Math.sin(a0) * r],
-        Q: P2 = [d.a + Math.cos(a1) * r, d.b + Math.sin(a1) * r];
+      if (!keep((a0 + a1) / 2) || inner((a0 + a1) / 2)) continue;
+      const rr = r - th / 2 + 0.2;
+      const P: P2 = [d.a + Math.cos(a0) * rr, d.b + Math.sin(a0) * rr],
+        Q: P2 = [d.a + Math.cos(a1) * rr, d.b + Math.sin(a1) * rr];
       const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
       const [x, z] = toXZ(p, (P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2);
       const [wx, wz] = toXZ(p, Q[0] - P[0], Q[1] - P[1]);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, (y0 + y1) / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(wx, wz), 0)), new THREE.Vector3(1, 1, 1));
-      parts.push({ geo: new THREE.BoxGeometry(0.4, y1 - y0, L + 0.05), color, m, surf, glow });
+      parts.push({ geo: new THREE.BoxGeometry(th, y1 - y0, L + 0.05 + th * 0.18), color, m, surf });
     }
   };
+  const angDiff = (tm: number) => Math.abs(((tm - out + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
+  const isDoor = (tm: number) => angDiff(tm) < 0.36;
+  // (as fotos: o granito domina, com uma janela alta e estreita a cada quatro gomos)
+  const isPier = (tm: number) => !isDoor(tm) && Math.round((tm / (Math.PI * 2)) * SEG - 0.5) % 4 !== 1;
+  // o térreo: pilares de granito, janelas altas recuadas, e a porta (vão aberto com a bandeira de vidro)
+  arc(d.r + 0.2, 0, 6.8, GRANITE, 1, 0.6, SEG, isPier);
+  arc(d.r + 0.2, 0, 0.9, GRANITE_LIGHT, 1, 0.6, SEG, tm => !isPier(tm) && !isDoor(tm));
+  arc(d.r - 0.2, 0.9, 5.4, GLASS, 2, 0.1, SEG, tm => !isPier(tm) && !isDoor(tm));
+  arc(d.r + 0.2, 5.4, 6.8, GRANITE, 1, 0.6, SEG, tm => !isPier(tm));
+  arc(d.r - 0.2, 3.4, 5.4, GLASS, 2, 0.1, SEG, isDoor);
+  arc(d.r + 0.5, 6.8, 7.5, GRANITE_LIGHT, 1, 1.0);
+  // o L2 e o L3 de vidro, a faixa do letreiro e a cornija funda (uma pala de 2 m)
+  arc(d.r - 0.3, 7.5, 11, GLASS_TOP, 2, 0.1);
+  arc(d.r + 1.6, 11, 13.2, GRANITE, 1, 2.0);
+  arc(d.r - 0.2, 13.2, 16.4, GLASS_TOP, 2, 0.1);
+  arc(d.r + 2.2, 16.4, 17.8, GRANITE, 1, 2.6);
+  // o tambor de cima: vidro em grelha de quadrados, a coroa creme e a tampa
+  arc(d.r - 1.6, 17.8, 24.8, GLASS_TOP, 2, 0.1, 40);
+  arc(d.r - 1.4, 24.8, 25.5, CREAM_SHADE, 0, 0.6, 40);
+  {
+    const [x, z] = toXZ(p, d.a, d.b);
+    parts.push({ geo: new THREE.CylinderGeometry(d.r - 1.5, d.r - 1.5, 0.3, 40), color: CREAM_SHADE, m: new THREE.Matrix4().makeTranslation(x, 25.3, z) });
+  }
+  // os montantes e as travessas dos vidros curvos
+  const mull = (r: number, y0: number, y1: number, n: number, rows: number[]) => {
+    for (let k = 0; k < n; k++) {
+      const ang = (k / n) * Math.PI * 2;
+      if (inner(ang)) continue;
+      const [x, z] = toXZ(p, d.a + Math.cos(ang) * r, d.b + Math.sin(ang) * r);
+      parts.push({ geo: new THREE.BoxGeometry(0.12, y1 - y0, 0.12), color: FRAME, surf: 3, m: new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z) });
+    }
+    for (const y of rows) arc(r - 0.15, y - 0.05, y + 0.05, FRAME, 3, 0.1, n);
+  };
+  // (por fora do vidro: o vidro de arc(r) fica a r - 0,05 m)
+  mull(d.r - 0.05, 7.5, 11, 28, [9.2]);
+  mull(d.r + 0.05, 13.2, 16.4, 28, [14.8]);
+  mull(d.r - 1.35, 17.8, 24.8, 40, [19.2, 20.6, 22.0, 23.4]);
+  // o chão do tambor (a parte fora do contorno: o resto é a laje do L1)
+  {
+    const [x, z] = toXZ(p, d.a, d.b);
+    parts.push({ geo: new THREE.CylinderGeometry(d.r - 0.1, d.r - 0.1, 0.12, 36), color: [0.78, 0.75, 0.7], surf: 7, m: new THREE.Matrix4().makeTranslation(x, -0.04, z) });
+  }
+  // os vasos grandes com as árvores pequenas, dos dois lados da porta (as árvores são à parte, em mallPlants)
+  for (const s of [-1, 1]) {
+    const ang = out + s * 0.62;
+    const [x, z] = toXZ(p, d.a + Math.cos(ang) * (d.r + 2.4), d.b + Math.sin(ang) * (d.r + 2.4));
+    parts.push({ geo: new THREE.CylinderGeometry(0.75, 0.6, 1.0, 16), color: POT, m: new THREE.Matrix4().makeTranslation(x, 0.5, z) });
+  }
   // a entrada de oeste: a pala em semicírculo sobre colunas
   {
     const w = p.westDoor;
@@ -464,30 +740,38 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
       parts.push({ geo: new THREE.CylinderGeometry(0.3, 0.3, 4.6, 12), color: GRANITE, surf: 1, m: new THREE.Matrix4().makeTranslation(x, 2.3, z) });
     }
   }
-  ring(d.r, 0, 0.6, GRANITE_LIGHT, 1);
-  ring(d.r, 0.6, 4.6, GLASS, 2);
-  ring(d.r + 0.1, 4.6, 5.5, GRANITE, 1);
-  ring(d.r + 1.4, 5.3, 5.8, GRANITE, 1);
-  ring(d.r - 0.4, 5.8, 10.2, GLASS, 2);
-  ring(d.r + 1.6, 10.2, 11.8, GRANITE, 1);
-  ring(d.r - 0.2, 11.8, 16.5, GLASS, 2);
-  ring(d.r + 0.6, 16.5, 17.2, GRANITE, 1);
-  ring(d.r - 1.0, 17.2, 22.5, GLASS, 2, 0, 32);
-  ring(d.r - 0.8, 22.5, 23.2, CREAM_SHADE);
-  // os montantes do vidro curvo
-  for (let k = 0; k < 20; k++) {
-    const ang = (k / 20) * Math.PI * 2;
-    for (const [r, y0, y1] of [
-      [d.r, 0.6, 4.6],
-      [d.r - 0.35, 5.8, 10.2],
-      [d.r - 0.15, 11.8, 16.5],
-      [d.r - 0.95, 17.2, 22.5]
-    ] as [number, number, number][]) {
-      const [x, z] = toXZ(p, d.a + Math.cos(ang) * r, d.b + Math.sin(ang) * r);
-      parts.push({ geo: new THREE.BoxGeometry(0.12, y1 - y0, 0.12), color: FRAME, surf: 3, m: new THREE.Matrix4().makeTranslation(x, (y0 + y1) / 2, z) });
+  return merge(parts);
+}
+
+/** As plantas de fora (no mundo: x, z; a espécie de render/trees.ts e a escala): as palmeiras-imperiais do passeio da
+ * Rua Barão de São Francisco (a cada 9 m, a 4,5 m da fachada, longe das portas e do tambor) e as árvores dos vasos do
+ * tambor. */
+export function mallPlants(p: MallPlan): { x: number; z: number; species: number; scale: number; potY: number }[] {
+  const out: { x: number; z: number; species: number; scale: number; potY: number }[] = [];
+  const W = (a: number, b: number) => ({ x: p.cx + a * p.ux + b * p.vx, z: p.cz + a * p.uz + b * p.vz });
+  for (const [P, Q] of sides(p.ring)) {
+    const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    if (L < 6) continue;
+    const ta = (Q[0] - P[0]) / L,
+      tb = (Q[1] - P[1]) / L;
+    const na = p.orient > 0 ? tb : -tb,
+      nb = p.orient > 0 ? -ta : ta;
+    if (nb > -0.8) continue;
+    for (let t = 4; t < L - 2; t += 9) {
+      const a = P[0] + ta * t + na * 4.5,
+        b = P[1] + tb * t + nb * 4.5;
+      if (Math.hypot(a - p.drum.a, b - p.drum.b) < p.drum.r + 22) continue;
+      if (Math.hypot(a - p.westDoor.a, b - p.westDoor.b) < 9 || Math.hypot(a - p.helixDoor.a, b - p.helixDoor.b) < 7) continue;
+      out.push({ ...W(a, b), species: 10, scale: 1 + ((Math.round(t) * 7) % 5) * 0.04, potY: -1 });
     }
   }
-  return merge(parts);
+  const d = p.drum;
+  const o = Math.atan2(d.b, d.a);
+  for (const s of [-1, 1]) {
+    const ang = o + s * 0.62;
+    out.push({ ...W(d.a + Math.cos(ang) * (d.r + 2.4), d.b + Math.sin(ang) * (d.r + 2.4)), species: 4, scale: 0.75, potY: 1.0 });
+  }
+  return out;
 }
 
 /** A laje de um piso (o contorno, menos os buracos), a face de cima (chão, com o `surf` dele) e a de baixo (teto). */
@@ -618,6 +902,7 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   const parts: Parts = [];
   const extra: THREE.BufferGeometry[] = [];
   const holes = p.voids.map(v => circle(v.a, v.b, v.r));
+  const helixHole = circle(p.helix.a, p.helix.b, p.helix.r1 + 0.2, 36);
   const STONE: RGB = [0.62, 0.58, 0.52];
   const CEIL: RGB = [0.9, 0.89, 0.86];
   const WALL: RGB = [0.82, 0.8, 0.76];
@@ -626,9 +911,10 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   // as lajes
   for (const [i, L] of LEVELS.entries()) {
     if (i === 5) continue;
-    const hs = i === 1 || i === 2 ? holes : [];
+    // (os átrios no L2 e no L3; o buraco da hélice de cima a baixo: a rampa passava pelas lajes)
+    const hs = [...(i === 1 || i === 2 ? holes : []), ...(i >= 1 ? [helixHole] : [])];
     if (L.kind === 'loja') extra.push(...slab(p, L.y, hs, STONE, CEIL, 7));
-    else extra.push(...slab(p, L.y, [], CONCRETE, i === 3 ? CEIL : [0.5, 0.5, 0.48], 8));
+    else extra.push(...slab(p, L.y, hs, CONCRETE, i === 3 ? CEIL : [0.5, 0.5, 0.48], 8));
   }
   const seedOf = (s: Shop) => Math.abs(Math.round(s.a0 * 13 + s.b0 * 7 + s.level * 101));
   for (let level = 0; level < 3; level++) {
@@ -872,9 +1158,9 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   // a hélice: a rampa em espiral, a guarda e o pilar do meio
   const segs = Math.ceil(hx.turns * 36);
   for (let k = 0; k < segs; k++) {
-    const th0 = Math.PI + (k / 36) * Math.PI * 2,
-      th1 = Math.PI + ((k + 1) / 36) * Math.PI * 2;
-    const ym = ((k + 0.5) / 36) * hx.pitch;
+    const th0 = hx.start + (k / 36) * Math.PI * 2,
+      th1 = hx.start + ((k + 1) / 36) * Math.PI * 2;
+    const ym = helixY(p, ((k + 0.5) / 36) * Math.PI * 2);
     const thm = (th0 + th1) / 2;
     const rm = (hx.r0 + hx.r1) / 2;
     const [x, z] = toXZ(p, hx.a + Math.cos(thm) * rm, hx.b + Math.sin(thm) * rm);
@@ -888,6 +1174,31 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   {
     const [x, z] = toXZ(p, hx.a, hx.b);
     parts.push({ geo: new THREE.CylinderGeometry(hx.r0 - 0.2, hx.r0 - 0.2, LEVELS[5].y + 1, 20), color: CONCRETE, m: new THREE.Matrix4().makeTranslation(x, (LEVELS[5].y + 1) / 2, z) });
+    // o chão de betão da entrada dos carros no L1 (a roda da hélice e o corredor até à porta)
+    parts.push({ geo: new THREE.CylinderGeometry(hx.r1 + 1.2, hx.r1 + 1.2, 0.03, 40), color: CONCRETE, surf: 8, m: new THREE.Matrix4().makeTranslation(x, 0.0, z) });
+    const b0 = p.helixDoor.b,
+      b1 = hx.b - hx.r1;
+    lbox(parts, p, hx.a, (b0 + b1) / 2, -0.015, 6.4, Math.abs(b1 - b0) + 0.4, 0.03, CONCRETE, { surf: 8 });
+    for (const [a0, w0, , w1] of passageWalls(p)) lbox(parts, p, a0, (w0 + w1) / 2, 0, 0.3, Math.abs(w1 - w0), LEVELS[0].h - SLAB, WALL);
+  }
+  // à volta do buraco da hélice: nos pisos de lojas a parede (no L1 com a passagem para a porta dos carros), nos de
+  // estacionamento e no terraço o parapeito, aberto onde a rampa chega ao piso (helixClosed, a mesma da colisão)
+  for (const [i, L] of LEVELS.entries()) {
+    const shop = i <= 2;
+    const r = shop ? hx.r1 + 1.2 : hx.r1 + 0.15;
+    const N = 48;
+    for (let k = 0; k < N; k++) {
+      const t0 = hx.start + (k / N) * Math.PI * 2,
+        t1 = hx.start + ((k + 1) / N) * Math.PI * 2;
+      if (!helixClosed(p, i, (t0 + t1) / 2)) continue;
+      const tm = (t0 + t1) / 2;
+      const [x, z] = toXZ(p, hx.a + Math.cos(tm) * r, hx.b + Math.sin(tm) * r);
+      const [tx, tz] = toXZ(p, -Math.sin(tm), Math.cos(tm));
+      const y0 = L.y + (shop ? 0 : 0),
+        y1 = shop ? L.y + L.h - SLAB : L.y + 1.1;
+      parts.push({ geo: new THREE.BoxGeometry(0.3, y1 - y0, (t1 - t0) * r + 0.05), color: shop ? WALL : [0.55, 0.55, 0.53], m: new THREE.Matrix4().compose(new THREE.Vector3(x, (y0 + y1) / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(tx, tz), 0)), new THREE.Vector3(1, 1, 1)) });
+      if (!shop) parts.push({ geo: new THREE.BoxGeometry(0.32, 0.25, (t1 - t0) * r + 0.05), color: [0.75, 0.6, 0.06], m: new THREE.Matrix4().compose(new THREE.Vector3(x, y1 - 0.125, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(tx, tz), 0)), new THREE.Vector3(1, 1, 1)) });
+    }
   }
   const sg = new THREE.BufferGeometry();
   sg.setAttribute('position', new THREE.Float32BufferAttribute(signs.pos, 3));
@@ -967,14 +1278,69 @@ function logo(p: MallPlan, name: string): THREE.Mesh {
   const d = p.drum;
   // virado para fora: do centro do prédio para o tambor
   const out = Math.atan2(d.b, d.a);
-  const r = d.r + 1.65;
-  const geo = new THREE.CylinderGeometry(r, r, 1.5, 48, 1, true, 0, Math.PI * 0.55);
+  // (na frente da faixa saliente do tambor, que acaba a r + 1,8)
+  const r = d.r + 1.85;
+  const geo = new THREE.CylinderGeometry(r, r, 1.7, 48, 1, true, 0, Math.PI * 0.55);
   // (o cilindro do three começa no eixo z; roda-se para o meio do arco ficar virado para fora)
   const mesh = new THREE.Mesh(geo, logoMaterial(logoTexture(name)));
   const [x, z] = toXZ(p, d.a, d.b);
   const [ox, oz] = toXZ(p, Math.cos(out), Math.sin(out));
-  mesh.position.set(x, 11.0, z);
+  mesh.position.set(x, 12.1, z);
   mesh.rotation.y = Math.atan2(ox, oz) - Math.PI * 0.275;
+  return mesh;
+}
+
+/** Um painel de texto (canvas): as linhas sobre o fundo, para as placas de fora. */
+function panelTexture(lines: string[], bg: string, fg: string): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 1024;
+  c.height = 192;
+  const g = c.getContext('2d')!;
+  g.fillStyle = bg;
+  g.fillRect(0, 0, c.width, c.height);
+  g.strokeStyle = fg;
+  g.lineWidth = 6;
+  g.strokeRect(10, 10, c.width - 20, c.height - 20);
+  g.fillStyle = fg;
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+  const n = lines.length;
+  g.font = `bold ${n > 1 ? 64 : 96}px sans-serif`;
+  lines.forEach((l, i) => g.fillText(l, c.width / 2, (c.height * (i + 0.5)) / n + 4));
+  const t = new THREE.CanvasTexture(c);
+  t.anisotropy = 4;
+  return t;
+}
+
+/** A normal de fora do lado do contorno mais perto de (a, b) e o ponto do lado mais perto (as portas da planta vêm de
+ * uma varredura de 0,5 m e ficam até meio metro para dentro). */
+function faceNormal(p: MallPlan, a: number, b: number): { n: P2; q: P2 } {
+  let best = Infinity,
+    n: P2 = [0, -1],
+    q: P2 = [a, b];
+  for (const [P, Q] of sides(p.ring)) {
+    const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    if (L < 1e-3) continue;
+    const ta = (Q[0] - P[0]) / L,
+      tb = (Q[1] - P[1]) / L;
+    const t = Math.max(0, Math.min(L, (a - P[0]) * ta + (b - P[1]) * tb));
+    const dd = Math.hypot(P[0] + ta * t - a, P[1] + tb * t - b);
+    if (dd < best) (best = dd), (n = p.orient > 0 ? [tb, -ta] : [-tb, ta]), (q = [P[0] + ta * t, P[1] + tb * t]);
+  }
+  return { n, q };
+}
+
+/** Uma placa plana na fachada: no ponto (a, b) do contorno, `off` para fora, de y a y + h. */
+function flatSign(p: MallPlan, tex: THREE.Texture, a: number, b: number, off: number, y: number, w: number, h: number): THREE.Mesh {
+  const {
+    n: [na, nb],
+    q: [qa, qb]
+  } = faceNormal(p, a, b);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), logoMaterial(tex));
+  const [x, z] = toXZ(p, qa + na * off, qb + nb * off);
+  const [nx, nz] = toXZ(p, na, nb);
+  mesh.position.set(x, y + h / 2, z);
+  mesh.rotation.y = Math.atan2(nx, nz);
   return mesh;
 }
 
@@ -983,12 +1349,20 @@ export function buildMall(d: MallData, material: THREE.Material, indoor: THREE.M
   const plan = mallPlan(d);
   const group = new THREE.Group();
   group.position.set(plan.cx, plan.base, plan.cz);
+  // (a sombra vai pela camada CAST, como a ponte: o castShadow sozinho não a fazia, e o sol entrava pelo telhado)
   const ext = new THREE.Mesh(exterior(plan), material);
-  ext.castShadow = true;
+  ext.layers.enable(CAST);
   group.add(ext);
   group.add(logo(plan, d.name));
+  // o letreiro por cima do arco do norte e a placa da porta dos carros (no lintel do pórtico)
+  group.add(flatSign(plan, logoTexture(d.name), plan.northDoor.a, plan.northDoor.b, 0.97, 7.75, 5.6, 1.4));
+  group.add(flatSign(plan, panelTexture(['↓ Estacionamento', 'Saída de Veículos →'], '#f2f2ee', '#1d2a3a'), plan.helixDoor.a, plan.helixDoor.b, 0.83, 4.65, 5.0, 0.94));
   // o terraço (o estacionamento a céu aberto do 6.º piso): betão com as linhas dos lugares
-  for (const g of slab(plan, LEVELS[5].y, [], [0.4, 0.4, 0.39], [0.5, 0.5, 0.48], 8)) group.add(new THREE.Mesh(g, material));
+  for (const g of slab(plan, LEVELS[5].y, [circle(plan.helix.a, plan.helix.b, plan.helix.r1 + 0.2, 36)], [0.4, 0.4, 0.39], [0.5, 0.5, 0.48], 8)) {
+    const m = new THREE.Mesh(g, material);
+    m.layers.enable(CAST);
+    group.add(m);
+  }
   // o telhado (o terraço) e a laje de cobertura vista de fora ficam no exterior; o resto do interior fica num grupo à
   // parte, que só se mostra perto
   const inside = new THREE.Group();
