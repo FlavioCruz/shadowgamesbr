@@ -1631,11 +1631,13 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
 
 /** A água: a dos blocos (rios, lagos, o mar junto à costa) e, com `sea`, o plano do mar que segue a câmara (só onde o
  * mapa geral diz que há mar). */
-export function waterMaterial(opts: { sea?: boolean; wet?: boolean } = {}): THREE.ShaderMaterial {
+export function waterMaterial(opts: { sea?: boolean; wet?: boolean; stream?: boolean } = {}): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
     uniforms: U,
     // WET: a água interior, cortada onde o atributo `wet` interpolado fica abaixo de 0,5 (a beira, ver chunkview.ts)
-    defines: { ...(opts.sea ? { SEA_PLANE: 1 } : {}), ...(opts.wet ? { WET: 1 } : {}) },
+    // STREAM: os cursos estreitos em fita, rasos e turvos (o verde-acastanhado dos ribeiros; com o tom do Douro saíam
+    // pretos)
+    defines: { ...(opts.sea ? { SEA_PLANE: 1 } : {}), ...(opts.wet ? { WET: 1 } : {}), ...(opts.stream ? { STREAM: 1 } : {}) },
     vertexShader: /* glsl */ `
       ${VERT_HEAD}
       #ifdef WET
@@ -1701,6 +1703,9 @@ export function waterMaterial(opts: { sea?: boolean; wet?: boolean } = {}): THRE
           // (a areia à vista só a meio: por inteiro, a beira dela marcava as células da máscara)
           deep = mix(deep, mix(turq, sandy, smoothstep(0.6, 1.0, sh0) * 0.5), smoothstep(0.0, 0.7, sh0));
         }
+        #ifdef STREAM
+        deep = vec3(0.13, 0.14, 0.08) * (texture(irrMap, vec3(0.0, 1.0, 0.0)).rgb * 2.0 + sunRadiance * max(sunDir.y, 0.0) * 0.06);
+        #endif
         vec3 c = mix(deep, refl, F);
         float sh = sunShadow(vWorld, vec3(0.0, 1.0, 0.0));
         vec3 H = normalize(V + sunDir);

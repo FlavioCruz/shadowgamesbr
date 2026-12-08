@@ -157,7 +157,7 @@ export async function boot(city: City): Promise<void> {
     building: buildingMaterial(),
     terrain: terrainMaterial(),
     water: waterMaterial({ wet: true }),
-    stream: waterMaterial(),
+    stream: waterMaterial({ stream: true }),
     road: roadMaterial(),
     prop,
     sway: propMaterial({ sway: true }),
