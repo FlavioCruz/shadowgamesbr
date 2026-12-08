@@ -884,6 +884,36 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
         }
     }
   }
+  // picos isolados na cidade: um ponto mais de 1,2 m acima da mediana dos 8 vizinhos e acima dos 4 do lado é um erro
+  // do Lidar (debaixo das palas e dos rés-do-chão abertos o chão sai à altura do primeiro andar), e fazia pirâmides
+  // de calçada nos passeios (os "cones" junto ao parque de estacionamento do Dragão). Só onde há prédio ou rua a menos
+  // de dois pontos: os cumes dos morros e das pedras não se tocam
+  {
+    let flat = 0;
+    const near = (i: number, j: number) => {
+      for (let dj = -2; dj <= 2; dj++)
+        for (let di = -2; di <= 2; di++) {
+          const a = i + di,
+            b = j + dj;
+          if (a >= 0 && b >= 0 && a < nx && b < nz && blocked[a + nx * b]) return true;
+        }
+      return false;
+    };
+    for (let pass = 0; pass < 2; pass++)
+      for (let j = 1; j < nz - 1; j++)
+        for (let i = 1; i < nx - 1; i++) {
+          const k = i + nx * j;
+          const v = h[k];
+          const n4 = Math.max(h[k - 1], h[k + 1], h[k - nx], h[k + nx]);
+          if (v - n4 < 0.5) continue;
+          const nb = [h[k - 1], h[k + 1], h[k - nx], h[k + nx], h[k - nx - 1], h[k - nx + 1], h[k + nx - 1], h[k + nx + 1]].sort((a, b) => a - b);
+          const med = (nb[3] + nb[4]) / 2;
+          if (v - med < 1.2 || !near(i, j)) continue;
+          h[k] = med;
+          flat++;
+        }
+    if (flat) console.log(`  picos isolados do Lidar na cidade aplanados: ${flat}`);
+  }
   // os quintais: dentro dos quarteirões construídos (mais de 12% de prédios num quadrado de 36 m), o chão que o OSM
   // não classifica (nem parque, nem relvado, nem praça) é quintal, pátio, lote cimentado ou de terra (o shader faz o
   // mosaico); no Rio era tudo relvado (75% das quadras construídas) e no Porto um cinza liso
