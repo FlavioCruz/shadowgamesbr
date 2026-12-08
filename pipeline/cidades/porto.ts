@@ -50,7 +50,9 @@ export const CITY: CityDef = {
         : r < 0.86
           ? CELL.azulejo
           : CELL.granito
-      : /^(office|commercial|retail|hotel|hospital|university|college|public|government|civic|industrial)$/.test(ctx.kind)
+      // (commercial e retail não: no Porto e em Gaia são quase sempre prédios de habitação com lojas em baixo, e saíam como
+      // escritórios de vidro: o par do centro de Gaia)
+      : /^(office|hotel|hospital|university|college|public|government|civic|industrial)$/.test(ctx.kind)
         ? h > 22
           ? r < 0.45
             ? CELL.vidro
