@@ -76,7 +76,8 @@ export function buildStreams(waterways: { pts: P2[]; width: number }[], terrain:
         const x = ax + ((bx - ax) * k) / n,
           z = az + ((bz - az) * k) / n;
         const q = sample(x, z);
-        if (q.w < 0.25) {
+        // (basta pouca água à volta: entre as faixas de uma avenida sobram pontos soltos)
+        if (q.w < 0.12) {
           flush();
           continue;
         }

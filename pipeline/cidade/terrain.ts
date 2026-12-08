@@ -46,8 +46,10 @@ export interface Terrain {
   woodRules?: WoodRule[];
 }
 
-/** Os cursos d'água em linha mais estreitos que isto (m) desenham-se em fita (streams.ts) e não na grelha. */
-export const STREAM_MAX = 12;
+/** Os cursos d'água em linha mais estreitos que isto (m) desenham-se em fita (streams.ts) e não na grelha. Com 12, os rios
+ * largos do OSM sem polígono (o Joana e o Maracanã entre as faixas das avenidas, 12 m por omissão) ficavam na grelha, e
+ * as margens das faixas deixavam pontos soltos de água. */
+export const STREAM_MAX = 30;
 
 /**
  * O nível da água acima do mar, ponto a ponto. O relevo nas células de água (o Lidar regista a superfície da água nos
