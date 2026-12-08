@@ -549,7 +549,8 @@ export function buildBuildings(list: Building[], walls: Wall[], terrain: Terrain
       mid = clipHalf(clipHalf(b.outer, v => side(v) + hw), v => hw - side(v));
     const lv = num(b.tags['building:levels']),
       ht = num(b.tags.height);
-    const low = (ht > 0 && ht < 7) || (lv > 0 && lv < 2) || /^(garage|garages|shed|hut|kiosk|roof)$/.test(b.tags.building ?? '');
+    // (as casas pequenas, as das favelas: o beco passa entre as duas metades, sem uma laje no ar por cima dele)
+    const low = (ht > 0 && ht < 7) || (lv > 0 && lv < 2) || Math.abs(ringArea(b.outer)) < 200 || /^(garage|garages|shed|hut|kiosk|roof)$/.test(b.tags.building ?? '');
     const g = groundOf(b);
     for (const [ring, air] of [
       [left, false],

@@ -204,7 +204,7 @@ export function sideWall(
  * cada segmento fica no bloco do seu ponto do meio (como as faixas faziam), com um ponto de contexto em cada
  * ponta para a direção dos cantos sair igual, e a altura do terreno nos cantos.
  */
-function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, number, number], half: number, lift: number, sw: number, terrainAt: (x: number, z: number) => number, skip: (i: number) => boolean, cross = 0.06): void {
+function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, number, number], half: number, lift: number, sw: number, terrainAt: (x: number, z: number) => number, skip: (i: number) => boolean, cross = 0.06, wet?: (x: number, z: number) => boolean): void {
   const n = pts.length;
   if (n < 2) return;
   const flat = new Float32Array(n * 2);
@@ -252,8 +252,25 @@ function roadPlans(chunks: ChunkSet, pts: V3[], attr: readonly [number, number, 
     const segs = j - i + 1;
     const skipBits = new Uint8Array(Math.ceil(segs / 8));
     for (let s = 0; s < segs; s++) if (skip(i + s)) skipBits[s >> 3] |= 1 << (s & 7);
+    // sem passeio do lado de um rio (a água do curso estreito debaixo do meio do passeio em 40% dos pontos ou mais): o
+    // Maracanã e o Joana entre as faixas das avenidas ficavam debaixo dos dois passeios (bits 4 e 64 da planta, ver
+    // src/cidade/gen/roads.ts)
+    let bits = 0;
+    if (sw && wet) {
+      let l = 0,
+        r = 0,
+        tot = 0;
+      for (let k = i; k <= j + 1; k++) {
+        const o = half + sw / 2;
+        if (wet(flat[k * 2] + side[k][0] * o, flat[k * 2 + 1] + side[k][1] * o)) l++;
+        if (wet(flat[k * 2] - side[k][0] * o, flat[k * 2 + 1] - side[k][1] * o)) r++;
+        tot++;
+      }
+      if (l >= tot * 0.4) bits |= 4;
+      if (r >= tot * 0.4) bits |= 64;
+    }
     parts.roadPlans.push({
-      attr: [attr[0], attr[1], attr[2], attr[3]],
+      attr: [attr[0], attr[1] | bits, attr[2], attr[3]],
       half,
       lift,
       sw,
@@ -310,6 +327,22 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
       for (let dx = -1; dx <= 1; dx++) for (const [jx, jz, r] of grid.get(`${cx + dx},${cz + dz}`) || []) if (Math.hypot(x - jx, z - jz) < r + extra) return true;
     return false;
   };
+  // a água de um curso estreito (terrain.stream) em (x, z): o peso dos pontos com ela à volta
+  const S = terrain.stream;
+  const wetAt = S
+    ? (x: number, z: number): boolean => {
+        const fx = (x - terrain.x0) / terrain.step,
+          fz = (z - terrain.z0) / terrain.step;
+        const i = Math.floor(fx),
+          j = Math.floor(fz);
+        if (i < 0 || j < 0 || i >= terrain.nx - 1 || j >= terrain.nz - 1) return false;
+        const tx = fx - i,
+          tz = fz - j,
+          nx = terrain.nx;
+        const w = (k: number, f: number) => (Number.isNaN(S[k]) ? 0 : f);
+        return w(i + nx * j, (1 - tx) * (1 - tz)) + w(i + 1 + nx * j, tx * (1 - tz)) + w(i + nx * (j + 1), (1 - tx) * tz) + w(i + 1 + nx * (j + 1), tx * tz) >= 0.3;
+      }
+    : undefined;
   let segments = 0;
   for (const { road, pts } of profiled) {
     const lift = liftOf(road.cls, road.id);
@@ -328,8 +361,33 @@ export function buildRoads(profiled: Profiled[], roads: Road[], terrain: Terrain
         q = pts[i + 1];
       return nearJunction((p[0] + q[0]) / 2, (p[2] + q[2]) / 2, 0);
     };
-    // (os caminhos pedonais seguem o chão também de través: não aplanam o terreno)
-    roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip, road.cls === ROAD.footway ? 0.6 : 0.06);
+    // (os caminhos pedonais seguem o chão também de través: não aplanam o terreno). Seguem-no como o jogo o desenha (os
+    // triângulos da grelha de 4 m, e não a altura bilinear), de 2 em 2 m e sem limite de través: com pontos de 4 em 4 m,
+    // a altura bilinear e o limite de 60% de través, o chão rompia os caminhos dos jardins e os passeios mapeados à parte
+    // nas encostas (o Palácio de Cristal: caminhos aos pedaços por baixo da relva)
+    if (road.cls === ROAD.footway && terrain.atTri) {
+      const dense: V3[] = [];
+      pts.forEach((p, i) => {
+        if (i) {
+          const q = pts[i - 1];
+          const n = Math.ceil(Math.hypot(p[0] - q[0], p[2] - q[2]) / 2);
+          for (let k = 1; k < n; k++) dense.push([q[0] + ((p[0] - q[0]) * k) / n, q[1] + ((p[1] - q[1]) * k) / n, q[2] + ((p[2] - q[2]) * k) / n]);
+        }
+        dense.push(p);
+      });
+      const tri = terrain.atTri;
+      // (o salto de um cruzamento conta pelos pontos de origem: um troço novo entre dois de origem herda o deles)
+      const orig: number[] = [];
+      pts.forEach((p, i) => {
+        if (i) {
+          const q = pts[i - 1];
+          const n = Math.ceil(Math.hypot(p[0] - q[0], p[2] - q[2]) / 2);
+          for (let k = 1; k < n; k++) orig.push(i - 1);
+        }
+        orig.push(i);
+      });
+      roadPlans(chunks, dense, attr, half, lift, 0, (x, z) => tri(x, z), k => skip(Math.min(pts.length - 2, orig[k])), 100);
+    } else roadPlans(chunks, pts, attr, half, lift, street ? SW : 0, (x, z) => terrain.at(x, z), skip, road.cls === ROAD.footway ? 0.6 : 0.06, wetAt);
     void ground;
     segments += pts.length - 1;
     // candeeiros também nas ruas de paralelepípedo e nas de peões (sem passeio: não entravam na regra de baixo, e de noite

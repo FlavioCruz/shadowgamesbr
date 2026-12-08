@@ -81,8 +81,13 @@ export function sideVectors(pts: ArrayLike<number>): [number, number][] {
 const WALK = [ROAD.footway, RFLAG.sidewalk, 0, 0] as const;
 const CURB = [ROAD.footway, RFLAG.curb, 0, 0] as const;
 
-/** Monta um troço: a faixa, e (se tem passeio) os dois passeios e os dois lancis. */
-export function genRoad(p: RoadPlan, m: MeshBuilder): void {
+/** Monta um troço: a faixa, e (se tem passeio) os dois passeios e os dois lancis. Nas plantas, os bits do passeio e do
+ * lancil (4 e 64) do segundo byte dizem que não há passeio à esquerda ou à direita (um rio ao lado da faixa: o Maracanã
+ * entre as duas faixas da avenida ficava debaixo dos passeios); a faixa leva o byte sem eles. */
+export function genRoad(plan: RoadPlan, m: MeshBuilder): void {
+  const noL = (plan.attr[1] & RFLAG.sidewalk) !== 0,
+    noR = (plan.attr[1] & RFLAG.curb) !== 0;
+  const p = noL || noR ? { ...plan, attr: [plan.attr[0], plan.attr[1] & ~(RFLAG.sidewalk | RFLAG.curb), plan.attr[2], plan.attr[3]] as RoadPlan['attr'] } : plan;
   const n = p.pts.length / 2;
   if (n < 2) return;
   const P = p.pts;
@@ -108,13 +113,15 @@ export function genRoad(p: RoadPlan, m: MeshBuilder): void {
   if (!p.sw || !p.oL || !p.oR) return;
   const top = 0.25;
   for (const sgn of [-1, 1]) {
+    // sem passeio deste lado (o rio ao lado): fica só o lancil, que é a beira do canal
+    const bare = sgn < 0 ? noL : noR;
     // o passeio (u = a distância ao eixo, como no gerador)
     const off0 = sgn < 0 ? -(p.half + p.sw) : p.half,
       off1 = sgn < 0 ? -p.half : p.half + p.sw;
     const y0 = (k: number) => (sgn < 0 ? p.oL![k] : p.hR[k]) + top,
       y1 = (k: number) => (sgn < 0 ? p.hL[k] : p.oR![k]) + top;
     dist = p.dist0;
-    for (let i = first; i < last; i++) {
+    for (let i = first; i < (bare ? first : last); i++) {
       const len = Math.hypot(P[i * 2 + 2] - P[i * 2], P[i * 2 + 3] - P[i * 2 + 1]);
       if (len < 0.01 || (p.skip[(i - first) >> 3] >> ((i - first) & 7)) & 1) {
         dist += len;
@@ -129,7 +136,7 @@ export function genRoad(p: RoadPlan, m: MeshBuilder): void {
     }
     // a borda de fora do passeio: um muro de granito para baixo (o passeio fica quase plano na encosta; onde o
     // terreno desce, vê-se o muro de suporte; onde sobe, o terreno tapa-o)
-    {
+    if (!bare) {
       const oo = sgn * (p.half + p.sw);
       const ho = sgn < 0 ? p.oL : p.oR;
       dist = p.dist0;
@@ -211,6 +218,24 @@ export function genRoad(p: RoadPlan, m: MeshBuilder): void {
         ],
         CURB
       );
+      // sem passeio (o rio ao lado): a parede do canal, virada para fora e até 2,5 m abaixo da faixa
+      if (bare)
+        m.quad(
+          [
+            [bx, yb0 - 2.5, bz],
+            [ax, ya0 - 2.5, az],
+            [ax, ya1, az],
+            [bx, yb1, bz]
+          ],
+          [-nrm[0], 0, -nrm[2]],
+          [
+            [(dist + len) / 4, (yb0 - 2.5) / 4],
+            [dist / 4, (ya0 - 2.5) / 4],
+            [dist / 4, ya1 / 4],
+            [(dist + len) / 4, yb1 / 4]
+          ],
+          CURB
+        );
       dist += len;
     }
   }

@@ -32,6 +32,8 @@ export interface Terrain {
   holes: Uint8Array;
   /** Altura bilinear em (x, z) metros. */
   at(x: number, z: number): number;
+  /** A altura como o jogo desenha o terreno (dois triângulos por célula, com a diagonal de (i+1, j) a (i, j+1)). */
+  atTri?(x: number, z: number): number;
   /** A altura antes de as vias aplainarem o terreno (o chão de verdade debaixo das pontes). */
   at0?(x: number, z: number): number;
   /** O nível da água interior (lagos, açudes, rios acima do mar) em cada ponto; NaN no resto (terra e o mar, a 0). */
@@ -1343,7 +1345,21 @@ export function buildTerrain(dem: Dem, range: { x0: number; z0: number; x1: numb
       streamPts++;
     }
   if (streamPts) console.log(`  cursos estreitos em fita: ${streamPts} pontos tirados da grelha da água`);
-  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, at0, wl, stream }, profiled, anchors, needs, targets };
+  const atTri = (x: number, z: number): number => {
+    const fx = (x - x0) / step,
+      fz = (z - z0) / step;
+    const i = Math.max(0, Math.min(nx - 2, Math.floor(fx))),
+      j = Math.max(0, Math.min(nz - 2, Math.floor(fz)));
+    const tx = Math.max(0, Math.min(1, fx - i)),
+      tz = Math.max(0, Math.min(1, fz - j));
+    const k = i + nx * j;
+    const a = h[k],
+      b = h[k + 1],
+      d = h[k + nx],
+      e = h[k + nx + 1];
+    return tx + tz <= 1 ? a + (b - a) * tx + (d - a) * tz : e + (d - e) * (1 - tx) + (b - e) * (1 - tz);
+  };
+  return { terrain: { x0, z0, nx, nz, step, h, ground: gnd, holes, at, at0, atTri, wl, stream }, profiled, anchors, needs, targets };
 }
 
 const smooth = (t: number): number => {
