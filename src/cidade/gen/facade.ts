@@ -11,8 +11,8 @@ import { CELL, BAY, FLOOR } from '../data/atlas.ts';
 import { rnd, shopBay } from './geom.ts';
 
 /** Os tipos de peça (cada um é uma malha em instâncias). */
-export const FKIT = { surround: 0, shop: 1, balcony: 2, fin: 3, band: 4, shutters: 5, rail: 6, balrail: 7 } as const;
-export const FKIT_COUNT = 8;
+export const FKIT = { surround: 0, shop: 1, balcony: 2, fin: 3, band: 4, shutters: 5, rail: 6, balrail: 7, ac: 8 } as const;
+export const FKIT_COUNT = 9;
 
 /** As partes de cada tipo (bits da máscara: a instância só desenha as que tem ligadas). */
 export const FPART = {
@@ -156,7 +156,12 @@ export function facadeWall(b: FacadeBuilding, w: FacadeWall, out: number[], ox: 
           if (fins) parts |= bit(FPART.balcony.finL) | (k === w.bays - 1 || !pastilhaBalcony(b.code, bay + 1) ? bit(FPART.balcony.finR) : 0);
           piece(BAY / 2, k, y, BAY, b.floorH, FKIT.balcony, parts, false, pack(b.color));
           if (kindBal < 0) piece(BAY / 2, k, y, BAY, b.floorH, FKIT.balrail, 1, false, white);
-        } else piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, o.hi[0] - o.lo[0], (o.hi[1] - o.lo[1]) * yk, FKIT.surround, bit(P.sill), false, white);
+        } else {
+          piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, o.hi[0] - o.lo[0], (o.hi[1] - o.lo[1]) * yk, FKIT.surround, bit(P.sill), false, white);
+          // o ar condicionado de janela por baixo do peitoril (nos prédios de apartamentos do Rio estão por todo o lado:
+          // os pares de Copacabana, da Tijuca, do Grajaú); um terço das janelas, sempre as mesmas
+          if (rnd(b.id * 7 + bay * 131 + fl * 7919, 77) < 0.33) piece((o.lo[0] + o.hi[0]) / 2, k, y + o.lo[1] * yk, 1, 1, FKIT.ac, 1, false, pack([226, 226, 220]));
+        }
       }
     }
     return;

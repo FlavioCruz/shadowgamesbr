@@ -222,6 +222,16 @@ function finKit(): THREE.BufferGeometry {
   k.box(-0.045, 0.045, 0, 1, 0, 0.28, { part: 0 });
   return k.geometry();
 }
+/** O ar condicionado de janela: a caixa (62 × 40 × 45 cm) por baixo do peitoril, a grelha escura à frente e o suporte. */
+function acKit(): THREE.BufferGeometry {
+  const k = new KitBuilder();
+  const fix = { part: 0, ax: 0 as AX, ay: 0 as const };
+  k.box(-0.31, 0.31, -0.5, -0.1, 0.0, 0.45, fix);
+  for (let i = 0; i < 4; i++) k.box(-0.26, 0.26, -0.44 + i * 0.075, -0.41 + i * 0.075, 0.45, 0.465, { ...fix, mat: MAT.iron });
+  k.box(-0.28, -0.25, -0.62, -0.5, 0.0, 0.4, { ...fix, mat: MAT.iron });
+  k.box(0.25, 0.28, -0.62, -0.5, 0.0, 0.4, { ...fix, mat: MAT.iron });
+  return k.geometry();
+}
 function bandKit(): THREE.BufferGeometry {
   const k = new KitBuilder();
   k.box(-0.5, 0.5, 0, 0.2, 0, 0.12, { part: 0, ay: 0 });
@@ -238,6 +248,7 @@ export function facadeKits(): THREE.BufferGeometry[] {
   out[FKIT.shutters] = shuttersKit();
   out[FKIT.rail] = railKit();
   out[FKIT.balrail] = balconyRailKit();
+  out[FKIT.ac] = acKit();
   if (out.length !== FKIT_COUNT) throw new Error('facade: faltam peças');
   return out;
 }
