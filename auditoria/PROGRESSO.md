@@ -107,6 +107,11 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   baixo das coberturas de vidro também é vidro (`gen/buildings.ts`). Porto: 100 coberturas com mais de 600 m². No sítio
   do par, a câmara está debaixo do tabuleiro da via das partidas (não de uma cobertura): esse par não muda; a cobertura
   do terminal vista de cima ficou em chapa clara e as palas mais pequenas em vidro (`scratchpad` term-cima2).
+- **Lote pronto (08/12, 20h): A Invicta 0.26.0 e Cidade Maravilhosa 0.26.0** (as cúpulas, os lados de rua nos passeios
+  largos, a habitação sem cara de escritório, as coberturas de vidro), os dois mapas refeitos, os testes a passar; os
+  históricos estão escritos como "por publicar". À espera do "publica" do dono (a regra normal, fora da PoC). No par de
+  Santa Teresa o prédio continua de faixas de janelas (agora com varandas); a foto é também um prédio modernista de
+  faixas com ar condicionado, por isso fica.
 
 ### 08/12 — PoC do shopping de Vila Isabel (pedido do dono: foco total até cumprir os requisitos)
 
