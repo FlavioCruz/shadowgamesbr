@@ -13,6 +13,8 @@ A cidade transitável: as passagens inferiores, os becos e os rios à vista.
 - **Ruas que acabavam numa parede**: as passagens por baixo dos prédios estão abertas, os becos das favelas passam
   entre as casas, e os muros que cortavam uma rua têm o vão do portão.
 - **Rampas dos viadutos em degraus**: o carro já não pula nas rampas dos viadutos e das pontes.
+- **Pontes que acabavam em cima da pista de baixo**: o aterro do acesso invadia a pista por baixo; as pontes curtas
+  passam agora por cima dela inteira.
 - **Prédios em cima das pistas**: em viadutos como o da Transolímpica, em Magalhães Bastos, o tabuleiro vinha também
   como uma edificação da base da Prefeitura, à altura dele, e o carro batia nela; essas edificações saíram.
 - **Rios que pareciam calçada**: os córregos, os canais e os rios estreitos aparecem como água ao longo do curso, e os

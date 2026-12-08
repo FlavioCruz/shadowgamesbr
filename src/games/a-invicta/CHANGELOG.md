@@ -13,6 +13,8 @@ A cidade transitável: as passagens inferiores, as passagens por baixo dos préd
 - **Ruas que acabavam numa parede**: as passagens por baixo dos prédios (as entradas das ilhas, as ruas que atravessam
   um prédio) estão abertas, e os muros que cortavam uma via têm o vão do portão.
 - **Rampas dos viadutos aos degraus**: o carro já não salta nas rampas dos viadutos e das pontes.
+- **Pontes que acabavam em cima da via de baixo**: o aterro do acesso invadia a faixa por baixo (nós de autoestrada,
+  acessos ao aeroporto); as pontes curtas passam agora por cima dela inteira.
 - **Rios que pareciam calçada**: os ribeiros, as valas e os rios estreitos aparecem como água ao longo do curso (o Rio
   Febros, o Rio Tinto, o Rio Torto), e a beira da água deixou de sair aos degraus.
 - **Caminhos dos jardins rompidos** pelo chão nas encostas (o Palácio de Cristal).
