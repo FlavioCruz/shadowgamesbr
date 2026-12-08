@@ -943,6 +943,8 @@ export async function boot(city: City): Promise<void> {
         shared.lampCount.value = n + inside.length;
       }
     } else shared.lampCount.value = 0;
+    // os faróis do trânsito acesos de noite (só se acendiam os do carro do jogador)
+    trafficCarMat.uniforms.lights.value = shared.night.value;
     if (car) {
       // farolins de travão e faróis do carro do jogador
       const braking = driving && mode === 'play' && (input.held(...KEY.back) && car.forward > 0.5);

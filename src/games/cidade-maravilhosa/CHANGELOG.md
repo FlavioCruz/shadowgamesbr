@@ -8,7 +8,8 @@ Gente sentada nos bancos, o bonde de Santa Teresa, o metrô na superfície e tr�
 
 ### Novo
 - **Noite com as ruas acesas**: a luz de todos os postes chega ao chão também ao longe, há postes nas ruas de
-  paralelepípedo e de pedestres, e o céu da cidade tem o brilho alaranjado e quase nenhuma estrela.
+  paralelepípedo e de pedestres, e o céu da cidade tem o brilho alaranjado e quase nenhuma estrela; os carros do trânsito andam de
+  faróis acesos.
 - **Pessoas sentadas e à espera**: um terço dos lugares dos bancos tem alguém sentado, e nos pontos de ônibus há
   quem espere, sentado ou de pé.
 - **Pedestres nas ruas de pedestres e nas praças**: o Saara, as ruas do Centro e os caminhos dos parques deixaram de
