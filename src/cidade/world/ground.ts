@@ -160,6 +160,18 @@ export class Ground {
   decksAt(x: number, z: number): { kind: number; ay: number; by: number; d: number; half: number }[] {
     return (this.cell(x, z)?.decks ?? []).map(s => ({ kind: s.kind, ay: s.ay, by: s.by, d: seg(x, z, s.ax, s.az, s.bx, s.bz)[0], half: s.half }));
   }
+  /** Quantos prédios (os sólidos) há a menos de r metros de (x, z), contados pela caixa de cada um (para os peões). */
+  builtNear(x: number, z: number, r: number): number {
+    const seen = new Set<SolidPoly>();
+    for (let j = Math.floor((z - r) / CELL); j <= Math.floor((z + r) / CELL); j++)
+      for (let i = Math.floor((x - r) / CELL); i <= Math.floor((x + r) / CELL); i++)
+        for (const s of this.grid.get(cellKey(i, j))?.solids ?? []) {
+          if (seen.has(s)) continue;
+          if (x < s.minX - r || x > s.maxX + r || z < s.minZ - r || z > s.maxZ + r) continue;
+          seen.add(s);
+        }
+    return seen.size;
+  }
   private cell(x: number, z: number): Bucket | undefined {
     return this.grid.get(cellKey(Math.floor(x / CELL), Math.floor(z / CELL)));
   }

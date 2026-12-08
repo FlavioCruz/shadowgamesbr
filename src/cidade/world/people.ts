@@ -78,6 +78,11 @@ export class People {
   /** O jogador a pé, desenhado como mais uma pessoa da multidão (posição, rumo para +z, clipe e ritmo). */
   player: { x: number; y: number; z: number; yaw: number; clip: string; t: number; kind: number } | null = null;
   max = 160;
+  /** O máximo de dia (a qualidade); de noite há menos gente na rua. */
+  maxBase = 160;
+  /** Quantos prédios há perto de um ponto (world/ground.ts): sem prédios à volta não anda ninguém (as autoestradas, as
+   * pontes, os terrenos industriais vazios). */
+  builtNear: ((x: number, z: number) => number) | null = null;
   radius = 170;
   /** A altura do chão (o terreno já aplainado das ruas). */
   private height: (x: number, z: number, feet: number) => number;
@@ -239,7 +244,7 @@ export class People {
     w.yaw = Math.atan2(e.dx * w.dir, e.dz * w.dir);
   }
   private spawn(cam: THREE.Vector3): Walker | null {
-    if (!this.near.length) return null;
+    if (!this.near.length || !(this.nearSum[this.nearSum.length - 1] > 0)) return null;
     for (let tries = 0; tries < 6; tries++) {
       // a aresta sorteada pelo comprimento e pelo movimento da rua (antes cada aresta valia o mesmo, e as curtas
       // dos cruzamentos ficavam com quase toda a gente)
@@ -290,7 +295,15 @@ export class People {
       const r = this.radius + 40;
       this.near = this.edges.filter(e => Math.hypot((e.ax + e.bx) / 2 - cam.x, (e.az + e.bz) / 2 - cam.z) < r);
       let acc = 0;
-      this.nearSum = this.near.map(e => (acc += e.len * e.busy));
+      // o movimento da rua vezes o casario à volta (a 35 m do meio do troço): sem prédios, ninguém; os caminhos dos
+      // parques com um mínimo (há sempre alguém a passear)
+      const bn = this.builtNear;
+      this.nearSum = this.near.map(e => {
+        const n = bn ? bn((e.ax + e.bx) / 2, (e.az + e.bz) / 2) : 6;
+        const dens = Math.min(1, n / 6);
+        const k = e.curb < 0.1 && e.busy < 1 ? 0.5 + 0.5 * dens : dens;
+        return (acc += e.len * e.busy * k);
+      });
       this.placeSitters(cam);
     }
     // os que ficaram longe saem; entram novos (no máximo alguns por quadro)

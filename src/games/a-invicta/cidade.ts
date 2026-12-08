@@ -48,7 +48,7 @@ export const PORTO: City = {
   hour: 16.5,
   // a relva do Porto é verde (clima atlântico): sem isto a textura saía cor de palha, quase areia, nos parques
   grassTint: [0.76, 0.93, 0.72],
-  trafficCars: 70,
+  trafficCars: 45,
   // os passeios do Porto: granito (cubos cinzentos e lajes), alguma calçada branca; sem as ondas de Lisboa e do Rio
   walk: { style: 'granito' },
   weather: { rain: 0.3 },

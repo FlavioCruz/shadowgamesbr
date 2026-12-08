@@ -88,7 +88,8 @@ export async function boot(city: City): Promise<void> {
     // nas qualidades mais leves, as fachadas em relevo só bem perto e menos peões
     const light = q.id === 'baixo' ? 0 : q.id === 'medio' ? 1 : 2;
     if (facadesRef) facadesRef.reach = [100, 170, 240][light];
-    if (peopleRef) peopleRef.max = [50, 110, 160][light];
+    // (menos que antes: o dono achou gente a mais nas ruas)
+    if (peopleRef) peopleRef.maxBase = [40, 80, 115][light];
     // as árvores com folhas de perto até 60 / 120 / 170 m, as simples até 300 / 380 / 420 m
     const nearT = [60, 120, 170][light],
       midT = [300, 380, 420][light];
@@ -721,6 +722,7 @@ export async function boot(city: City): Promise<void> {
   instances.define('parked', carWholeGeometry(true), kit.carMat, { near: 90, far: 350, colored: true, cast: false });
   // os peões nos passeios
   const people = new People(scene, personGeometry(), Object.assign(peopleMaterial(), { name: 'people' }), peopleDepthMaterial(), (x, z, feet) => ground.height(x, z, feet));
+  people.builtNear = (x, z) => ground.builtNear(x, z, 35);
   // as pessoas modeladas (pipeline/pessoas), da pasta do jogo; até chegarem (ou sem elas), o corpo simples
   void Crowd.load(scene, `${import.meta.env.BASE_URL}${city.data.split('/')[0]}/pessoas`).then(c => {
     if (c && c.count) people.crowd = c;
@@ -895,6 +897,8 @@ export async function boot(city: City): Promise<void> {
       playerAnim += dt * rate;
       people.player = { x: walker.pos.x, y: walker.pos.y, z: walker.pos.z, yaw: walker.yaw + Math.PI, clip, t: playerAnim, kind: 0 };
     } else people.player = null;
+    // de noite um terço da gente na rua
+    people.max = Math.round(people.maxBase * (1 - 0.65 * shared.night.value));
     people.update(dt, camera.position);
     // a Ponte Luiz I: montada quando os blocos das duas margens e do meio estão carregados
     const luizData = manifest.landmarks?.luiz;
