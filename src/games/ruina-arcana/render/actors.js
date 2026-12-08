@@ -54,6 +54,15 @@ const LOOKS = {
   golem: { golem: true, color: 0x8a8a92 },
   elemental: { golem: true, color: 0xff6a20, glow: true },
   sosia: { wizard: true, ghost: true },
+  // as trevas e a campanha do vilão
+  servo: { tunic: 0x5a5658, legs: 0x34303a, hood: 0x7a7478, weapon: 'adaga', cape: 0x2a2628 },
+  colosso: { golem: true, color: 0x5a3a32, glow: true },
+  academico: { robe: 0x24346a, hat: 0x16224a, trim: 0xffd870, weapon: 'varinha' },
+  brites: { tunic: 0x2f4a8a, legs: 0x8a8e96, helm: 0xb8bcc4, plate: true, weapon: 'espada', shield: 0x2f4a8a, tabard: 0x2f4a8a, scale: 1.15, cape: 0x1a2a5a },
+  rodrigo: { tunic: 0xd0a040, legs: 0xb8bcc4, helm: 0xe8d090, plate: true, weapon: 'martelo', shield: 0x2f4a8a, scale: 1.3, cape: 0x2f4a8a, tabard: 0xd0a040 },
+  ambrosio: { robe: 0xe8e2d4, hat: 0xd0c8b4, trim: 0xffd060, weapon: 'cajado', scale: 1.15, cape: 0x8a7a50 },
+  ines: { robe: 0x6a1a2a, hat: 0x3a0a14, trim: 0xffd060, weapon: 'cajado', scale: 1.1, cape: 0xd0a040 },
+  alaricoJovem: { robe: 0x3a2a5a, hat: 0x2a1a40, trim: 0xc9a7ff, weapon: 'varinha', scale: 1.05, cape: 0x2a1a40 },
   catapulta: { siege: 'catapult' },
   ariete: { siege: 'ram' }
 };

@@ -32,8 +32,9 @@ export function createHud() {
         li.dataset.slot = i;
         li.style.color = hex(schoolById(s.school).color);
         li.innerHTML = `<span class="key">${i + 1}</span><span class="gem"></span><b></b><span class="cd"></span>`;
-        li.querySelector('b').textContent = s.n;
-        li.title = s.n;
+        // na barra, o encantamento (como se fala); o nome do feitiço fica na dica
+        li.querySelector('b').textContent = s.inc || s.n;
+        li.title = s.inc ? `${s.inc} — ${s.n}` : s.n;
         li.addEventListener('pointerdown', e => {
           e.stopPropagation();
           api.onSlot?.(i);
@@ -68,6 +69,8 @@ export function createHud() {
     if (st.ward > 0) tags.push(['✧', t('Égide')]);
     if (st.invis > 0) tags.push(['◌', t('Invisível')]);
     if (st.revive > 0) tags.push(['✚', t('Renascer')]);
+    if (st.undying > 0) tags.push(['☠', t('Pacto das Cinzas')]);
+    if (st.bleed > 0) tags.push(['🩸', t('Sangrando')]);
     const html = tags.map(([i, n]) => `<span>${i} ${n}</span>`).join('');
     if ($('status').innerHTML !== html) $('status').innerHTML = html;
     document.body.classList.toggle('burning', st.burn > 0);
@@ -118,6 +121,16 @@ export function createHud() {
   }
   function text3d(p, text, color = '#e8c26a') {
     floats.push({ p: [...p], text, t: 1.4, color, vy: 0.8 });
+  }
+  /** O encantamento que o jogador acabou de falar, embaixo da mira. */
+  function incant(text, color) {
+    const el = $('incant');
+    if (!el) return;
+    el.textContent = text + '!';
+    el.style.color = hex(color);
+    el.classList.remove('show');
+    void el.offsetWidth; // recomeça a animação
+    el.classList.add('show');
   }
 
   /** Desenha as plaquinhas, os números e a seta do objetivo. */
@@ -209,7 +222,7 @@ export function createHud() {
       rows.map(r => `<tr class="${r.id === meId ? 'me' : ''}"><td>${escapeHtml(r.name)}</td><td>${r.kills}</td><td>${r.deaths}</td><td>${Math.round(r.dmg)}</td></tr>`).join('');
   }
 
-  const api = { update, feed, toast, radio, clearRadio, damageNumber, text3d, draw, board, buildSlots: a => ((slotKey = ''), buildSlots(a)), onSlot: null };
+  const api = { update, feed, toast, radio, clearRadio, damageNumber, text3d, incant, draw, board, buildSlots: a => ((slotKey = ''), buildSlots(a)), onSlot: null };
   return api;
 }
 

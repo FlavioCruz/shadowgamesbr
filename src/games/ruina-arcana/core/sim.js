@@ -238,7 +238,7 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
       }
       const burn = tickStatus(a, dt);
       if (burn > 0) {
-        const src = a.hurtFrom?.type === 'fire' ? sim.actorById(a.hurtFrom.id) : null;
+        const src = a.hurtFrom?.type === 'fire' || (a.st.bleed > 0 && a.hurtFrom) ? sim.actorById(a.hurtFrom.id) : null;
         sim.damage(a, burn, { from: src, type: 'fire-tick', spell: a.hurtFrom?.spell });
         if (!a.alive) continue;
       }

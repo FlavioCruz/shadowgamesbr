@@ -12,8 +12,8 @@ import { createMatch } from '../src/games/ruina-arcana/core/match.js';
 import { moveActor } from '../src/shared/voxel/physics.js';
 import { createWizard } from '../src/games/ruina-arcana/core/actors.js';
 import { ARENAS, STORY_MAPS } from '../src/games/ruina-arcana/config/maps.js';
-import { MISSIONS, CHAPTERS } from '../src/games/ruina-arcana/config/story.js';
-import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
+import { MISSIONS, CHAPTERS, missionOpen, nextMission } from '../src/games/ruina-arcana/config/story.js';
+import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT, DARK_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
 import { M, VOXEL, SOLID, isWater, LOGS, setVoxelSize } from '../src/shared/voxel/materials.js';
 import { levelInfo, xpForLevel, unlocked } from '../src/games/ruina-arcana/config/progression.js';
 import { sanitize } from '../src/games/ruina-arcana/state.js';
@@ -43,6 +43,14 @@ for (const spec of [...ARENAS, ...Object.values(STORY_MAPS)]) {
   ok(!missing.length && info.spawns.length >= 4, `${spec.id}: ${spec.size[0]}×${spec.size[2]} em ${Math.round(ms)} ms, lugares ${want.map(k => k + ' ' + p[k].length).join(', ')}${missing.length ? ' — faltou ' + missing.join(', ') : ''}`);
 }
 ok(built.get('pedravale').info.places.bridges.length > 0, 'Pedravale tem a ponte do rio (missão 1-3)');
+{
+  // a capital: quarteirões em grade, catedral e mercados
+  const town = built.get('valmira').info.places.towns[0];
+  const houses = town.buildings.filter(b => ['townhouse', 'tavern', 'forge', 'bakery'].includes(b.kind)).length;
+  const churches = town.buildings.filter(b => b.kind === 'church');
+  const rings = built.get('rocaferro').info.places.towns[0].buildings.filter(b => ['townhouse', 'tavern', 'forge', 'bakery'].includes(b.kind)).length;
+  ok(town.capital && houses >= 80 && churches.some(b => b.cathedral) && churches.length >= 2 && town.buildings.filter(b => b.kind === 'well').length >= 3, `Valmira, a capital: ${houses} sobrados (Rocaferro tem ${rings}), catedral, igreja de bairro e ${town.buildings.filter(b => b.kind === 'well').length} praças`);
+}
 {
   // o mesmo mapa sai igual (multijogador manda só a semente)
   const a = generateWorld(small(ARENAS[0])).world,
@@ -323,6 +331,93 @@ console.log('Magias');
 }
 
 /* ---------------- bots ---------------- */
+console.log('Artes das Trevas');
+{
+  const { world, info } = generateWorld(small(ARENAS[0]));
+  const sim = createSim({ world, info, rng: makeRng(13), rules: { difficulty: 'normal' } });
+  const sp = info.spawns[0];
+  const me = sim.spawnWizard({ name: 'Tenébrio', team: 0, levels: Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])), local: true }, sp.x * V, sp.y * V + 1, sp.z * V);
+  sim.player = me;
+  const step = n => {
+    for (let i = 0; i < n; i++) sim.step(1 / 60);
+  };
+  const clear = () => {
+    for (const a of sim.actors.slice()) if (a !== me) sim.remove(a);
+    sim.effects.length = 0;
+    sim.projectiles.length = 0;
+  };
+  const castAt = (id, foe, frames = 30) => {
+    me.mana = me.maxMana;
+    me.cds = {};
+    me.spells[0] = id;
+    me.slot = 0;
+    me.input.aim = foe ? [foe.x, foe.y + 1, foe.z] : [me.x, me.y + 1, me.z - 10];
+    if (foe) me.input.yaw = me.yaw = Math.atan2(-(foe.x - me.x), -(foe.z - me.z));
+    me.input.castStart = true;
+    me.input.cast = true;
+    for (let i = 0; i < frames; i++) {
+      if (foe) me.input.aim = [foe.x, foe.y + 1, foe.z];
+      sim.step(1 / 60);
+    }
+    me.input.cast = false;
+    step(5);
+  };
+  const ahead = (kind, d = 10, dx = 0) => sim.spawnCreature(kind, me.x + dx, me.y + 1, me.z - d, { team: 1 });
+
+  let foe = ahead('cavaleiro', 12);
+  castAt('nex', foe, 4);
+  const knightDown = !foe.alive;
+  clear();
+  const boss = ahead('rodrigo', 12);
+  castAt('nex', boss, 4);
+  ok(knightDown && boss.alive && boss.hp < boss.maxHp, `Maldição do Fim: o cavaleiro cai na hora; o chefe só perde vida (${Math.round(boss.hp)}/${boss.maxHp})`);
+  clear();
+
+  me.hp = 40;
+  foe = ahead('guerreiro', 10);
+  castAt('dreno', foe, 4);
+  ok(foe.hp < foe.maxHp && me.hp > 50, `Dreno de Vida: o dano volta como cura (vida ${Math.round(me.hp)})`);
+  clear();
+  me.hp = me.maxHp;
+
+  castAt('pacto', null, 2);
+  sim.damage(me, 500, { type: 'magic' });
+  const held = me.alive && me.hp >= 1;
+  me.st.undying = 0;
+  me.hp = me.maxHp;
+  ok(held, 'Pacto das Cinzas: 500 de dano e a vida para em 1');
+
+  castAt('mortos', null, 4);
+  const servos = sim.actors.filter(a => a.kind === 'servo' && a.alive && a.team === me.team);
+  ok(servos.length === 3 && servos.every(a => a.life > 0), `Erguer os Mortos: ${servos.length} servos de cinza do lado de Tenébrio`);
+  clear();
+
+  foe = ahead('guerreiro', 8);
+  castAt('lacero', foe, 30);
+  const bleeding = foe.st.bleed > 0,
+    hpCut = foe.hp;
+  step(60);
+  ok(bleeding && foe.hp < hpCut, `Maldição Dilacerante: o corte sangra (${Math.round(hpCut)} → ${Math.round(foe.hp)} em 1 s)`);
+  clear();
+
+  const crowd = [-4, 0, 4].map(dx => ahead('guerreiro', 10, dx));
+  castAt('sol_negro', null, 2);
+  ok(crowd.every(a => a.st.fear > 0 && a.st.dread > 0), 'Sol Negro: quem está perto foge e fica fraco');
+  clear();
+
+  foe = ahead('guerreiro', 10);
+  castAt('submissao', foe, 40);
+  ok(foe.team === me.team && foe.charm?.t > 60, 'Maldição da Submissão: o guerreiro passa a servir Tenébrio');
+  clear();
+
+  foe = ahead('guerreiro', 10);
+  castAt('trevas', foe, 40);
+  ok(foe.st.blind > 0, 'Nuvem de Trevas: quem está dentro não enxerga');
+  clear();
+
+  ok(SPELLS.every(s => s.inc && s.inc.length > 2) && new Set(SPELLS.map(s => s.inc)).size === SPELLS.length, `todo feitiço tem o seu encantamento (${SPELLS.length}, nenhum repetido)`);
+}
+
 console.log('Arena');
 {
   const spec = small(ARENAS[0]);
@@ -352,6 +447,7 @@ console.log('Arena');
 
 /* ---------------- história ---------------- */
 console.log('História');
+const razed = new Set(); // alvos que uma missão anterior já derrubou (os mapas são os mesmos do teste)
 for (const mission of MISSIONS) {
   const map = STORY_MAPS[mission.map || CHAPTERS[mission.chapter].map];
   const { world, info } = built.get(map.id);
@@ -363,6 +459,7 @@ for (const mission of MISSIONS) {
   if (mission.army) ms.spawnArmy(me);
   ms.begin(0);
   let guard = 0;
+  const empty = [];
   // passa pelos passos: vai até o lugar, derruba o alvo, mata os inimigos, apaga o fogo, espera
   while (ms.state === 'running' && guard++ < 400) {
     const s = ms.step;
@@ -370,6 +467,9 @@ for (const mission of MISSIONS) {
       const at = placeOf(info, s);
       if (at) sim.place(me, at.x + 3, at.y + 1, at.z + 3);
     }
+    const target = `${map.id}:${s.place}:${s.i}:${s.what}`;
+    if (s.type === 'destroy' && !ms.targetTotal && !razed.has(target) && !empty.includes(ms.stepI)) empty.push(ms.stepI);
+    if (s.type === 'destroy') razed.add(target);
     if (s.type === 'destroy') for (const k of ms.targets) world.set(...world.unkey(k), 0);
     if (s.type === 'extinguish') sim.ws.fire.burning.clear();
     if (s.type === 'defend') ms.timer = s.seconds;
@@ -381,7 +481,7 @@ for (const mission of MISSIONS) {
       if (s.type === 'survive') ms.timer += 1;
     }
   }
-  ok(ms.state === 'won', `${mission.id} ${mission.n}: ${mission.steps.length} passos${ms.state !== 'won' ? ` (parou em ${ms.stepI}: ${ms.step?.type})` : ''}`);
+  ok(ms.state === 'won' && !empty.length, `${mission.id} ${mission.n}: ${mission.steps.length} passos${ms.state !== 'won' ? ` (parou em ${ms.stepI}: ${ms.step?.type})` : ''}${empty.length ? ` (passo ${empty.join(', ')} sem alvo para derrubar)` : ''}`);
 }
 
 /* ---------------- cercos ---------------- */
@@ -534,8 +634,16 @@ console.log('Guarda-roupa');
 /* ---------------- progressão e save ---------------- */
 console.log('Progressão e save');
 ok(levelInfo(0).level === 0 && levelInfo(xpForLevel(15)).level === 15 && levelInfo(1e9).level === 100, 'níveis das escolas de 0 a 100');
-ok(unlocked(Object.fromEntries(SCHOOL_IDS.map(s => [s, 0]))).length === SPELLS.filter(s => s.tier === 0).length, 'no começo, só as magias de Novato');
+const zero = Object.fromEntries(SCHOOL_IDS.map(s => [s, 0]));
+ok(unlocked(zero).length === SPELLS.filter(s => s.tier === 0 && !s.dark).length, 'no começo, só as magias de Novato (e nenhuma das trevas)');
+ok(unlocked(zero, false, true).length === SPELLS.filter(s => s.tier === 0).length && SPELLS.some(s => s.dark && s.tier === 0), 'o vilão também tem as Artes das Trevas de Novato');
 ok(unlocked({}, true).length === SPELLS.length, 'campo livre: todas');
+{
+  const p = sanitize({ loadout: ['lacero', 'faisca'], vilao: { loadout: ['nex', 'nada', 'lacero'], xp: { ilusao: -1 }, done: ['V1-1', 'zzz'] } });
+  ok(p.loadout[0] === DEFAULT_LOADOUT[0] && p.loadout[1] === 'faisca', 'o aprendiz não leva Artes das Trevas na varinha');
+  ok(levelInfo(p.vilao.xp.ilusao).level === 15 && p.vilao.loadout[0] === DARK_LOADOUT[0] && p.vilao.loadout[1] === DARK_LOADOUT[1] && p.vilao.loadout[2] === 'lacero' && p.vilao.done.join() === 'V1-1', 'o vilão começa Aprendiz, a maldição de Especialista sai da varinha e as missões dele ficam à parte');
+}
+ok(missionOpen('V1-1', []) && missionOpen('1-1', []) && !missionOpen('V1-2', ['1-1']) && missionOpen('V1-2', ['V1-1']) && nextMission('7-4') === null && nextMission('V6-2').id === 'V6-3', 'as duas campanhas começam abertas e seguem cada uma a sua ordem');
 {
   const p = sanitize({ name: 'x'.repeat(40), loadout: ['meteoro', 'nada', 'faisca'], xp: { destruicao: -5, alteracao: 'abc' }, arena: { bots: 99, mode: '???' } });
   ok(p.name.length === 16 && p.loadout[0] === DEFAULT_LOADOUT[0] && p.loadout[2] === 'faisca' && p.xp.destruicao === 0 && p.arena.bots === 9 && p.arena.mode === 'ffa', 'save mexido volta para valores válidos (magia bloqueada sai da varinha)');

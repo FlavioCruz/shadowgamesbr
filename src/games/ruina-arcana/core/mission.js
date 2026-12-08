@@ -28,10 +28,13 @@ function targetVoxels(world, info, ref, what) {
   const p = pl.p;
   const S = info.S || 1;
   const list = [];
-  const add = (x0, y0, z0, x1, y1, z1, test) => {
-    for (let y = y0; y <= y1; y++)
-      for (let z = z0; z <= z1; z++)
-        for (let x = x0; x <= x1; x++) {
+  // `sample` (m): só um voxel a cada tanto em cada direção (lugares grandes: a capital inteira)
+  const st = ref.sample ? Math.max(1, Math.round(ref.sample / VOXEL)) : 1;
+  const al = v => Math.ceil(v / st) * st;
+  const add = (x0, y0, z0, x1, y1, z1, test, step = 1) => {
+    for (let y = step > 1 ? al(y0) : y0; y <= y1; y += step)
+      for (let z = step > 1 ? al(z0) : z0; z <= z1; z += step)
+        for (let x = step > 1 ? al(x0) : x0; x <= x1; x += step) {
           const m = world.get(x, y, z);
           if (SOLID[m] && test(m, x, y, z)) list.push(world.key(x, y, z));
         }
@@ -52,7 +55,8 @@ function targetVoxels(world, info, ref, what) {
     if (g) add(g[0] - 6 * S, p.y - 2 * S, g[1] - 3 * S, g[0] + 6 * S, p.y + 12 * S, g[1] + 3 * S, m => m === M.darkwood || m === M.iron);
   } else {
     for (const b of p.buildings || []) {
-      add(b.x - 2 * S, b.y - S, b.z - 2 * S, b.x + b.w + 2 * S, b.y + 60 * S, b.z + b.d + 2 * S, m => !natural.has(m) && (what !== 'flammable' || FLAM[m] > 0));
+      if (ref.kinds && !ref.kinds.includes(b.kind)) continue;
+      add(b.x - 2 * S, b.y - S, b.z - 2 * S, b.x + b.w + 2 * S, b.y + 60 * S, b.z + b.d + 2 * S, m => !natural.has(m) && (what !== 'flammable' || FLAM[m] > 0), st);
     }
     if (what === 'flammable') {
       const R = p.r;
@@ -60,6 +64,14 @@ function targetVoxels(world, info, ref, what) {
     }
   }
   return [...new Set(list)];
+}
+
+/** As construções do lugar a até `within` metros do centro (sem `within`: todas). */
+function nearBuildings(p, within) {
+  const all = p.buildings || [];
+  if (!within) return all;
+  const r = within / VOXEL;
+  return all.filter(b => Math.hypot(b.x + b.w / 2 - p.x, b.z + b.d / 2 - p.z) <= r);
 }
 
 /** As caixas (em voxels) das construções de um lugar, com folga para beiral, chaminé e entulho. */
@@ -81,7 +93,7 @@ export function ruinPlace(sim, ref, amount = 0.5) {
   const rng = sim.rng;
   const natural = new Set([M.grass, M.dirt, M.stone, M.sand, M.gravel, M.path, M.snow, M.darkstone, M.water, M.bedrock]);
   let n = 0;
-  for (const b of pl.p.buildings || []) {
+  for (const b of nearBuildings(pl.p, ref.within)) {
     if (b.kind === 'well') continue;
     const [x0, y0, z0, x1, y1, z1] = buildingBoxes(info, { buildings: [b] })[0];
     const yb = Math.floor(b.y);
@@ -114,7 +126,7 @@ export function ruinPlace(sim, ref, amount = 0.5) {
     void y0;
   }
   // chão chamuscado em volta
-  const R = pl.p.r;
+  const R = ref.within ? Math.min(pl.p.r, ref.within / VOXEL) : pl.p.r;
   for (let z = pl.p.z - R; z <= pl.p.z + R; z++)
     for (let x = pl.p.x - R; x <= pl.p.x + R; x++) {
       if ((x - pl.p.x) ** 2 + (z - pl.p.z) ** 2 > R * R || rng() > amount * 0.35) continue;
@@ -341,7 +353,7 @@ export function createMission(sim, mission, opts = {}) {
     if (s.type === 'rebuild') {
       // o estrago a desfazer: o que está diferente do original nas construções do lugar
       const at = placeOf(info, s);
-      ms.rebuildBoxes = buildingBoxes(info, at.p);
+      ms.rebuildBoxes = buildingBoxes(info, { buildings: nearBuildings(at.p, s.within) });
       ms.rebuildKeys = damagedKeys(world, ms.rebuildBoxes);
       ms.rebuildOrig = Uint8Array.from(ms.rebuildKeys, k => world.original(...world.unkey(k)));
       ms.progress = ms.rebuildKeys.length ? 0 : 1;
@@ -385,9 +397,17 @@ export function createMission(sim, mission, opts = {}) {
         if (ms.destroyTick <= 0) {
           ms.destroyTick = 0.4;
           const xyz = [0, 0, 0];
-          ms.targetLeft = ms.targets.filter(k => {
+          let near = Infinity;
+          ms.destroyFocus = null;
+          ms.targetLeft = ms.targets.filter((k, i) => {
             world.unkey(k, xyz);
-            return SOLID[world.get(xyz[0], xyz[1], xyz[2])] && world.get(xyz[0], xyz[1], xyz[2]) !== M.char;
+            const left = SOLID[world.get(xyz[0], xyz[1], xyz[2])] && world.get(xyz[0], xyz[1], xyz[2]) !== M.char;
+            // a seta: o que sobrou mais perto do jogador (olhando um a cada poucos)
+            if (left && me && i % 7 === 0) {
+              const d = Math.hypot(xyz[0] * VOXEL - me.x, xyz[2] * VOXEL - me.z);
+              if (d < near) (near = d), (ms.destroyFocus = [xyz[0] * VOXEL, xyz[1] * VOXEL, xyz[2] * VOXEL]);
+            }
+            return left;
           }).length;
           done = ms.targetTotal === 0 || ms.targetLeft <= ms.targetTotal * s.ratio;
         }
@@ -527,6 +547,12 @@ export function createMission(sim, mission, opts = {}) {
       const me = sim.player;
       const f = ms.rebuildFocus;
       if (hostilesLeft() === 0 || !me) return { x: f[0], y: f[1] + 3, z: f[2] };
+    }
+    if (s.type === 'destroy' && ms.destroyFocus && (s.kinds || s.sample)) {
+      const me = sim.player,
+        f = ms.destroyFocus;
+      if (!me || Math.hypot(f[0] - me.x, f[2] - me.z) > 14) return { x: f[0], y: f[1] + 3, z: f[2] };
+      return null;
     }
     if (s.type === 'kill' || s.type === 'survive' || s.type === 'defend') {
       // o inimigo vivo mais perto

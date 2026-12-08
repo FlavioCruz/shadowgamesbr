@@ -2,6 +2,30 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.6.0] — 2026-12-08
+
+Feitiços de varinha, as Artes das Trevas e a campanha do vilão.
+
+### Novo
+- **Campanha do vilão, O Senhor das Cinzas**: 13 missões em 6 capítulos, cem anos antes da história do
+  aprendiz. Você é Tenébrio, o maior bruxo das trevas da história, que escreveu o Grimório de Cinzas e quer
+  ver tudo virar cinza. Tem grimório e progresso próprios e já começa Aprendiz em todas as escolas. Na tela da
+  história, escolha entre O Aprendiz e O Senhor das Cinzas.
+- **13 feitiços das trevas**, espalhados pelas cinco escolas e só do vilão (e do campo livre): Maldição
+  Dilacerante, Fogo Maldito, Maldição do Fim, Ruína, Toque de Cinza, Nuvem de Trevas, Erguer os Mortos, Colosso
+  de Cinzas, Dreno de Vida, Pacto das Cinzas, Maldição do Tormento, Maldição da Submissão e Sol Negro.
+- **Encantamentos**: todo feitiço tem o seu (Scintillo, Exarmo, Clipeus, Surgite Cineres…), que aparece na
+  barra, no grimório, embaixo da mira e em cima dos bruxos que conjuram perto de você.
+- Novos inimigos e chefes: magos da Academia (desarmam e atordoam), Capitã Brites, Barão Godino, Dom Rodrigo,
+  Arquimago Ambrósio, Dona Inês e o jovem Alarico.
+
+### Mudou
+- **Valmira, a capital, ficou muito maior**: quarteirões em grade (cerca de 100 sobrados), avenidas dos quatro
+  portões até a praça, catedral, igreja de bairro, duas praças de mercado e mais torres na muralha. A missão
+  Valmira de pé reconstrói o miolo da cidade, em volta da catedral.
+- Nomes no jeito dos bruxos: Feitiço Escudo, Feitiço Desarmador, Azaração do Pesadelo; lobo e urso de prata,
+  estátua e armadura animadas, fera de fogo. As falas de Alarico citam os encantamentos.
+
 ## [0.5.0] — 2026-12-05
 
 Voxel bem pequeno: o mundo em 0,1 m.

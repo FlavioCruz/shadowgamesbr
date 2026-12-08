@@ -10,6 +10,10 @@
  *   defend     manter um castelo de pé           rebuild  reconstruir um lugar arruinado (os moradores voltam)
  * `ruin` na missão: lugares que já começam arruinados (buracos, telhado queimado, madeira em carvão).
  * Lugares: { place: 'villages' | 'towns' | 'castles' | 'camps' | 'ruins' | 'towers' | 'bridges', i }.
+ * No `destroy`: `kinds` limita a algumas construções do lugar (['forge']) e `sample` (em metros) conta um
+ * voxel a cada tanto — para lugares grandes, como a capital inteira.
+ *
+ * Duas campanhas (CAMPAIGNS): o aprendiz, hoje, e Tenébrio, o vilão, cem anos antes (missões V…).
  */
 import { localize } from '../i18n.js';
 
@@ -23,18 +27,44 @@ export const SPEAKERS = {
   nadia: { n: 'Nádia, a barqueira', color: '#7ad0ff' },
   corvina: { n: 'Corvina, a discípula', color: '#40e0c0' },
   arauto: { n: 'O Arauto de Cinzas', color: '#c8c0c0' },
-  eu: { n: 'Você', color: '#9fd8ff' }
+  eu: { n: 'Você', color: '#9fd8ff' },
+  // a campanha do vilão (cem anos antes)
+  tenebrio: { n: 'Tenébrio', color: '#b07aff' },
+  vesperJovem: { n: 'Vésper, a discípula', color: '#ff5a8a' },
+  alaricoJovem: { n: 'Alarico, o aluno', color: '#c9a7ff' },
+  brites: { n: 'Capitã Brites', color: '#7aa0ff' },
+  godino: { n: 'Barão Godino', color: '#ff8a8a' },
+  rodrigo: { n: 'Dom Rodrigo', color: '#ffd070' },
+  ambrosio: { n: 'Arquimago Ambrósio', color: '#fff0c0' },
+  ines: { n: 'Dona Inês', color: '#ff9a6a' },
+  grimorio: { n: 'O Grimório de Cinzas', color: '#c8c0c0' }
 };
 localize(Object.values(SPEAKERS), ['n']);
 
+/**
+ * As duas campanhas: a do aprendiz (hoje) e a do vilão, Tenébrio, cem anos antes — o bruxo das trevas
+ * que escreveu o Grimório de Cinzas e causou a Ruína. Cada uma tem o seu progresso e o seu grimório.
+ */
+export const CAMPAIGNS = [
+  { id: 'heroi', n: 'O Aprendiz', d: 'Hoje. A magia é proibida, e o velho Alarico ensina o último aprendiz a defender o reino.' },
+  { id: 'vilao', n: 'O Senhor das Cinzas', d: 'Cem anos antes. Você é Tenébrio, o maior bruxo das trevas da história, e quer ver tudo virar cinza.' }
+];
+localize(CAMPAIGNS);
+
 export const CHAPTERS = [
-  { n: 'Capítulo 1 — Os ladrões de Pedravale', map: 'pedravale' },
-  { n: 'Capítulo 2 — O ouro do Barão', map: 'baronia' },
-  { n: 'Capítulo 3 — A Ordem do Martelo', map: 'rocaferro' },
-  { n: 'Capítulo 4 — O Conclave Cinzento', map: 'conclave' },
-  { n: 'Capítulo 5 — As cinzas de Pedravale', map: 'pedravale' },
-  { n: 'Capítulo 6 — O Lago de Prata', map: 'lago' },
-  { n: 'Capítulo 7 — Valmira', map: 'valmira' }
+  { n: 'Capítulo 1 — Os ladrões de Pedravale', map: 'pedravale', campaign: 'heroi' },
+  { n: 'Capítulo 2 — O ouro do Barão', map: 'baronia', campaign: 'heroi' },
+  { n: 'Capítulo 3 — A Ordem do Martelo', map: 'rocaferro', campaign: 'heroi' },
+  { n: 'Capítulo 4 — O Conclave Cinzento', map: 'conclave', campaign: 'heroi' },
+  { n: 'Capítulo 5 — As cinzas de Pedravale', map: 'pedravale', campaign: 'heroi' },
+  { n: 'Capítulo 6 — O Lago de Prata', map: 'lago', campaign: 'heroi' },
+  { n: 'Capítulo 7 — Valmira', map: 'valmira', campaign: 'heroi' },
+  { n: 'Capítulo I — O expulso', map: 'pedravale', campaign: 'vilao' },
+  { n: 'Capítulo II — O ouro e o medo', map: 'baronia', campaign: 'vilao' },
+  { n: 'Capítulo III — A cidade de ferro', map: 'rocaferro', campaign: 'vilao' },
+  { n: 'Capítulo IV — A Academia Real', map: 'conclave', campaign: 'vilao' },
+  { n: 'Capítulo V — O Lago de Prata', map: 'lago', campaign: 'vilao' },
+  { n: 'Capítulo VI — A Ruína', map: 'valmira', campaign: 'vilao' }
 ];
 localize(CHAPTERS, ['n']);
 
@@ -49,7 +79,7 @@ export const MISSIONS = [
     start: { place: 'towers', i: 0, back: 14 },
     brief: [
       L('alarico', 'Acorde, aprendiz. Tem fumaça subindo de Pedravale. Ladrões, pelo jeito.'),
-      L('alarico', 'Leve a varinha. A Faísca acende palha e mato; a Lâmina corta madeira. O Jato apaga o que você acender sem querer.'),
+      L('alarico', 'Leve a varinha. Scintillo acende palha e mato; Scindo corta madeira. Aquafluo apaga o que você acender sem querer.'),
       L('eu', 'E se eles estiverem dentro das casas?'),
       L('alarico', 'Paredes de reboco caem fácil. Só não derrube a vila inteira: a gente mora nela.')
     ],
@@ -76,7 +106,7 @@ export const MISSIONS = [
     ],
     steps: [
       { type: 'reach', place: 'camps', i: 0, radius: 40, text: 'Ache o acampamento do Corvo', spawn: [{ place: 'camps', i: 0, kinds: { ladrao: 4, arqueiro: 3 }, spread: 14 }] },
-      { type: 'destroy', place: 'camps', i: 0, what: 'flammable', ratio: 0.45, text: 'Queime o acampamento (tendas e paliçada)', radio: [L('alarico', 'Faísca nas tendas. Lâmina na paliçada: tronco cortado cai.')] },
+      { type: 'destroy', place: 'camps', i: 0, what: 'flammable', ratio: 0.45, text: 'Queime o acampamento (tendas e paliçada)', radio: [L('alarico', 'Scintillo nas tendas. Scindo na paliçada: tronco cortado cai.')] },
       { type: 'kill', text: 'Derrote quem sobrou', spawn: [{ place: 'camps', i: 0, kinds: { ladrao: 3, guerreiro: 1 }, spread: 30 }] }
     ],
     ending: [L('lia', 'Achamos um mapa nas cinzas: o chefe deles, Dente-de-Lobo, vai atacar a ponte do rio para isolar a vila.')],
@@ -106,7 +136,7 @@ export const MISSIONS = [
     chapter: 1,
     n: 'Os campos em chamas',
     start: { place: 'villages', i: 0, back: 40 },
-    brief: [L('alarico', 'Trigal está pegando fogo. Os mercenários do barão queimam a colheita para os camponeses venderem a terra barato.'), L('alarico', 'O Jato apaga; a Torrente apaga uma rua inteira de uma vez, se você já souber.')],
+    brief: [L('alarico', 'Trigal está pegando fogo. Os mercenários do barão queimam a colheita para os camponeses venderem a terra barato.'), L('alarico', 'Aquafluo apaga; Unda Ruat apaga uma rua inteira de uma vez, se você já souber.')],
     steps: [
       { type: 'extinguish', place: 'villages', i: 0, radius: 60, ignite: 14, text: 'Apague os incêndios de Trigal', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, ladrao: 2 }, spread: 40 }] },
       { type: 'kill', text: 'Derrote os mercenários', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, besteiro: 2 }, spread: 50 }] }
@@ -119,7 +149,7 @@ export const MISSIONS = [
     chapter: 1,
     n: 'O moinho',
     start: { place: 'villages', i: 1, back: 8 },
-    brief: [L('alarico', 'O barão mandou a tropa inteira para Moinhos. Segure a vila até a gente da cidade chegar.'), L('alarico', 'A Muralha de Pedra ergue abrigo onde você mira. O Golem, se você tiver estudado Conjuração, ajuda muito.')],
+    brief: [L('alarico', 'O barão mandou a tropa inteira para Moinhos. Segure a vila até a gente da cidade chegar.'), L('alarico', 'Murus Surgat ergue abrigo onde você mira. Lapis Vivat, se você tiver estudado Conjuração, dá vida a uma estátua que ajuda muito.')],
     steps: [
       {
         type: 'survive',
@@ -146,7 +176,7 @@ export const MISSIONS = [
     brief: [
       L('lia', 'A milícia de Pedravale e Moinhos veio inteira: guerreiros, arqueiros, dois cavaleiros, duas catapultas e um aríete. Eles seguem você.'),
       L('alarico', 'Mire num lugar e mande avançar (Z). Segurar a posição é X; seguir você, C. Se quiser cuidar só das magias, G deixa o capitão decidir.'),
-      L('alarico', 'O forte de Ulrico tem muralha de cantaria: catapulta arranha, aríete arromba o portão, Meteoro abre buraco. Escolha.'),
+      L('alarico', 'O forte de Ulrico tem muralha de cantaria: catapulta arranha, aríete arromba o portão, Caelum Ruat abre buraco. Escolha.'),
       L('eu', 'E se eu cortar a base da torre?'),
       L('alarico', 'Aí ela cai. É assim que funciona.')
     ],
@@ -165,7 +195,7 @@ export const MISSIONS = [
     chapter: 2,
     n: 'Cavaleiros na estrada',
     start: { place: 'villages', i: 0, back: 12 },
-    brief: [L('alarico', 'Uma coluna da Ordem marcha para Pedravale. Escudo de aço segura magia de frente.'), L('alarico', 'Raio passa pelo metal; Levitação tira o cavaleiro do chão; Atordoar abaixa o escudo. Pense antes de gastar mana.')],
+    brief: [L('alarico', 'Uma coluna da Ordem marcha para Pedravale. Escudo de aço segura magia de frente.'), L('alarico', 'Fulgura passa pelo metal; Elevo tira o cavaleiro do chão; Attonitus abaixa o escudo. Pense antes de gastar mana.')],
     steps: [
       { type: 'kill', text: 'Pare a coluna de cavaleiros', spawn: [{ place: 'villages', i: 0, dist: 45, kinds: { cavaleiro: 3, besteiro: 2 } }] },
       { type: 'kill', text: 'Derrote o reforço', spawn: [{ place: 'villages', i: 0, dist: 50, kinds: { cavaleiro: 2, guerreiro: 3, besteiro: 1 } }] }
@@ -214,7 +244,7 @@ export const MISSIONS = [
     brief: [
       L('bertrand', 'Bruxo. O exército do Conclave cerca a minha fortaleza: mercenários, magos, catapultas e um aríete. Não tenho direito de pedir, mas peço.'),
       L('alarico', 'A regra de um cerco é simples, aprendiz: o castelo tem que terminar de pé. Cada pedra das muralhas, das torres e do portão conta. Se cair mais de um oitavo, perdemos.'),
-      L('alarico', 'Por isso vou te ensinar uma magia que eu guardava: Reconstruir. Segure e mire no estrago: a pedra volta para o lugar, de baixo para cima.'),
+      L('alarico', 'Por isso vou te ensinar um feitiço que eu guardava: Restituo, o de Reconstruir. Segure e mire no estrago: a pedra volta para o lugar, de baixo para cima.'),
       L('eu', 'E as minhas bolas de fogo?'),
       L('alarico', 'Também contam. Lá fora, à vontade. Aqui dentro, com cuidado.')
     ],
@@ -401,7 +431,7 @@ export const MISSIONS = [
     start: { place: 'camps', i: 0, back: 60 },
     brief: [L('nadia', 'Lona, tronco e barril de óleo. Eles guardam o óleo para iluminar o fundo do lago.'), L('alarico', 'Óleo e fogo, aprendiz. Só não fique perto quando acender.')],
     steps: [
-      { type: 'destroy', place: 'camps', i: 0, what: 'flammable', ratio: 0.45, text: 'Queime o acampamento Cinzento', spawn: [{ place: 'camps', i: 0, kinds: { cinzento: 4, arqueiro: 3, mago: 1 }, spread: 16 }], radio: [L('alarico', 'O Raio pula de um em um quando eles estão molhados. E aqui todo mundo está molhado.')] },
+      { type: 'destroy', place: 'camps', i: 0, what: 'flammable', ratio: 0.45, text: 'Queime o acampamento Cinzento', spawn: [{ place: 'camps', i: 0, kinds: { cinzento: 4, arqueiro: 3, mago: 1 }, spread: 16 }], radio: [L('alarico', 'Fulgura pula de um em um quando eles estão molhados. E aqui todo mundo está molhado.')] },
       { type: 'kill', text: 'Derrote os guardas', spawn: [{ place: 'camps', i: 0, kinds: { cinzento: 3, guerreiro: 2 }, spread: 30 }] }
     ],
     ending: [L('nadia', 'Nos mapas deles, a torre afogada está marcada com um X. E uma data: hoje.')],
@@ -494,7 +524,7 @@ export const MISSIONS = [
     chapter: 6,
     n: 'Valmira de pé',
     start: { place: 'towns', i: 0, back: 20 },
-    ruin: [{ place: 'towns', i: 0, amount: 0.4 }],
+    ruin: [{ place: 'towns', i: 0, amount: 0.4, within: 34 }], // a capital é grande: o miolo, em volta da catedral
     brief: [
       L('bertrand', 'Os cavaleiros carregam pedra. Os padeiros carregam pedra. Até o rei carrega pedra, mal.'),
       L('alarico', 'Uma cidade inteira, aprendiz. Comece pela catedral: é dela que todo mundo vê o resto.'),
@@ -506,6 +536,7 @@ export const MISSIONS = [
         type: 'rebuild',
         place: 'towns',
         i: 0,
+        within: 34,
         ratio: 0.8,
         villagers: 12,
         text: 'Reconstrua Valmira',
@@ -523,6 +554,294 @@ export const MISSIONS = [
       L('alarico', 'Para casa. Pedravale tem um telhado esperando por você.')
     ],
     reward: { restauracao: 1000, alteracao: 600, conjuracao: 400 }
+  },
+  /* ================ a campanha do vilão: Tenébrio, cem anos antes ================ */
+  /* ---------------- capítulo I ---------------- */
+  {
+    id: 'V1-1',
+    chapter: 7,
+    n: 'O primeiro incêndio',
+    start: { place: 'towers', i: 0, back: 14 },
+    brief: [
+      L('tenebrio', 'A Academia Real me expulsou por ler os livros que ela tranca. Disseram que nenhum bruxo das trevas pisaria de novo em Valmira.'),
+      L('vesperJovem', 'E o senhor vai provar que eles estavam certos, mestre?'),
+      L('tenebrio', 'Vou provar que eles chegaram tarde. Comece por aquela vila: Scintillo na palha, Lacero em quem vier com forcado.')
+    ],
+    steps: [
+      { type: 'reach', place: 'villages', i: 0, radius: 34, text: 'Vá até Pedravale' },
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Ponha fogo em Pedravale', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 2 }, spread: 26 }], radio: [L('vesperJovem', 'A guarda da vila! Eles têm arcos nos telhados.')] },
+      { type: 'kill', text: 'Derrote a guarda da vila', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 2, arqueiro: 1 }, spread: 30 }] }
+    ],
+    ending: [
+      L('vesperJovem', 'Pedravale arde inteira. Ninguém na Academia sabe fazer isso.'),
+      L('tenebrio', 'Ninguém na Academia teve coragem de ler o que eu li. Guarde essa fumaça na memória, Vésper: é a primeira de muitas.')
+    ],
+    reward: { destruicao: 320, conjuracao: 160 }
+  },
+  {
+    id: 'V1-2',
+    chapter: 7,
+    n: 'Os mortos do vale',
+    start: { place: 'ruins', i: 0, back: 16 },
+    brief: [
+      L('tenebrio', 'Debaixo destas ruínas há um cemitério mais velho que o reino. Os mortos dele estão cansados de esperar.'),
+      L('vesperJovem', 'A Capitã Brites vem de Pedravale com a guarda inteira. Eles querem a sua cabeça.'),
+      L('tenebrio', 'Surgite Cineres. Deixe que os mortos os recebam: eu só termino o serviço.')
+    ],
+    steps: [
+      { type: 'reach', place: 'ruins', i: 0, radius: 20, text: 'Chegue às ruínas' },
+      {
+        type: 'survive',
+        seconds: 90,
+        text: 'Segure as ruínas com os seus mortos',
+        waves: [
+          { t: 2, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 3, arqueiro: 2 } }] },
+          { t: 35, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 2, cavaleiro: 1, arqueiro: 2 } }] },
+          { t: 65, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 3, besteiro: 2 } }] }
+        ],
+        radio: [L('vesperJovem', 'Lá vêm eles! Erga os mortos, mestre: Surgite Cineres!')]
+      },
+      { type: 'boss', boss: 'brites', place: 'ruins', i: 0, dist: 24, escort: { guerreiro: 2, arqueiro: 1 }, text: 'Derrote a Capitã Brites', radio: [L('brites', 'Em nome do rei, bruxo: largue a varinha!')] }
+    ],
+    ending: [
+      L('brites', 'O rei… vai mandar a Academia atrás de você.'),
+      L('tenebrio', 'Que mande. Eu fui o melhor aluno que ela já teve.'),
+      L('vesperJovem', 'Os mortos não voltaram para a terra, mestre. Estão esperando ordens.')
+    ],
+    reward: { conjuracao: 420, destruicao: 200, restauracao: 160 }
+  },
+  /* ---------------- capítulo II ---------------- */
+  {
+    id: 'V2-1',
+    chapter: 8,
+    n: 'Trigal em chamas',
+    start: { place: 'villages', i: 0, back: 40 },
+    brief: [
+      L('vesperJovem', 'O Barão Godino é dono de metade do sul. Trigal guarda o trigo dele, e os homens dele guardam Trigal.'),
+      L('tenebrio', 'Medo sai mais barato que ouro. Queime a colheita: amanhã, metade dos homens do barão vai trabalhar para mim.')
+    ],
+    steps: [
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Queime Trigal e a colheita', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, besteiro: 2 }, spread: 40 }], radio: [L('vesperJovem', 'Besteiros atrás das paredes! Cinis Fias desfaz a parede e quem estiver encostado nela.')] },
+      { type: 'kill', text: 'Derrote os homens do barão', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, cavaleiro: 1, arqueiro: 2 }, spread: 50 }] }
+    ],
+    ending: [
+      L('vesperJovem', 'Os camponeses fugiram para o forte. Contaram ao barão que um bruxo de manto negro queimou o sul.'),
+      L('tenebrio', 'Ótimo. Deixe que ele passe a noite contando os homens que ainda tem.')
+    ],
+    reward: { destruicao: 440, alteracao: 240 }
+  },
+  {
+    id: 'V2-2',
+    chapter: 8,
+    n: 'O forte do barão',
+    start: { place: 'castles', i: 0, back: 95 },
+    army: { kinds: { cinzento: 8 }, engines: { catapulta: 1, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
+    brief: [
+      L('tenebrio', 'Estes são os primeiros Cinzentos: os mortos das ruínas, vestidos de cinza e de ferro. Não cansam, não fogem e não pedem soldo.'),
+      L('vesperJovem', 'Eles seguem o senhor. Mire num lugar e mande avançar (Z); segurar a posição é X; seguir, C. G deixa o capitão decidir.'),
+      L('tenebrio', 'O portão é de madeira. Madeira, nós sabemos queimar.')
+    ],
+    steps: [
+      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve os Cinzentos até o forte', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 4, arqueiro: 3 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { guerreiro: 4, cavaleiro: 1 } }], radio: [L('vesperJovem', 'Besteiros nas ameias! Os Cinzentos aguentam flecha; o senhor, nem tanto.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.78, text: 'Arrombe o portão do forte' },
+      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { guerreiro: 3, cavaleiro: 2 } }] },
+      { type: 'boss', boss: 'godino', place: 'castles', i: 0, ring: [6, 9], escort: { cavaleiro: 1, guerreiro: 2 }, text: 'Derrote o Barão Godino', radio: [L('godino', 'Leve o ouro! Leve o trigo! Leve o que quiser, mas me deixe o forte!')] }
+    ],
+    ending: [
+      L('godino', 'O que… o que você quer, então?'),
+      L('tenebrio', 'Quero que todo o sul saiba que o barão implorou. Vésper, as moedas.'),
+      L('vesperJovem', 'Cunhadas com cinza, como o senhor mandou. Quem aceitar uma, trabalha para nós.'),
+      L('tenebrio', 'Moedas cinzentas. Daqui a cem anos ainda vão passar de mão em mão.')
+    ],
+    reward: { destruicao: 560, conjuracao: 300, ilusao: 200 }
+  },
+  /* ---------------- capítulo III ---------------- */
+  {
+    id: 'V3-1',
+    chapter: 9,
+    n: 'As forjas de Rocaferro',
+    start: { place: 'towns', i: 0, back: 75 },
+    brief: [
+      L('vesperJovem', 'Rocaferro forja as espadas do rei. Se as forjas caírem, o exército fica de mãos vazias.'),
+      L('tenebrio', 'Muralha de cantaria. Cinis Fias a desfaz pedra por pedra; Omnia in Cinerem, de uma vez, no dia em que eu dominar a Ruína.')
+    ],
+    steps: [
+      { type: 'destroy', place: 'towns', i: 0, what: 'walls', ratio: 0.88, text: 'Abra um buraco na muralha', spawn: [{ place: 'towns', i: 0, dist: 56, kinds: { besteiro: 3, guerreiro: 2 } }] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', kinds: ['forge'], sample: 1, ratio: 0.45, text: 'Derrube as forjas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 2, guerreiro: 3, besteiro: 2 }, spread: 30 }], radio: [L('vesperJovem', 'As forjas são as casas de pedra com chaminé larga. O resto pode esperar… ou não.')] },
+      { type: 'kill', text: 'Derrote a guarnição' }
+    ],
+    ending: [
+      L('vesperJovem', 'As forjas caíram. O rei vai ter que lutar com as espadas que já tem.'),
+      L('tenebrio', 'E com o campeão dele. Dom Rodrigo está na fortaleza, esperando por nós como quem espera a chuva.')
+    ],
+    reward: { destruicao: 600, alteracao: 400 }
+  },
+  {
+    id: 'V3-2',
+    chapter: 9,
+    n: 'O Campeão do Rei',
+    start: { place: 'castles', i: 0, back: 60 },
+    brief: [
+      L('rodrigo', '(do alto da fortaleza) Bruxo! Venha sem os seus mortos. Duelo de homem para homem.'),
+      L('tenebrio', 'De homem para homem. Ele ainda acha que está falando com um homem.'),
+      L('vesperJovem', 'Escudo de aço segura feitiço de frente. Doleas derruba a guarda dele; depois, é só não errar.')
+    ],
+    steps: [
+      { type: 'kill', text: 'Atravesse o pátio da fortaleza', spawn: [{ place: 'castles', i: 0, kinds: { cavaleiro: 3, besteiro: 3 }, spread: 22 }] },
+      { type: 'boss', boss: 'rodrigo', place: 'castles', i: 0, ring: [7, 11], escort: { cavaleiro: 2 }, text: 'Derrote Dom Rodrigo, o Campeão do Rei', radio: [L('rodrigo', 'Pelo rei e por Valmira!')] }
+    ],
+    ending: [L('rodrigo', 'A Academia… vai acabar com você.'), L('tenebrio', 'A Academia é a próxima da lista.')],
+    reward: { destruicao: 500, ilusao: 400, restauracao: 300 }
+  },
+  /* ---------------- capítulo IV ---------------- */
+  {
+    id: 'V4-1',
+    chapter: 10,
+    n: 'As torres da Academia',
+    start: { place: 'ruins', i: 0, back: 10 },
+    brief: [
+      L('vesperJovem', 'A Academia Real fica nos picos: duas torres de vigia e a torre do Arquimago. De lá eles veem o reino inteiro.'),
+      L('tenebrio', 'De lá eles me viram crescer e não fizeram nada. Derrube os olhos deles primeiro.'),
+      L('vesperJovem', 'Os magos da Academia lutam como em duelo: desarmam e atordoam. Não deixe que acertem a sua varinha.')
+    ],
+    steps: [
+      { type: 'destroy', place: 'towers', i: 0, what: 'all', ratio: 0.55, text: 'Derrube a Torre Leste', spawn: [{ place: 'towers', i: 0, kinds: { academico: 3, besteiro: 1 }, spread: 14 }] },
+      { type: 'destroy', place: 'towers', i: 1, what: 'all', ratio: 0.55, text: 'Derrube a Torre Oeste', spawn: [{ place: 'towers', i: 1, kinds: { academico: 3, guerreiro: 2 }, spread: 14 }], radio: [L('vesperJovem', 'Exarmo! Eles gritam isso antes de arrancar a varinha da mão. Quando ouvir, saia da frente.')] }
+    ],
+    ending: [L('vesperJovem', 'Sem as torres, a Academia está cega.'), L('tenebrio', 'Cega e com medo. Amanhã, o Arquimago Ambrósio vai descobrir o que eu aprendi longe dele.')],
+    reward: { destruicao: 520, alteracao: 300, ilusao: 300 }
+  },
+  {
+    id: 'V4-2',
+    chapter: 10,
+    n: 'O Arquimago',
+    start: { place: 'towers', i: 2, back: 45 },
+    brief: [
+      L('ambrosio', 'Tenébrio. Fui eu que assinei a sua expulsão, e assinaria de novo.'),
+      L('tenebrio', 'O senhor me ensinou que todo feitiço tem um contrafeitiço. Qual é o contrafeitiço do fim do mundo, mestre?'),
+      L('ambrosio', 'Os alunos. Eles vão parar você quando eu não puder mais.')
+    ],
+    steps: [
+      { type: 'reach', place: 'towers', i: 2, radius: 30, text: 'Suba até a torre da Academia', spawn: [{ place: 'towers', i: 2, kinds: { academico: 4, cavaleiro: 1 }, spread: 20 }] },
+      { type: 'boss', boss: 'ambrosio', place: 'towers', i: 2, dist: 14, escort: { academico: 2 }, text: 'Derrote o Arquimago Ambrósio', radio: [L('ambrosio', 'Alunos, para trás! Este é meu.')] }
+    ],
+    ending: [
+      L('alaricoJovem', 'Mestre Ambrósio! … Você vai pagar por isso, Tenébrio.'),
+      L('vesperJovem', 'É o Alarico, o queridinho da Academia. Quer que eu acabe com ele?'),
+      L('tenebrio', 'Deixe-o fugir. Quero alguém vivo para contar como foi.')
+    ],
+    reward: { conjuracao: 600, destruicao: 500, ilusao: 400 }
+  },
+  /* ---------------- capítulo V ---------------- */
+  {
+    id: 'V5-1',
+    chapter: 11,
+    n: 'A última página',
+    start: { place: 'towers', i: 0, back: 30 },
+    brief: [
+      L('tenebrio', 'Falta a última página do grimório. Para escrevê-la, preciso de dois minutos de silêncio nesta torre.'),
+      L('vesperJovem', 'O exército do rei acampou na outra margem. E os alunos da Academia vieram junto.'),
+      L('tenebrio', 'Então não vai ser silêncio. Segure-os com os mortos; eu escrevo entre um feitiço e outro.')
+    ],
+    steps: [
+      { type: 'reach', place: 'towers', i: 0, radius: 24, text: 'Chegue à torre do lago' },
+      {
+        type: 'survive',
+        seconds: 120,
+        text: 'Proteja a torre enquanto o grimório é escrito',
+        waves: [
+          { t: 2, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 3, arqueiro: 2 } }] },
+          { t: 30, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 2, academico: 1 } }] },
+          { t: 60, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 2, besteiro: 2, academico: 1 } }] },
+          { t: 90, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 1, academico: 2, guerreiro: 2 } }] }
+        ],
+        radio: [L('grimorio', 'ESCREVA. EU ESPERO.')]
+      },
+      { type: 'kill', text: 'Acabe com os que sobraram' }
+    ],
+    ending: [
+      L('grimorio', 'A ÚLTIMA PÁGINA ESTÁ PRONTA. FALTA QUEM A LEIA.'),
+      L('vesperJovem', 'O livro… falou, mestre?'),
+      L('tenebrio', 'Ele fala com quem o escreveu. Um dia vai falar com você também.')
+    ],
+    reward: { restauracao: 500, conjuracao: 500, alteracao: 300 }
+  },
+  {
+    id: 'V5-2',
+    chapter: 11,
+    n: 'Remanso',
+    start: { place: 'villages', i: 0, back: 30 },
+    brief: [
+      L('vesperJovem', 'Remanso, a vila dos pescadores, deu os barcos ao exército do rei.'),
+      L('tenebrio', 'Então que fique sem barco, sem rede e sem vila. Mare Surgat, se você já souber: hoje o lago trabalha para nós.')
+    ],
+    steps: [
+      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 1, ratio: 0.55, text: 'Arrase Remanso', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 3, academico: 1 }, spread: 36 }] },
+      { type: 'kill', text: 'Derrote o que sobrou da guarda', spawn: [{ place: 'villages', i: 0, dist: 40, kinds: { cavaleiro: 2, besteiro: 2 } }] }
+    ],
+    ending: [
+      L('vesperJovem', 'O lago engoliu a margem. A torre afundou junto: só a ponta fica fora da água.'),
+      L('tenebrio', 'Que fique lá, como uma lápide. A Torre Afogada. Agora, Valmira.')
+    ],
+    reward: { alteracao: 600, destruicao: 500 }
+  },
+  /* ---------------- capítulo VI ---------------- */
+  {
+    id: 'V6-1',
+    chapter: 12,
+    n: 'O Vau',
+    start: { place: 'villages', i: 0, back: 30 },
+    brief: [L('vesperJovem', 'O Vau fica a uma hora da capital. De lá, eles vão ver a fumaça.'), L('tenebrio', 'É para ver. Quero que Valmira passe a noite olhando para o rio.')],
+    steps: [
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Queime o Vau', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 2 }, spread: 30 }] },
+      { type: 'kill', text: 'Derrote a vanguarda do rei', spawn: [{ place: 'villages', i: 0, dist: 45, kinds: { cavaleiro: 3, besteiro: 2, academico: 1 } }], radio: [L('ines', 'Aqui fala Inês, Arquimaga da Corte. Tenébrio, a capital tem muralhas, magos e um rei. Volte para o buraco de onde saiu.')] }
+    ],
+    ending: [L('tenebrio', 'Muralhas, magos e um rei. Três coisas que queimam.')],
+    reward: { destruicao: 600, ilusao: 300 }
+  },
+  {
+    id: 'V6-2',
+    chapter: 12,
+    n: 'O Paço Real',
+    start: { place: 'castles', i: 0, back: 95 },
+    army: { kinds: { cinzento: 10 }, engines: { catapulta: 2, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
+    brief: [
+      L('vesperJovem', 'O Paço Real fica fora das muralhas, no morro. O rei está lá dentro, com a Arquimaga Inês.'),
+      L('tenebrio', 'Os Cinzentos levam o aríete até o portão. Eu cuido de quem estiver nas ameias.')
+    ],
+    steps: [
+      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve o exército até o Paço', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 4, academico: 2 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { cavaleiro: 3, guerreiro: 2 } }] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.78, text: 'Arrombe o portão do Paço' },
+      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { cavaleiro: 3, academico: 2 } }] },
+      { type: 'boss', boss: 'ines', place: 'castles', i: 0, ring: [6, 9], escort: { academico: 2 }, text: 'Derrote Dona Inês, a Arquimaga da Corte', radio: [L('ines', 'O rei já saiu pelos túneis. Aqui você só vai encontrar a mim.')] }
+    ],
+    ending: [L('ines', 'O rei… está a salvo. Valmira não vai se ajoelhar.'), L('tenebrio', 'Eu não quero Valmira de joelhos. Quero Valmira no chão.')],
+    reward: { destruicao: 600, conjuracao: 500, ilusao: 300 }
+  },
+  {
+    id: 'V6-3',
+    chapter: 12,
+    n: 'A Ruína',
+    start: { place: 'towns', i: 0, back: 75 },
+    brief: [
+      L('tenebrio', 'Cem mil pessoas, uma catedral, mil anos de reis. E um bruxo que eles expulsaram.'),
+      L('vesperJovem', 'O Alarico está lá dentro. Juntou os alunos que sobraram na praça da catedral.'),
+      L('tenebrio', 'Ótimo. Que ele veja.')
+    ],
+    steps: [
+      { type: 'reach', place: 'towns', i: 0, radius: 60, text: 'Entre em Valmira', spawn: [{ place: 'towns', i: 0, walls: true, kinds: { besteiro: 4, arqueiro: 2 } }] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', sample: 1, ratio: 0.75, text: 'Reduza Valmira a cinzas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 3, guerreiro: 3, academico: 2 }, spread: 40 }], radio: [L('grimorio', 'MAIS.')] },
+      { type: 'boss', boss: 'alaricoJovem', place: 'towns', i: 0, dist: 16, escort: { academico: 3 }, text: 'Derrote Alarico', radio: [L('alaricoJovem', 'Tenébrio! Aqui não. Não na minha cidade.')] }
+    ],
+    ending: [
+      L('alaricoJovem', 'Pode acabar comigo. Alguém vai fechar esse livro.'),
+      L('tenebrio', 'Ninguém fecha o Grimório de Cinzas, garoto. Eu estou escrito nele.'),
+      L('grimorio', 'A ÚLTIMA PÁGINA FOI LIDA.'),
+      L('vesperJovem', 'Mestre? A sua mão… o senhor está virando cinza!'),
+      L('tenebrio', 'Não estou morrendo, Vésper. Estou entrando no livro. Guarde-o: daqui a cem anos, alguém vai abri-lo de novo.'),
+      L('alaricoJovem', '(sozinho, na praça) Assim começou a Ruína. E eu jurei que um dia ia acabar com ela.')
+    ],
+    reward: { destruicao: 1000, alteracao: 700, conjuracao: 700, restauracao: 700, ilusao: 700 }
   }
 ];
 for (const m of MISSIONS) {
@@ -531,8 +850,20 @@ for (const m of MISSIONS) {
   for (const s of m.steps) localize([s], ['text']);
 }
 export const missionById = id => MISSIONS.find(m => m.id === id);
-export const nextMission = id => MISSIONS[MISSIONS.findIndex(m => m.id === id) + 1] || null;
+/** A campanha de uma missão ('heroi' ou 'vilao'). */
+export const campaignOf = m => CHAPTERS[m.chapter].campaign || 'heroi';
+export const campaignMissions = c => MISSIONS.filter(m => campaignOf(m) === c);
+/** A próxima missão da mesma campanha. */
+export const nextMission = id => {
+  const m = missionById(id);
+  const list = campaignMissions(campaignOf(m));
+  return list[list.indexOf(m) + 1] || null;
+};
+/** Aberta: a primeira de cada campanha, ou a anterior da mesma campanha já cumprida (`done`). */
 export const missionOpen = (id, done) => {
-  const i = MISSIONS.findIndex(m => m.id === id);
-  return i === 0 || done.includes(MISSIONS[i - 1].id);
+  const m = missionById(id);
+  if (!m) return false;
+  const list = campaignMissions(campaignOf(m));
+  const i = list.indexOf(m);
+  return i === 0 || done.includes(list[i - 1].id);
 };

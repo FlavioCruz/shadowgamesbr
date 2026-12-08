@@ -16,7 +16,7 @@ export const setNextId = n => (nextId = n);
 
 export const blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, cast: false, castStart: false, castEnd: false, slot: -1, yaw: 0, pitch: 0, aim: [0, 0, 0], origin: [0, 0, 0] });
 
-export const blankStatus = () => ({ stone: 0, root: 0, reflect: 0, blind: 0, burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0 });
+export const blankStatus = () => ({ stone: 0, root: 0, reflect: 0, blind: 0, burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0, bleed: 0, dread: 0, undying: 0 });
 
 /** Bruxo (jogador, bot ou outro jogador). levels = nível de cada escola. */
 /**
@@ -181,6 +181,7 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   if (st.ward > 0 && (type === 'fire' || type === 'frost' || type === 'shock')) dmg *= 0.4;
   // pele de pedra: metade do corte e do golpe, um quarto a menos do resto
   if (st.stone > 0 && type !== 'fall') dmg *= type === 'cut' || type === 'blunt' ? 0.5 : 0.75;
+  if (st.dread > 0 && type !== 'fall') dmg *= 1.3; // sol negro: o medo deixa fraco
   if (type === 'shock' && st.wet > 0) dmg *= 1.5;
   if (type === 'fire' && st.wet > 0) dmg *= 0.5;
   if (a.channel?.spell === 'escudo' && info.dir && type !== 'fall' && type !== 'fire-tick') {
@@ -199,6 +200,7 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   if (rules.dmgTaken && !a.human) dmg *= rules.dmgTaken;
   if (rules.dmgDone && info.from && !info.from.human && a.human) dmg *= rules.dmgDone;
   dmg = Math.max(0, dmg);
+  if (st.undying > 0) dmg = Math.min(dmg, Math.max(0, a.hp - 1)); // pacto das cinzas: não desce de 1
   a.hp -= dmg;
   a.lastHit = 0;
   a.regenWait = 4;
@@ -214,6 +216,7 @@ export function tickStatus(a, dt) {
   if (st.wet > 0) st.burn = 0;
   let burn = 0;
   if (st.burn > 0) burn = 7 * dt;
+  if (st.bleed > 0) burn += 6 * dt; // maldição dilacerante: sangra (conta como o fogo, para quem causou)
   if (a.wet > 0.4) {
     st.burn = 0;
     st.wet = Math.max(st.wet, 2);

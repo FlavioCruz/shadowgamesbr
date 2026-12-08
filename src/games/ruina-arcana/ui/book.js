@@ -1,6 +1,8 @@
 /**
- * O grimório: as cinco escolas com o nível e o grau de cada uma, todas as magias (as bloqueadas dizem
- * em que nível abrem) e as seis casas da varinha. Clique numa casa e depois numa magia para trocar.
+ * O grimório: as cinco escolas com o nível e o grau de cada uma, todos os feitiços (os bloqueados dizem
+ * em que nível abrem) e as seis casas da varinha. Clique numa casa e depois num feitiço para trocar.
+ * Cada feitiço aparece pelo encantamento, com o nome embaixo; as Artes das Trevas só com `dark` (o vilão
+ * e o campo livre).
  */
 import { SCHOOLS, SPELLS, TIERS, SLOTS, spellLevel, spellById } from '../config/spells.js';
 import { levelInfo, tierOf } from '../config/progression.js';
@@ -10,8 +12,8 @@ const $ = id => document.getElementById(id);
 const hex = c => '#' + c.toString(16).padStart(6, '0');
 
 /**
- * opts: { loadout (array, alterado no lugar), xp (por escola), all (tudo liberado: campo livre), extra (magias
- * emprestadas pela missão),
+ * opts: { loadout (array, alterado no lugar), xp (por escola), all (tudo liberado: campo livre), dark (mostra
+ * as Artes das Trevas), extra (magias emprestadas pela missão),
  * note (texto do topo), onChange(loadout) }
  */
 export function openBook(opts) {
@@ -28,7 +30,8 @@ export function openBook(opts) {
         b.className = 'slot' + (i === pick ? ' pick' : '');
         b.style.color = hex(school.color);
         b.innerHTML = `<span class="key">${i + 1}</span><span class="gem"></span><span></span>`;
-        b.lastChild.textContent = s.n;
+        b.lastChild.textContent = s.inc || s.n;
+        b.title = s.n;
         b.style.setProperty('--c', hex(school.color));
         b.addEventListener('click', () => {
           pick = i;
@@ -51,15 +54,16 @@ export function openBook(opts) {
         sec.querySelector('.lvl').textContent = opts.all ? t('Nível {n} · {tier}', { n: 100, tier: tier.n }) : info.max ? t('Nível {n} · {tier}', { n: level, tier: tier.n }) : t('Nível {n} · {tier} · {a}/{b}', { n: level, tier: tier.n, a: Math.floor(info.into), b: info.need });
         sec.querySelector('.bar i').style.width = `${opts.all || info.max ? 100 : (info.into / info.need) * 100}%`;
         const list = sec.querySelector('.spells');
-        for (const s of SPELLS.filter(x => x.school === school.id)) {
+        for (const s of SPELLS.filter(x => x.school === school.id && (opts.dark || !x.dark))) {
           const open = level >= spellLevel(s) || (opts.extra || []).includes(s.id);
           const b = document.createElement('button');
           b.type = 'button';
-          b.className = 'spell' + (loadout.includes(s.id) ? ' equipped' : '');
+          b.className = 'spell' + (loadout.includes(s.id) ? ' equipped' : '') + (s.dark ? ' dark' : '');
           b.disabled = !open;
           const cost = s.kind === 'channel' ? t('{m} de mana por segundo', { m: s.mana }) : t('{m} de mana', { m: s.mana });
-          b.innerHTML = `<b></b><small></small><span class="meta"></span>`;
-          b.querySelector('b').textContent = s.n;
+          b.innerHTML = `<b></b><i></i><small></small><span class="meta"></span>`;
+          b.querySelector('b').textContent = s.inc || s.n;
+          b.querySelector('i').textContent = s.dark ? t('{n} · Artes das Trevas', { n: s.n }) : s.n;
           b.querySelector('small').textContent = s.d;
           b.querySelector('.meta').textContent = open ? `${TIERS[s.tier].n} · ${cost}` : t('Abre no nível {n} de {school}', { n: spellLevel(s), school: school.n });
           b.addEventListener('click', () => {

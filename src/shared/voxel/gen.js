@@ -219,7 +219,7 @@ export function generateWorld(spec) {
     return p;
   };
   for (const v of spec.villages || []) addPlace(places.villages, 'village', v.at[0], v.at[1], v.r ?? 44, { houses: v.houses ?? 9, windmill: v.windmill !== false, fields: v.fields !== false, name: v.name });
-  for (const t of spec.towns || []) addPlace(places.towns, 'town', t.at[0], t.at[1], t.r ?? 58, { name: t.name, walls: t.walls !== false });
+  for (const t of spec.towns || []) addPlace(places.towns, 'town', t.at[0], t.at[1], t.r ?? 58, { name: t.name, walls: t.walls !== false, capital: !!t.capital });
   for (const c of spec.castles || []) addPlace(places.castles, 'castle', c.at[0], c.at[1], c.r ?? 30, { name: c.name, spread: 0.08 });
   for (const c of spec.camps || []) addPlace(places.camps, 'camp', c.at[0], c.at[1], c.r ?? 18, { name: c.name });
   for (const c of spec.ruins || []) addPlace(places.ruins, 'ruin', c.at[0], c.at[1], c.r ?? 14, { name: c.name });
@@ -546,6 +546,8 @@ export function generateWorld(spec) {
   for (const t of places.towns) {
     t.buildings = [];
     const R = t.r;
+    // capital: catedral, avenidas dos portões até a praça, praça do mercado e mais torres na muralha
+    const cap = !!t.capital;
     // praça com poço e barracas
     const well = place(DET ? B.well : S.well, t.x - 2, t.z - 2, 5, 5, 0, { force: true });
     if (well) t.buildings.push({ kind: 'well', ...well });
@@ -554,40 +556,97 @@ export function generateWorld(spec) {
       const got = place(DET ? B.stall : S.stall, Math.round(t.x + Math.cos(a) * 11 - 3), Math.round(t.z + Math.sin(a) * 11 - 2), 6, 4, facing(t.x + Math.cos(a) * 11, t.z + Math.sin(a) * 11, t.x, t.z));
       if (got) t.buildings.push({ kind: 'stall', ...got });
     }
-    // igreja
-    for (let tries = 0; tries < 30; tries++) {
-      const a = rng() * Math.PI * 2;
-      const x = Math.round(t.x + Math.cos(a) * 26 - 8),
-        z = Math.round(t.z + Math.sin(a) * 26 - 16);
-      const got = place(DET ? B.church : S.church, x, z, 16, 32, facing(x + 8, z + 16, t.x, t.z), { clear: 50 });
-      if (got) {
-        t.buildings.push({ kind: 'church', ...got });
-        break;
-      }
-    }
-    // sobrados em anéis
-    let n = 0;
-    for (let ring = 0; ring < 3; ring++) {
-      const dist = 22 + ring * 15;
-      const count = Math.floor((dist * 6.283) / 18);
-      for (let k = 0; k < count; k++) {
-        const a = (k / count) * Math.PI * 2 + ring * 0.4 + rng.range(-0.1, 0.1);
-        const big = rng() < 0.2;
-        const w = big ? 18 : 12,
-          d = 12;
-        const x = Math.round(t.x + Math.cos(a) * dist - w / 2),
-          z = Math.round(t.z + Math.sin(a) * dist - d / 2);
-        if (Math.hypot(x + w / 2 - t.x, z + d / 2 - t.z) > R - 8) continue;
-        // (detalhado: algumas viram forja e padaria)
-        const shop = DET && !big ? (n % 7 === 3 ? 'forge' : n % 7 === 5 ? 'bakery' : null) : null;
-        const fn = shop === 'forge' ? B.smithy : shop === 'bakery' ? B.bakery : big ? (DET ? B.tavern : S.tavern) : DET ? B.townhouse : S.townhouse;
-        const got = place(fn, x, z, w, d, facing(x + w / 2, z + d / 2, t.x, t.z));
+    // igreja (na capital, a catedral: maior, ao norte da praça e de frente para ela)
+    if (cap) {
+      const got = place(DET ? B.church : S.church, t.x + 6, t.z - 61, 24, 46, 2, { clear: 50 });
+      if (got) t.buildings.push({ kind: 'church', cathedral: true, ...got });
+    } else
+      for (let tries = 0; tries < 30; tries++) {
+        const a = rng() * Math.PI * 2;
+        const x = Math.round(t.x + Math.cos(a) * 26 - 8),
+          z = Math.round(t.z + Math.sin(a) * 26 - 16);
+        const got = place(DET ? B.church : S.church, x, z, 16, 32, facing(x + 8, z + 16, t.x, t.z), { clear: 50 });
         if (got) {
-          n++;
-          t.buildings.push({ kind: shop ?? (big ? 'tavern' : 'townhouse'), ...got });
+          t.buildings.push({ kind: 'church', ...got });
+          break;
+        }
+      }
+    if (cap) {
+      // praça do mercado, entre duas avenidas, com poço, barracas e uma igreja de bairro perto
+      for (const [ma, md] of [
+        [Math.PI * 1.25, R * 0.62],
+        [Math.PI * 0.75, R * 0.66]
+      ]) {
+        const mx = t.x + Math.cos(ma) * md,
+          mz = t.z + Math.sin(ma) * md;
+        const w2 = place(DET ? B.well : S.well, Math.round(mx - 2), Math.round(mz - 2), 5, 5, 0);
+        if (w2) t.buildings.push({ kind: 'well', ...w2 });
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.5;
+          const got = place(DET ? B.stall : S.stall, Math.round(mx + Math.cos(a) * 9 - 3), Math.round(mz + Math.sin(a) * 9 - 2), 6, 4, facing(mx + Math.cos(a) * 9, mz + Math.sin(a) * 9, mx, mz));
+          if (got) t.buildings.push({ kind: 'stall', ...got });
+        }
+      }
+      for (let tries = 0; tries < 20; tries++) {
+        const a = Math.PI * (0.25 + rng.range(-0.1, 0.1)),
+          dd = R * (0.55 + rng() * 0.2);
+        const x = Math.round(t.x + Math.cos(a) * dd - 8),
+          z = Math.round(t.z + Math.sin(a) * dd - 16);
+        const got = place(DET ? B.church : S.church, x, z, 16, 32, facing(x + 8, z + 16, t.x, t.z), { clear: 50 });
+        if (got) {
+          t.buildings.push({ kind: 'church', ...got });
+          break;
         }
       }
     }
+    // sobrados (detalhado: alguns viram forja e padaria; os grandes, taverna)
+    let n = 0;
+    const house = (x, z, big, rot) => {
+      const shop = DET && !big ? (n % 7 === 3 ? 'forge' : n % 7 === 5 ? 'bakery' : null) : null;
+      const fn = shop === 'forge' ? B.smithy : shop === 'bakery' ? B.bakery : big ? (DET ? B.tavern : S.tavern) : DET ? B.townhouse : S.townhouse;
+      const got = place(fn, x, z, big ? 18 : 12, 12, rot);
+      if (got) {
+        n++;
+        t.buildings.push({ kind: shop ?? (big ? 'tavern' : 'townhouse'), ...got });
+      }
+    };
+    if (cap) {
+      // capital: quarteirões em grade (2 × 2 sobrados, ruas de 3 m), avenidas em cruz dos portões até a
+      // praça do meio; cada sobrado dá a porta para a rua de cima ou de baixo do quarteirão
+      const AV = 5,
+        BLK = 26,
+        ST = 6,
+        lim = R - 9;
+      const starts = [];
+      for (let o = AV; o + BLK <= lim; o += BLK + ST) starts.push(o);
+      const xs = [...starts.map(o => t.x + o), ...starts.map(o => t.x - o - BLK)],
+        zs = [...starts.map(o => t.z + o), ...starts.map(o => t.z - o - BLK)];
+      for (const bz of zs)
+        for (const bx of xs) {
+          if (Math.max(Math.abs(bx + BLK / 2 - t.x), Math.abs(bz + BLK / 2 - t.z)) < 30) continue; // a praça
+          for (const oz of [0, 14]) {
+            const big = rng() < 0.15;
+            const rot = oz ? 2 : 0;
+            if (big) house(bx + (rng() < 0.5 ? 0 : 8), bz + oz, true, rot);
+            else for (const ox of [0, 14]) house(bx + ox, bz + oz, false, rot);
+          }
+        }
+    } else
+      // em anéis em volta da praça
+      for (let ring = 0; ring < 3; ring++) {
+        const dist = 22 + ring * 15;
+        const count = Math.floor((dist * 6.283) / 18);
+        for (let k = 0; k < count; k++) {
+          const a = (k / count) * Math.PI * 2 + ring * 0.4 + rng.range(-0.1, 0.1);
+          const big = rng() < 0.2;
+          const w = big ? 18 : 12,
+            d = 12;
+          const x = Math.round(t.x + Math.cos(a) * dist - w / 2),
+            z = Math.round(t.z + Math.sin(a) * dist - d / 2);
+          if (Math.hypot(x + w / 2 - t.x, z + d / 2 - t.z) > R - 8) continue;
+          house(x, z, big, facing(x + w / 2, z + d / 2, t.x, t.z));
+        }
+      }
     if (t.walls) {
       // muralha quadrada com torres nos cantos e portões nos quatro lados
       const h = 12,
@@ -629,6 +688,16 @@ export function generateWorld(spec) {
         [x1, z1]
       ])
         place((b, r) => S.wallTower(b, 20), cx - 4, cz - 4, 10, 10, 0, { force: true, margin: 0 });
+      if (cap)
+        // capital: mais duas torres em cada lado (longe do portão)
+        for (const f of [0.22, 0.78])
+          for (const [cx, cz] of [
+            [x0 + (x1 - x0) * f, z0],
+            [x0 + (x1 - x0) * f, z1],
+            [x0, z0 + (z1 - z0) * f],
+            [x1, z0 + (z1 - z0) * f]
+          ])
+            place((b, r) => S.wallTower(b, 18), Math.round(cx) - 4, Math.round(cz) - 4, 10, 10, 0, { force: true, margin: 0 });
       t.walls = { x0, z0, x1, z1 };
     }
   }

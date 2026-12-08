@@ -35,6 +35,7 @@
       </div>
       <ol id="feed" aria-live="polite"></ol>
       <div id="cross" aria-hidden="true"><i></i></div>
+      <div id="incant" aria-hidden="true"></div>
       <div id="vitals">
         <div class="bar hp"><i id="hpBar"></i><span id="hpText"></span></div>
         <div class="bar mana"><i id="manaBar"></i><span id="manaText"></span></div>
@@ -137,7 +138,8 @@
     <section id="story" class="overlay" hidden>
       <div class="box wide">
         <header class="head"><h2>História</h2><button class="btn sm alt" type="button" data-go="menu">Voltar</button></header>
-        <div class="opt"><label for="storyDiff">Dificuldade</label><select id="storyDiff"></select></div>
+        <div id="campaigns" class="campaigns"></div>
+        <div class="opt"><label for="storyDiff">Dificuldade</label><select id="storyDiff"></select><button class="btn sm alt" type="button" id="storyBook">Grimório</button></div>
         <div id="chapters"></div>
       </div>
     </section>

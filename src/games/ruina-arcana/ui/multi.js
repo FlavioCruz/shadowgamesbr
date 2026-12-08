@@ -7,7 +7,7 @@ import { net, onNet, createRoom, joinRoomCode, leave, setSettings, MAX_PLAYERS }
 import { arenaById } from '../config/maps.js';
 import { MODES } from '../core/match.js';
 import { DIFFICULTY } from '../config/creatures.js';
-import { MISSIONS, missionById, missionOpen } from '../config/story.js';
+import { MISSIONS, missionById, missionOpen, campaignOf } from '../config/story.js';
 import { t } from '../i18n.js';
 import { escapeHtml } from './hud.js';
 
@@ -50,7 +50,8 @@ export function render() {
     const change = ch => setSettings({ ...net.settings, ...ch }) || render();
     const type = ctx.select('mpType', t('Tipo de partida'), [['battle', t('Batalha (uns contra os outros)')], ['coop', t('Cooperativo (missões, contra a IA)')]], coop ? 'coop' : 'battle', v => change({ type: v, mission: s.mission || 'missao' }));
     if (coop) {
-      const open = MISSIONS.filter(m => missionOpen(m.id, ctx.profile.story.done));
+      // só a campanha do aprendiz (a do vilão é de um jogador só)
+      const open = MISSIONS.filter(m => campaignOf(m) === 'heroi' && missionOpen(m.id, ctx.profile.story.done));
       const id = open.some(m => m.id === s.mission) ? s.mission : open[open.length - 1].id;
       if (id !== s.mission) setSettings({ ...s, mission: id });
       $('mpForm').replaceChildren(

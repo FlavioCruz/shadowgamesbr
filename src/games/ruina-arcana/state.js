@@ -2,13 +2,16 @@
  * O que fica salvo no navegador: o nome, a cor do manto e as roupas/armaduras, as seis magias, a experiência de
  * cada escola, as missões concluídas, as escolhas da arena, as configurações e as estatísticas. Magia
  * ainda bloqueada (num save mexido) volta para a escolha padrão.
+ *
+ * O vilão (a campanha de Tenébrio) tem o seu próprio progresso em `vilao`: experiência, varinha (com as
+ * Artes das Trevas) e missões. Ele já começa Aprendiz em todas as escolas.
  */
 import { createStore } from '../../shared/arcade/storage.js';
-import { SCHOOL_IDS, SPELL_IDS, DEFAULT_LOADOUT, SLOTS } from './config/spells.js';
+import { SCHOOL_IDS, SPELL_IDS, DEFAULT_LOADOUT, DARK_LOADOUT, SLOTS } from './config/spells.js';
 import { MISSIONS } from './config/story.js';
 import { ARENAS } from './config/maps.js';
 import { DIFFICULTY_IDS } from './config/creatures.js';
-import { levelInfo, unlocked } from './config/progression.js';
+import { levelInfo, unlocked, xpForLevel } from './config/progression.js';
 import { DEFAULT_OUTFIT, sanitizeOutfit } from './config/outfit.js';
 
 export const SAVE_KEY = 'ruinaArcana';
@@ -16,6 +19,9 @@ export const SAVE_VERSION = 1;
 export const MODES = ['ffa', 'times', 'duelo', 'exercitos'];
 
 const perSchool = make => Object.fromEntries(SCHOOL_IDS.map(s => [s, make(s)]));
+/** Nível com que o vilão começa em cada escola (Aprendiz: já tem as magias de dois graus). */
+export const VILLAIN_START = 15;
+const villainXp = () => xpForLevel(VILLAIN_START);
 
 export const freshProfile = () => ({
   name: '',
@@ -24,6 +30,7 @@ export const freshProfile = () => ({
   loadout: DEFAULT_LOADOUT.slice(),
   xp: perSchool(() => 0),
   story: { done: [], difficulty: 'normal' },
+  vilao: { xp: perSchool(villainXp), loadout: DARK_LOADOUT.slice(), done: [] },
   arena: { map: 'vale', mode: 'ffa', bots: 5, difficulty: 'normal', minutes: 8 },
   sandbox: { map: 'vale' },
   settings: { volume: 0.8, muted: false, quality: '', detail: '', cutscenes: 'cinema', sens: 1, invert: false, fov: 75, firstPerson: false, shake: true, numbers: true },
@@ -46,6 +53,16 @@ export function sanitize(saved) {
   out.story = {
     done: Array.isArray(saved.story?.done) ? saved.story.done.filter(id => MISSIONS.some(m => m.id === id)) : [],
     difficulty: DIFFICULTY_IDS.includes(saved.story?.difficulty) ? saved.story.difficulty : 'normal'
+  };
+  // o vilão: experiência (no mínimo a do começo), varinha com as Artes das Trevas e as missões dele
+  const v = saved.vilao || {};
+  const vxp = perSchool(s => Math.max(villainXp(), Math.floor(+v.xp?.[s] || 0)));
+  const vopen = unlocked(levelsOf(vxp), false, true);
+  const vlo = Array.isArray(v.loadout) ? v.loadout : [];
+  out.vilao = {
+    xp: vxp,
+    loadout: Array.from({ length: SLOTS }, (_, i) => (SPELL_IDS.includes(vlo[i]) && vopen.includes(vlo[i]) ? vlo[i] : DARK_LOADOUT[i])),
+    done: Array.isArray(v.done) ? v.done.filter(id => MISSIONS.some(m => m.id === id)) : []
   };
   const ar = saved.arena || {};
   out.arena = {
@@ -71,13 +88,37 @@ export function save() {
 export function levelsOf(xp) {
   return perSchool(s => levelInfo(xp[s] || 0).level);
 }
-export const myLevels = () => levelsOf(profile.xp);
+/**
+ * O progresso de um lado da história: o aprendiz ('heroi', o perfil principal — arenas e multijogador
+ * também) ou Tenébrio ('vilao'). Tem xp, loadout e as missões cumpridas (`done`).
+ */
+export function sideOf(side) {
+  if (side === 'vilao') return profile.vilao;
+  return {
+    get xp() {
+      return profile.xp;
+    },
+    get loadout() {
+      return profile.loadout;
+    },
+    set loadout(lo) {
+      profile.loadout = lo;
+    },
+    get done() {
+      return profile.story.done;
+    }
+  };
+}
+export const myLevels = side => levelsOf(sideOf(side).xp);
+/** As magias liberadas para um lado (o vilão também sabe as Artes das Trevas). */
+export const myUnlocked = side => unlocked(myLevels(side), false, side === 'vilao');
 
 /** Soma experiência numa escola. Devolve { from, to } (níveis) para avisar de subida. */
-export function addXp(school, amount) {
-  const before = levelInfo(profile.xp[school] || 0).level;
-  profile.xp[school] = Math.floor((profile.xp[school] || 0) + amount);
-  const after = levelInfo(profile.xp[school]).level;
+export function addXp(school, amount, side) {
+  const xp = sideOf(side).xp;
+  const before = levelInfo(xp[school] || 0).level;
+  xp[school] = Math.floor((xp[school] || 0) + amount);
+  const after = levelInfo(xp[school]).level;
   return { from: before, to: after };
 }
 

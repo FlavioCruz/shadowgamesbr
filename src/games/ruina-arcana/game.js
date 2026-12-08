@@ -25,10 +25,10 @@ import { createHud, escapeHtml } from './ui/hud.js';
 import { openBook } from './ui/book.js';
 import { createAudio } from '../../shared/arcade/audio.js';
 import { SOUNDS } from './sounds.js';
-import { profile, save, settingsStore, myLevels, addXp, MODES } from './state.js';
+import { profile, save, settingsStore, myLevels, myUnlocked, sideOf, addXp, MODES } from './state.js';
 import { ARENAS, arenaById, STORY_MAPS } from './config/maps.js';
-import { MISSIONS, CHAPTERS, SPEAKERS, missionById, nextMission, missionOpen } from './config/story.js';
-import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT } from './config/spells.js';
+import { MISSIONS, CHAPTERS, CAMPAIGNS, SPEAKERS, missionById, nextMission, missionOpen, campaignOf } from './config/story.js';
+import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT, DARK_LOADOUT } from './config/spells.js';
 import { DIFFICULTY, DIFFICULTY_IDS, BOT_NAMES } from './config/creatures.js';
 import { unlocked, XP, levelInfo, titleFor, totalLevel } from './config/progression.js';
 import { VOXEL, MATERIALS, setVoxelSize } from '../../shared/voxel/materials.js';
@@ -119,7 +119,7 @@ function renderMenu() {
   $('stats').innerHTML = [
     [t('Título'), titleFor(totalLevel(levels)).n],
     ...SCHOOL_IDS.map(id => [SPELLS.find(s => s.school === id) && localizeSchool(id), t('nível {n}', { n: levels[id] })]),
-    [t('Missões concluídas'), profile.story.done.length + ' / ' + MISSIONS.length],
+    [t('Missões concluídas'), profile.story.done.length + profile.vilao.done.length + ' / ' + MISSIONS.length],
     [t('Partidas'), profile.stats.matches],
     [t('Vitórias'), profile.stats.wins],
     [t('Abates'), profile.stats.kills],
@@ -208,7 +208,29 @@ function setupOptions() {
 }
 
 /* ---------------- história ---------------- */
-function openStory() {
+/** A tela da história, numa das campanhas: o aprendiz ('heroi') ou Tenébrio, o vilão ('vilao'). */
+function openStory(side = app.storySide || 'heroi') {
+  app.storySide = side;
+  $('campaigns').replaceChildren(
+    ...CAMPAIGNS.map(c => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'campaign' + (c.id === side ? ' on' : '') + (c.id === 'vilao' ? ' dark' : '');
+      b.innerHTML = `<b></b><small></small>`;
+      b.querySelector('b').textContent = c.n;
+      b.querySelector('small').textContent = c.d;
+      b.addEventListener('click', () => {
+        sound('clique');
+        openStory(c.id);
+      });
+      return b;
+    })
+  );
+  $('storyBook').onclick = () => {
+    sound('clique');
+    openBookScreen('story', side);
+  };
+  const done = sideOf(side).done;
   $('storyDiff').innerHTML = ['facil', 'normal', 'dificil'].map(d => `<option value="${d}">${DIFFICULTY[d].n}</option>`).join('');
   $('storyDiff').value = profile.story.difficulty;
   $('storyDiff').onchange = () => {
@@ -216,7 +238,9 @@ function openStory() {
     save();
   };
   $('chapters').replaceChildren(
-    ...CHAPTERS.map((ch, ci) => {
+    ...CHAPTERS.map((ch, ci) => [ch, ci])
+      .filter(([ch]) => (ch.campaign || 'heroi') === side)
+      .map(([ch, ci]) => {
       const sec = document.createElement('section');
       sec.className = 'chapter';
       sec.innerHTML = `<h3></h3><div class="missions"></div>`;
@@ -224,13 +248,13 @@ function openStory() {
       for (const m of MISSIONS.filter(x => x.chapter === ci)) {
         const b = document.createElement('button');
         b.type = 'button';
-        const done = profile.story.done.includes(m.id);
-        b.className = 'mission' + (done ? ' done' : '');
-        b.disabled = !missionOpen(m.id, profile.story.done);
+        const ok = done.includes(m.id);
+        b.className = 'mission' + (ok ? ' done' : '');
+        b.disabled = !missionOpen(m.id, done);
         b.dataset.mission = m.id;
         b.innerHTML = `<small>${m.id}</small><b></b><span></span>`;
         b.querySelector('b').textContent = m.n;
-        b.querySelector('span').textContent = done ? t('Concluída') : b.disabled ? t('Bloqueada') : t('Disponível');
+        b.querySelector('span').textContent = ok ? t('Concluída') : b.disabled ? t('Bloqueada') : t('Disponível');
         b.addEventListener('click', () => briefing(m));
         sec.querySelector('.missions').append(b);
       }
@@ -314,27 +338,32 @@ function openSandbox() {
 }
 
 /* ---------------- grimório ---------------- */
-function openBookScreen(from) {
+function openBookScreen(from, side) {
   app.bookFrom = from;
   const run = app.run;
+  side = side ?? run?.side ?? 'heroi';
   const all = run?.kind === 'sandbox';
-  const loadout = run?.me ? run.me.spells : profile.loadout;
-  const note =
-    from === 'menu'
-      ? t('Escolha as seis magias da varinha. Use magias de uma escola para ela subir de nível e liberar as próximas.')
-      : all
-        ? t('Campo livre: todas as magias, no nível máximo.')
+  const mine = sideOf(side);
+  const loadout = run?.me ? run.me.spells : mine.loadout;
+  const note = all
+    ? t('Campo livre: todas as magias, no nível máximo.')
+    : side === 'vilao'
+      ? t('O grimório de Tenébrio: as Artes das Trevas e tudo o que o lado bom também sabe. Use um feitiço para a escola dele subir de nível.')
+      : from === 'menu' || from === 'story'
+        ? t('Escolha as seis magias da varinha. Use magias de uma escola para ela subir de nível e liberar as próximas.')
         : t('Clique numa casa e depois na magia que vai nela.');
   openBook({
     loadout,
-    xp: profile.xp,
+    xp: mine.xp,
     all,
+    dark: all || side === 'vilao',
     extra: run?.granted || [],
     note,
     onChange: lo => {
       if (!all) {
         // magia emprestada pela missão não fica salva na varinha
-        profile.loadout = lo.map((id, i) => (run?.granted?.includes(id) && !unlocked(myLevels()).includes(id) ? profile.loadout[i] : id));
+        const open = myUnlocked(side);
+        mine.loadout = lo.map((id, i) => (run?.granted?.includes(id) && !open.includes(id) ? mine.loadout[i] : id));
         save();
       }
       if (run?.me) {
@@ -352,7 +381,8 @@ $('bookClose').addEventListener('click', () => {
   else if (app.bookFrom === 'play') {
     show('play');
     app.paused = false;
-  } else show('menu');
+  } else if (app.bookFrom === 'story') openStory();
+  else show('menu');
 });
 
 /* ------------------------------------------------------------------ partida */
@@ -420,9 +450,12 @@ function waitChunks(run, at) {
 }
 
 function addPlayer(run, opts = {}) {
-  const levels = run.kind === 'sandbox' ? Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])) : myLevels();
-  const open = unlocked(levels, run.kind === 'sandbox');
-  const spells = run.kind === 'sandbox' ? profile.loadout.slice() : profile.loadout.map((id, i) => (open.includes(id) ? id : DEFAULT_LOADOUT[i]));
+  const sandbox = run.kind === 'sandbox',
+    villain = run.side === 'vilao';
+  const levels = sandbox ? Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])) : myLevels(run.side);
+  const open = unlocked(levels, sandbox, sandbox || villain);
+  const fallback = villain ? DARK_LOADOUT : DEFAULT_LOADOUT;
+  const spells = sandbox ? profile.loadout.slice() : sideOf(run.side).loadout.map((id, i) => (open.includes(id) ? id : fallback[i]));
   // roupa: na história, só as peças já liberadas; nos outros modos, tudo
   const outfit = { ...profile.outfit };
   if (run.kind === 'story' || (run.coop && run.kind === 'multi'))
@@ -431,7 +464,7 @@ function addPlayer(run, opts = {}) {
       if (!p || !pieceOpen(p, profile.story.done)) outfit[part.id] = DEFAULT_OUTFIT[part.id];
     }
   const me = run.sim.add(
-    Object.assign(createWizardFor(run, { name: myName(), team: opts.team ?? 0, robe: profile.robe, outfit, spells, levels, local: true }), opts.id != null ? { id: opts.id } : {})
+    Object.assign(createWizardFor(run, { name: villain ? SPEAKERS.tenebrio.n : myName(), team: opts.team ?? 0, robe: villain ? VILLAIN_ROBE : profile.robe, outfit, spells, levels, local: true }), opts.id != null ? { id: opts.id } : {})
   );
   run.me = me;
   run.sim.player = me;
@@ -444,10 +477,12 @@ const createWizardFor = (run, o) => {
   return a;
 };
 const myName = () => profile.name || t('Aprendiz');
+const VILLAIN_ROBE = 7; // Tenébrio veste fuligem
 
 async function startStory(mission) {
   const spec = STORY_MAPS[mission.map || CHAPTERS[mission.chapter].map];
   const run = await buildRun('story', spec, { rules: difficultyRules(profile.story.difficulty, 0) });
+  run.side = campaignOf(mission);
   const me = addPlayer(run);
   const ms = (run.mission = createMission(run.sim, mission, { hpScale: profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1, onStep: s => s.text && hud.toast(s.text) }));
   missionStart(run, mission, me, 0);
@@ -455,7 +490,7 @@ async function startStory(mission) {
   run.granted = [];
   for (const id of mission.grant || []) {
     if (!me.spells.includes(id)) me.spells[me.spells.length - 1] = id;
-    if (!unlocked(myLevels()).includes(id)) run.granted.push(id);
+    if (!myUnlocked(run.side).includes(id)) run.granted.push(id);
   }
   if (mission.army) ms.spawnArmy(me);
   await waitChunks(run, [me.x, me.y, me.z]);
@@ -753,6 +788,11 @@ function fxHooks(run) {
     cast: (a, spell) => {
       const name = spell.kind === 'blade' ? 'lamina' : spell.kind === 'beam' ? null : spell.kind === 'summon' ? 'invocar' : spell.id === 'bola' ? 'bola' : spell.kind === 'bolt' ? 'faisca' : null;
       if (name) sound(name, [a.x, a.y, a.z], a);
+      // o encantamento: o do jogador embaixo da mira; o dos outros bruxos em cima da cabeça (se perto)
+      if (!spell.inc) return;
+      const me = run.me;
+      if (a === me) hud.incant(spell.inc, spell.color);
+      else if (me && Math.hypot(a.x - me.x, a.z - me.z) < 40) hud.text3d([a.x, a.y + a.h + 0.9, a.z], spell.inc + '!', '#' + spell.color.toString(16).padStart(6, '0'));
     },
     sound: (name, p, from) => sound(name, p, from),
     shake: (k, p) => shake(k, p),
@@ -1064,12 +1104,14 @@ function gameRules(run, dt) {
 function applyXp(run, bonus = {}) {
   const lines = [];
   if (run.kind === 'sandbox') return lines;
-  const before = myLevels();
+  const side = run.side,
+    dark = side === 'vilao';
+  const before = myLevels(side);
   for (const s of SCHOOL_IDS) {
     const amount = Math.round((run.xp[s] || 0) + (bonus[s] || 0));
-    if (amount > 0) addXp(s, amount);
+    if (amount > 0) addXp(s, amount, side);
   }
-  const after = myLevels();
+  const after = myLevels(side);
   for (const s of SCHOOL_IDS) {
     const got = Math.round((run.xp[s] || 0) + (bonus[s] || 0));
     if (got <= 0) continue;
@@ -1078,7 +1120,7 @@ function applyXp(run, bonus = {}) {
     lines.push(line);
     // magias novas
     for (const sp of SPELLS.filter(x => x.school === s))
-      if (unlocked(after).includes(sp.id) && !unlocked(before).includes(sp.id)) lines.push(t('Nova magia: {n}', { n: sp.n }));
+      if (unlocked(after, false, dark).includes(sp.id) && !unlocked(before, false, dark).includes(sp.id)) lines.push(t('Nova magia: {n}', { n: sp.inc ? `${sp.inc} (${sp.n})` : sp.n }));
   }
   if (lines.some(l => l.includes('!'))) sound('nivel');
   profile.stats.destroyed += run.destroyedBase;
@@ -1114,8 +1156,9 @@ function showResults(title, lines, actions, boardRows) {
 }
 function finishStory(run) {
   const m = run.mission.mission;
-  const first = !profile.story.done.includes(m.id);
-  if (first) profile.story.done.push(m.id);
+  const done = sideOf(run.side).done;
+  const first = !done.includes(m.id);
+  if (first) done.push(m.id);
   profile.stats.missions++;
   const lines = applyXp(run, m.reward);
   sound('vitoria');
@@ -1125,7 +1168,7 @@ function finishStory(run) {
   showResults(
     t('Missão cumprida: {n}', { n: m.n }),
     [...m.ending, ...(run.mission.integrity != null ? [t('O castelo ficou com {p}% de pé.', { p: Math.round(run.mission.integrity * 100) })] : []), t('Quedas: {n}', { n: run.mission.deaths }), t('Voxels destruídos: {n}', { n: run.destroyedBase.toLocaleString() }), ...lines],
-    [...(next ? [[t('Próxima missão'), () => briefing(next)]] : []), [t('Capítulos'), openStory, true], [t('Menu'), () => show('menu'), true]]
+    [...(next ? [[t('Próxima missão'), () => briefing(next)]] : []), [t('Capítulos'), () => openStory(campaignOf(m)), true], [t('Menu'), () => show('menu'), true]]
   );
 }
 function failStory(run) {
@@ -1135,7 +1178,7 @@ function failStory(run) {
   const why = run.mission.lostWhy === 'castle' ? t('O castelo foi destruído demais (ficou com {p}%).', { p: Math.round(run.mission.integrity * 100) }) : '';
   endRun();
   startDemo();
-  showResults(t('Missão fracassada: {n}', { n: m.n }), [why, ...lines].filter(Boolean), [[t('Tentar de novo'), () => briefing(m)], [t('Capítulos'), openStory, true], [t('Menu'), () => show('menu'), true]]);
+  showResults(t('Missão fracassada: {n}', { n: m.n }), [why, ...lines].filter(Boolean), [[t('Tentar de novo'), () => briefing(m)], [t('Capítulos'), () => openStory(campaignOf(m)), true], [t('Menu'), () => show('menu'), true]]);
 }
 function finishArena(run) {
   const me = run.me;

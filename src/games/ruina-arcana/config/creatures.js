@@ -1,6 +1,8 @@
 /**
  * Quem anda pelo mundo além dos bruxos: ladrões, arqueiros, guerreiros, cavaleiros, besteiros, magos
- * inimigos e os chefes; e as invocações (lobo, golem, espadas, elemental de fogo, sósia).
+ * inimigos e os chefes; e as invocações (lobo e urso de prata, estátua e armadura animadas, fera de fogo,
+ * sósia; e as das trevas: servos e colosso de cinzas). Os chefes da campanha do vilão (cem anos antes)
+ * vêm depois dos da história do aprendiz.
  *
  *   hp, speed (m/s), armor (0..1: corta o dano de corte e de golpe), shield (chance de bloquear de
  *   frente o que vem voando), weapon: melee (alcance, dano, intervalo) ou bow (dano, velocidade da
@@ -31,13 +33,24 @@ export const CREATURES = {
   catapulta: { n: 'Catapulta', hp: 320, speed: 1.3, armor: 0.3, look: 'catapulta', siege: 'catapult', every: 6.5, range: 80, dmg: 40, power: 6.2, radius: 2, resist: { fire: -0.5, cut: 0.3 }, big: true, xp: 60 },
   ariete: { n: 'Aríete', hp: 460, speed: 2.1, armor: 0.5, look: 'ariete', siege: 'ram', every: 2.3, power: 6.5, radius: 1.7, resist: { fire: -0.4, cut: 0.4 }, big: true, xp: 60 },
   // invocações
-  lobo: { n: 'Lobo Espiritual', hp: 70, speed: 7.5, armor: 0, look: 'lobo', weapon: { kind: 'melee', reach: 1.5, dmg: 12, every: 0.6 }, summon: true, small: true },
-  golem: { n: 'Golem de Pedra', hp: 320, speed: 3.8, armor: 0.5, look: 'golem', weapon: { kind: 'melee', reach: 2.6, dmg: 34, every: 1.5, smash: true }, summon: true, big: true, resist: { fire: 0.6 } },
-  elemental: { n: 'Elemental de Fogo', hp: 380, speed: 4.4, armor: 0.2, look: 'elemental', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1, burn: true }, summon: true, big: true, resist: { fire: 1 }, aura: 'fire' },
+  lobo: { n: 'Lobo de Prata', hp: 70, speed: 7.5, armor: 0, look: 'lobo', weapon: { kind: 'melee', reach: 1.5, dmg: 12, every: 0.6 }, summon: true, small: true },
+  golem: { n: 'Estátua Animada', hp: 320, speed: 3.8, armor: 0.5, look: 'golem', weapon: { kind: 'melee', reach: 2.6, dmg: 34, every: 1.5, smash: true }, summon: true, big: true, resist: { fire: 0.6 } },
+  elemental: { n: 'Fera de Fogo', hp: 380, speed: 4.4, armor: 0.2, look: 'elemental', weapon: { kind: 'melee', reach: 2.4, dmg: 26, every: 1, burn: true }, summon: true, big: true, resist: { fire: 1 }, aura: 'fire' },
   arqueiroEsp: { n: 'Arqueiro Espectral', hp: 90, speed: 4.8, armor: 0, look: 'arqueiroEsp', weapon: { kind: 'bow', dmg: 15, speed: 45, every: 1.4, range: 50 }, keep: 16, summon: true },
-  cavaleiroEsp: { n: 'Cavaleiro Espectral', hp: 260, speed: 4.4, armor: 0.45, shield: 0.6, look: 'cavaleiroEsp', weapon: { kind: 'melee', reach: 2.2, dmg: 24, every: 1.1 }, summon: true },
-  urso: { n: 'Urso Espiritual', hp: 300, speed: 5.2, armor: 0.25, look: 'urso', weapon: { kind: 'melee', reach: 2, dmg: 30, every: 1.2 }, summon: true },
-  sosia: { n: 'Sósia', hp: 1, speed: 5.5, armor: 0, look: 'sosia', summon: true, decoy: true }
+  cavaleiroEsp: { n: 'Armadura Animada', hp: 260, speed: 4.4, armor: 0.45, shield: 0.6, look: 'cavaleiroEsp', weapon: { kind: 'melee', reach: 2.2, dmg: 24, every: 1.1 }, summon: true },
+  urso: { n: 'Urso de Prata', hp: 300, speed: 5.2, armor: 0.25, look: 'urso', weapon: { kind: 'melee', reach: 2, dmg: 30, every: 1.2 }, summon: true },
+  sosia: { n: 'Sósia', hp: 1, speed: 5.5, armor: 0, look: 'sosia', summon: true, decoy: true },
+  // invocações das trevas
+  servo: { n: 'Servo de Cinzas', hp: 85, speed: 5, armor: 0.15, look: 'servo', weapon: { kind: 'melee', reach: 1.8, dmg: 14, every: 0.9 }, summon: true, resist: { fire: 0.7, frost: -0.2 } },
+  colosso: { n: 'Colosso de Cinzas', hp: 700, speed: 3.6, armor: 0.35, look: 'colosso', weapon: { kind: 'melee', reach: 3, dmg: 40, every: 1.4, smash: true, burn: true }, summon: true, big: true, resist: { fire: 1, frost: -0.3 }, aura: 'fire' },
+  /* ---- a campanha do vilão (cem anos antes): quem defende o reino ---- */
+  academico: { n: 'Mago da Academia', hp: 105, speed: 4.7, armor: 0, look: 'academico', mage: ['atordoar', 'desarmar', 'faisca', 'escudo', 'luz', 'gelo'], mana: 160, keep: 15, resist: { magic: 0.1 }, xp: 70 },
+  brites: { n: 'Capitã Brites', hp: 640, speed: 4.8, armor: 0.4, shield: 0.5, look: 'brites', weapon: { kind: 'melee', reach: 2.2, dmg: 24, every: 0.95 }, boss: true, xp: 320 },
+  godino: { n: 'Barão Godino', hp: 780, speed: 4.1, armor: 0.45, shield: 0.4, look: 'barao', weapon: { kind: 'melee', reach: 2.4, dmg: 27, every: 1.1 }, boss: true, xp: 420 },
+  rodrigo: { n: 'Dom Rodrigo, o Campeão do Rei', hp: 1150, speed: 4.5, armor: 0.55, shield: 0.7, look: 'rodrigo', weapon: { kind: 'melee', reach: 2.6, dmg: 33, every: 1.15 }, resist: { shock: -0.2 }, boss: true, xp: 620 },
+  ambrosio: { n: 'Arquimago Ambrósio', hp: 1350, speed: 4.8, armor: 0, look: 'ambrosio', mage: ['desarmar', 'atordoar', 'luz', 'centelha', 'gelo', 'barreira', 'reflexo', 'passo', 'banir', 'torrente', 'raizes'], mana: 999, keep: 20, boss: true, resist: { magic: 0.2 }, xp: 900 },
+  ines: { n: 'Dona Inês, a Arquimaga da Corte', hp: 1250, speed: 5, armor: 0, look: 'ines', mage: ['bola', 'centelha', 'trovao', 'desarmar', 'gelo', 'barreira', 'passo', 'nevasca', 'luz'], mana: 999, keep: 22, boss: true, resist: { fire: 0.3 }, xp: 900 },
+  alaricoJovem: { n: 'Alarico, o aluno', hp: 1500, speed: 5.3, armor: 0, look: 'alaricoJovem', mage: ['desarmar', 'atordoar', 'luz', 'cruzado', 'gelo', 'torrente', 'barreira', 'reflexo', 'passo', 'maremoto', 'banir'], mana: 999, keep: 18, boss: true, resist: { frost: 0.3 }, xp: 1200 }
 };
 localize(Object.values(CREATURES), ['n']);
 for (const [id, c] of Object.entries(CREATURES)) c.id = id;

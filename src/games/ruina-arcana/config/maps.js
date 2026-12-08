@@ -214,9 +214,10 @@ export const STORY_MAPS = {
     mountains: 0.4,
     forest: 0.3,
     rivers: 1,
-    towns: [{ at: [0.48, 0.42], r: 60, name: 'Valmira' }],
-    castles: [{ at: [0.78, 0.76], r: 30, name: 'Paço Real' }],
-    villages: [{ at: [0.2, 0.74], houses: 8, r: 36, name: 'Vau' }],
+    // a capital: muralha de 108 m de lado, catedral, duas praças de mercado e avenidas até os portões
+    towns: [{ at: [0.46, 0.4], r: 108, name: 'Valmira', capital: true }],
+    castles: [{ at: [0.8, 0.8], r: 30, name: 'Paço Real' }],
+    villages: [{ at: [0.17, 0.8], houses: 8, r: 36, name: 'Vau' }],
     sky: 'nublado',
     banner: M.clothRed,
     snow: 999

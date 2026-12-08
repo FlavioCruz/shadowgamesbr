@@ -5,10 +5,11 @@ Este é o texto que está no jogo (`config/story.js`), com o mundo, os personage
 
 ## O mundo
 
-**Valmira** é um reino de vales, florestas e montanhas. Há cem anos, um grimório antigo — o **Grimório de
-Cinzas** — foi aberto por um círculo de bruxos que queria "refazer o mundo do jeito certo". O resultado foi a
-**Ruína**: cidades inteiras derrubadas, florestas queimadas, rios fora do leito. Desde então a magia é
-proibida, e a **Ordem do Martelo** (cavaleiros) caça quem a pratica.
+**Valmira** é um reino de vales, florestas e montanhas. Há cem anos, **Tenébrio** — o maior bruxo das trevas
+da história, expulso da Academia Real por ler os livros que ela trancava — escreveu o **Grimório de Cinzas** e
+o leu no meio da capital. O resultado foi a **Ruína**: cidades inteiras derrubadas, florestas queimadas, rios
+fora do leito. Tenébrio não morreu: virou cinza e entrou no livro. Desde então a magia é proibida, e a
+**Ordem do Martelo** (cavaleiros) caça quem a pratica.
 
 Os poucos bruxos que sobraram vivem escondidos. A magia é estudada em cinco escolas (como na tradição antiga):
 
@@ -23,6 +24,42 @@ Os poucos bruxos que sobraram vivem escondidos. A magia é estudada em cinco esc
 Cada escola tem cinco graus (Novato, Aprendiz, Adepto, Especialista, Mestre). As magias começam fracas — uma
 fagulha, um corte de vento — e o aprendiz só chega às grandes (Meteoro, Maremoto, Guilhotina Celeste) usando a
 escola até dominá-la.
+
+### Os feitiços
+
+Todo feitiço sai da varinha com um **encantamento** falado, em latim de bruxo (inventado para o jogo): é o
+que aparece na barra, no grimório, embaixo da mira de quem conjura e em cima da cabeça dos outros bruxos. Os
+nomes seguem a tradição dos bruxos: *feitiço* (Feitiço Escudo, Feitiço Desarmador), *azaração* (Azaração do
+Pesadelo) e *maldição* (as das trevas).
+
+| Escola      | Alguns encantamentos                                                                          |
+| ----------- | --------------------------------------------------------------------------------------------- |
+| Destruição  | Scintillo (faísca), Scindo (corte), Ignifrago (explosão), Fulgura (relâmpago), Caelum Ruat (meteoro), Dimidio (guilhotina) |
+| Alteração   | Aquafluo (água), Impulsio (repulsor), Elevo (levitação), Frigesco (gelo), Murus Surgat (muralha), Mare Surgat (maremoto) |
+| Conjuração  | Custos Argenteus (lobo de prata), Lapis Vivat (estátua animada), Armatura Vivat (armadura animada), Transvolo (passo), Exsulo (banir) |
+| Restauração | Sanesco (cura), Clipeus (escudo), Purgo (contrafeitiço), Restituo (reconstruir), Resurgam (renascer) |
+| Ilusão      | Attonitus (atordoar), Exarmo (desarmar), Taceant (silêncio), Caecitas (cegueira), Formido (pavor) |
+
+### As Artes das Trevas
+
+Só o vilão (e o campo livre) usa. Estão espalhadas pelas mesmas cinco escolas e sobem de nível com elas; o
+vilão também sabe todos os feitiços comuns — o que o lado bom sabe, ele sabe.
+
+| Escola      | Feitiço                 | Encantamento      | O que faz                                                  |
+| ----------- | ----------------------- | ----------------- | ---------------------------------------------------------- |
+| Destruição  | Maldição Dilacerante    | Lacero            | cortes invisíveis que fazem sangrar                        |
+| Destruição  | Fogo Maldito            | Ignis Inferus     | jato de fogo mais forte e mais longo                       |
+| Destruição  | Maldição do Fim         | Nex Aeterna       | raio negro: quem não é chefe (nem bruxo) cai na hora       |
+| Destruição  | Ruína                   | Omnia in Cinerem  | esfera negra que implode numa cratera e deixa o chão em cinza |
+| Alteração   | Toque de Cinza          | Cinis Fias        | desfaz até pedra de muralha, sem fogo; deixa lento          |
+| Alteração   | Nuvem de Trevas         | Tenebrae Veniant  | nuvem que cega e sufoca quem está dentro                    |
+| Conjuração  | Erguer os Mortos        | Surgite Cineres   | três servos de cinza lutam por você                         |
+| Conjuração  | Colosso de Cinzas       | Colossus Cineris  | gigante de cinza e brasa que esmaga muralhas               |
+| Restauração | Dreno de Vida           | Vitam Haurio      | o dano que faz, você cura                                   |
+| Restauração | Pacto das Cinzas        | Non Moriar        | por 10 segundos, a vida não desce de 1                      |
+| Ilusão      | Maldição do Tormento    | Doleas            | o alvo se contorce de dor e não faz nada                    |
+| Ilusão      | Maldição da Submissão   | Servias           | o alvo passa a servir você até cair                         |
+| Ilusão      | Sol Negro               | Sol Niger         | todo inimigo em volta foge e fica fraco                     |
 
 ## Personagens
 
@@ -41,7 +78,7 @@ escola até dominá-la.
 ### Capítulo 1 — Os ladrões de Pedravale (mapa: Vale de Pedravale)
 
 1. **A varinha do mestre** — fumaça em Pedravale. O aprendiz atravessa a ponte e expulsa os ladrões da vila
-   (tutorial: Faísca, Lâmina, Jato). Lia conta que eles procuravam um "grimório de cinzas" e pagavam com moedas
+   (tutorial: Scintillo, Scindo, Aquafluo). Lia conta que eles procuravam um "grimório de cinzas" e pagavam com moedas
    cinzentas.
 2. **Fumaça na floresta** — o acampamento do Bando do Corvo, na floresta. Queimar as tendas e a paliçada (ou
    cortar a paliçada). No meio das cinzas, um mapa: o chefe vai atacar a ponte.
@@ -106,13 +143,72 @@ escola até dominá-la.
    ao rio e o sino da catedral toca para um bruxo. Alarico quer abrir uma escola: magia não precisa mais ser
    segredo.
 
+## A campanha do vilão — O Senhor das Cinzas (cem anos antes)
+
+Você é **Tenébrio**, expulso da Academia Real, com a jovem **Vésper** como discípula (é por isso que, cem
+anos depois, ela quer abrir o livro de novo). O objetivo dele é um só: ver tudo virar cinza. Ele começa
+Aprendiz em todas as escolas e tem o seu próprio grimório e progresso, separados dos do aprendiz.
+
+Personagens: **Vésper, a discípula**; **Alarico, o aluno** (o queridinho da Academia, que sobrevive e jura
+acabar com a Ruína); **Capitã Brites** (a guarda de Pedravale); **Barão Godino** (avô de Ulrico); **Dom
+Rodrigo, o Campeão do Rei**; **Arquimago Ambrósio** (o diretor da Academia, que assinou a expulsão); **Dona
+Inês, a Arquimaga da Corte**; e **o Grimório de Cinzas**, que fala com quem o escreveu.
+
+### Capítulo I — O expulso (mapa: Vale de Pedravale)
+
+1. **O primeiro incêndio** — pôr fogo em Pedravale e vencer a guarda da vila (Scintillo e Lacero).
+2. **Os mortos do vale** — no cemitério debaixo das ruínas, erguer os mortos (Surgite Cineres), aguentar a
+   guarda e vencer a Capitã Brites.
+
+### Capítulo II — O ouro e o medo (mapa: Baronia)
+
+1. **Trigal em chamas** — queimar a colheita do Barão Godino: medo sai mais barato que ouro.
+2. **O forte do barão** — o cerco com os primeiros Cinzentos (os mortos das ruínas, de cinza e ferro), um aríete
+   e uma catapulta. Vencido o barão, Vésper cunha as **moedas cinzentas** — as mesmas que, cem anos depois, pagam
+   os ladrões de Pedravale.
+
+### Capítulo III — A cidade de ferro (mapa: Rocaferro)
+
+1. **As forjas de Rocaferro** — abrir a muralha (Cinis Fias) e derrubar as forjas que fazem as espadas do rei.
+2. **O Campeão do Rei** — o duelo com Dom Rodrigo na fortaleza.
+
+### Capítulo IV — A Academia Real (mapa: Picos do Conclave)
+
+1. **As torres da Academia** — derrubar as duas torres de vigia, defendidas por magos que lutam como em duelo
+   (Exarmo, Attonitus).
+2. **O Arquimago** — vencer Ambrósio na torre maior. O jovem Alarico foge; Tenébrio deixa: quer alguém vivo para
+   contar como foi.
+
+### Capítulo V — O Lago de Prata (mapa: Lago de Prata)
+
+1. **A última página** — proteger a torre do lago por dois minutos enquanto o grimório é terminado. O livro fala
+   pela primeira vez.
+2. **Remanso** — arrasar a vila que deu os barcos ao rei. O lago engole a margem e a torre afunda: a **Torre
+   Afogada**, onde Alarico, cem anos depois, vai jogar o grimório.
+
+### Capítulo VI — A Ruína (mapa: Valmira, a capital)
+
+1. **O Vau** — queimar a vila do rio para a capital ver a fumaça.
+2. **O Paço Real** — o cerco com dez Cinzentos, duas catapultas e um aríete; vencer Dona Inês (o rei foge pelos
+   túneis).
+3. **A Ruína** — entrar em Valmira, reduzi-la a cinzas e vencer Alarico na praça da catedral. Tenébrio lê a
+   última página, vira cinza e entra no livro: "Daqui a cem anos, alguém vai abri-lo de novo." (O Arauto de
+   Cinzas, no fim da campanha do aprendiz, é o que sobrou dele.)
+
+## A capital
+
+Valmira é a maior cidade do jogo: muralha de 108 m de lado com torres a cada quarto, quatro portões ligados
+por avenidas em cruz até a praça do poço, quarteirões de sobrados (com forjas, padarias e tavernas), a
+catedral ao norte da praça, uma igreja de bairro e duas praças de mercado. O Paço Real fica fora das
+muralhas, no morro.
+
 ## Ideias para refinar
 
 - **Escolhas**: deixar o jogador decidir entre poupar ou não alguns inimigos (Ulrico, Bertrand) e mudar o
   final (a Ordem aceitando ou não os bruxos de volta).
 - **Pedravale que muda**: o que o jogador destruiu na vila continuar destruído nas missões seguintes (a
   reconstrução já existe no capítulo 5; falta guardar o estado entre missões).
-- **Alarico jogável** num prólogo da Ruína, cem anos antes, com as magias de Mestre (para mostrar o que vem).
+- **Escolhas do vilão**: poupar ou não Alarico e Ambrósio, com falas diferentes na campanha do aprendiz.
 - **Grimórios** escondidos nos mapas que ensinam uma magia antes do nível (recompensa de exploração).
 - **Missões secundárias** no mapa aberto: escoltar uma carroça, apagar um incêndio florestal, achar um
   aprendiz perdido.

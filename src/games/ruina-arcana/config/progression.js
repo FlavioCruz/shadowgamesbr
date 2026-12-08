@@ -28,8 +28,11 @@ export const xpForLevel = level => {
 /** Grau atual de uma escola pelo nível. */
 export const tierOf = level => TIERS.reduce((t, x, i) => (level >= x.level ? i : t), 0);
 
-/** As magias liberadas com estes níveis (todas no campo livre). */
-export const unlocked = (levels, all = false) => SPELLS.filter(s => all || (levels[s.school] ?? 0) >= spellLevel(s)).map(s => s.id);
+/**
+ * As magias liberadas com estes níveis (todas no campo livre). As das trevas só com `dark` (o vilão; no
+ * campo livre vêm junto).
+ */
+export const unlocked = (levels, all = false, dark = all) => SPELLS.filter(s => (dark || !s.dark) && (all || (levels[s.school] ?? 0) >= spellLevel(s))).map(s => s.id);
 
 export const TITLES = [
   { from: 0, n: 'Aprendiz' },
