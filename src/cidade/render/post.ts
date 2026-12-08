@@ -11,7 +11,7 @@ import type { GpuProfiler } from './gpuprof.ts';
 
 /** Só a profundidade, com a mesma ordem de contas dos materiais (modelo → vista → projeção) e um pouco para
  * trás: a passagem principal desenha por cima (≤) e o que está tapado nem chega ao shader pesado. */
-const prepassMaterial = new THREE.ShaderMaterial({
+export const prepassMaterial = new THREE.ShaderMaterial({
   uniforms: {
     cutCenter: shared.cutCenter,
     cutAxis: shared.cutAxis,

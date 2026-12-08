@@ -16,7 +16,7 @@ import { Rain } from './render/rain.ts';
 import { buildShallow } from './render/shallow.ts';
 import { Weather, WEATHER_NAMES, type Sky3 } from './play/weather.ts';
 import { Shadows, CAST } from './render/shadows.ts';
-import { Post, QUALITIES } from './render/post.ts';
+import { Post, QUALITIES, prepassMaterial } from './render/post.ts';
 import { GpuProfiler } from './render/gpuprof.ts';
 import { streetLamp, wallLantern, bollard, litterBin, bench, trafficLight, busShelter, stopSign, yieldSign, guideGreen, guideBlue, vendorStall, modernLamp, person } from './render/props.ts';
 import { balcony, chimney, aircon, antenna, tank, awning, signBoard, billboard, rebar, dormer, solar, pool, pylon, pole, crane, ship, transformer, graffitiQuad, graffitiAtlas, chainFence, chainMesh, railingFence, guardRail, hedge, fenceMeshMaterial, pitchQuad, pitchMaterial, grassPatch, motorBoat, sailBoat, beachUmbrella, mupi, adMaterial, adShared, signAtlas, adAtlas } from './render/details.ts';
@@ -258,6 +258,75 @@ export async function boot(city: City): Promise<void> {
   const bigMap = new BigMap($<HTMLCanvasElement>('bigmap'), mapImg, overview, manifest);
 
   let mode: Mode = 'menu';
+  const warmShaders = async (): Promise<void> => {
+    const check = new URLSearchParams(location.search).has('shaders');
+    const gl = renderer.getContext();
+    const ext = gl.getExtension('KHR_parallel_shader_compile') as { COMPLETION_STATUS_KHR: number } | null;
+    if (check || !ext) return;
+    renderer.debug.checkShaderErrors = false;
+    // uma cópia mínima de cada objeto da cena (o mesmo tipo: instâncias, cor por instância) e os materiais dos blocos
+    // (os prédios, o chão, as ruas, a água: malhas simples que só chegam com os blocos)
+    const warm = new THREE.Scene();
+    warm.fog = scene.fog;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3));
+    const seen = new Set<string>();
+    const add = (mat: THREE.Material, inst: boolean, color: boolean) => {
+      const key = `${mat.uuid}:${inst}:${color}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      if (inst) {
+        const im = new THREE.InstancedMesh(geo, mat, 1);
+        if (color) im.setColorAt(0, new THREE.Color(1, 1, 1));
+        warm.add(im);
+      } else warm.add(new THREE.Mesh(geo, mat));
+    };
+    scene.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (!m.isMesh || !m.material) return;
+      const inst = (o as THREE.InstancedMesh).isInstancedMesh === true;
+      const color = inst && !!(o as THREE.InstancedMesh).instanceColor;
+      for (const mat of Array.isArray(m.material) ? m.material : [m.material]) add(mat, inst, color);
+      const dm = o.userData.depthMat as THREE.Material | undefined;
+      if (dm) add(dm, inst, false);
+    });
+    for (const v of Object.values(kit)) if (v instanceof THREE.Material) add(v, false, false);
+    for (const v of [mallMaterial, mallIndoor]) add(v, false, false);
+    // (as passagens de profundidade: a sombra comum e a pré-passagem, com e sem instâncias)
+    for (const v of [shadows.depthMaterial, prepassMaterial]) (add(v, false, false), add(v, true, false));
+    // o three lê os uniformes de cada programa logo a seguir a ligá-lo, e isso espera pela compilação: durante o
+    // aquecimento a contagem dos uniformes dá 0 (não espera); estes programas ficam sem uniformes e deitam-se fora no
+    // fim, mas a compilação deles fica na cache do navegador e os de verdade, com a mesma fonte, saem logo
+    const P = gl as WebGL2RenderingContext;
+    const realGet = P.getProgramParameter.bind(P);
+    P.getProgramParameter = ((p: WebGLProgram, pname: number) => (pname === P.ACTIVE_UNIFORMS || pname === P.ACTIVE_ATTRIBUTES ? 0 : realGet(p, pname))) as typeof P.getProgramParameter;
+    try {
+      renderer.compile(warm, camera);
+    } finally {
+      P.getProgramParameter = realGet as typeof P.getProgramParameter;
+    }
+    const label = $('goPlay').querySelector('small');
+    const old = label?.textContent ?? '';
+    const btn = $<HTMLButtonElement>('goPlay');
+    btn.disabled = true;
+    const progs = (renderer.info as unknown as { programs: { program: WebGLProgram }[] }).programs ?? [];
+    const t0 = performance.now();
+    for (;;) {
+      const done = progs.filter(p => gl.getProgramParameter(p.program, ext.COMPLETION_STATUS_KHR)).length;
+      if (label) label.textContent = t('A preparar os gráficos… {n} de {total}', { n: done, total: progs.length });
+      if (done >= progs.length || performance.now() - t0 > 60000) break;
+      await new Promise(r => setTimeout(r, 50));
+    }
+    if (label) label.textContent = old;
+    btn.disabled = false;
+    // (os programas do aquecimento sem uniformes: fora; os materiais voltam a compilar-se no primeiro uso, da cache)
+    const mats = new Set<THREE.Material>();
+    warm.traverse(o => {
+      const m = o as THREE.Mesh;
+      if (m.isMesh) mats.add(m.material as THREE.Material);
+    });
+    for (const m of mats) m.dispose();
+  };
   let travelTarget: { x: number; z: number; feet: number; yaw: number; name: string; withCar?: boolean } | null = null;
   let clock = 0;
   sky.hour = city.hour ?? 10.5;
@@ -1132,6 +1201,12 @@ export async function boot(city: City): Promise<void> {
       fpsTime = 0;
     }
   };
+  // os shaders compilados de uma vez e em paralelo antes do primeiro quadro: o three liga cada programa e lê logo os
+  // erros dele, o que obriga o navegador a esperar por cada compilação, uma a uma, com a página parada (17 a 26 s no
+  // carregamento, e o menu sem responder: "não parece carregar os locais iniciais"); juntos, com o
+  // KHR_parallel_shader_compile, os mesmos 42 programas levam ~10 s e a página continua a responder (?shaders: com a
+  // verificação dos erros, como antes)
+  await warmShaders();
   requestAnimationFrame(frame);
 
   // para os testes automáticos

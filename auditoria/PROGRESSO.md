@@ -82,6 +82,24 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Rodadas
 
+### 08/12 — O carregamento parado (o dono: "a 0.25.0 do rio passou? não parece carregar os locais iniciais")
+
+- Medido no site (`tests/.travas.mjs`, `.perfil-carga.mjs`, `.shaders-tempo.mjs`): os locais carregam todos, mas a página
+  fica parada 15 a 25 s logo a seguir ao menu aparecer (o menu e a lista dos locais não respondem) e outra vez depois
+  do clique. A causa é a compilação dos shaders: 42 programas, um a um, 17 a 26 s (o dos prédios sozinho 8,7 s); o three
+  lê os uniformes de cada programa logo a seguir a ligá-lo, e isso espera pela compilação dele. Já era assim antes da
+  PoC (a 0.17.0 com os mesmos mapas: 17,3 s contra 19,3 s; em Drummond a PoC somou ~4 s). Medido também
+  (`tests/.compilar-paralelo.mjs`, `.cache-shader.mjs`): os mesmos 42 programas em paralelo (KHR_parallel_shader_compile)
+  levam 10,2 s contra 24 s, e o navegador guarda o programa compilado (o dos prédios: 6045 ms na primeira, 58 ms na
+  segunda, mesmo noutro contexto).
+- Feito (`warmShaders` em `game.ts`): antes do primeiro quadro, uma cena com uma cópia mínima de cada objeto da cena e
+  dos materiais dos blocos, das sombras e da pré-passagem; o `renderer.compile` dela com a contagem dos uniformes a dar 0
+  (não espera), a espera em paralelo com o progresso no botão de entrar ("A preparar os gráficos… n de N", traduzido),
+  e no fim esses programas deitam-se fora (sem uniformes); os de verdade compilam-se no primeiro uso a partir da cache.
+  Resultado: Drummond do clique ao jogo sem a paragem de 15 s (jogo aos 23 s contra 30 s), Copacabana 19 s contra 30 s,
+  São Bento 16 s; a maior paragem passou de 15–26 s para 2–3,5 s. Com `?shaders` na morada fica como antes (com os erros
+  dos shaders na consola).
+
 ### 08/12 — Fase 6, de volta: os prédios (a nota que segura mais pares)
 
 - **As cúpulas dos Aliados** (o par `aliados`, nota P 2: "prédios sem as cúpulas"): os prédios altos de ardósia da Baixa

@@ -4,6 +4,11 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 
 ## [0.26.0] — por publicar
 
+### Melhorado
+- **O carregamento sem a página parada:** os gráficos preparam-se todos de uma vez, em paralelo, antes do primeiro
+  quadro, com o progresso no botão de entrar; o menu já não fica 15 a 25 s sem responder (a lista dos locais
+  iniciais parecia não carregar) e entra-se no jogo uns 6 a 10 s mais cedo.
+
 ### Novo
 - **Coberturas de vidro**: as palas e as coberturas grandes (600 a 8000 m²: gares, terminais) de vidro em caixilhos
   brancos, com mais pilares brancos; as enormes de chapa clara.

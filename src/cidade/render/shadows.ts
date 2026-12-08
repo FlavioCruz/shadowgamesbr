@@ -19,6 +19,10 @@ export class Shadows {
     c.layers.set(CAST);
     return c;
   });
+  /** O material de profundidade comum (para o aquecimento dos shaders, game.ts). */
+  get depthMaterial(): THREE.Material {
+    return this.depthMat;
+  }
   private depthMat = new THREE.ShaderMaterial({
     vertexShader: /* glsl */ `
       void main() {

@@ -22,6 +22,7 @@ export const ENTRIES: Record<string, [string, string, string, string]> = {
   /* ---------- a página (menu, ajuda, definições e mapa: iguais em todas as cidades) ---------- */
   'Clique para controlar a câmara com o rato': ['Click to control the camera with the mouse', 'Haz clic para controlar la cámara con el ratón', 'Cliquez pour contrôler la caméra à la souris', 'Fai clic per controllare la telecamera con il mouse'],
   'A chegar…': ['Arriving…', 'Llegando…', 'Arrivée…', 'In arrivo…'],
+  'A preparar os gráficos… {n} de {total}': ['Preparing the graphics… {n} of {total}', 'Preparando los gráficos… {n} de {total}', 'Préparation des graphismes… {n} sur {total}', 'Preparazione della grafica… {n} di {total}'],
   'Sem 3D por aqui': ['No 3D here', 'Sin 3D por aquí', 'Pas de 3D ici', 'Niente 3D qui'],
   'Este navegador não conseguiu abrir o modo 3D (WebGL 2). Experimente outro navegador num computador.': [
     'This browser couldn’t open 3D mode (WebGL 2). Try another browser on a computer.',
@@ -105,6 +106,7 @@ export const BRASIL: Record<string, string> = {
   'F — conduzir': 'F — dirigir',
   'Clique para controlar a câmara com o rato': 'Clique para controlar a câmera com o mouse',
   'A chegar…': 'Chegando…',
+  'A preparar os gráficos… {n} de {total}': 'Preparando os gráficos… {n} de {total}',
   'Este navegador não conseguiu abrir o modo 3D (WebGL 2). Experimente outro navegador num computador.': 'Este navegador não conseguiu abrir o modo 3D (WebGL 2). Tente outro navegador em um computador.',
   'Computador com teclado e rato': 'Computador com teclado e mouse',
   'Definições': 'Configurações',
