@@ -11,6 +11,8 @@ A cidade transitável: as passagens inferiores, as passagens por baixo dos préd
 - **Espuma na rebentação**: faixas de espuma vêm para a praia pela água rasa (Matosinhos, a Foz).
 
 ### Corrigido
+- **Taludes em relva**: as valas e os aterros das autoestradas (a VCI, os nós das Antas) eram rampas de calçada
+  lisa; agora são relvados.
 - **Passagens inferiores que fechavam a estrada**: onde uma via passa por cima de um túnel raso (as autoestradas e as
   ruas por cima das passagens inferiores), o chão abria-se e o carro parava, com os muros do túnel atravessados na
   pista. Agora a via de cima tem chão e o túnel passa por baixo dela.

@@ -25,10 +25,13 @@ for (const p of points) {
   await page.waitForTimeout(2500);
   // a câmara fora dos prédios e dos muros: se o ponto da foto cai dentro de um (o traçado do mapa não é o da foto), recua
   // pelo rumo, ou vai para o lado, até 12 m (antes ficava lá dentro: só se viam as varandas e o resto do lado de fora)
+  // "nivel": "baixo" no ponto: a foto foi tirada na via de baixo (a VCI por baixo da ponte da Arca d'Água): o chão mais
+  // baixo, e não o tabuleiro por cima (a câmara ficava em cima da ponte e o viaduto não aparecia)
+  const feet = p.nivel === 'baixo' ? -1e9 : undefined;
   let cx = x,
     cz = z;
   const free = async (a, b) => {
-    const gy = (await page.evaluate(([p, q]) => window.__invicta.surface(p, q), [a, b]))?.y ?? 0;
+    const gy = (await page.evaluate(([p, q, f]) => window.__invicta.surface(p, q, f), [a, b, feet]))?.y ?? 0;
     return !(await page.evaluate(([p, q, r]) => window.__invicta.blocked?.(p, q, r) ?? false, [a, b, gy]));
   };
   if (!(await free(cx, cz)))
@@ -40,7 +43,7 @@ for (const p of points) {
           console.log(p.id, 'câmara afastada', d, 'm de um prédio');
           break search;
         }
-  const g = (await page.evaluate(([a, b]) => window.__invicta.surface(a, b), [cx, cz]))?.y ?? 0;
+  const g = (await page.evaluate(([a, b, f]) => window.__invicta.surface(a, b, f), [cx, cz, feet]))?.y ?? 0;
   await page.evaluate(v => window.__invicta.look(...v), [cx, g + 1.6, cz, cx + Math.sin(h) * 30, g + 2.5, cz - Math.cos(h) * 30]);
   // (ESPERA=ms para o trânsito encher depois da viagem)
   await page.waitForTimeout(Number(process.env.ESPERA) || 5000);

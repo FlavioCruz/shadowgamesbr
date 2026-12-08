@@ -210,7 +210,9 @@ export function buildBridges(
   anchors: Map<number, number>,
   needs: Map<Road, Need[]> = new Map(),
   /** Contornos dos aquedutos: o tabuleiro assenta neles, sem pilares. */
-  carriers: P2[][] = []
+  carriers: P2[][] = [],
+  /** Sem a superfície Lidar dos tabuleiros (o Rio): os viadutos longos ficam com uma altura mínima (ver o perfil). */
+  viaductFloor = false
 ): { bridges: number; tunnels: number; arches: number; decks: { name: string; layer: number; maxY: number; midY: number; x: number; z: number }[]; luiz: LuizData | null } {
   const bridgeChains = chainsOf(
     roads.filter(r => r.bridge && !r.tunnel),
@@ -278,6 +280,20 @@ export function buildBridges(
       let bi = 0;
       while (bi + 1 < s.length && s[bi + 1] <= m.s) bi++;
       lb[bi] = Math.max(lb[bi], m.y);
+    }
+    // sem o Lidar dos tabuleiros, um viaduto longo só subia nos cruzamentos e no resto ia rente ao chão (0,6 m): a
+    // Linha Vermelha em São Cristóvão, a 4 m, não se via nos pares. Nos viadutos de carro ou de comboio com espaço para
+    // subir e descer, o tabuleiro fica pelo menos a 5,5 m do chão (mais 5 m por camada acima da primeira), a subir das
+    // pontas com a rampa máxima (as pontas ficam onde estavam)
+    if (viaductFloor && c.layer >= 1 && (c.cls <= ROAD.tertiary || c.cls === ROAD.rail || c.cls === ROAD.tram)) {
+      const floorH = 5.5 + 5 * (c.layer - 1);
+      const ramp = floorH / grade;
+      if (L >= 2 * ramp + 30)
+        dense.forEach(([x, z], i) => {
+          const g = (terrain.at0 ?? terrain.at)(x, z);
+          if (g < WATER_LEVEL + 0.2) return;
+          lb[i] = Math.max(lb[i], g + floorH * Math.min(1, Math.min(s[i], L - s[i]) / ramp));
+        });
     }
     const y = dense.map((_, i) => hA + ((hB - hA) * s[i]) / L);
     // o envoltório em duas varridas (para a frente e para trás), O(n)

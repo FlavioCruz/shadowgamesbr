@@ -150,7 +150,7 @@ const { terrain, profiled, anchors, needs } = buildTerrain(dem, range, osm.areas
 lap(`terreno ${terrain.nx} × ${terrain.nz} (passo ${terrain.step} m), ${profiled.length} perfis de via`);
 
 const chunks = new ChunkSet(range);
-const br = buildBridges(osm.roads, terrain, chunks, anchors, needs, aqueducts.map(a => a.ring));
+const br = buildBridges(osm.roads, terrain, chunks, anchors, needs, aqueducts.map(a => a.ring), !surface);
 if (aqueducts.length) lap(`${buildAqueducts(aqueducts, terrain.at, chunks)} arcos em ${aqueducts.length} aqueduto(s) (${aqueducts.map(a => `${a.name || '?'} ${a.top.toFixed(1)} m`).join(', ')})`);
 // as escadas: degraus de verdade (antes eram rampas com riscas)
 const st = buildStairs(profiled, chunks);

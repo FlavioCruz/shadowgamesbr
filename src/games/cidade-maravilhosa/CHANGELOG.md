@@ -11,6 +11,9 @@ A cidade transitável: as passagens inferiores, os becos e os rios à vista.
 - **Espuma na arrebentação**: faixas de espuma vêm para a praia pela água rasa (Copacabana, Ipanema, Leblon).
 
 ### Corrigido
+- **Taludes em grama e viadutos na altura**: as valas e os aterros das vias expressas eram rampas de calçada lisa, e os
+  viadutos longos (a Linha Vermelha em São Cristóvão) iam rente ao chão entre os cruzamentos; agora os taludes são
+  gramados e os viadutos sobem pelo menos 5,5 m.
 - **Passagens inferiores que fechavam a pista**: onde uma via passa por cima de um túnel raso (as vias expressas e as
   ruas por cima das passagens inferiores), o chão abria-se e o carro parava, com os muros do túnel atravessados na
   pista. Agora a via de cima tem chão e o túnel passa por baixo dela.

@@ -203,6 +203,31 @@ export function buildProps(osm: OsmData, profiled: Profiled[], terrain: Terrain,
     return Math.hypot(h[k + 1] - h[k - 1], h[k + nx] - h[k - nx]) / (2 * step);
   };
   const CLIFF = 1.2;
+  // os taludes: o chão de cidade (o pavimento por omissão) com mais de 17° de declive, sem prédio a menos de 8 m e fora
+  // das praças, fica relvado: as valas e os aterros das autoestradas (a VCI na Arca d'Água, os nós das Antas e de São
+  // Roque) eram rampas enormes de calçada lisa, e nas fotos são relva
+  {
+    const near = new Uint8Array(nx * nz);
+    for (const b of osm.buildings)
+      rasterPolygon([b.outer], x0, z0, step, nx, nz, (i, j) => {
+        for (let dj = -2; dj <= 2; dj++)
+          for (let di = -2; di <= 2; di++) {
+            const a2 = i + di,
+              b2 = j + dj;
+            if (a2 >= 0 && b2 >= 0 && a2 < nx && b2 < nz) near[a2 + nx * b2] = 1;
+          }
+      });
+    for (const a of osm.areas) if (a.kind === 'plaza' || a.kind === 'pitch' || a.kind === 'informal') rasterPolygon([a.outer, ...a.holes], x0, z0, step, nx, nz, (i, j) => (near[i + nx * j] = 1));
+    let banks = 0;
+    for (let k = 0; k < nx * nz; k++) {
+      if (busy[k] || near[k] || terrain.ground[k] !== GROUND.urban) continue;
+      const sl = slopeAt(k);
+      if (sl < 0.3 || sl >= CLIFF) continue;
+      terrain.ground[k] = GROUND.grass;
+      banks++;
+    }
+    if (banks) console.log(`  taludes relvados: ${((banks * step * step) / 1e6).toFixed(2)} km²`);
+  }
   const ai = Math.round(x0 / step),
     aj = Math.round(z0 / step);
   for (const a of osm.areas) {
