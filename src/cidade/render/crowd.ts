@@ -18,6 +18,9 @@ const FPS = 30;
 const PIECE = 8;
 /** De perto até aqui (m); depois, a malha de longe. */
 export const CROWD_NEAR = 26;
+/** Até onde as pessoas de longe fazem sombra (além disto ficam fora da primeira cascata, e as instâncias desenhavam-se
+ * nela à mesma: ~0,7 ms de sombra em Copacabana e na Tijuca). */
+export const CROWD_SHADOW = 45;
 
 interface Kind {
   near: THREE.Mesh;
@@ -26,6 +29,10 @@ interface Kind {
   farBuf: THREE.InstancedInterleavedBuffer;
   nNear: number;
   nFar: number;
+  /** As de longe sem sombra (além de CROWD_SHADOW). */
+  distant: THREE.Mesh;
+  distantBuf: THREE.InstancedInterleavedBuffer;
+  nDistant: number;
   /** Por clipe: a primeira linha na textura dos ossos e os quadros. */
   clips: Map<string, { row: number; frames: number; speed: number }>;
 }
@@ -201,7 +208,7 @@ export class Crowd {
     boneTex.minFilter = boneTex.magFilter = THREE.NearestFilter;
     boneTex.needsUpdate = true;
     // de longe: um quadro só (sem misturar dois) e a sombra só na primeira cascata (até ~30 m)
-    const make = (src: THREE.SkinnedMesh, far: boolean): [THREE.Mesh, THREE.InstancedInterleavedBuffer] => {
+    const make = (src: THREE.SkinnedMesh, far: boolean, shadow = true): [THREE.Mesh, THREE.InstancedInterleavedBuffer] => {
       const mat = crowdMaterial(boneTex, atlas, far);
       const depth = crowdDepthMaterial(boneTex, atlas, far);
       const geo = new THREE.InstancedBufferGeometry();
@@ -215,7 +222,7 @@ export class Crowd {
       const m = new THREE.Mesh(geo, mat);
       m.frustumCulled = false;
       m.matrixAutoUpdate = false;
-      m.layers.enable(CAST);
+      if (shadow) m.layers.enable(CAST);
       m.userData.depthMat = depth;
       m.userData.cascades = far ? 0b001 : 0b011;
       m.name = 'pessoas';
@@ -225,7 +232,8 @@ export class Crowd {
     };
     const [nm, nbuf] = make(near, false);
     const [fm, fbuf] = make(far, true);
-    return { near: nm, far: fm, nearBuf: nbuf, farBuf: fbuf, nNear: 0, nFar: 0, clips };
+    const [dm, dbuf] = make(far, true, false);
+    return { near: nm, far: fm, nearBuf: nbuf, farBuf: fbuf, nNear: 0, nFar: 0, distant: dm, distantBuf: dbuf, nDistant: 0, clips };
   }
 
   /** A velocidade do passo do clipe de andar da pessoa (m/s). */
@@ -245,21 +253,22 @@ export class Crowd {
 
   /** Quantas pessoas desenhadas de perto e de longe (o último quadro), para os testes. */
   stats(): { kinds: number; near: number; far: number } {
-    return { kinds: this.kinds.length, near: this.kinds.reduce((s, k) => s + k.nNear, 0), far: this.kinds.reduce((s, k) => s + k.nFar, 0) };
+    return { kinds: this.kinds.length, near: this.kinds.reduce((s, k) => s + k.nNear, 0), far: this.kinds.reduce((s, k) => s + k.nFar + k.nDistant, 0) };
   }
 
   begin(): void {
-    for (const k of this.kinds) k.nNear = k.nFar = 0;
+    for (const k of this.kinds) k.nNear = k.nFar = k.nDistant = 0;
   }
 
   /** Mais uma pessoa a desenhar neste quadro (falso se não couber). */
-  add(kind: number, near: boolean, x: number, y: number, z: number, yaw: number, clip: string, offset: number, rate: number): boolean {
+  add(kind: number, near: boolean, x: number, y: number, z: number, yaw: number, clip: string, offset: number, rate: number, shadow = true): boolean {
     const k = this.kinds[kind % this.kinds.length];
     const c = k.clips.get(clip) ?? k.clips.values().next().value;
     if (!c) return false;
-    const n = near ? k.nNear : k.nFar;
+    const distant = !near && !shadow;
+    const n = near ? k.nNear : distant ? k.nDistant : k.nFar;
     if (n >= this.max) return false;
-    const arr = (near ? k.nearBuf : k.farBuf).array as Float32Array;
+    const arr = (near ? k.nearBuf : distant ? k.distantBuf : k.farBuf).array as Float32Array;
     const o = n * PIECE;
     arr[o] = x;
     arr[o + 1] = y;
@@ -270,6 +279,7 @@ export class Crowd {
     arr[o + 6] = offset;
     arr[o + 7] = rate;
     if (near) k.nNear++;
+    else if (distant) k.nDistant++;
     else k.nFar++;
     return true;
   }
@@ -278,7 +288,8 @@ export class Crowd {
     for (const k of this.kinds) {
       for (const [m, buf, n] of [
         [k.near, k.nearBuf, k.nNear],
-        [k.far, k.farBuf, k.nFar]
+        [k.far, k.farBuf, k.nFar],
+        [k.distant, k.distantBuf, k.nDistant]
       ] as const) {
         (m.geometry as THREE.InstancedBufferGeometry).instanceCount = n;
         m.visible = n > 0;

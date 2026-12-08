@@ -7,7 +7,7 @@
 import * as THREE from 'three';
 import type { ChunkView } from './chunkview.ts';
 import { CAST } from '../render/shadows.ts';
-import { CROWD_NEAR, type Crowd } from '../render/crowd.ts';
+import { CROWD_NEAR, CROWD_SHADOW, type Crowd } from '../render/crowd.ts';
 
 /** A altura a somar à base do banco para as ancas do clipe sentado caírem no assento (a cadeira da captura não é o
  * banco). */
@@ -326,9 +326,10 @@ export class People {
       }
       if (crowd) {
         // a pessoa modelada: de perto ou de longe; a andar ao ritmo do seu passo (os pés não escorregam), ou parada
-        const near = Math.hypot(w.x - cam.x, w.y - cam.y, w.z - cam.z) < CROWD_NEAR;
+        const dc = Math.hypot(w.x - cam.x, w.y - cam.y, w.z - cam.z);
+        const near = dc < CROWD_NEAR;
         const walk = w.speed > 0;
-        crowd.add(w.kind, near, w.x, w.y - 0.02, w.z, w.yaw, walk ? 'andar' : 'parado', w.offset, walk ? w.speed / crowd.walkSpeed(w.kind) : 1);
+        crowd.add(w.kind, near, w.x, w.y - 0.02, w.z, w.yaw, walk ? 'andar' : 'parado', w.offset, walk ? w.speed / crowd.walkSpeed(w.kind) : 1, dc < CROWD_SHADOW);
         continue;
       }
       arr[n * PIECE] = w.x;
@@ -346,7 +347,7 @@ export class People {
       for (const p of this.sitters) {
         const d = Math.hypot(p.x - cam.x, p.y - cam.y, p.z - cam.z);
         if (d > this.radius) continue;
-        crowd.add(p.kind, d < CROWD_NEAR, p.x, p.y + (p.clip === 'sentado' ? SEAT_DROP : -0.02), p.z, p.yaw, crowd.has(p.kind, p.clip) ? p.clip : 'parado', p.offset, 1);
+        crowd.add(p.kind, d < CROWD_NEAR, p.x, p.y + (p.clip === 'sentado' ? SEAT_DROP : -0.02), p.z, p.yaw, crowd.has(p.kind, p.clip) ? p.clip : 'parado', p.offset, 1, d < CROWD_SHADOW);
       }
     const pl = this.player;
     // o tempo do clipe é o do jogador (acumulado ao ritmo dele: acelerar não faz a animação saltar)
