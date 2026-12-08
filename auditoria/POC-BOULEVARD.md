@@ -1,0 +1,64 @@
+# PoC: o shopping de Vila Isabel (Boulevard Rio Shopping) por dentro e por fora
+
+Pedido do dono (08/12, 13h30): "vamos fazer uma poc: foque 100% no shopping de vila isabel, o boulevard rio. construa
+sua fachada e seu interior com os andares de loja e estacionamento; foque nele até cumprir os requisitos." Este ficheiro
+é a memória da PoC: os factos, as escolhas, os critérios e o estado. Quem retomar o trabalho começa aqui.
+
+## O prédio real
+
+- OSM: via 49857359, `building=commercial`, `shop=mall`, `height=25.8`, Rua Barão de São Francisco 236, Vila Isabel.
+  Antigo Shopping Iguatemi (Iguatemi Rio, inaugurado em setembro de 1996, vendido em 2012 e renomeado).
+- Programa (da pesquisa, `guiadasemana` 2012, `riofilmcommission`, `sopacultural`): três pisos de lojas com mais de
+  200 lojas, cinema de 7 salas (1 021 lugares), um terraço no 6.º piso. A divisão exata dos pisos não está publicada.
+- Contorno: ~130 m (norte–sul) × ~90 m, cantos arredondados (o da entrada principal a noroeste, na esquina da Rua
+  Barão de São Francisco). Vias à volta: Rua Barão de São Francisco (terciária, a oeste), Rua Luís Barbosa e Rua
+  Teodoro da Silva (principais), Rua Irati, Rua N. S. de Lourdes.
+- Fotos de referência (só para comparar; não entram no jogo):
+  - Mapillary (o token do dono): `auditoria/trabalho/fotos/blv/mly-00..08.jpg`, posições e rumos em
+    `auditoria/trabalho/fotos/blv/pts.json` (a 70–230 m do centro, viradas para ele).
+  - Wikimedia Commons (CC BY 4.0, Rafael Deminicis): `auditoria/trabalho/fotos/commons/blv-blv-0..6.jpg` (o interior,
+    numa exposição: paredes creme, chão de madeira clara, luz quente).
+- O que as fotos mostram por fora:
+  - Embasamento de granito polido vermelho-escuro (bordô) até ~5 m, em vãos com painéis cegos creme recuados, portas de
+    enrolar verdes, a entrada em arco com o logotipo, vasos com árvores pequenas.
+  - Corpo de painéis lisos creme-claros, com pilastras salientes, faixas de pano de vidro verde-azulado em grelha
+    recuadas, janelas altas com o topo em arco.
+  - Na esquina noroeste, a entrada principal: um tambor de vidro curvo em dois andares, com palas curvas de granito e o
+    letreiro no meio; por cima, um tambor de vidro mais alto.
+  - No alto, uma faixa de janelas pequenas sob a platibanda. Na ponta do estacionamento, treliças de aço em cima das
+    pilastras e a "Saída de Veículos" com sinalização.
+  - Na rua: palmeiras-imperiais no passeio, canteiros baixos, praça de táxis.
+
+## Escolhas (registadas aqui porque o dono não vai responder)
+
+- **Nome no letreiro: "Shopping Aldeia"** (inventado; o bairro vizinho é a Aldeia Campista). As marcas reais não entram:
+  as lojas também têm nomes inventados.
+- **Pisos** (não há planta pública; desenho plausível com a altura do OSM e o 6.º piso do terraço):
+  - L1 (térreo, à cota da Rua Barão de São Francisco), L2, L3: lojas, pé-direito 5,5 m (laje a laje); o L3 com a
+    praça de alimentação e a entrada do cinema.
+  - G4 e G5: estacionamento coberto, 3,5 m; o 6.º piso: terraço com estacionamento a céu aberto.
+  - Rampas de carro da rua ao estacionamento na ponta sul (a da "Saída de Veículos").
+- O prédio genérico do mapa sai (por id) e o shopping é um modelo próprio feito no código (como a Ponte Luiz I),
+  com colisão por pisos.
+
+## Critérios (a PoC está pronta quando todos se cumprem)
+
+1. **Fora, ao lado das fotos:** nos 9 pares do Mapillary (`blv/pts.json`, a câmara na posição e no rumo da foto),
+   nota 4 ou mais em volume e estilo do prédio, e quem olha reconhece o mesmo prédio: o embasamento de granito, o corpo
+   creme com as pilastras e as faixas de vidro, o tambor da esquina com o letreiro, a platibanda com a faixa de janelas,
+   as palmeiras do passeio.
+2. **Dentro, as lojas:** a pé, da entrada principal, percorrem-se os três pisos (escadas rolantes que se sobem e
+   descem a andar), com corredor, átrio de pé-direito triplo com claraboia, guarda-corpos de vidro, montras com
+   letreiros inventados e lojas iluminadas lá dentro, a praça de alimentação e a entrada do cinema no L3. Nada de caixa
+   lisa: chão de pedra polida, teto com luminárias, pilares, sinalização.
+3. **Dentro, o estacionamento:** de carro, da rua entra-se pela rampa, sobe-se ao G4, ao G5 e ao terraço, estaciona-se
+   e sai-se a pé; pilares, lugares pintados, carros estacionados, luz; e desce-se pela rampa de saída.
+4. **Sem regressões:** os testes passam, a consola sem erros, o detetor de vias (`vias-bloqueadas.ts`) não piora à
+   volta, e o tempo de GPU perto e dentro do shopping sobe no máximo 2 ms (1080p, Alto).
+5. **Ninguém descreveria as capturas como maquete ou low poly** (a régua da Fase 6).
+
+## Estado
+
+- 08/12 13h40: referências reunidas; o jogo hoje mostra uma caixa de 26 m castanha com tiras de telha em cima
+  (`scratchpad` blv0). A seguir: tirar o prédio genérico, o modelo de fora (A), depois os pisos de lojas (B), o
+  estacionamento (C), a colisão e as rampas (D), e os pares (E).

@@ -82,6 +82,10 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
 
 ## Rodadas
 
+### 08/12 — PoC do shopping de Vila Isabel (pedido do dono: foco total até cumprir os requisitos)
+
+- **O dono (08/12, 13h30), depois de publicar a 0.25.0/0.17.0:** "vamos fazer uma poc: foque 100% no shopping de vila isabel, o boulevard rio. construa sua fachada e seu interior com os andares de loja e estacionamento; foque nele até cumprir os requisitos." Todo o trabalho vai para isto até os critérios de `auditoria/POC-BOULEVARD.md` se cumprirem (lá estão os factos, as fotos de referência, as escolhas, os critérios e o estado). A Fase 6 fica parada até lá.
+
 ### 08/12 — Pedidos do dono: a cidade intransitável, os rios e as deformidades das vias
 
 - **Menos carros e pessoas (o dono, 08/12: "muitos carros e pedestres", "regiões que não faz sentido ter pedestres"):** o trânsito com 60 carros no Rio e 45 no Porto (eram 90 e 70); as pessoas a pé 40, 80 e 115 pela qualidade, 65% menos de noite; e o sorteio dos passeios pesado pelos prédios a menos de 35 m (`Ground.builtNear`): sem prédios à volta quase ninguém (os caminhos dos parques ficam com metade). Commit 43d0e680.
