@@ -1,0 +1,191 @@
+{
+ "people": [
+  {
+   "file": "00",
+   "label": "male europeia young",
+   "male": true,
+   "child": false,
+   "verts": [
+    9009,
+    3722
+   ]
+  },
+  {
+   "file": "01",
+   "label": "female europeia young",
+   "male": false,
+   "child": false,
+   "verts": [
+    11331,
+    4743
+   ]
+  },
+  {
+   "file": "02",
+   "label": "male parda middleage",
+   "male": true,
+   "child": false,
+   "verts": [
+    9146,
+    3735
+   ]
+  },
+  {
+   "file": "03",
+   "label": "female parda middleage",
+   "male": false,
+   "child": false,
+   "verts": [
+    12470,
+    5153
+   ]
+  },
+  {
+   "file": "04",
+   "label": "male parda young",
+   "male": true,
+   "child": false,
+   "verts": [
+    7811,
+    3290
+   ]
+  },
+  {
+   "file": "05",
+   "label": "female europeia middleage",
+   "male": false,
+   "child": false,
+   "verts": [
+    11396,
+    4756
+   ]
+  },
+  {
+   "file": "06",
+   "label": "male africana young",
+   "male": true,
+   "child": false,
+   "verts": [
+    11059,
+    4127
+   ]
+  },
+  {
+   "file": "07",
+   "label": "female parda old",
+   "male": false,
+   "child": false,
+   "verts": [
+    11495,
+    4850
+   ]
+  },
+  {
+   "file": "08",
+   "label": "male europeia middleage",
+   "male": true,
+   "child": false,
+   "verts": [
+    9570,
+    4026
+   ]
+  },
+  {
+   "file": "09",
+   "label": "female europeia young",
+   "male": false,
+   "child": false,
+   "verts": [
+    11336,
+    4760
+   ]
+  },
+  {
+   "file": "10",
+   "label": "male africana middleage",
+   "male": true,
+   "child": false,
+   "verts": [
+    8357,
+    3643
+   ]
+  },
+  {
+   "file": "11",
+   "label": "female europeia young",
+   "male": false,
+   "child": false,
+   "verts": [
+    9985,
+    4240
+   ]
+  },
+  {
+   "file": "12",
+   "label": "male parda young",
+   "male": true,
+   "child": false,
+   "verts": [
+    8441,
+    3686
+   ]
+  },
+  {
+   "file": "13",
+   "label": "female europeia middleage",
+   "male": false,
+   "child": false,
+   "verts": [
+    11508,
+    4843
+   ]
+  },
+  {
+   "file": "14",
+   "label": "male parda young",
+   "male": true,
+   "child": false,
+   "verts": [
+    9454,
+    3932
+   ]
+  },
+  {
+   "file": "15",
+   "label": "female parda young",
+   "male": false,
+   "child": false,
+   "verts": [
+    9158,
+    3993
+   ]
+  },
+  {
+   "file": "16",
+   "label": "male europeia criança",
+   "male": true,
+   "child": true,
+   "verts": [
+    8070,
+    3469
+   ]
+  },
+  {
+   "file": "17",
+   "label": "female africana criança",
+   "male": false,
+   "child": true,
+   "verts": [
+    9541,
+    3678
+   ]
+  }
+ ],
+ "clips": [
+  "andar",
+  "parado",
+  "correr",
+  "sentado",
+  "esperar"
+ ]
+}
