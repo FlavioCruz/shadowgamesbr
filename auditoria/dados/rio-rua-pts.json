@@ -67,7 +67,7 @@
   "date": "2024-11",
   "what": "Av. Rio Branco (VLT)",
   "mly": "2060105237781647",
-  "snap": 5.0
+  "snap": 5
  },
  {
   "id": "lapa",
@@ -99,7 +99,11 @@
   "mly": "756067391757960",
   "snap": null,
   "hour": 22,
-  "weather": 0
+  "weather": 0,
+  "rua": [
+   7259.7,
+   -2173.3
+  ]
  },
  {
   "id": "paulo-frontin",
@@ -129,7 +133,7 @@
   "date": "2020-10",
   "what": "Av. N. S. de Copacabana",
   "mly": "959545714878371",
-  "snap": 5.0
+  "snap": 5
  },
  {
   "id": "vieira-souto",

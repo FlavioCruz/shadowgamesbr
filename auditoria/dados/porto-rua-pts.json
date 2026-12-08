@@ -39,7 +39,11 @@
   "date": "2020-07",
   "what": "Ponte Luiz I, tabuleiro superior (metro)",
   "mly": "143016444510049",
-  "snap": 0.9
+  "snap": 0.9,
+  "rua": [
+   128.7,
+   107.4
+  ]
  },
  {
   "id": "gaia-cais",
@@ -49,7 +53,11 @@
   "date": "2017-10",
   "what": "Cais de Gaia",
   "mly": "777437496235342",
-  "snap": 4.8
+  "snap": 4.8,
+  "rua": [
+   -251.3,
+   385.3
+  ]
  },
  {
   "id": "clerigos",
@@ -59,7 +67,11 @@
   "date": "2021-06",
   "what": "Rua dos Clerigos",
   "mly": "4765666293545415",
-  "snap": 0.4
+  "snap": 0.4,
+  "rua": [
+   -257.4,
+   -553.6
+  ]
  },
  {
   "id": "santa-catarina",
@@ -121,7 +133,11 @@
   "date": "2025-09",
   "what": "Matosinhos, marginal",
   "mly": "1945299226019415",
-  "snap": 1.1
+  "snap": 1.1,
+  "rua": [
+   -6656.2,
+   -4216.6
+  ]
  },
  {
   "id": "arrabida",
@@ -141,7 +157,7 @@
   "date": "2016-05",
   "what": "Estadio do Dragao",
   "mly": "307352784116119",
-  "snap": 0.0
+  "snap": 0
  },
  {
   "id": "campanha",
@@ -173,7 +189,7 @@
   "date": "2021-09",
   "what": "Hospital de Sao Joao (metro a superficie)",
   "mly": "537459837693846",
-  "snap": 1.0
+  "snap": 1
  },
  {
   "id": "sra-hora",
@@ -265,7 +281,11 @@
   "date": "2019-03",
   "what": "Paranhos (residencial)",
   "mly": "787735571877073",
-  "snap": 1.1
+  "snap": 1.1,
+  "rua": [
+   483.1,
+   -3632.1
+  ]
  },
  {
   "id": "gaia-centro",
@@ -275,6 +295,10 @@
   "date": "2022-09",
   "what": "Gaia centro (Santo Ovidio)",
   "mly": "459584909555536",
-  "snap": null
+  "snap": null,
+  "rua": [
+   -178.1,
+   1993.5
+  ]
  }
 ]

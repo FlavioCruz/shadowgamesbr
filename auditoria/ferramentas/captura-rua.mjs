@@ -13,7 +13,8 @@ await page.waitForTimeout(1500);
 await page.click('#goPlay');
 await page.waitForFunction(() => window.__invicta?.mode === 'play', null, { timeout: 120000 });
 for (const p of points) {
-  const [x, z] = await page.evaluate(([a, b]) => window.__invicta.project(a, b), [p.lon, p.lat]);
+  // (`rua`: a posição presa ao eixo da via mais perto, de pontos-na-rua.ts; senão a da foto)
+  const [x, z] = p.rua ?? (await page.evaluate(([a, b]) => window.__invicta.project(a, b), [p.lon, p.lat]));
   const h = (p.heading * Math.PI) / 180;
   await page.evaluate(() => window.__invicta.look());
   await page.evaluate(([a, b]) => window.__invicta.travel(a, b), [x - Math.sin(h) * 35, z + Math.cos(h) * 35]);
