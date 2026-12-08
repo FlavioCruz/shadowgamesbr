@@ -1601,7 +1601,7 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
         float rough = 0.7, metal = 0.0;
         vec3 albedo = vColor;
         if (s == 1.0) rough = 0.22;
-        else if (s == 2.0) rough = 0.04;
+        else if (s == 2.0 || s == 9.0) rough = 0.04;
         else if (s == 3.0) { rough = 0.25; metal = 1.0; }
         else if (s == 4.0) {
           // folhagem: variação de folha a folha e a luz que atravessa
@@ -1651,6 +1651,9 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
         #ifdef INDOOR
           c.rgb += vColor * vGlow * 4.0;
         #else
+          // o vidro aceso por dentro (as montras e os panos de vidro do shopping): de dia é vidro, de noite a luz quente
+          // de dentro, com a força do glow da peça
+          if (s == 9.0) c.rgb += vec3(1.0, 0.8, 0.55) * night * vGlow * 1.6;
           // (as lanternas, glow 1, muito mais: o bloom faz-lhes o halo das fotos de noite; os painéis, 0,8, ficam)
           c.rgb += vColor * night * (vGlow * 6.0 + step(0.95, vGlow) * 16.0);
         #endif

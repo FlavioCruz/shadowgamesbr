@@ -24,7 +24,7 @@ import { carBodyGeometry, carWheelGeometry, carWholeGeometry, carMaterial, carSh
 import { Ground } from './world/ground.ts';
 import { buildLuiz } from './world/luiz.ts';
 import { Mall, attachMall } from './world/mall.ts';
-import { mallPlants, parkedCars } from './render/mall.ts';
+import { mallLamps, mallPlants, parkedCars } from './render/mall.ts';
 import { MallPeople } from './world/mallpeople.ts';
 import { Traffic } from './world/traffic.ts';
 import { Instances } from './world/instances.ts';
@@ -773,6 +773,8 @@ export async function boot(city: City): Promise<void> {
   // os carros estacionados do shopping: uma vista à parte com a camada 'parked' (como a de um bloco), para se desenharem
   // e se poderem levar como os da rua
   let mallView: ChunkView | null = null;
+  // as luzes de noite do shopping (os projetores das fachadas e os postes do terraço), como as dos candeeiros
+  let mallLights: Float32Array | null = null;
   const mallMaterial = propMaterial(),
     mallIndoor = propMaterial({ indoor: true, mall: true });
   const lampPick: [number, number, number, number][] = [];
@@ -963,6 +965,7 @@ export async function boot(city: City): Promise<void> {
           registered.set('mall', mv);
           instances.set('mall', mv.sources);
         }
+        mallLights = mallLamps(mall.plan);
         // a gente lá dentro (desenhada pela multidão da rua, no mesmo quadro)
         const mp = new MallPeople(mall.plan);
         people.extras.push((c, cam, dt) => mp.draw(c, cam, dt));
@@ -1003,6 +1006,7 @@ export async function boot(city: City): Promise<void> {
       shared.night.value,
       function* () {
         for (const slot of streamer.slots.values()) if (slot.view?.lights) yield slot.view.lights;
+        if (mallLights) yield mallLights;
       }
     );
     // à noite: os candeeiros mais perto da câmara (de 4 em 4 quadros) e os faróis do carro; as luzes do
@@ -1012,8 +1016,7 @@ export async function boot(city: City): Promise<void> {
         const cx = camera.position.x,
           cz = camera.position.z;
         lampPick.length = 0;
-        for (const slot of streamer.slots.values()) {
-          const l = slot.view?.lights;
+        for (const l of [...[...streamer.slots.values()].map(sl => sl.view?.lights), mallLights]) {
           if (!l) continue;
           for (let i = 0; i < l.length; i += 3) {
             const d = (l[i] - cx) ** 2 + (l[i + 2] - cz) ** 2;

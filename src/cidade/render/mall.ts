@@ -478,8 +478,12 @@ function beam(parts: Parts, p: MallPlan, A: [number, number, number], B: [number
 }
 
 /** Um pano de vidro em grelha num lado (de t0 a t1, de y0 a y1, recuado `off`): o vidro e os caixilhos claros. */
-function gridGlass(parts: Parts, p: MallPlan, P: P2, Q: P2, t0: number, t1: number, y0: number, y1: number, off: number, cell: number, glass: RGB): void {
-  edgeBox(parts, p, P, Q, t0, t1, off, y0, y1, 0.1, glass, 2);
+function gridGlass(parts: Parts, p: MallPlan, P: P2, Q: P2, t0: number, t1: number, y0: number, y1: number, off: number, cell: number, glass: RGB, lit?: { g: number; split?: number; hi?: number }): void {
+  // (lit: aceso de noite por dentro, surf 9; com split, por cima dele (o estacionamento) com a força hi)
+  if (lit && lit.split !== undefined && lit.split > y0 && lit.split < y1) {
+    edgeBox(parts, p, P, Q, t0, t1, off, y0, lit.split, 0.1, glass, 9, lit.g);
+    edgeBox(parts, p, P, Q, t0, t1, off, lit.split, y1, 0.1, glass, 9, lit.hi ?? lit.g);
+  } else edgeBox(parts, p, P, Q, t0, t1, off, y0, y1, 0.1, glass, lit ? 9 : 2, lit?.g);
   const nx = Math.max(1, Math.round((t1 - t0) / cell)),
     ny = Math.max(1, Math.round((y1 - y0) / cell));
   for (let i = 0; i <= nx; i++) {
@@ -556,6 +560,8 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
       const ma = P[0] + (ta * (t0 + t1)) / 2,
         mb = P[1] + (tb * (t0 + t1)) / 2;
       const seed = Math.abs(Math.round(P[0] * 7 + P[1] * 13 + t0 * 31));
+      // a força da luz de dentro, de noite, deste vão (umas lojas mais acesas do que outras)
+      const v = 0.8 + 0.4 * ((seed * 0.618) % 1);
       // a parte de oeste junto do tambor fica como nas fotos da esquina (o corpo creme com a janela em arco)
       const street = west && Math.hypot(ma - p.drum.a, mb - p.drum.b) > p.drum.r + 22;
       const gb = street ? GB : 5.5;
@@ -593,11 +599,11 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
           edgeBox(parts, p, P, Q, tc - R, tc - hwk, 0.45, y, y + R / 10, 0.9, GRANITE, 1);
           edgeBox(parts, p, P, Q, tc + hwk, tc + R, 0.45, y, y + R / 10, 0.9, GRANITE, 1);
           // o vidro do arco (o meio-círculo por cima das portas), recuado
-          edgeBox(parts, p, P, Q, tc - hwk, tc + hwk, -1.0, y, y + R / 10, 0.08, GLASS, 2);
+          edgeBox(parts, p, P, Q, tc - hwk, tc + hwk, -1.0, y, y + R / 10, 0.08, GLASS, 9, 0.8);
         }
         edgeBox(parts, p, P, Q, tc - R, tc + R, 0.45, spring + R, g2, 0.9, GRANITE, 1);
         // a moldura do arco (uma aduela mais clara) e a bandeira de vidro por cima das portas abertas
-        edgeBox(parts, p, P, Q, tc - R, tc + R, -1.0, 2.9, spring, 0.08, GLASS, 2);
+        edgeBox(parts, p, P, Q, tc - R, tc + R, -1.0, 2.9, spring, 0.08, GLASS, 9, 0.8);
         edgeBox(parts, p, P, Q, tc - R, tc + R, -0.95, 2.8, 2.95, 0.14, FRAME, 3);
         for (const x of [tc - R, tc + R]) edgeBox(parts, p, P, Q, x - 0.08, x + 0.08, -0.95, 0, spring, 0.14, FRAME, 3);
         edgeBox(parts, p, P, Q, t0, t1, 0.95, g2 - 0.4, g2, 0.3, GRANITE_LIGHT, 1);
@@ -610,7 +616,7 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
         edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 4.3, 5.5, 0.5, GRANITE, 1);
         const shopFront = seed % 3 === 0;
         if (shopFront) {
-          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.05, 0.6, 4.3, 0.12, GLASS, 2);
+          edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.05, 0.6, 4.3, 0.12, GLASS, 9, 0.75 * v);
           for (let x = t0 + 1.1; x <= t1 - 1.1 + 1e-3; x += (t1 - t0 - 2.2) / 3) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, 0.12, 0.6, 4.3, 0.14, FRAME, 3);
         } else if (seed % 5 === 1 && !street) {
           // a porta de enrolar verde (cargas)
@@ -621,7 +627,7 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
         if (street) {
           // o L2 ainda no granito: a janela recuada em grelha, entre a faixa de baixo e a de cima
           edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 5.5, 5.9, 0.5, GRANITE, 1);
-          gridGlass(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 5.9, 8.7, -0.15, 1.3, GLASS_GRID);
+          gridGlass(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 5.9, 8.7, -0.15, 1.3, GLASS_GRID, { g: 0.7 * v });
           edgeBox(parts, p, P, Q, t0 + 1.1, t1 - 1.1, 0.25, 8.7, GB, 0.5, GRANITE, 1);
           // a sebe no canteiro baixo de granito, encostada ao embasamento (as fotos da Barão de São Francisco)
           edgeBox(parts, p, P, Q, t0 + 0.4, t1 - 0.4, 0.95, 0, 0.45, 1.3, GRANITE_LIGHT, 1);
@@ -637,7 +643,7 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
         edgeBox(parts, p, P, Q, t1 - 1.5, t1, 0.6, GB, pilTop, 1.2, CREAM);
         if (south) for (const x of [t0, t1 - 1.5]) edgeBox(parts, p, P, Q, x - 0.05, x + 1.55, 0.6, pilTop, pilTop + 0.25, 1.3, CREAM_SHADE);
         edgeBox(parts, p, P, Q, t0 + 1.5, t1 - 1.5, 0.1, GB, GB + 0.4, 0.4, CREAM_SHADE);
-        gridGlass(parts, p, P, Q, t0 + 1.5, t1 - 1.5, GB + 0.4, 22.4, -0.2, 1.35, GLASS_GRID);
+        gridGlass(parts, p, P, Q, t0 + 1.5, t1 - 1.5, GB + 0.4, 22.4, -0.2, 1.35, GLASS_GRID, { g: 0.7 * v, split: LEVELS[3].y, hi: 0.3 * v });
         edgeBox(parts, p, P, Q, t0 + 1.5, t1 - 1.5, 0.1, 22.4, top, 0.4, CREAM);
         if (south) {
           const ya = H + 1.3,
@@ -665,18 +671,18 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
         const square = kind === 'normal' && seed % 4 === 1 && !west;
         if (glass) {
           edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, 7.5, 0.4, CREAM);
-          gridGlass(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 7.5, 21, -0.2, 1.5, GLASS);
+          gridGlass(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 7.5, 21, -0.2, 1.5, GLASS, { g: 0.65 * v, split: LEVELS[3].y, hi: 0.3 * v });
           edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 21, top, 0.4, CREAM);
         } else if (arch) {
           // a janela alta com o topo em arco (aproximado por degraus de vidro)
           edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
           const w = t1 - t0 - 3.6;
           const c = (t0 + t1) / 2;
-          edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.16, 9, 16, 0.06, GLASS, 2);
+          edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.16, 9, 16, 0.06, GLASS, 9, 0.6 * v);
           for (let k = 0; k < 8; k++) {
             const yy = 16 + (k * w) / 16;
             const hw = (w / 2) * Math.sqrt(Math.max(0, 1 - ((k + 0.5) / 8) ** 2));
-            edgeBox(parts, p, P, Q, c - hw, c + hw, 0.16, yy, yy + w / 16, 0.06, GLASS, 2);
+            edgeBox(parts, p, P, Q, c - hw, c + hw, 0.16, yy, yy + w / 16, 0.06, GLASS, 9, 0.35 * v);
           }
           for (const x of [c - w / 6, c + w / 6]) edgeBox(parts, p, P, Q, x - 0.05, x + 0.05, 0.2, 9, 16 + w / 2 - 0.3, 0.06, FRAME, 3);
           for (const y of [11.3, 13.6]) edgeBox(parts, p, P, Q, c - w / 2, c + w / 2, 0.2, y - 0.05, y + 0.05, 0.06, FRAME, 3);
@@ -685,12 +691,19 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
           // as janelas quadradas em grelha do lado norte (2 × 2 m, duas por piso de lojas)
           edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
           const c = (t0 + t1) / 2;
-          for (const y of [7.2, 12.7]) gridGlass(parts, p, P, Q, c - 1.1, c + 1.1, y, y + 2.2, 0.0, 0.75, GLASS_GRID);
+          for (const y of [7.2, 12.7]) gridGlass(parts, p, P, Q, c - 1.1, c + 1.1, y, y + 2.2, 0.0, 0.75, GLASS_GRID, { g: 0.6 * v });
         } else edgeBox(parts, p, P, Q, t0 + 1.3, t1 - 1.3, 0.1, 5.5, top, 0.4, CREAM);
       }
       // a faixa de janelas pequenas debaixo da platibanda
-      if (!street) for (let x = t0 + 1.6; x + 0.9 <= t1 - 1.4; x += 1.5) edgeBox(parts, p, P, Q, x, x + 0.9, 0.32, 21.9, 22.9, 0.05, GLASS, 2);
+      if (!street) for (let x = t0 + 1.6; x + 0.9 <= t1 - 1.4; x += 1.5) edgeBox(parts, p, P, Q, x, x + 0.9, 0.32, 21.9, 22.9, 0.05, GLASS, 9, 0.3);
     }
+    // os projetores no chão, a 2,5 m das fachadas de oeste e de norte (as luzes deles estão em mallLamps)
+    if (L >= 10 && (nb < -0.8 || na > 0.8))
+      for (let t = 6; t < L - 4; t += 16) {
+        const [la, lb] = at(t, 2.5);
+        lbox(parts, p, la, lb, 0, 0.4, 0.4, 0.22, [0.25, 0.25, 0.27], { surf: 3 });
+        lbox(parts, p, la, lb, 0.22, 0.3, 0.3, 0.03, [1, 0.93, 0.78], { glow: 0.9 });
+      }
     // a cornija e a platibanda
     edgeBox(parts, p, P, Q, 0, L, 0.6, top, top + 0.35, 1.2, CREAM_SHADE);
     edgeBox(parts, p, P, Q, 0, L, 0.3, top + 0.35, H, 0.45, CREAM);
@@ -706,7 +719,7 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
       mb = d.b + Math.sin(tm) * d.r;
     return inRing(ma, mb, p.ring) && Math.hypot(ma, mb) < Math.hypot(d.a, d.b);
   };
-  const arc = (r: number, y0: number, y1: number, color: RGB, surf?: number, th = 0.4, seg = SEG, keep: (tm: number) => boolean = () => true) => {
+  const arc = (r: number, y0: number, y1: number, color: RGB, surf?: number, th = 0.4, seg = SEG, keep: (tm: number) => boolean = () => true, glow?: number) => {
     for (let k = 0; k < seg; k++) {
       const a0 = (k / seg) * Math.PI * 2,
         a1 = ((k + 1) / seg) * Math.PI * 2;
@@ -718,7 +731,7 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
       const [x, z] = toXZ(p, (P[0] + Q[0]) / 2, (P[1] + Q[1]) / 2);
       const [wx, wz] = toXZ(p, Q[0] - P[0], Q[1] - P[1]);
       const m = new THREE.Matrix4().compose(new THREE.Vector3(x, (y0 + y1) / 2, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.atan2(wx, wz), 0)), new THREE.Vector3(1, 1, 1));
-      parts.push({ geo: new THREE.BoxGeometry(th, y1 - y0, L + 0.05 + th * 0.18), color, m, surf });
+      parts.push({ geo: new THREE.BoxGeometry(th, y1 - y0, L + 0.05 + th * 0.18), color, m, surf, glow });
     }
   };
   const angDiff = (tm: number) => Math.abs(((tm - out + Math.PI * 3) % (Math.PI * 2)) - Math.PI);
@@ -728,17 +741,17 @@ function exterior(p: MallPlan): THREE.BufferGeometry {
   // o térreo: pilares de granito, janelas altas recuadas, e a porta (vão aberto com a bandeira de vidro)
   arc(d.r + 0.2, 0, 6.8, GRANITE, 1, 0.6, SEG, isPier);
   arc(d.r + 0.2, 0, 0.9, GRANITE_LIGHT, 1, 0.6, SEG, tm => !isPier(tm) && !isDoor(tm));
-  arc(d.r - 0.2, 0.9, 5.4, GLASS, 2, 0.1, SEG, tm => !isPier(tm) && !isDoor(tm));
+  arc(d.r - 0.2, 0.9, 5.4, GLASS, 9, 0.1, SEG, tm => !isPier(tm) && !isDoor(tm), 0.6);
   arc(d.r + 0.2, 5.4, 6.8, GRANITE, 1, 0.6, SEG, tm => !isPier(tm));
-  arc(d.r - 0.2, 3.4, 5.4, GLASS, 2, 0.1, SEG, isDoor);
+  arc(d.r - 0.2, 3.4, 5.4, GLASS, 9, 0.1, SEG, isDoor, 0.85);
   arc(d.r + 0.5, 6.8, 7.5, GRANITE_LIGHT, 1, 1.0);
   // o L2 e o L3 de vidro, a faixa do letreiro e a cornija funda (uma pala de 2 m)
-  arc(d.r - 0.3, 7.5, 11, GLASS_TOP, 2, 0.1);
+  arc(d.r - 0.3, 7.5, 11, GLASS_TOP, 9, 0.1, SEG, undefined, 0.8);
   arc(d.r + 1.6, 11, 13.2, GRANITE, 1, 2.0);
-  arc(d.r - 0.2, 13.2, 16.4, GLASS_TOP, 2, 0.1);
+  arc(d.r - 0.2, 13.2, 16.4, GLASS_TOP, 9, 0.1, SEG, undefined, 0.8);
   arc(d.r + 2.2, 16.4, 17.8, GRANITE, 1, 2.6);
   // o tambor de cima: vidro em grelha de quadrados, a coroa creme e a tampa
-  arc(d.r - 1.6, 17.8, 24.8, GLASS_TOP, 2, 0.1, 40);
+  arc(d.r - 1.6, 17.8, 24.8, GLASS_TOP, 9, 0.1, 40, undefined, 0.55);
   arc(d.r - 1.4, 24.8, 25.5, CREAM_SHADE, 0, 0.6, 40);
   {
     const [x, z] = toXZ(p, d.a, d.b);
@@ -1565,6 +1578,47 @@ function plates(p: MallPlan, tex: THREE.Texture, list: { a: number; b: number; y
   return new THREE.Mesh(out, logoMaterial(tex));
 }
 
+/** Os postes de luz do terraço: a cada 16 m ao longo de a, atrás das filas, onde não há lugar. */
+function terracePoles(p: MallPlan): P2[] {
+  const hx = p.helix;
+  const bays = parkingBays(p).filter(s => s.level === 5);
+  const out: P2[] = [];
+  for (let a = p.amin + 12; a < p.amax - 4; a += 16)
+    for (let b = -56; b <= 56; b += 16) {
+      const pb = b - 0.6;
+      if (!inRing(a, pb, p.ring) || !inRing(a + 1, pb + 1, p.ring) || !inRing(a - 1, pb - 1, p.ring)) continue;
+      if (Math.hypot(a - hx.a, pb - hx.b) < hx.r1 + 2 || bays.some(s => Math.abs(s.a - a) < 1.5 && Math.abs(s.b - pb) < 2.8)) continue;
+      out.push([a, pb]);
+    }
+  return out;
+}
+
+/** As luzes de noite do shopping, para os candeeiros da cidade (x, y da base, z do mundo, de 3 em 3): os projetores ao
+ * pé das fachadas de oeste e de norte (a 2,5 m, a cada ~16 m: acendem a parede e o passeio) e os postes do terraço. */
+export function mallLamps(p: MallPlan): Float32Array {
+  const out: number[] = [];
+  const W = (a: number, b: number) => [p.cx + a * p.ux + b * p.vx, p.cz + a * p.uz + b * p.vz];
+  for (const [P, Q] of sides(p.ring)) {
+    const L = Math.hypot(Q[0] - P[0], Q[1] - P[1]);
+    if (L < 10) continue;
+    const ta = (Q[0] - P[0]) / L,
+      tb = (Q[1] - P[1]) / L;
+    const na = p.orient > 0 ? tb : -tb,
+      nb = p.orient > 0 ? -ta : ta;
+    if (!(nb < -0.8 || na > 0.8)) continue;
+    for (let t = 6; t < L - 4; t += 16) {
+      const [x, z] = W(P[0] + ta * t + na * 2.5, P[1] + tb * t + nb * 2.5);
+      out.push(x, p.base, z);
+    }
+  }
+  // (a lanterna fica 4,75 m acima da base, como nos candeeiros: o poste tem 7)
+  for (const [a, b] of terracePoles(p)) {
+    const [x, z] = W(a, b);
+    out.push(x, p.base + LEVELS[5].y + 7 - 4.75, z);
+  }
+  return Float32Array.from(out);
+}
+
 /** O terraço: os lugares pintados, os postes de luz e as setas (no exterior: vê-se de longe e de cima). */
 function terrace(p: MallPlan): THREE.BufferGeometry {
   const parts: Parts = [];
@@ -1576,12 +1630,7 @@ function terrace(p: MallPlan): THREE.BufferGeometry {
     lbox(parts, p, s.a - 1.25, s.b, y + 0.01, 0.1, 5, 0.012, LINE);
     lbox(parts, p, s.a + 1.25, s.b, y + 0.01, 0.1, 5, 0.012, LINE);
   }
-  // os postes: a cada 16 m ao longo de a, atrás das filas, onde não há lugar
-  for (let a = p.amin + 12; a < p.amax - 4; a += 16)
-    for (let b = -56; b <= 56; b += 16) {
-      const pb = b - 0.6;
-      if (!inRing(a, pb, p.ring) || !inRing(a + 1, pb + 1, p.ring) || !inRing(a - 1, pb - 1, p.ring)) continue;
-      if (Math.hypot(a - hx.a, pb - hx.b) < hx.r1 + 2 || bays.some(s => Math.abs(s.a - a) < 1.5 && Math.abs(s.b - pb) < 2.8)) continue;
+  for (const [a, pb] of terracePoles(p)) {
       const [x, z] = toXZ(p, a, pb);
       parts.push({ geo: new THREE.CylinderGeometry(0.09, 0.13, 7, 8), color: [0.45, 0.47, 0.48], surf: 3, m: new THREE.Matrix4().makeTranslation(x, y + 3.5, z) });
       parts.push({ geo: new THREE.CylinderGeometry(0.35, 0.35, 0.5, 8), color: [0.85, 0.85, 0.82], m: new THREE.Matrix4().makeTranslation(x, y + 0.25, z) });

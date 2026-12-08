@@ -67,7 +67,7 @@ export const games = [
   },
   {
     slug: 'cidade-maravilhosa',
-    version: '0.21.0',
+    version: '0.22.0',
     category: 'mundo-aberto',
     title: 'Cidade Maravilhosa',
     badge: '3D',

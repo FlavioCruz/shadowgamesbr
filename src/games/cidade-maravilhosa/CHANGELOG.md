@@ -2,6 +2,16 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.22.0] — 2026-12-08
+
+O Shopping Aldeia de noite (quinta iteração da prova de conceito).
+
+### Novo
+- **As montras e os panos de vidro acesos por dentro** de noite, com luz quente (mais fraca nos pisos de
+  estacionamento, e umas lojas mais acesas do que outras); o tambor da esquina aceso de cima a baixo.
+- **A fachada iluminada:** projetores ao pé das fachadas da Rua Barão de São Francisco e do norte, e os postes do
+  terraço acendem o chão.
+
 ## [0.21.0] — 2026-12-08
 
 O estacionamento do Shopping Aldeia (quarta iteração da prova de conceito).

@@ -154,3 +154,11 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   (`tests/.mall-conduzir.mjs`: perseguição pura com A/D e W/S a ~15 km/h, o caminho com a cota, porque as voltas da
   hélice se sobrepõem): da rua pela porta dos carros, sobe as 5 voltas, anda no terraço, vira, desce e sai para a rua —
   977 de 980 pontos em 100 s, sem quedas nem paredes. Escolha: os carros não se mexem (não há trânsito lá dentro).
+- 08/12 16h35: **0.20.0 e 0.21.0 publicadas** (o mapa novo, sem a mata à volta: a árvore da praça de alimentação
+  saiu), `verificar-publicado` a passar (na 0.20.0 a "falha" da versão era a local já em 0.21.0).
+- 08/12 16h50: iteração 5 (0.22.0), a noite. O vidro aceso por dentro: uma superfície nova do `propMaterial` (surf 9:
+  de dia é o vidro, de noite soma luz quente × glow da peça × 1,6), nas montras do térreo, nos panos de vidro (mais
+  fraca por cima do G4: o estacionamento), nas janelas em arco e quadradas, na faixa de janelinhas, no arco do norte e
+  no tambor; cada vão com a sua força (0,8 a 1,2). As luzes da cidade: `mallLamps` (projetores a 2,5 m das fachadas de
+  oeste e de norte, a cada 16 m, com a peça no chão; os postes do terraço) entram nos candeeiros (`game.ts`: o mapa de
+  luz e as 24 luzes de perto), e lavam a fachada de luz. O letreiro já se acendia (`logoMaterial`).
