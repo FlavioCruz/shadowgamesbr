@@ -9,6 +9,7 @@ import * as THREE from 'three';
 import type { MallData } from '../data/format.ts';
 import type { Ground } from './ground.ts';
 import { buildMall, LEVELS, mallInRing, type MallPlan, type Shop } from '../render/mall.ts';
+import { shared } from '../render/shaders.ts';
 
 interface Wall {
   ax: number;
@@ -38,6 +39,8 @@ export class Mall {
   private grid = new Map<string, Wall[]>();
   private base: number;
   private bbox: [number, number, number, number];
+  /** o contorno no mundo */
+  readonly outer: [number, number][];
 
   constructor(data: MallData, material: THREE.Material, indoor: THREE.Material) {
     const built = buildMall(data, material, indoor);
@@ -45,6 +48,7 @@ export class Mall {
     this.plan = built.plan;
     this.inside = built.inside;
     this.base = data.base;
+    this.outer = data.outer;
     let x0 = Infinity,
       z0 = Infinity,
       x1 = -Infinity,
@@ -279,4 +283,32 @@ export class Mall {
 
 export function attachMall(ground: Ground, mall: Mall): void {
   ground.rooms.push(mall);
+  // a máscara do contorno para o terreno não se desenhar lá dentro (0,25 m para dentro das paredes)
+  const ring = mall.outer;
+  let x0 = Infinity,
+    z0 = Infinity,
+    x1 = -Infinity,
+    z1 = -Infinity;
+  for (const [x, z] of ring) (x0 = Math.min(x0, x)), (z0 = Math.min(z0, z)), (x1 = Math.max(x1, x)), (z1 = Math.max(z1, z));
+  const N = 512;
+  const c = document.createElement('canvas');
+  c.width = c.height = N;
+  const g = c.getContext('2d')!;
+  const sx = N / (x1 - x0),
+    sz = N / (z1 - z0);
+  g.fillStyle = '#000';
+  g.fillRect(0, 0, N, N);
+  g.beginPath();
+  ring.forEach(([x, z], i) => (i ? g.lineTo((x - x0) * sx, (z - z0) * sz) : g.moveTo((x - x0) * sx, (z - z0) * sz)));
+  g.closePath();
+  g.fillStyle = '#fff';
+  g.fill();
+  g.strokeStyle = '#000';
+  g.lineWidth = 0.5 * Math.max(sx, sz);
+  g.stroke();
+  const tex = new THREE.CanvasTexture(c);
+  tex.flipY = false;
+  shared.mallMask.value = tex;
+  shared.mallRect.value.set(x0, z0, x1 - x0, z1 - z0);
+  shared.mallY.value.set(mall.plan.base, mall.plan.base + mall.plan.height + 2);
 }

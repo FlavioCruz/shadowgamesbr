@@ -80,11 +80,39 @@ No Google Maps o anel fica a ~25% do lado oeste, ~71% (o lado leste), ~81% (o no
   `src/cidade/world/interiors.ts` (as salas das lojas já não apagam o shopping), `src/cidade/render/shaders.ts`
   (`propMaterial({ mall: true })`: a luz das luminárias), `src/cidade/game.ts` (monta-o; `__invicta.mall()`).
 - Capturas: `tests/.mall.mjs <saída> <vistas.json>` (vistas em coordenadas da planta: a ao longo do eixo, b de lado,
-  y dos olhos, ya o rumo; aceitam expressões com amin, amax, c0, c1, t0m, t1m, ha, hb, da, db); os pares de fora com
+  y dos olhos acima do térreo ou yg acima do chão de fora, ya o rumo, pitch; aceitam expressões com amin, amax, aN,
+  aS, bW, bE, hw, ha, hb, da, db, wa, wb); os pares de fora com
   `auditoria/ferramentas/captura-rua.mjs rio auditoria/trabalho/fotos/blv/pts.json <saída>`.
+
+## As iterações (até 8, cada uma publicada)
+
+1. (0.18.0) O modelo inteiro: fachada, o anel das plantas do dono, lojas com letreiro, átrios, escadas rolantes,
+   praça de alimentação, cinema, estacionamento com a hélice; colisão por pisos.
+2. A fachada ao lado das fotos: o tambor da esquina nas proporções (mais alto, as palas curvas de granito), mais faixas
+   de vidro como na Barão de São Francisco, as portas verdes, as palmeiras-imperiais do passeio, a "Saída de Veículos"
+   com as treliças, o letreiro também na fachada de oeste.
+3. Dentro, a vida: gente a andar no anel e nas lojas (as linhas de passeio por dentro), sons, o teto com caixotões e as
+   claraboias dos átrios, mais variedade nas lojas.
+4. O estacionamento: carros estacionados, a cancela da entrada, a sinalização dos pisos e das saídas, conduzir da rua ao
+   terraço e voltar (teste com o piloto).
+5. A noite: as montras e as faixas de vidro acesas por dentro, o letreiro aceso, a fachada iluminada.
+6. Desempenho e níveis de detalhe; um teste que anda (escadas rolantes, portas, rampas) e conduz.
+7. O cinema e a praça de alimentação com mais pormenor; os banheiros, os elevadores, a sinalização.
+8. Os pares com as fotos e o acabamento final.
 
 ## Estado
 
 - 08/12 13h40: referências reunidas; o jogo hoje mostra uma caixa de 26 m castanha com tiras de telha em cima
   (`scratchpad` blv0). A seguir: tirar o prédio genérico, o modelo de fora (A), depois os pisos de lojas (B), o
   estacionamento (C), a colisão e as rampas (D), e os pares (E).
+- 08/12 17h: iteração 1 fechada. O modelo inteiro está no jogo: a fachada (granito bordô, corpo creme com pilastras,
+  faixas de vidro, janelas em arco, platibanda com janelinhas, o tambor da esquina com o letreiro "Shopping Aldeia" e a
+  pala semicircular), o anel das plantas com as 4 praças redondas, 2 átrios de pé-direito triplo com escadas rolantes,
+  121 lojas com letreiros inventados e recheio por tipo, a praça de alimentação no L3 a leste, o Cine Aldeia, o G4 e o
+  G5 com pilares e lugares pintados, o terraço e a hélice dos carros a sudeste. Corrigidos nesta volta: o terreno do
+  morro aparecia dentro do térreo (a máscara do contorno faltava na passagem de profundidade, `post.ts`), letreiros
+  espelhados e de costas, a parede norte virada para dentro, capim e árvores dentro, e árvores de fora com a copa a
+  atravessar a parede (agora tiram-se as que estão a menos de 5 m do contorno). Nota: a leste o terreno sobe ~12 m
+  (o L3 fica à cota da rua de trás) e o morro continua a subir; a câmara de captura "yg" mede a partir desse chão.
+  Falta (iterações 2–8): a fachada ao lado das fotos, gente, o terraço (hoje um plano liso), carros estacionados, a
+  noite, o desempenho e os pares.

@@ -592,8 +592,9 @@ function signQuad(p: MallPlan, a: number, b: number, y: number, w: number, h: nu
   // o lado do letreiro: perpendicular à normal, no plano horizontal
   const tx = -nz,
     tz = nx;
-  const u0 = ((cell % 8) * 256 + 4) / 2048,
-    u1 = ((cell % 8) * 256 + 252) / 2048;
+  // (u ao contrário: com o lado tx, tz as letras saíam espelhadas)
+  const u1 = ((cell % 8) * 256 + 4) / 2048,
+    u0 = ((cell % 8) * 256 + 252) / 2048;
   const v1 = 1 - (Math.floor((cell % 128) / 8) * 128 + 4) / 2048,
     v0 = 1 - (Math.floor((cell % 128) / 8) * 128 + 124) / 2048;
   const base = out.pos.length / 3;
@@ -618,8 +619,8 @@ function interior(p: MallPlan): { geo: THREE.BufferGeometry; extra: THREE.Buffer
   const extra: THREE.BufferGeometry[] = [];
   const holes = p.voids.map(v => circle(v.a, v.b, v.r));
   const STONE: RGB = [0.62, 0.58, 0.52];
-  const CEIL: RGB = [0.82, 0.81, 0.78];
-  const WALL: RGB = [0.8, 0.78, 0.74];
+  const CEIL: RGB = [0.9, 0.89, 0.86];
+  const WALL: RGB = [0.82, 0.8, 0.76];
   const CONCRETE: RGB = [0.36, 0.36, 0.35];
   const signs = { pos: [] as number[], uv: [] as number[], nor: [] as number[], idx: [] as number[] };
   // as lajes

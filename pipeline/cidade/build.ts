@@ -251,6 +251,19 @@ if (def.mall && mallRing) {
     }
     return c;
   };
+  // e as de fora coladas à parede (a copa atravessava-a: 5 m)
+  const near = (x: number, z: number, r: number) => {
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+      const [xi, zi] = ring[i],
+        [xj, zj] = ring[j];
+      const dx = xi - xj,
+        dz = zi - zj,
+        l2 = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((x - xj) * dx + (z - zj) * dz) / l2));
+      if (Math.hypot(x - xj - t * dx, z - zj - t * dz) < r) return true;
+    }
+    return false;
+  };
   const [ex, ez] = project(def.mall.entrance[0], def.mall.entrance[1]);
   const base = terrain.at(ex, ez);
   let x0 = Infinity,
@@ -261,7 +274,7 @@ if (def.mall && mallRing) {
   for (const parts of chunks.map.values()) {
     if (parts.ox + 500 < x0 || parts.ox > x1 || parts.oz + 500 < z0 || parts.oz > z1) continue;
     const keep: number[] = [];
-    for (let i = 0; i < parts.trees.length; i += 6) if (!inside(parts.trees[i] + parts.ox, parts.trees[i + 2] + parts.oz)) keep.push(...parts.trees.slice(i, i + 6));
+    for (let i = 0; i < parts.trees.length; i += 6) if (!inside(parts.trees[i] + parts.ox, parts.trees[i + 2] + parts.oz) && !near(parts.trees[i] + parts.ox, parts.trees[i + 2] + parts.oz, 5)) keep.push(...parts.trees.slice(i, i + 6));
     parts.trees.length = 0;
     for (const v of keep) parts.trees.push(v);
   }

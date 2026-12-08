@@ -85,6 +85,12 @@ export const shared = {
   roomAxis: { value: new THREE.Vector2(0, 1) },
   roomSize: { value: new THREE.Vector3() },
   roomOn: { value: 0 },
+  /** O shopping com modelo próprio (world/mall.ts): a máscara do contorno (vista de cima), o retângulo que ela cobre
+   * (x0, z0, largura, fundo) e as cotas (térreo, topo); o terreno não se desenha lá dentro (a encosta de leste subia
+   * por dentro do prédio). */
+  mallMask: { value: null as THREE.Texture | null },
+  mallRect: { value: new THREE.Vector4() },
+  mallY: { value: new THREE.Vector2() },
   texN: { value: null as THREE.Texture | null }
 };
 
@@ -145,6 +151,9 @@ uniform vec3 roomCenter;
 uniform vec2 roomAxis;
 uniform vec3 roomSize;
 uniform float roomOn;
+uniform sampler2D mallMask;
+uniform vec4 mallRect;
+uniform vec2 mallY;
 uniform float wet;
 uniform float rain;
 /* 1 dentro da sala do interior aberto (acima do soalho) */
@@ -153,6 +162,13 @@ float inRoom(vec3 w) {
   vec2 d = w.xz - roomCenter.xz;
   float lx = dot(d, vec2(roomAxis.y, -roomAxis.x)), lz = dot(d, roomAxis), ly = w.y - roomCenter.y;
   return step(abs(lx), roomSize.x + 0.2) * step(lz, 0.05) * step(-roomSize.y - 0.2, lz) * step(-0.25, ly) * step(ly, roomSize.z);
+}
+/* 1 dentro do contorno do shopping (entre o térreo e o topo) */
+float inMall(vec3 w) {
+  if (mallRect.z <= 0.0) return 0.0;
+  vec2 uv = (w.xz - mallRect.xy) / mallRect.zw;
+  if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 || w.y < mallY.x - 3.0 || w.y > mallY.y) return 0.0;
+  return step(0.5, texture(mallMask, uv).r);
 }
 /* 1 dentro da caixa do interior aberto (a fachada não se desenha aí: porta da loja ou arcos da estação) */
 float inCut(vec3 w) {
@@ -1116,7 +1132,7 @@ export function terrainMaterial(): THREE.ShaderMaterial {
       varying vec3 vNormal;
       varying vec3 vColor;
       void main() {
-        if (inRoom(vWorld) > 0.5) discard;
+        if (inRoom(vWorld) > 0.5 || inMall(vWorld) > 0.5) discard;
         vec3 n = normalize(vNormal);
         vec2 uv = vec2(vWorld.x, -vWorld.z);
         mat3 tbn = mat3(vec3(1.0, 0.0, 0.0), vec3(0.0, 0.0, -1.0), n);
@@ -1617,7 +1633,7 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
         float sh = sunShadow(vWorld, n);
         #ifdef MALL
           // as luminárias do teto: uma luz quente que vem de cima, igual em todo o lado (mais nas faces viradas para cima)
-          vec4 c = lit(albedo, n, rough, metal, 0.2, albedo * vec3(1.0, 0.95, 0.86) * (0.8 + 0.35 * max(n.y, 0.0)) * 1.1, sh);
+          vec4 c = lit(albedo, n, rough, metal, 0.2, albedo * vec3(1.0, 0.95, 0.86) * (1.0 + 0.2 * max(n.y, 0.0) + 0.15 * max(-n.y, 0.0)) * 1.05, sh);
         #elif defined(INDOOR)
           // lá dentro: o céu entra pouco (só pela montra) e as luzes estão sempre acesas
           vec4 c = lit(albedo, n, rough, metal, 0.35, vec3(0.0), sh);

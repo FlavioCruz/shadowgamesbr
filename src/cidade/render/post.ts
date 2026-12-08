@@ -20,7 +20,10 @@ const prepassMaterial = new THREE.ShaderMaterial({
     roomCenter: shared.roomCenter,
     roomAxis: shared.roomAxis,
     roomSize: shared.roomSize,
-    roomOn: shared.roomOn
+    roomOn: shared.roomOn,
+    mallMask: shared.mallMask,
+    mallRect: shared.mallRect,
+    mallY: shared.mallY
   },
   vertexShader: /* glsl */ `
     varying vec3 vW;
@@ -42,8 +45,16 @@ const prepassMaterial = new THREE.ShaderMaterial({
     uniform vec2 roomAxis;
     uniform vec3 roomSize;
     uniform float roomOn;
+    uniform sampler2D mallMask;
+    uniform vec4 mallRect;
+    uniform vec2 mallY;
     varying vec3 vW;
     void main() {
+      // nem o chão por baixo do shopping (a máscara do contorno, como no terreno)
+      if (mallRect.z > 0.0 && vW.y > mallY.x - 3.0 && vW.y < mallY.y) {
+        vec2 mu = (vW.xz - mallRect.xy) / mallRect.zw;
+        if (mu.x > 0.0 && mu.y > 0.0 && mu.x < 1.0 && mu.y < 1.0 && texture2D(mallMask, mu).r > 0.5) discard;
+      }
       // a sala do interior aberto também não (o terreno da encosta por baixo do prédio)
       if (roomOn > 0.5) {
         vec2 e = vW.xz - roomCenter.xz;

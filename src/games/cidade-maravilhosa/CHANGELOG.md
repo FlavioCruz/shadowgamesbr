@@ -2,6 +2,19 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.18.0] — 2026-12-08
+
+O shopping de Vila Isabel por dentro e por fora (primeira iteração da prova de conceito).
+
+### Novo
+- **Shopping Aldeia** (o shopping da Rua Barão de São Francisco, com nome inventado): a fachada de granito bordô com o
+  corpo creme, as pilastras, as faixas de vidro e a fileira de janelas; o tambor de vidro da esquina com o letreiro; a
+  entrada em semicírculo da Barão de São Francisco.
+- **Por dentro, a pé:** três pisos de lojas com o corredor em anel à volta de uma ilha de lojas, praças redondas com
+  átrios e escadas rolantes, lojas com letreiro e vitrines, lojas âncora, a praça de alimentação e o cinema no 3.º
+  piso.
+- **Estacionamento:** dois pisos cobertos e o terraço, com pilares, vagas pintadas e a rampa em hélice desde a rua.
+
 ## [0.17.0] — 2026-12-08
 
 A cidade transitável: as passagens inferiores, os becos e os rios à vista.
