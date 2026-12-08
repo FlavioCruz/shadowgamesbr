@@ -822,7 +822,7 @@ export class Post {
     m.final.uniforms.bloom.value = this.bloomUp[0].texture;
     m.final.uniforms.expTex.value = eNext.texture;
     m.final.uniforms.texel.value.copy(texel);
-    m.final.uniforms.bloomK.value = this.quality.bloom ? 0.07 + 0.04 * shared.night.value : 0;
+    m.final.uniforms.bloomK.value = this.quality.bloom ? 0.07 + 0.08 * shared.night.value : 0;
     // o sol no ecrã (para o brilho na lente)
     {
       const sd = shared.sunDir.value;

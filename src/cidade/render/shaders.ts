@@ -1616,7 +1616,8 @@ export function propMaterial(opts: { sway?: boolean; dynamic?: boolean; indoor?:
         #ifdef INDOOR
           c.rgb += vColor * vGlow * 4.0;
         #else
-          c.rgb += vColor * vGlow * night * 6.0;
+          // (as lanternas, glow 1, muito mais: o bloom faz-lhes o halo das fotos de noite; os painéis, 0,8, ficam)
+          c.rgb += vColor * night * (vGlow * 6.0 + step(0.95, vGlow) * 16.0);
         #endif
         #ifdef DYNAMIC
           c.a += 2.0;
