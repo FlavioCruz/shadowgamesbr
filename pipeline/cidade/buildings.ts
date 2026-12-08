@@ -152,9 +152,11 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   else cell = city().facade(r, hw, h, { kind, area, informal, x, z });
   let spire = 0,
     spireCell: number = CELL.ardosia;
+  let lmColor: number | undefined;
   for (const lm of city().landmarks)
     if (lm.re.test(name) && !lm.skip?.test(kind)) {
       cell = lm.cell;
+      lmColor = lm.color;
       if (lm.spire) (spire = lm.spire), (spireCell = lm.spireCell ?? CELL.ardosia);
       break;
     }
@@ -171,6 +173,7 @@ function styleOf(b: Building, hw: number, h: number, area: number, informal: boo
   let color: [number, number, number];
   const colour = t['building:colour'];
   if (colour && /^#?[0-9a-f]{6}$/i.test(colour)) color = rgb(parseInt(colour.replace('#', ''), 16));
+  else if (lmColor !== undefined) color = tint(lmColor, 0.97 + rnd(b.id, 9) * 0.06);
   else if (cell === CELL.reboco || cell === CELL.tijolo) color = tint(city().palette[Math.floor(rnd(b.id, 9) * city().palette.length)], 0.92 + rnd(b.id, 10) * 0.12);
   else if (cell === CELL.pastilha) color = tint(PASTILHA[Math.floor(rnd(b.id, 9) * PASTILHA.length)], 0.9 + rnd(b.id, 10) * 0.15);
   else if (cell === CELL.granito) color = tint(0xffffff, 0.82 + rnd(b.id, 11) * 0.2);

@@ -111,6 +111,10 @@ As fases seguintes entram na tabela quando começarem. **Plano do dono (06/12):*
   (`grandstand` em `gen/buildings.ts`, a rua) era uma parede lisa; agora nervuras de betão a cada 7,5 m e duas vigas,
   as arcadas escuras do corredor por baixo e os mastros dos holofotes a cada 60 m (`scratchpad` samba-olhar). No sítio
   do par, a caixa lisa da esquerda não é bancada (o OSM não a marca): fica.
+- **O Paço Episcopal** (o par `se`, P 2: "um prédio genérico"): já era granito (por outra regra do centro histórico), escuro
+  de ponta a ponta; a foto mostra reboco branco com as molduras de granito. Os marcos da cidade passam a aceitar a cor
+  (`Landmark.color`) e o Paço tem a entrada própria: reboco branco, com os cunhais e as molduras de pedra da regra do
+  centro histórico (`scratchpad` se2). Falta o portal barroco do meio e a varanda corrida.
 - **Lote pronto (08/12, 20h): A Invicta 0.26.0 e Cidade Maravilhosa 0.26.0** (as cúpulas, os lados de rua nos passeios
   largos, a habitação sem cara de escritório, as coberturas de vidro), os dois mapas refeitos, os testes a passar; os
   históricos estão escritos como "por publicar". À espera do "publica" do dono (a regra normal, fora da PoC). No par de

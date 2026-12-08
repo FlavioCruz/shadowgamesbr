@@ -7,6 +7,7 @@ A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR
 ### Novo
 - **Coberturas de vidro**: as palas e as coberturas das gares e do aeroporto (600 a 8000 m²) de vidro em caixilhos
   brancos (reflete o céu por cima, deixa passar a luz por baixo), com mais pilares brancos; as enormes de chapa clara.
+- **O Paço Episcopal** ao lado da Sé em reboco branco com as cantarias de granito (era granito escuro de ponta a ponta).
 - **Cúpulas nas esquinas** dos prédios altos de ardósia da Baixa (a Avenida dos Aliados, Sá da Bandeira): a torre
   redonda no canto entre duas ruas, com o tambor de janelas, a cornija, a cúpula de ardósia e a lanterna; também nas
   esquinas cortadas e redondas.

@@ -29,6 +29,9 @@ export const CITY: CityDef = {
     { re: /casa da m[úu]sica/i, cell: CELL.betao, minH: 26, facet: true, skip: /^roof$/ },
     { re: /est[áa]dio do drag[ãa]o|est[áa]dio do bessa/i, cell: CELL.betao, minH: 30 },
     { re: /igreja|capela|convento|mosteiro|bas[íi]lica/i, cell: CELL.granito },
+    // o Paço Episcopal, ao lado da Sé: reboco branco com as cantarias de granito (os cunhais e as molduras saem pela regra
+    // do centro histórico); era granito escuro de ponta a ponta (o par da Sé)
+    { re: /pa[çc]o episcopal|pa[çc]o dos arcebispos/i, cell: CELL.reboco, color: 0xf1efe8 },
     { re: /mercado do bolh[ãa]o|teatro|museu|pal[áa]cio/i, cell: CELL.granito }
   ],
   palette: [0xd9a441, 0xd98b6c, 0xe3a6a0, 0x8fb3d1, 0xe8cf6a, 0x9cbf8a, 0xece6d8, 0xc46a4a, 0xb9a1c9, 0xf0dcb4, 0x7fa7a0],

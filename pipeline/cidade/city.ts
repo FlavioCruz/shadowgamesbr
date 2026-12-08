@@ -31,6 +31,8 @@ export interface Landmark {
   /** Tipos de prédio (building=*) que não são o marco, mesmo com o nome dele (a cobertura da estação de autocarros
    * chamada Casa da Música). */
   skip?: RegExp;
+  /** A cor da parede (0xRRGGBB), se não é a do sorteio (o reboco branco do Paço Episcopal). */
+  color?: number;
   spire?: number;
   spireCell?: number;
   mansard?: number;
