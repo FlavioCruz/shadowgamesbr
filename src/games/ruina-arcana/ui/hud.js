@@ -71,6 +71,8 @@ export function createHud() {
     if (st.revive > 0) tags.push(['✚', t('Renascer')]);
     if (st.undying > 0) tags.push(['☠', t('Pacto das Cinzas')]);
     if (st.bleed > 0) tags.push(['🩸', t('Sangrando')]);
+    if (st.sleep > 0) tags.push(['☾', t('Dormindo')]);
+    if (st.phyl > 0) tags.push(['◆', t('Filactério')]);
     const html = tags.map(([i, n]) => `<span>${i} ${n}</span>`).join('');
     if ($('status').innerHTML !== html) $('status').innerHTML = html;
     document.body.classList.toggle('burning', st.burn > 0);

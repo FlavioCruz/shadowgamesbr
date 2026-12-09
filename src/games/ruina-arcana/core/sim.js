@@ -118,6 +118,21 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
       fx.text?.(a, 'renasceu');
       return;
     }
+    if (a.st.phyl > 0 && a.phyl) {
+      // filactério: levanta junto da pedra, com a vida e a mana cheias
+      const p = a.phyl;
+      a.st.phyl = 0;
+      a.phyl = null;
+      a.hp = a.maxHp;
+      if (a.maxMana) a.mana = a.maxMana;
+      for (const k of ['burn', 'bleed', 'stun', 'sleep', 'slow', 'root', 'fear', 'blind', 'silence', 'disarm', 'frenzy', 'dread']) a.st[k] = 0;
+      if (a.channel) release(sim, a);
+      fx.burst?.('smoke', [a.x, a.y + 1, a.z], 30, 0x2a1a30, 1.5);
+      sim.place(a, p[0], p[1] + 0.3, p[2]);
+      fx.burst?.('magic', [a.x, a.y + 1, a.z], 60, 0x6a3a8a);
+      fx.text?.(a, 'renasceu');
+      return;
+    }
     a.alive = false;
     a.hp = 0;
     a.deadFor = 0;

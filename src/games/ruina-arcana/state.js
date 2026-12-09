@@ -4,11 +4,12 @@
  * ainda bloqueada (num save mexido) volta para a escolha padrão.
  *
  * O vilão (a campanha de Tenébrio) tem o seu próprio progresso em `vilao`: experiência, varinha (com as
- * Artes das Trevas) e missões. Ele já começa Aprendiz em todas as escolas.
+ * Artes das Trevas) e missões. O melhor aluno que a Academia já teve começa Especialista em todas as
+ * escolas, e cada missão da campanha tem um nível mínimo (`rank`): ele chega a Mestre no Capítulo V.
  */
 import { createStore } from '../../shared/arcade/storage.js';
 import { SCHOOL_IDS, SPELL_IDS, DEFAULT_LOADOUT, DARK_LOADOUT, SLOTS } from './config/spells.js';
-import { MISSIONS } from './config/story.js';
+import { MISSIONS, villainRank } from './config/story.js';
 import { ARENAS } from './config/maps.js';
 import { DIFFICULTY_IDS } from './config/creatures.js';
 import { levelInfo, unlocked, xpForLevel } from './config/progression.js';
@@ -19,9 +20,10 @@ export const SAVE_VERSION = 1;
 export const MODES = ['ffa', 'times', 'duelo', 'exercitos'];
 
 const perSchool = make => Object.fromEntries(SCHOOL_IDS.map(s => [s, make(s)]));
-/** Nível com que o vilão começa em cada escola (Aprendiz: já tem as magias de dois graus). */
-export const VILLAIN_START = 15;
-const villainXp = () => xpForLevel(VILLAIN_START);
+/** Nível com que o vilão começa em cada escola (Especialista: as magias de quatro graus). */
+export const VILLAIN_START = 60;
+/** A experiência mínima de Tenébrio: a do começo ou a da missão em que ele está (`rank`). */
+const villainXp = (done = []) => xpForLevel(Math.max(VILLAIN_START, villainRank(done)));
 
 export const freshProfile = () => ({
   name: '',
@@ -56,13 +58,14 @@ export function sanitize(saved) {
   };
   // o vilão: experiência (no mínimo a do começo), varinha com as Artes das Trevas e as missões dele
   const v = saved.vilao || {};
-  const vxp = perSchool(s => Math.max(villainXp(), Math.floor(+v.xp?.[s] || 0)));
+  const vdone = Array.isArray(v.done) ? v.done.filter(id => MISSIONS.some(m => m.id === id)) : [];
+  const vxp = perSchool(s => Math.max(villainXp(vdone), Math.floor(+v.xp?.[s] || 0)));
   const vopen = unlocked(levelsOf(vxp), false, true);
   const vlo = Array.isArray(v.loadout) ? v.loadout : [];
   out.vilao = {
     xp: vxp,
     loadout: Array.from({ length: SLOTS }, (_, i) => (SPELL_IDS.includes(vlo[i]) && vopen.includes(vlo[i]) ? vlo[i] : DARK_LOADOUT[i])),
-    done: Array.isArray(v.done) ? v.done.filter(id => MISSIONS.some(m => m.id === id)) : []
+    done: vdone
   };
   const ar = saved.arena || {};
   out.arena = {
@@ -112,6 +115,13 @@ export function sideOf(side) {
 export const myLevels = side => levelsOf(sideOf(side).xp);
 /** As magias liberadas para um lado (o vilão também sabe as Artes das Trevas). */
 export const myUnlocked = side => unlocked(myLevels(side), false, side === 'vilao');
+
+/** Tenébrio nunca fica abaixo do nível da missão em que está (depois de cumprir uma, sobe para a próxima). */
+export function raiseVillain() {
+  const v = profile.vilao,
+    min = villainXp(v.done);
+  for (const s of SCHOOL_IDS) v.xp[s] = Math.max(v.xp[s] || 0, min);
+}
 
 /** Soma experiência numa escola. Devolve { from, to } (níveis) para avisar de subida. */
 export function addXp(school, amount, side) {

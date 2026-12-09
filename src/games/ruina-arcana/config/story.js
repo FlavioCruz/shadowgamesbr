@@ -14,6 +14,8 @@
  * voxel a cada tanto — para lugares grandes, como a capital inteira.
  *
  * Duas campanhas (CAMPAIGNS): o aprendiz, hoje, e Tenébrio, o vilão, cem anos antes (missões V…).
+ * `rank` nas missões do vilão: o nível mínimo dele em cada escola ao jogá-la. O melhor aluno que a
+ * Academia já teve começa Especialista (60) e chega a Mestre (85) quando termina o Grimório de Cinzas.
  */
 import { localize } from '../i18n.js';
 
@@ -559,13 +561,14 @@ export const MISSIONS = [
   /* ---------------- capítulo I ---------------- */
   {
     id: 'V1-1',
+    rank: 60,
     chapter: 7,
     n: 'O primeiro incêndio',
     start: { place: 'towers', i: 0, back: 14 },
     brief: [
       L('tenebrio', 'A Academia Real me expulsou por ler os livros que ela tranca. Disseram que nenhum bruxo das trevas pisaria de novo em Valmira.'),
       L('vesperJovem', 'E o senhor vai provar que eles estavam certos, mestre?'),
-      L('tenebrio', 'Vou provar que eles chegaram tarde. Comece por aquela vila: Scintillo na palha, Lacero em quem vier com forcado.')
+      L('tenebrio', 'Vou provar que eles chegaram tarde. Comece por aquela vila: Ignis Inferus na palha, Lacero em quem vier com forcado.')
     ],
     steps: [
       { type: 'reach', place: 'villages', i: 0, radius: 34, text: 'Vá até Pedravale' },
@@ -580,6 +583,7 @@ export const MISSIONS = [
   },
   {
     id: 'V1-2',
+    rank: 62,
     chapter: 7,
     n: 'Os mortos do vale',
     start: { place: 'ruins', i: 0, back: 16 },
@@ -613,6 +617,7 @@ export const MISSIONS = [
   /* ---------------- capítulo II ---------------- */
   {
     id: 'V2-1',
+    rank: 64,
     chapter: 8,
     n: 'Trigal em chamas',
     start: { place: 'villages', i: 0, back: 40 },
@@ -632,6 +637,7 @@ export const MISSIONS = [
   },
   {
     id: 'V2-2',
+    rank: 66,
     chapter: 8,
     n: 'O forte do barão',
     start: { place: 'castles', i: 0, back: 95 },
@@ -658,6 +664,7 @@ export const MISSIONS = [
   /* ---------------- capítulo III ---------------- */
   {
     id: 'V3-1',
+    rank: 68,
     chapter: 9,
     n: 'As forjas de Rocaferro',
     start: { place: 'towns', i: 0, back: 75 },
@@ -678,6 +685,7 @@ export const MISSIONS = [
   },
   {
     id: 'V3-2',
+    rank: 70,
     chapter: 9,
     n: 'O Campeão do Rei',
     start: { place: 'castles', i: 0, back: 60 },
@@ -696,6 +704,7 @@ export const MISSIONS = [
   /* ---------------- capítulo IV ---------------- */
   {
     id: 'V4-1',
+    rank: 73,
     chapter: 10,
     n: 'As torres da Academia',
     start: { place: 'ruins', i: 0, back: 10 },
@@ -706,13 +715,14 @@ export const MISSIONS = [
     ],
     steps: [
       { type: 'destroy', place: 'towers', i: 0, what: 'all', ratio: 0.55, text: 'Derrube a Torre Leste', spawn: [{ place: 'towers', i: 0, kinds: { academico: 3, besteiro: 1 }, spread: 14 }] },
-      { type: 'destroy', place: 'towers', i: 1, what: 'all', ratio: 0.55, text: 'Derrube a Torre Oeste', spawn: [{ place: 'towers', i: 1, kinds: { academico: 3, guerreiro: 2 }, spread: 14 }], radio: [L('vesperJovem', 'Exarmo! Eles gritam isso antes de arrancar a varinha da mão. Quando ouvir, saia da frente.')] }
+      { type: 'destroy', place: 'towers', i: 1, what: 'all', ratio: 0.55, text: 'Derrube a Torre Oeste', spawn: [{ place: 'towers', i: 1, kinds: { academico: 3, guerreiro: 2 }, spread: 14 }], radio: [L('vesperJovem', 'Exarmo! Eles gritam isso antes de arrancar a varinha da mão. Quando ouvir, saia da frente.'), L('tenebrio', 'Spiritum Aufero: mago que não respira não conjura.')] }
     ],
     ending: [L('vesperJovem', 'Sem as torres, a Academia está cega.'), L('tenebrio', 'Cega e com medo. Amanhã, o Arquimago Ambrósio vai descobrir o que eu aprendi longe dele.')],
     reward: { destruicao: 520, alteracao: 300, ilusao: 300 }
   },
   {
     id: 'V4-2',
+    rank: 76,
     chapter: 10,
     n: 'O Arquimago',
     start: { place: 'towers', i: 2, back: 45 },
@@ -735,6 +745,7 @@ export const MISSIONS = [
   /* ---------------- capítulo V ---------------- */
   {
     id: 'V5-1',
+    rank: 80,
     chapter: 11,
     n: 'A última página',
     start: { place: 'towers', i: 0, back: 30 },
@@ -762,18 +773,20 @@ export const MISSIONS = [
     ending: [
       L('grimorio', 'A ÚLTIMA PÁGINA ESTÁ PRONTA. FALTA QUEM A LEIA.'),
       L('vesperJovem', 'O livro… falou, mestre?'),
-      L('tenebrio', 'Ele fala com quem o escreveu. Um dia vai falar com você também.')
+      L('tenebrio', 'Ele fala com quem o escreveu. Um dia vai falar com você também.'),
+      L('tenebrio', 'E eu sei tudo o que está escrito nele. Nenhum mestre da Academia sabe o que eu sei agora.')
     ],
     reward: { restauracao: 500, conjuracao: 500, alteracao: 300 }
   },
   {
     id: 'V5-2',
+    rank: 85,
     chapter: 11,
     n: 'Remanso',
     start: { place: 'villages', i: 0, back: 30 },
     brief: [
       L('vesperJovem', 'Remanso, a vila dos pescadores, deu os barcos ao exército do rei.'),
-      L('tenebrio', 'Então que fique sem barco, sem rede e sem vila. Mare Surgat, se você já souber: hoje o lago trabalha para nós.')
+      L('tenebrio', 'Então que fique sem barco, sem rede e sem vila. Mare Surgat, Terra Devoret: hoje o lago e a terra trabalham para nós.')
     ],
     steps: [
       { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 1, ratio: 0.55, text: 'Arrase Remanso', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 3, academico: 1 }, spread: 36 }] },
@@ -788,6 +801,7 @@ export const MISSIONS = [
   /* ---------------- capítulo VI ---------------- */
   {
     id: 'V6-1',
+    rank: 88,
     chapter: 12,
     n: 'O Vau',
     start: { place: 'villages', i: 0, back: 30 },
@@ -801,6 +815,7 @@ export const MISSIONS = [
   },
   {
     id: 'V6-2',
+    rank: 92,
     chapter: 12,
     n: 'O Paço Real',
     start: { place: 'castles', i: 0, back: 95 },
@@ -820,6 +835,7 @@ export const MISSIONS = [
   },
   {
     id: 'V6-3',
+    rank: 96,
     chapter: 12,
     n: 'A Ruína',
     start: { place: 'towns', i: 0, back: 75 },
@@ -859,6 +875,8 @@ export const nextMission = id => {
   const list = campaignMissions(campaignOf(m));
   return list[list.indexOf(m) + 1] || null;
 };
+/** O nível mínimo de Tenébrio em cada escola: o da primeira missão dele ainda não cumprida (todas: 100). */
+export const villainRank = done => campaignMissions('vilao').find(m => !done.includes(m.id))?.rank ?? 100;
 /** Aberta: a primeira de cada campanha, ou a anterior da mesma campanha já cumprida (`done`). */
 export const missionOpen = (id, done) => {
   const m = missionById(id);

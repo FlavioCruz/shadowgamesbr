@@ -2,6 +2,27 @@
 
 A versão do jogo fica em `games.config.js` (campo `version`), no formato `MAIOR.MENOR.CORREÇÃO`.
 
+## [0.7.0] — 2026-12-09
+
+O bruxo das trevas do tamanho da lenda.
+
+### Novo
+- **22 feitiços das trevas novos**: agora são 35, sete por escola e em todos os graus. Maldição Quebra-Ossos,
+  Relâmpago Negro, Serpente de Fogo Maldito, Maldição Murchadora, Corrente Negra, Maldição Sufocante, Voo de
+  Fumaça Negra, Cova Aberta, Cães das Sombras, Gaiola de Ossos, Sombra Viva, Espectros Famintos, Fenda do
+  Vazio, Sangue por Magia, Sacrifício, Colheita de Almas, Círculo Profano, Filactério, Maldição da Loucura,
+  Maldição do Desespero, Sono da Morte e Espelho Traidor.
+- Novas invocações: cães das sombras, a sombra viva (com a forma de Tenébrio) e espectros encapuzados.
+
+### Mudou
+- **Tenébrio começa Especialista** em todas as escolas (era Aprendiz): o melhor aluno da Academia já chega com
+  30 das 35 maldições. Cada missão da campanha tem um nível mínimo, e ele vira Mestre depois de escrever a
+  última página do Grimório de Cinzas.
+- A varinha do começo do vilão só tem Artes das Trevas (com o Fogo Maldito para a primeira vila), e no
+  grimório dele as das trevas vêm primeiro.
+- Os inimigos da campanha do vilão têm 25% mais vida, para segurar o bruxo mais forte.
+- Os magos inimigos e a sombra viva também sabem lançar as maldições.
+
 ## [0.6.0] — 2026-12-08
 
 Feitiços de varinha, as Artes das Trevas e a campanha do vilão.

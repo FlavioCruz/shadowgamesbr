@@ -25,7 +25,7 @@ import { createHud, escapeHtml } from './ui/hud.js';
 import { openBook } from './ui/book.js';
 import { createAudio } from '../../shared/arcade/audio.js';
 import { SOUNDS } from './sounds.js';
-import { profile, save, settingsStore, myLevels, myUnlocked, sideOf, addXp, MODES } from './state.js';
+import { profile, save, settingsStore, myLevels, myUnlocked, sideOf, addXp, raiseVillain, MODES } from './state.js';
 import { ARENAS, arenaById, STORY_MAPS } from './config/maps.js';
 import { MISSIONS, CHAPTERS, CAMPAIGNS, SPEAKERS, missionById, nextMission, missionOpen, campaignOf } from './config/story.js';
 import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT, DARK_LOADOUT } from './config/spells.js';
@@ -348,7 +348,7 @@ function openBookScreen(from, side) {
   const note = all
     ? t('Campo livre: todas as magias, no nível máximo.')
     : side === 'vilao'
-      ? t('O grimório de Tenébrio: as Artes das Trevas e tudo o que o lado bom também sabe. Use um feitiço para a escola dele subir de nível.')
+      ? t('O grimório de Tenébrio: as Artes das Trevas primeiro, e tudo o que o lado bom também sabe. O melhor aluno da Academia começa Especialista e sobe a cada missão; ao terminar o Grimório de Cinzas, vira Mestre.')
       : from === 'menu' || from === 'story'
         ? t('Escolha as seis magias da varinha. Use magias de uma escola para ela subir de nível e liberar as próximas.')
         : t('Clique numa casa e depois na magia que vai nela.');
@@ -484,7 +484,9 @@ async function startStory(mission) {
   const run = await buildRun('story', spec, { rules: difficultyRules(profile.story.difficulty, 0) });
   run.side = campaignOf(mission);
   const me = addPlayer(run);
-  const ms = (run.mission = createMission(run.sim, mission, { hpScale: profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1, onStep: s => s.text && hud.toast(s.text) }));
+  // contra Tenébrio (que já começa Especialista), o reino se defende com tudo: inimigos 25% mais duros
+  const hpScale = (profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1) * (run.side === 'vilao' ? 1.25 : 1);
+  const ms = (run.mission = createMission(run.sim, mission, { hpScale, onStep: s => s.text && hud.toast(s.text) }));
   missionStart(run, mission, me, 0);
   // magias que a missão empresta (a Reconstruir no cerco de Rocaferro)
   run.granted = [];
@@ -778,12 +780,13 @@ function fxHooks(run) {
       sound('morte', [a.x, a.y, a.z]);
       fx.burst('magic', [a.x, a.y + 1, a.z], 20, 0x9a7aff);
     },
-    text: (a, what) => hud.text3d([a.x, a.y + a.h + 0.5, a.z], what === 'renasceu' ? t('Renasceu!') : what === 'desarmado' ? t('Desarmado!') : what === 'encantado' ? t('Encantado!') : what),
+    text: (a, what) => hud.text3d([a.x, a.y + a.h + 0.5, a.z], what === 'renasceu' ? t('Renasceu!') : what === 'desarmado' ? t('Desarmado!') : what === 'encantado' ? t('Encantado!') : what === 'dormindo' ? t('Dormindo!') : what),
     toast: what => {
       if (what === 'mana') {
         hud.toast(t('Sem mana'));
         sound('semMana');
-      }
+      } else if (what === 'vida') hud.toast(t('Pouca vida para pagar em sangue'));
+      else if (what === 'sacrificio') hud.toast(t('Nenhuma invocação sua por perto'));
     },
     cast: (a, spell) => {
       const name = spell.kind === 'blade' ? 'lamina' : spell.kind === 'beam' ? null : spell.kind === 'summon' ? 'invocar' : spell.id === 'bola' ? 'bola' : spell.kind === 'bolt' ? 'faisca' : null;
@@ -1111,11 +1114,12 @@ function applyXp(run, bonus = {}) {
     const amount = Math.round((run.xp[s] || 0) + (bonus[s] || 0));
     if (amount > 0) addXp(s, amount, side);
   }
+  if (dark) raiseVillain(); // a missão cumprida leva Tenébrio ao nível da próxima
   const after = myLevels(side);
   for (const s of SCHOOL_IDS) {
     const got = Math.round((run.xp[s] || 0) + (bonus[s] || 0));
-    if (got <= 0) continue;
-    let line = t('{school}: +{xp} de experiência', { school: localizeSchool(s), xp: got });
+    if (got <= 0 && after[s] === before[s]) continue;
+    let line = got > 0 ? t('{school}: +{xp} de experiência', { school: localizeSchool(s), xp: got }) : localizeSchool(s);
     if (after[s] > before[s]) line += ' · ' + t('nível {n}!', { n: after[s] });
     lines.push(line);
     // magias novas

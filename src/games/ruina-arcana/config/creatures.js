@@ -1,12 +1,13 @@
 /**
  * Quem anda pelo mundo além dos bruxos: ladrões, arqueiros, guerreiros, cavaleiros, besteiros, magos
  * inimigos e os chefes; e as invocações (lobo e urso de prata, estátua e armadura animadas, fera de fogo,
- * sósia; e as das trevas: servos e colosso de cinzas). Os chefes da campanha do vilão (cem anos antes)
- * vêm depois dos da história do aprendiz.
+ * sósia; e as das trevas: servos, cães das sombras, a sombra viva, espectros e o colosso de cinzas). Os
+ * chefes da campanha do vilão (cem anos antes) vêm depois dos da história do aprendiz.
  *
  *   hp, speed (m/s), armor (0..1: corta o dano de corte e de golpe), shield (chance de bloquear de
- *   frente o que vem voando), weapon: melee (alcance, dano, intervalo) ou bow (dano, velocidade da
- *   flecha, intervalo), mage: lista de magias que usa, resist: { fire, frost, shock } (0..1),
+ *   frente o que vem voando), weapon: melee (alcance, dano, intervalo; bleed = faz sangrar, chill =
+ *   deixa lento, drain = o que tira cura o dono) ou bow (dano, velocidade da flecha, intervalo),
+ *   mage: lista de magias que usa, resist: { fire, frost, shock } (0..1),
  *   look: aparência (render/actors.js), xp: experiência para quem derruba.
  */
 import { localize } from '../i18n.js';
@@ -43,6 +44,9 @@ export const CREATURES = {
   // invocações das trevas
   servo: { n: 'Servo de Cinzas', hp: 85, speed: 5, armor: 0.15, look: 'servo', weapon: { kind: 'melee', reach: 1.8, dmg: 14, every: 0.9 }, summon: true, resist: { fire: 0.7, frost: -0.2 } },
   colosso: { n: 'Colosso de Cinzas', hp: 700, speed: 3.6, armor: 0.35, look: 'colosso', weapon: { kind: 'melee', reach: 3, dmg: 40, every: 1.4, smash: true, burn: true }, summon: true, big: true, resist: { fire: 1, frost: -0.3 }, aura: 'fire' },
+  caoNegro: { n: 'Cão das Sombras', hp: 80, speed: 8, armor: 0, look: 'caoNegro', weapon: { kind: 'melee', reach: 1.5, dmg: 13, every: 0.55, bleed: 2.5 }, summon: true, small: true, resist: { fire: 0.3 } },
+  sombra: { n: 'Sombra Viva', hp: 150, speed: 5.2, armor: 0, look: 'sombra', mage: ['lacero', 'tormento', 'murchar', 'dreno', 'ossos'], mana: 999, keep: 14, summon: true, resist: { cut: 0.5, blunt: 0.5 } },
+  espectro: { n: 'Espectro Faminto', hp: 160, speed: 5.4, armor: 0, look: 'espectro', weapon: { kind: 'melee', reach: 2, dmg: 16, every: 0.9, drain: 1, chill: 2 }, summon: true, resist: { cut: 0.6, blunt: 0.6, frost: 0.8 } },
   /* ---- a campanha do vilão (cem anos antes): quem defende o reino ---- */
   academico: { n: 'Mago da Academia', hp: 105, speed: 4.7, armor: 0, look: 'academico', mage: ['atordoar', 'desarmar', 'faisca', 'escudo', 'luz', 'gelo'], mana: 160, keep: 15, resist: { magic: 0.1 }, xp: 70 },
   brites: { n: 'Capitã Brites', hp: 640, speed: 4.8, armor: 0.4, shield: 0.5, look: 'brites', weapon: { kind: 'melee', reach: 2.2, dmg: 24, every: 0.95 }, boss: true, xp: 320 },

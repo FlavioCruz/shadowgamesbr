@@ -1,7 +1,8 @@
 /**
  * Personagens: os bruxos (jogador e bots) e as criaturas (inimigos da história e invocações). Aqui ficam
  * a criação, os efeitos que duram (queimando, molhado, lento, tonto, com medo, invisível, barreira,
- * égide, renascer, sem conjurar, desarmado, em fúria), o dano (armadura, resistências, escudo,
+ * égide, renascer, sem conjurar, desarmado, em fúria; e os das trevas: sangrando, desespero, pacto,
+ * dormindo e o filactério), o dano (armadura, resistências, escudo,
  * barreira, dificuldade) e a morte.
  */
 import { CREATURES, WIZARD } from '../config/creatures.js';
@@ -16,7 +17,7 @@ export const setNextId = n => (nextId = n);
 
 export const blankInput = () => ({ mx: 0, mz: 0, jump: false, sprint: false, cast: false, castStart: false, castEnd: false, slot: -1, yaw: 0, pitch: 0, aim: [0, 0, 0], origin: [0, 0, 0] });
 
-export const blankStatus = () => ({ stone: 0, root: 0, reflect: 0, blind: 0, burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0, bleed: 0, dread: 0, undying: 0 });
+export const blankStatus = () => ({ stone: 0, root: 0, reflect: 0, blind: 0, burn: 0, wet: 0, slow: 0, stun: 0, fear: 0, invis: 0, barrier: 0, ward: 0, revive: 0, silence: 0, disarm: 0, frenzy: 0, spawnShield: 0, knock: 0, bleed: 0, dread: 0, undying: 0, sleep: 0, phyl: 0 });
 
 /** Bruxo (jogador, bot ou outro jogador). levels = nível de cada escola. */
 /**
@@ -201,6 +202,7 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   if (rules.dmgDone && info.from && !info.from.human && a.human) dmg *= rules.dmgDone;
   dmg = Math.max(0, dmg);
   if (st.undying > 0) dmg = Math.min(dmg, Math.max(0, a.hp - 1)); // pacto das cinzas: não desce de 1
+  if (st.sleep > 0 && dmg > 0) st.sleep = st.stun = 0; // sono da morte: quem leva dano acorda
   a.hp -= dmg;
   a.lastHit = 0;
   a.regenWait = 4;

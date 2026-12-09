@@ -57,6 +57,9 @@ const LOOKS = {
   // as trevas e a campanha do vilão
   servo: { tunic: 0x5a5658, legs: 0x34303a, hood: 0x7a7478, weapon: 'adaga', cape: 0x2a2628 },
   colosso: { golem: true, color: 0x5a3a32, glow: true },
+  caoNegro: { quad: true, color: 0x1c1820, glow: 0x5a0a14, scale: 1.15 },
+  sombra: { wizard: true, ghost: 0x12061c },
+  espectro: { tunic: 0x1c1c26, legs: 0x101018, hood: 0x0c0c12, cape: 0x16161e, weapon: 'adaga', ghost: 0x2a3a5a, scale: 1.1 },
   academico: { robe: 0x24346a, hat: 0x16224a, trim: 0xffd870, weapon: 'varinha' },
   brites: { tunic: 0x2f4a8a, legs: 0x8a8e96, helm: 0xb8bcc4, plate: true, weapon: 'espada', shield: 0x2f4a8a, tabard: 0x2f4a8a, scale: 1.15, cape: 0x1a2a5a },
   rodrigo: { tunic: 0xd0a040, legs: 0xb8bcc4, helm: 0xe8d090, plate: true, weapon: 'martelo', shield: 0x2f4a8a, scale: 1.3, cape: 0x2f4a8a, tabard: 0xd0a040 },
@@ -175,7 +178,7 @@ function quadruped(look) {
   const g = new THREE.Group();
   const body = new THREE.Group();
   g.add(body);
-  const extra = look.glow ? { emissive: 0x2a6aaa, transparent: true, opacity: 0.85 } : {};
+  const extra = look.glow ? { emissive: typeof look.glow === 'number' ? look.glow : 0x2a6aaa, transparent: true, opacity: 0.85 } : {};
   const c = look.color;
   body.add(box(0.36, 0.34, 0.9, c, 0, 0.62, 0, extra));
   const head = pivot(0, 0.78, -0.5, box(0.3, 0.28, 0.32, c, 0, 0, -0.08, extra), box(0.16, 0.14, 0.2, c, 0, -0.04, -0.3, extra), box(0.07, 0.12, 0.06, c, -0.09, 0.18, -0.02, extra), box(0.07, 0.12, 0.06, c, 0.09, 0.18, -0.02, extra));
@@ -430,13 +433,15 @@ export function buildModel(a) {
     else if (look.golem) m = golem(look);
     else if (look.wizard) m = wizardModel(a.outfit, ROBES[(a.robe ?? 0) % ROBES.length], skin);
     else m = humanoid(a.team === 0 && !a.def.villager ? { ...look, tabard: 0x2f62c8, shield: look.shield && 0x2f62c8, hood: look.hood && 0x2f4a7a, cape: look.cape && 0x2f62c8 } : look, look.tunic, skin);
-    if (look.ghost) {
+    // fantasma (e a cópia de sombra do Espelho Traidor): meio transparente, com brilho
+    const ghost = a.shade ? 0x1a0a2a : look.ghost;
+    if (ghost) {
       m.group.traverse(o => {
         if (o.isMesh) {
           o.material = o.material.clone();
           o.material.transparent = true;
-          o.material.opacity = 0.55;
-          o.material.emissive = new THREE.Color(0x5a3a8a);
+          o.material.opacity = a.shade ? 0.7 : 0.55;
+          o.material.emissive = new THREE.Color(typeof ghost === 'number' ? ghost : 0x5a3a8a);
           o.castShadow = false;
         }
       });

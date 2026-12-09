@@ -12,7 +12,7 @@ import { createMatch } from '../src/games/ruina-arcana/core/match.js';
 import { moveActor } from '../src/shared/voxel/physics.js';
 import { createWizard } from '../src/games/ruina-arcana/core/actors.js';
 import { ARENAS, STORY_MAPS } from '../src/games/ruina-arcana/config/maps.js';
-import { MISSIONS, CHAPTERS, missionOpen, nextMission } from '../src/games/ruina-arcana/config/story.js';
+import { MISSIONS, CHAPTERS, missionOpen, nextMission, campaignMissions, villainRank } from '../src/games/ruina-arcana/config/story.js';
 import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT, DARK_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
 import { M, VOXEL, SOLID, isWater, LOGS, setVoxelSize } from '../src/shared/voxel/materials.js';
 import { levelInfo, xpForLevel, unlocked } from '../src/games/ruina-arcana/config/progression.js';
@@ -415,7 +415,202 @@ console.log('Artes das Trevas');
   ok(foe.st.blind > 0, 'Nuvem de Trevas: quem está dentro não enxerga');
   clear();
 
+  ok(SCHOOL_IDS.every(s => SPELLS.filter(x => x.dark && x.school === s).length === 7), `as Artes das Trevas: sete por escola (${SPELLS.filter(s => s.dark).length})`);
   ok(SPELLS.every(s => s.inc && s.inc.length > 2) && new Set(SPELLS.map(s => s.inc)).size === SPELLS.length, `todo feitiço tem o seu encantamento (${SPELLS.length}, nenhum repetido)`);
+}
+
+{
+  // as maldições novas, num mundo só delas (as que cavam o chão por último)
+  const { world, info } = generateWorld(small(ARENAS[0]));
+  const sim = createSim({ world, info, rng: makeRng(17), rules: { difficulty: 'normal' } });
+  const sp = info.spawns[0];
+  const me = sim.spawnWizard({ name: 'Tenébrio', team: 0, levels: Object.fromEntries(SCHOOL_IDS.map(s => [s, 100])), local: true }, sp.x * V, sp.y * V + 1, sp.z * V);
+  sim.player = me;
+  const step = n => {
+    for (let i = 0; i < n; i++) sim.step(1 / 60);
+  };
+  const clear = () => {
+    for (const a of sim.actors.slice()) if (a !== me) sim.remove(a);
+    sim.effects.length = 0;
+    sim.projectiles.length = 0;
+  };
+  const castAt = (id, foe, frames = 30) => {
+    me.mana = me.maxMana;
+    me.cds = {};
+    me.spells[0] = id;
+    me.slot = 0;
+    me.input.aim = foe ? [foe.x, foe.y + 1, foe.z] : [me.x, me.y + 1, me.z - 10];
+    if (foe) me.input.yaw = me.yaw = Math.atan2(-(foe.x - me.x), -(foe.z - me.z));
+    me.input.castStart = true;
+    me.input.cast = true;
+    for (let i = 0; i < frames; i++) {
+      if (foe) me.input.aim = [foe.x, foe.y + 1, foe.z];
+      sim.step(1 / 60);
+    }
+    me.input.cast = false;
+    step(5);
+  };
+  const ahead = (kind, d = 10, dx = 0) => sim.spawnCreature(kind, me.x + dx, me.y + 1, me.z - d, { team: 1 });
+  step(30);
+  let foe;
+  const castRaw = id => {
+    me.cds = {};
+    me.spells[0] = id;
+    me.slot = 0;
+    me.input.castStart = true;
+    me.input.cast = true;
+    step(2);
+    me.input.cast = false;
+    step(2);
+  };
+  const near = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+  me.hp = me.maxHp;
+
+  foe = ahead('guerreiro', 10);
+  castAt('ossos', foe, 30);
+  ok(foe.st.root > 0 && foe.st.slow > 0 && foe.hp < foe.maxHp, 'Maldição Quebra-Ossos: preso no lugar e depois lento');
+  clear();
+
+  const row = [0, 3, 6].map(dx => ahead('guerreiro', 10, dx));
+  castAt('relampago_negro', row[0], 2);
+  const lost = row.map(a => a.maxHp - a.hp);
+  ok(lost.every(x => x > 0) && lost[2] > lost[0] * 0.9, `Relâmpago Negro: pula pelos três sem enfraquecer (${lost.map(Math.round).join(', ')})`);
+  clear();
+
+  foe = ahead('guerreiro', 10);
+  castAt('murchar', foe, 20);
+  ok(foe.st.bleed > 0 && foe.st.slow > 0, 'Maldição Murchadora: apodrece por dentro e fica lento');
+  clear();
+
+  foe = ahead('guerreiro', 20);
+  castAt('correntes', foe, 4);
+  const pulled = near(foe, me);
+  clear();
+  const chief = ahead('rodrigo', 16);
+  castAt('correntes', chief, 4);
+  ok(pulled < 3 && near(chief, me) > 10, `Corrente Negra: arrasta o guerreiro até os pés (${pulled.toFixed(1)} m); o chefe só tropeça`);
+  clear();
+
+  foe = ahead('mago', 12);
+  castAt('sufocar', foe, 30);
+  ok(foe.st.silence > 0 && foe.st.bleed > 0, 'Maldição Sufocante: o mago fica sem conjurar e perde vida');
+  clear();
+
+
+  castAt('caes', null, 4);
+  ok(sim.actors.filter(a => a.kind === 'caoNegro' && a.team === me.team).length === 2, 'Cães das Sombras: dois cães negros do lado de Tenébrio');
+  clear();
+
+  castAt('sombra', null, 4);
+  const shadow = sim.actors.find(a => a.kind === 'sombra');
+  ok(shadow && shadow.team === me.team && shadow.spells.includes('lacero'), 'Sombra Viva: a sombra de Tenébrio luta com as maldições dele');
+  clear();
+
+  castAt('espectros', null, 4);
+  ok(sim.actors.filter(a => a.kind === 'espectro' && a.team === me.team).length === 2, 'Espectros Famintos: dois espectros do lado de Tenébrio');
+  clear();
+
+  me.hp = me.maxHp;
+  me.mana = 10;
+  castRaw('sangue');
+  ok(me.hp < me.maxHp - 25 && me.mana > 100, `Sangue por Magia: vida por mana (vida ${Math.round(me.hp)}, mana ${Math.round(me.mana)})`);
+  me.hp = me.maxHp;
+
+  castAt('mortos', null, 4);
+  me.hp = 40;
+  me.mana = me.maxMana;
+  castRaw('sacrificio');
+  ok(sim.actors.filter(a => a.kind === 'servo' && a.alive).length === 2 && me.hp > 100, `Sacrifício: um servo vira cinza e a vida dele passa para Tenébrio (vida ${Math.round(me.hp)})`);
+  clear();
+
+  const ring = [-4, 0, 4].map(dx => ahead('guerreiro', 5, dx));
+  me.hp = 40;
+  castAt('colheita', null, 2);
+  ok(ring.every(a => a.hp < a.maxHp) && me.hp > 70, `Colheita de Almas: tira de cada um e cura Tenébrio (vida ${Math.round(me.hp)})`);
+  clear();
+  me.hp = me.maxHp;
+
+  foe = ahead('guerreiro', 6);
+  const friend = sim.spawnCreature('guerreiro', me.x + 1.5, me.y + 1, me.z - 6, { team: me.team });
+  foe.st.stun = friend.st.stun = 5;
+  friend.hp = 30;
+  castAt('profano', foe, 60);
+  ok(foe.hp < foe.maxHp && foe.st.slow > 0 && friend.hp > 30, 'Círculo Profano: o inimigo apodrece e o aliado se cura');
+  clear();
+
+  castRaw('filacterio');
+  const stone = [me.x, me.z];
+  sim.place(me, me.x + 15, me.y + 1, me.z + 10);
+  sim.damage(me, 99999, { type: 'magic' });
+  ok(me.alive && me.hp === me.maxHp && Math.hypot(me.x - stone[0], me.z - stone[1]) < 1.5 && !(me.st.phyl > 0), 'Filactério: Tenébrio cai longe e levanta junto da pedra, com a vida cheia');
+
+  const mad = ahead('guerreiro', 10),
+    buddy = ahead('guerreiro', 10, 2);
+  castAt('loucura', mad, 20);
+  ok(mad.st.frenzy > 0, 'Maldição da Loucura: o guerreiro enlouquece e ataca quem estiver perto');
+  clear();
+
+  foe = ahead('mago', 10);
+  foe.mana = foe.maxMana;
+  castAt('desespero', foe, 30);
+  ok(foe.st.dread > 0 && foe.st.slow > 0 && foe.mana < foe.maxMana * 0.65, 'Maldição do Desespero: leva mais dano, anda arrastado e perde mana');
+  clear();
+
+  const nap = [-2, 0, 2].map(dx => ahead('guerreiro', 12, dx));
+  castAt('sono', nap[1], 2);
+  const slept = nap.every(a => a.st.sleep > 0 && a.st.stun > 0);
+  sim.damage(nap[0], 5, { from: me, type: 'magic' });
+  ok(slept && nap[0].st.stun === 0 && nap[1].st.sleep > 0, 'Sono da Morte: os três dormem; quem leva dano acorda');
+  clear();
+
+  foe = ahead('cavaleiro', 10);
+  castAt('traidor', foe, 30);
+  ok(sim.actors.some(a => a.kind === 'cavaleiro' && a.team === me.team && a.shade && a.life > 0), 'Espelho Traidor: uma cópia de sombra do cavaleiro luta por Tenébrio');
+  clear();
+
+  foe = ahead('guerreiro', 10);
+  const c0 = [foe.x, foe.z];
+  castAt('gaiola', foe, 4);
+  const cg = sim.effects.find(e => e.type === 'conjured' && e.mat === M.bone);
+  const bones = cg ? cg.voxels.filter(([x, y, z]) => world.get(x, y, z) === M.bone).length : 0;
+  step(150);
+  const inside = Math.hypot(foe.x - c0[0], foe.z - c0[1]);
+  if (cg) cg.t = 0; // desfaz a gaiola antes do próximo teste
+  step(2);
+  ok(bones > 60 && inside < 1.5 && !cg?.voxels.some(([x, y, z]) => world.get(x, y, z) === M.bone), `Gaiola de Ossos: ${bones} voxels de osso, o guerreiro não sai (${inside.toFixed(1)} m do meio) e ela se desfaz`);
+  clear();
+
+  foe = ahead('guerreiro', 8);
+  const from = [me.x, me.z];
+  castAt('fumaca', foe, 2);
+  const flew = Math.hypot(me.x - from[0], me.z - from[1]);
+  ok(flew > 8 && foe.st.blind > 0 && foe.hp < foe.maxHp, `Voo de Fumaça Negra: atravessa o guerreiro (${flew.toFixed(1)} m), que leva dano e fica cego`);
+  sim.place(me, sp.x * V, sp.y * V + 1, sp.z * V);
+  step(30);
+  clear();
+
+  foe = ahead('guerreiro', 8);
+  castAt('serpente', foe, 120);
+  ok(!foe.alive || (foe.hp < foe.maxHp && foe.st.burn > 0), 'Serpente de Fogo Maldito: rasteja até o guerreiro e o põe em chamas');
+  clear();
+
+  const mid = ahead('guerreiro', 16);
+  const side = ahead('guerreiro', 16, 6);
+  mid.st.stun = side.st.stun = 5;
+  castAt('fenda', mid, 2);
+  const rift = sim.effects.find(e => e.spell?.id === 'fenda');
+  const p0 = rift ? [rift.center[0], rift.center[2]] : [mid.x, mid.z];
+  const d0 = Math.hypot(side.x - p0[0], side.z - p0[1]);
+  step(60);
+  const d1 = Math.hypot(side.x - p0[0], side.z - p0[1]);
+  ok(d1 < d0 - 1.5, `Fenda do Vazio: puxa para o centro (${d0.toFixed(1)} → ${d1.toFixed(1)} m)`);
+  step(300);
+  clear();
+
+  foe = ahead('guerreiro', 14);
+  castAt('sepultura', foe, 10);
+  ok(foe.st.root > 0 || !foe.alive, 'Cova Aberta: quem cai na cova fica preso');
+  clear();
 }
 
 console.log('Arena');
@@ -639,9 +834,20 @@ ok(unlocked(zero).length === SPELLS.filter(s => s.tier === 0 && !s.dark).length,
 ok(unlocked(zero, false, true).length === SPELLS.filter(s => s.tier === 0).length && SPELLS.some(s => s.dark && s.tier === 0), 'o vilão também tem as Artes das Trevas de Novato');
 ok(unlocked({}, true).length === SPELLS.length, 'campo livre: todas');
 {
-  const p = sanitize({ loadout: ['lacero', 'faisca'], vilao: { loadout: ['nex', 'nada', 'lacero'], xp: { ilusao: -1 }, done: ['V1-1', 'zzz'] } });
+  const p = sanitize({ loadout: ['lacero', 'faisca'], vilao: { loadout: ['nex', 'nada', 'lacero', 'ruina'], xp: { ilusao: -1 }, done: ['V1-1', 'zzz'] } });
   ok(p.loadout[0] === DEFAULT_LOADOUT[0] && p.loadout[1] === 'faisca', 'o aprendiz não leva Artes das Trevas na varinha');
-  ok(levelInfo(p.vilao.xp.ilusao).level === 15 && p.vilao.loadout[0] === DARK_LOADOUT[0] && p.vilao.loadout[1] === DARK_LOADOUT[1] && p.vilao.loadout[2] === 'lacero' && p.vilao.done.join() === 'V1-1', 'o vilão começa Aprendiz, a maldição de Especialista sai da varinha e as missões dele ficam à parte');
+  ok(levelInfo(p.vilao.xp.ilusao).level === 62 && p.vilao.loadout[0] === 'nex' && p.vilao.loadout[1] === DARK_LOADOUT[1] && p.vilao.loadout[2] === 'lacero' && p.vilao.loadout[3] === DARK_LOADOUT[3] && p.vilao.done.join() === 'V1-1', 'o vilão começa Especialista (na V1-2 já está no 62): a Maldição do Fim fica, a Ruína de Mestre sai da varinha, e as missões dele ficam à parte');
+  ok(DARK_LOADOUT.every(id => SPELLS.find(s => s.id === id).dark) && DARK_LOADOUT.includes('fogo_maldito'), 'a varinha do começo de Tenébrio: só Artes das Trevas (com fogo para a primeira vila)');
+  const fresh = sanitize({});
+  ok(levelInfo(fresh.vilao.xp.destruicao).level === 60 && levelInfo(fresh.xp.destruicao).level === 0, 'save novo: Tenébrio Especialista, o aprendiz do zero');
+}
+{
+  const v = campaignMissions('vilao');
+  const at = n => Object.fromEntries(SCHOOL_IDS.map(s => [s, n]));
+  const darkOpen = n => unlocked(at(n), false, true).filter(id => SPELLS.find(s => s.id === id).dark).length;
+  ok(v.every((m, i) => m.rank >= 60 && (!i || m.rank >= v[i - 1].rank)) && villainRank([]) === 60 && villainRank(v.map(m => m.id)) === 100, `Tenébrio sobe a cada missão (${v.map(m => m.rank).join(' → ')}, e 100 no fim)`);
+  const mestre = v.find(m => m.rank >= 85);
+  ok(mestre.id === 'V5-2' && darkOpen(60) === 30 && darkOpen(mestre.rank) === 35 && !unlocked(at(80), false, true).includes('ruina'), 'na primeira missão, 30 das 35 maldições; depois da última página do grimório (V5-2), as de Mestre');
 }
 ok(missionOpen('V1-1', []) && missionOpen('1-1', []) && !missionOpen('V1-2', ['1-1']) && missionOpen('V1-2', ['V1-1']) && nextMission('7-4') === null && nextMission('V6-2').id === 'V6-3', 'as duas campanhas começam abertas e seguem cada uma a sua ordem');
 {

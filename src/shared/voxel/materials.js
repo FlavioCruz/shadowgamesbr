@@ -94,7 +94,9 @@ const RAW = [
   [65, 'mirror', 'Vidro espelhado', 0x4a7596, 0.5, 0.6, 0, 0, 0, 'solid', 22],
   [66, 'steel', 'Aço', 0x7d858e, 7, 8, 0, 0, 0, 'solid', 19],
   [67, 'brickRubble', 'Entulho de tijolo', 0x98705c, 1.4, 2, 0, 0, 0, 'solid', 6],
-  [68, 'paintWhite', 'Parede branca', 0xeeeae2, 1.8, 2.4, 0, 0, 0, 'solid', 24]
+  [68, 'paintWhite', 'Parede branca', 0xeeeae2, 1.8, 2.4, 0, 0, 0, 'solid', 24],
+  // Ruína Arcana: a gaiola das Artes das Trevas
+  [69, 'bone', 'Osso conjurado', 0xd8cfb8, 4, 4.5, 0, 0, 0, 'solid', 0]
 ];
 
 export const MATERIALS = RAW.map(([id, key, n, color, hard, cut, flam, burn, into, kind, pattern]) => ({

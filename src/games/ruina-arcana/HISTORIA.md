@@ -42,112 +42,59 @@ Pesadelo) e *maldição* (as das trevas).
 
 ### As Artes das Trevas
 
-Só o vilão (e o campo livre) usa. Estão espalhadas pelas mesmas cinco escolas e sobem de nível com elas; o
-vilão também sabe todos os feitiços comuns — o que o lado bom sabe, ele sabe.
+Só o vilão (e o campo livre) usa. São 35, sete em cada uma das cinco escolas, em todos os graus, e sobem de
+nível com elas; o vilão também sabe todos os feitiços comuns — o que o lado bom sabe, ele sabe. No grimório
+dele, as das trevas vêm primeiro.
 
-| Escola      | Feitiço                 | Encantamento      | O que faz                                                  |
-| ----------- | ----------------------- | ----------------- | ---------------------------------------------------------- |
-| Destruição  | Maldição Dilacerante    | Lacero            | cortes invisíveis que fazem sangrar                        |
-| Destruição  | Fogo Maldito            | Ignis Inferus     | jato de fogo mais forte e mais longo                       |
-| Destruição  | Maldição do Fim         | Nex Aeterna       | raio negro: quem não é chefe (nem bruxo) cai na hora       |
-| Destruição  | Ruína                   | Omnia in Cinerem  | esfera negra que implode numa cratera e deixa o chão em cinza |
-| Alteração   | Toque de Cinza          | Cinis Fias        | desfaz até pedra de muralha, sem fogo; deixa lento          |
-| Alteração   | Nuvem de Trevas         | Tenebrae Veniant  | nuvem que cega e sufoca quem está dentro                    |
-| Conjuração  | Erguer os Mortos        | Surgite Cineres   | três servos de cinza lutam por você                         |
-| Conjuração  | Colosso de Cinzas       | Colossus Cineris  | gigante de cinza e brasa que esmaga muralhas               |
-| Restauração | Dreno de Vida           | Vitam Haurio      | o dano que faz, você cura                                   |
-| Restauração | Pacto das Cinzas        | Non Moriar        | por 10 segundos, a vida não desce de 1                      |
-| Ilusão      | Maldição do Tormento    | Doleas            | o alvo se contorce de dor e não faz nada                    |
-| Ilusão      | Maldição da Submissão   | Servias           | o alvo passa a servir você até cair                         |
-| Ilusão      | Sol Negro               | Sol Niger         | todo inimigo em volta foge e fica fraco                     |
-
-## Personagens
-
-- **Você, o aprendiz** — o último aluno de Alarico. O nome é o que o jogador escolher.
-- **Mestre Alarico** — velho bruxo que vive numa torre perto de Pedravale. Sobrevivente da geração da Ruína;
-  sabe mais do que conta.
-- **Lia, a ferreira** — a voz de Pedravale. Prática, desconfia de magia mas confia no aprendiz.
-- **Dente-de-Lobo** — chefe do Bando do Corvo, ladrões de estrada. Trabalha por moedas cinzentas.
-- **Barão Ulrico** — nobre das terras do sul; queima a colheita dos camponeses para comprar a terra barato.
-- **Grão-Mestre Bertrand** — líder da Ordem do Martelo. Não é vilão: é teimoso e foi enganado.
-- **Arquimaga Vésper** — antiga colega de estudo de Alarico. Lidera o **Conclave Cinzento** e quer abrir o
-  Grimório de Cinzas de novo. É ela quem paga com moedas cinzentas.
-
-## Capítulos e missões
-
-### Capítulo 1 — Os ladrões de Pedravale (mapa: Vale de Pedravale)
-
-1. **A varinha do mestre** — fumaça em Pedravale. O aprendiz atravessa a ponte e expulsa os ladrões da vila
-   (tutorial: Scintillo, Scindo, Aquafluo). Lia conta que eles procuravam um "grimório de cinzas" e pagavam com moedas
-   cinzentas.
-2. **Fumaça na floresta** — o acampamento do Bando do Corvo, na floresta. Queimar as tendas e a paliçada (ou
-   cortar a paliçada). No meio das cinzas, um mapa: o chefe vai atacar a ponte.
-3. **Dente-de-Lobo** — derrubar a ponte antes do reforço e enfrentar o chefe. Ele conta que o homem de manto
-   cinza mandou procurar o Barão Ulrico.
-
-### Capítulo 2 — O ouro do Barão (mapa: Baronia de Ulrico)
-
-1. **Os campos em chamas** — os mercenários do barão incendeiam Trigal. Apagar o fogo e expulsá-los. Metade
-   dos camponeses agradece; a outra metade faz o sinal contra bruxaria.
-2. **O moinho** — aguentar as ondas da tropa do barão em Moinhos. Uma ordem assinada: "Paga a senhora de
-   cinza."
-3. **O cerco do forte** — a milícia de Pedravale e Moinhos vem junto (guerreiros, arqueiros, cavaleiros, duas
-   catapultas e um aríete) e o aprendiz comanda o ataque ao forte de Ulrico: arrombar o portão, tomar o pátio,
-   vencer o barão. Ele confessa que contou à Ordem que foi a magia do aprendiz que queimou os campos.
-
-### Capítulo 3 — A Ordem do Martelo (mapa: Rocaferro)
-
-1. **Cavaleiros na estrada** — uma coluna de cavaleiros marcha para Pedravale. Escudo de aço segura magia de
-   frente: raio, levitação e atordoar resolvem. Bertrand manda uma carta: "entregue-se ou a vila arde".
-2. **As muralhas de Rocaferro** — abrir um buraco na muralha (sem derrubar casa de padeiro) e vencer a
-   guarnição.
-3. **O Grão-Mestre** — o duelo com Bertrand na fortaleza. Ele descobre que as "provas" vieram de Vésper.
-
-### Capítulo 4 — O Conclave Cinzento (mapa: Rocaferro e Picos do Conclave)
-
-1. **O cerco de Rocaferro** — o exército do Conclave cerca a fortaleza de Bertrand, agora aliado. Alarico
-   ensina a magia Reconstruir: o castelo tem que terminar de pé (as magias do próprio aprendiz também contam).
-   Bertrand promete que a Ordem não caça mais quem defendeu Rocaferro.
-2. **As torres de vigia** — derrubar as duas torres que dão os olhos de Vésper sobre o reino.
-3. **Duelo na neve** — os discípulos do Conclave tentam cansar o aprendiz antes da torre principal.
-4. **A Arquimaga** — Vésper no topo da Torre do Conclave. Vencida, o grimório vai para o fundo do lago, e
-   Alarico diz que o aprendiz já não é aprendiz.
-
-### Capítulo 5 — As cinzas de Pedravale (mapa: Vale de Pedravale)
-
-1. **A volta para casa** — três meses depois, Pedravale foi queimada de noite por gente de manto cinza: os
-   Cinzentos, seguidores que sobraram de Vésper. Apagar o que ainda arde e expulsá-los.
-2. **Pedra sobre pedra** — reconstruir a vila com a magia Reconstruir. Os moradores voltam conforme as casas
-   ficam de pé: o moleiro, a forja da Lia, a taverna.
-3. **A noite dos mantos cinza** — os Cinzentos voltam para terminar o serviço; defender e reconstruir ao mesmo
-   tempo. Um prisioneiro revela o nome da chefe, Corvina, e o lugar: o Lago de Prata, onde Alarico jogou o
-   grimório.
-
-### Capítulo 6 — O Lago de Prata (mapa: Lago de Prata)
-
-1. **Remanso em chamas** — a vila de pescadores na margem do lago; os Cinzentos queimaram os barcos. Nádia, a
-   barqueira, conta que eles descem toda noite até a torre afogada.
-2. **O acampamento da margem** — queimar o acampamento (lona, tronco e barris de óleo). O mapa deles marca a
-   torre afogada com a data de hoje.
-3. **Corvina** — o duelo com a discípula de Vésper (gelo e raio) na Torre Afogada. Ela perde, mas o grimório
-   já está a caminho da capital.
-
-### Capítulo 7 — Valmira (mapa: Valmira, a capital)
-
-1. **A capital em chamas** — apagar os incêndios de Valmira com a Ordem de Bertrand segurando as ruas. A
-   rainha chama o bruxo de Pedravale, pela primeira vez em cem anos.
-2. **O Paço Real** — defender o paço com o exército da Ordem enquanto Corvina lê a última página.
-3. **O Arauto de Cinzas** — o grimório refez Corvina em cinza. Fogo não serve; água e gelo, sim. O livro vira
-   cinza de verdade, junto com quem o leu.
-4. **Valmira de pé** — reconstruir a capital. Pedravale vem ajudar com a forja numa carroça, os barcos voltam
-   ao rio e o sino da catedral toca para um bruxo. Alarico quer abrir uma escola: magia não precisa mais ser
-   segredo.
+| Escola      | Grau         | Feitiço                  | Encantamento      | O que faz                                                    |
+| ----------- | ------------ | ------------------------ | ----------------- | ------------------------------------------------------------ |
+| Destruição  | Novato       | Maldição Dilacerante     | Lacero            | cortes invisíveis que fazem sangrar                          |
+| Destruição  | Aprendiz     | Maldição Quebra-Ossos    | Ossifrago         | o alvo fica preso no lugar e depois lento                    |
+| Destruição  | Adepto       | Relâmpago Negro          | Fulgur Atrum      | raio que pula para cinco inimigos sem enfraquecer            |
+| Destruição  | Adepto       | Fogo Maldito             | Ignis Inferus     | jato de fogo mais forte e mais longo                         |
+| Destruição  | Especialista | Maldição do Fim          | Nex Aeterna       | raio negro: quem não é chefe (nem bruxo) cai na hora         |
+| Destruição  | Especialista | Serpente de Fogo Maldito | Anguis Inferus    | serpente de chamas que caça o inimigo mais perto             |
+| Destruição  | Mestre       | Ruína                    | Omnia in Cinerem  | esfera negra que implode numa cratera e deixa o chão em cinza |
+| Alteração   | Novato       | Maldição Murchadora      | Marcesco          | o chão seca em volta; o alvo apodrece, sangra e fica lento   |
+| Alteração   | Aprendiz     | Toque de Cinza           | Cinis Fias        | desfaz até pedra de muralha, sem fogo; deixa lento            |
+| Alteração   | Aprendiz     | Corrente Negra           | Catena Trahat     | arrasta o alvo até os pés de quem conjura                    |
+| Alteração   | Adepto       | Nuvem de Trevas          | Tenebrae Veniant  | nuvem que cega e sufoca quem está dentro                      |
+| Alteração   | Adepto       | Maldição Sufocante       | Spiritum Aufero   | sem ar: não conjura, se atrapalha com a arma e perde vida    |
+| Alteração   | Especialista | Voo de Fumaça Negra      | Fumus Fiam        | vira fumaça e voa 30 m, cegando quem atravessa               |
+| Alteração   | Mestre       | Cova Aberta              | Terra Devoret     | a terra engole quem está no ponto mirado e prende            |
+| Conjuração  | Novato       | Erguer os Mortos         | Surgite Cineres   | três servos de cinza lutam por você                           |
+| Conjuração  | Aprendiz     | Cães das Sombras         | Canes Umbrae      | dois cães negros cuja mordida faz sangrar                    |
+| Conjuração  | Adepto       | Gaiola de Ossos          | Carcer Ossium     | costelas de osso prendem o alvo por 12 segundos               |
+| Conjuração  | Adepto       | Sombra Viva              | Umbra Surgat      | a sua sombra luta do seu lado com as suas maldições          |
+| Conjuração  | Especialista | Espectros Famintos       | Umbrae Esurientes | dois espectros que sugam a vida (e ela cura você)            |
+| Conjuração  | Especialista | Fenda do Vazio           | Vorago            | rasgo no espaço que puxa tudo para o centro e explode        |
+| Conjuração  | Mestre       | Colosso de Cinzas        | Colossus Cineris  | gigante de cinza e brasa que esmaga muralhas                 |
+| Restauração | Novato       | Dreno de Vida            | Vitam Haurio      | o dano que faz, você cura                                     |
+| Restauração | Aprendiz     | Sangue por Magia         | Sanguis in Vim    | 30 de vida por 120 de mana                                   |
+| Restauração | Aprendiz     | Sacrifício               | Pro Me Morere     | uma invocação sua vira cinza e a vida dela passa para você   |
+| Restauração | Adepto       | Colheita de Almas        | Animas Meto       | um pedaço da vida de cada inimigo em volta, e cura você      |
+| Restauração | Especialista | Círculo Profano          | Profanum Sit      | cura os seus e machuca os inimigos dentro do círculo         |
+| Restauração | Especialista | Pacto das Cinzas         | Non Moriar        | por 10 segundos, a vida não desce de 1                        |
+| Restauração | Mestre       | Filactério               | Anima Divisa      | um pedaço da alma numa pedra: quem cai, levanta ali          |
+| Ilusão      | Novato       | Maldição da Loucura      | Insanias          | o alvo ataca quem estiver mais perto, amigo ou inimigo       |
+| Ilusão      | Aprendiz     | Maldição do Tormento     | Doleas            | o alvo se contorce de dor e não faz nada                      |
+| Ilusão      | Adepto       | Maldição do Desespero    | Spes Nulla        | leva mais dano, anda arrastado, perde mana (até chefe)       |
+| Ilusão      | Adepto       | Sono da Morte            | Dormiant          | todos em volta dormem até levar dano                         |
+| Ilusão      | Especialista | Maldição da Submissão    | Servias           | o alvo passa a servir você até cair                           |
+| Ilusão      | Especialista | Espelho Traidor          | Imago Hostis      | uma cópia de sombra do inimigo luta do seu lado              |
+| Ilusão      | Mestre       | Sol Negro                | Sol Niger         | todo inimigo em volta foge e fica fraco                       |
 
 ## A campanha do vilão — O Senhor das Cinzas (cem anos antes)
 
 Você é **Tenébrio**, expulso da Academia Real, com a jovem **Vésper** como discípula (é por isso que, cem
-anos depois, ela quer abrir o livro de novo). O objetivo dele é um só: ver tudo virar cinza. Ele começa
-Aprendiz em todas as escolas e tem o seu próprio grimório e progresso, separados dos do aprendiz.
+anos depois, ela quer abrir o livro de novo). O objetivo dele é um só: ver tudo virar cinza. Tem o seu próprio grimório e progresso, separados dos do
+aprendiz.
+
+Ele foi o melhor aluno que a Academia já teve, e o jogo trata ele assim: começa **Especialista** em todas as
+escolas (30 das 35 maldições já na mão, e a varinha só com Artes das Trevas) e cada missão tem um nível
+mínimo, que sobe de 60 a 96. Ele vira **Mestre** depois de escrever a última página do Grimório de Cinzas
+(Capítulo V), quando abrem a Ruína, a Cova Aberta, o Colosso, o Filactério e o Sol Negro; terminada a
+campanha, fica no nível 100. Os inimigos da campanha dele têm 25% mais vida: o reino se defende com tudo.
 
 Personagens: **Vésper, a discípula**; **Alarico, o aluno** (o queridinho da Academia, que sobrevive e jura
 acabar com a Ruína); **Capitã Brites** (a guarda de Pedravale); **Barão Godino** (avô de Ulrico); **Dom
@@ -156,7 +103,7 @@ Inês, a Arquimaga da Corte**; e **o Grimório de Cinzas**, que fala com quem o 
 
 ### Capítulo I — O expulso (mapa: Vale de Pedravale)
 
-1. **O primeiro incêndio** — pôr fogo em Pedravale e vencer a guarda da vila (Scintillo e Lacero).
+1. **O primeiro incêndio** — pôr fogo em Pedravale e vencer a guarda da vila (Ignis Inferus e Lacero).
 2. **Os mortos do vale** — no cemitério debaixo das ruínas, erguer os mortos (Surgite Cineres), aguentar a
    guarda e vencer a Capitã Brites.
 
@@ -182,7 +129,7 @@ Inês, a Arquimaga da Corte**; e **o Grimório de Cinzas**, que fala com quem o 
 ### Capítulo V — O Lago de Prata (mapa: Lago de Prata)
 
 1. **A última página** — proteger a torre do lago por dois minutos enquanto o grimório é terminado. O livro fala
-   pela primeira vez.
+   pela primeira vez, e Tenébrio passa a saber tudo o que está escrito nele: vira Mestre.
 2. **Remanso** — arrasar a vila que deu os barcos ao rei. O lago engole a margem e a torre afunda: a **Torre
    Afogada**, onde Alarico, cem anos depois, vai jogar o grimório.
 

@@ -54,7 +54,10 @@ export function openBook(opts) {
         sec.querySelector('.lvl').textContent = opts.all ? t('Nível {n} · {tier}', { n: 100, tier: tier.n }) : info.max ? t('Nível {n} · {tier}', { n: level, tier: tier.n }) : t('Nível {n} · {tier} · {a}/{b}', { n: level, tier: tier.n, a: Math.floor(info.into), b: info.need });
         sec.querySelector('.bar i').style.width = `${opts.all || info.max ? 100 : (info.into / info.need) * 100}%`;
         const list = sec.querySelector('.spells');
-        for (const s of SPELLS.filter(x => x.school === school.id && (opts.dark || !x.dark))) {
+        // no grimório do vilão, as Artes das Trevas vêm primeiro
+        const list0 = SPELLS.filter(x => x.school === school.id && (opts.dark || !x.dark));
+        if (opts.dark && !opts.all) list0.sort((x, y) => (y.dark ? 1 : 0) - (x.dark ? 1 : 0));
+        for (const s of list0) {
           const open = level >= spellLevel(s) || (opts.extra || []).includes(s.id);
           const b = document.createElement('button');
           b.type = 'button';

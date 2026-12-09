@@ -493,8 +493,15 @@ function swing(sim, a, w) {
     const d = Math.hypot(dx, dz);
     if (d > w.reach + b.r + 0.3 || Math.abs(b.y - a.y) > 2.2) continue;
     if ((dx * fx + dz * fz) / (d || 1) < 0.35) continue;
-    sim.damage(b, w.dmg, { from: a, type: w.burn ? 'fire' : 'blunt', spell: a.kind, dir: [fx, fz], melee: true });
+    const dealt = sim.damage(b, w.dmg, { from: a, type: w.burn ? 'fire' : 'blunt', spell: a.kind, dir: [fx, fz], melee: true });
     if (w.burn && b.st.wet <= 0) b.st.burn = Math.max(b.st.burn, 3);
+    // as invocações das trevas: a mordida que sangra, o toque frio que suga a vida para o dono
+    if (w.bleed && b.alive && !b.def?.siege) b.st.bleed = Math.max(b.st.bleed, w.bleed);
+    if (w.chill && b.alive) b.st.slow = Math.max(b.st.slow, w.chill);
+    if (w.drain && dealt > 0) {
+      const owner = a.owner != null ? sim.actorById(a.owner) : null;
+      if (owner?.alive) owner.hp = Math.min(owner.maxHp, owner.hp + dealt * w.drain);
+    }
     sim.push(b, fx * (a.def.big ? 8 : 3), a.def.big ? 5 : 2, fz * (a.def.big ? 8 : 3));
     hitAny = true;
   }
@@ -560,8 +567,8 @@ function mageAttack(sim, a, target, dist, dt, diff) {
 
 /* ------------------------------------------------------------------ bruxos-bot */
 
-const ATTACK = ['faisca', 'bola', 'centelha', 'gelo', 'atordoar', 'desarmar', 'lamina', 'cruzado', 'meteoro', 'torrente', 'maremoto', 'terremoto', 'guilhotina', 'empurrao', 'inferno', 'furia', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'luz', 'pesadelo', 'encanto', 'cometa', 'pedregulho', 'raizes', 'tornado', 'banir', 'silencio', 'cegueira'];
-const GROUND = new Set(['terremoto', 'meteoro', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'santuario', 'cometa', 'raizes', 'tornado', 'silencio']);
+const ATTACK = ['faisca', 'bola', 'centelha', 'gelo', 'atordoar', 'desarmar', 'lamina', 'cruzado', 'meteoro', 'torrente', 'maremoto', 'terremoto', 'guilhotina', 'empurrao', 'inferno', 'furia', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'luz', 'pesadelo', 'encanto', 'cometa', 'pedregulho', 'raizes', 'tornado', 'banir', 'silencio', 'cegueira', 'lacero', 'ossos', 'relampago_negro', 'fogo_maldito', 'nex', 'murchar', 'cinza', 'correntes', 'sufocar', 'sepultura', 'dreno', 'loucura', 'tormento', 'desespero', 'sono', 'submissao', 'traidor', 'ruina'];
+const GROUND = new Set(['terremoto', 'meteoro', 'trovao', 'chuva_fogo', 'runa', 'abismo', 'nevasca', 'santuario', 'cometa', 'raizes', 'tornado', 'silencio', 'sepultura', 'sono']);
 
 /** Escolhe e solta uma magia (bots e magos inimigos). */
 function wizardSpells(sim, a, target, dist, see, dt, diff) {
@@ -616,7 +623,7 @@ function wizardSpells(sim, a, target, dist, see, dt, diff) {
   if (incoming && has('escudo') && sim.rng() < 0.35 * diff.spells) return void use('escudo', 0.7);
   if (!see) return;
   // invocações primeiro
-  for (const id of ['elemental', 'cavaleiro_esp', 'urso', 'golem', 'arqueiro_esp', 'lobo', 'espadas', 'sosia']) if (has(id) && dist < 35 && sim.rng() < 0.5) return void use(id);
+  for (const id of ['colosso', 'elemental', 'espectros', 'cavaleiro_esp', 'urso', 'golem', 'sombra', 'arqueiro_esp', 'caes', 'mortos', 'lobo', 'espadas', 'sosia']) if (has(id) && dist < 35 && sim.rng() < 0.5) return void use(id);
   if (has('anel_fogo') && dist < 5.5 && sim.rng() < 0.4) return void use('anel_fogo');
   if (has('purificar') && (a.st.burn > 0 || a.st.slow > 0 || a.st.root > 0 || a.st.blind > 0) && sim.rng() < 0.4) return void use('purificar');
   if (has('reflexo') && incoming && sim.rng() < 0.3) return void use('reflexo');
@@ -634,7 +641,8 @@ function wizardSpells(sim, a, target, dist, see, dt, diff) {
     if (id === 'empurrao' && dist > 7) v = -1;
     if ((id === 'torrente' || id === 'maremoto') && dist > 25) v = -1;
     if ((id === 'meteoro' || id === 'chuva_fogo' || id === 'nevasca' || id === 'cometa' || id === 'tornado') && dist < (id === 'cometa' ? 18 : 10)) v = -1;
-    if (id === 'encanto' && (target.kind === 'wizard' || target.def?.boss)) v = -1;
+    if ((id === 'encanto' || id === 'submissao' || id === 'traidor' || id === 'loucura') && (target.kind === 'wizard' || target.def?.boss)) v = -1;
+    if ((id === 'sepultura' || id === 'ruina') && dist < 12) v = -1;
     if (id === 'runa' && dist > 14) v = -1;
     if (id === 'guilhotina' && dist > 40) v = -1;
     return v * (0.6 + sim.rng() * 0.8);

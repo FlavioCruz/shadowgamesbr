@@ -4,8 +4,8 @@
  * quanto mais alto, mais forte fica cada um deles (até +60% no 100).
  *
  * Todo feitiço sai da varinha com um encantamento falado (`inc`, em latim de bruxo: não se traduz), que
- * aparece no grimório, na barra e em cima de quem conjura. Os de `dark` são as Artes das Trevas: só o
- * vilão (a campanha de Tenébrio) e o campo livre usam.
+ * aparece no grimório, na barra e em cima de quem conjura. Os de `dark` são as Artes das Trevas (sete
+ * por escola, em todos os graus): só o vilão (a campanha de Tenébrio) e o campo livre usam.
  *
  *   kind   bolt (projétil) · blade (lâmina que corta) · beam (raio instantâneo) · channel (segurando o
  *          botão) · wave (onda que corre pelo chão) · meteor (cai do céu no alvo) · self (em si) ·
@@ -16,6 +16,12 @@
  *   dmg    dano · power = força contra a dureza dos voxels · radius (m) · speed (m/s)
  *   trevas doom (quem não é chefe cai na hora) · drain (cura quem conjura com o dano) · bleed (sangra, s)
  *          · ash (o chão em volta vira cinza) · count (quantos invoca) · dread (inimigo leva mais dano, s)
+ *          · falloff (o raio que pula não enfraquece) · pull (a corrente arrasta até quem conjura) · root
+ *          e silence também nos projéteis · wither (o chão murcha) · smoke (voo de fumaça) · cage
+ *          (gaiola de osso) · serpent (a serpente de fogo que caça) · vortex (a fenda que puxa) ·
+ *          unholy (círculo que cura os seus e machuca os outros) · sleep (dorme até levar dano) ·
+ *          frenzy num alvo só · drainMana · copy (cópia do inimigo do seu lado, s) · cost/gain (vida
+ *          por mana)
  */
 import { localize } from '../i18n.js';
 
@@ -109,27 +115,54 @@ export const SPELLS = [
   { id: 'sosia', school: 'ilusao', tier: 3, kind: 'summon', inc: 'Imago Mea', n: 'Sósia', d: 'Duas cópias suas correm e fingem conjurar, atraindo os inimigos por 12 segundos.', mana: 40, cd: 15, summon: 'sosia', life: 12, color: 0xe0b0ff },
   { id: 'encanto', school: 'ilusao', tier: 3, kind: 'bolt', inc: 'Amicus Fias', n: 'Encantar', d: 'O alvo passa para o seu lado por 15 segundos e luta pelos seus. Não funciona em chefe nem em bruxo.', mana: 45, cd: 12, dmg: 0, speed: 50, radius: 0.5, charm: 15, color: 0xff9ae0 },
   { id: 'furia', school: 'ilusao', tier: 4, kind: 'area', inc: 'Discordia', n: 'Fúria', d: 'Os inimigos em volta do alvo atacam uns aos outros por 10 segundos.', mana: 70, cd: 25, range: 60, radius: 10, frenzy: 10, color: 0xff3a6a },
-  /* ---------------- Artes das Trevas (só o vilão e o campo livre) ---------------- */
+  /* ---------------- Artes das Trevas (só o vilão e o campo livre): sete por escola ---------------- */
+  // destruição
   { id: 'lacero', school: 'destruicao', tier: 0, kind: 'blade', inc: 'Lacero', dark: true, n: 'Maldição Dilacerante', d: 'Cortes invisíveis saem da varinha: rasgam carne mais do que madeira, e quem é cortado sangra por alguns segundos.', mana: 12, cd: 0.6, dmg: 26, speed: 46, width: 1.4, power: 1.2, budget: 6, range: 34, bleed: 4, color: 0xa01a40 },
+  { id: 'ossos', school: 'destruicao', tier: 1, kind: 'bolt', inc: 'Ossifrago', dark: true, n: 'Maldição Quebra-Ossos', d: 'Um estalo seco: os ossos do alvo racham. Ele fica 1,5 segundo preso no lugar e depois anda devagar por 5 segundos.', mana: 20, cd: 1.4, dmg: 30, speed: 62, radius: 0.5, root: 1.5, slow: 5, color: 0xe0d6c0 },
+  { id: 'relampago_negro', school: 'destruicao', tier: 2, kind: 'beam', inc: 'Fulgur Atrum', dark: true, n: 'Relâmpago Negro', d: 'Um raio roxo, quase preto, que pula para até cinco inimigos perto sem perder força a cada pulo. Atordoa um instante.', mana: 32, cd: 1.6, dmg: 30, range: 65, chain: 5, falloff: 1, stun: 0.5, fire: 0.3, color: 0x7a3aff },
   { id: 'fogo_maldito', school: 'destruicao', tier: 2, kind: 'channel', inc: 'Ignis Inferus', dark: true, n: 'Fogo Maldito', d: 'Segure: chamas que não obedecem a ninguém. Queimam mais e vão mais longe que o Bafo de Dragão.', mana: 26, cd: 0.2, dmg: 46, range: 13, fire: 1, color: 0x9a3aff },
   { id: 'nex', school: 'destruicao', tier: 3, kind: 'beam', inc: 'Nex Aeterna', dark: true, n: 'Maldição do Fim', d: 'Um raio negro e silencioso. Quem não é chefe cai na hora; chefe perde um bom pedaço da vida.', mana: 70, cd: 9, dmg: 160, range: 70, chain: 0, stun: 0, fire: 0, doom: true, color: 0x6a2aff },
+  { id: 'serpente', school: 'destruicao', tier: 3, kind: 'storm', inc: 'Anguis Inferus', dark: true, n: 'Serpente de Fogo Maldito', d: 'O fogo maldito toma a forma de uma serpente que rasteja por 8 segundos atrás do inimigo mais perto: queima quem toca e põe fogo em tudo por onde passa.', mana: 70, cd: 18, dmg: 34, range: 50, radius: 2.2, duration: 8, speed: 7, power: 2.4, fire: 1, serpent: true, color: 0xb03aff },
   { id: 'ruina', school: 'destruicao', tier: 4, kind: 'bolt', inc: 'Omnia in Cinerem', dark: true, n: 'Ruína', d: 'O feitiço que deu nome à Ruína: uma esfera negra e lenta que implode onde bate, abre uma cratera de 12 metros sem fogo e deixa o chão em cinza.', mana: 100, cd: 18, dmg: 120, speed: 22, radius: 6, power: 12, blast: true, ash: true, color: 0x3a0a5a },
+  // alteração
+  { id: 'murchar', school: 'alteracao', tier: 0, kind: 'bolt', inc: 'Marcesco', dark: true, n: 'Maldição Murchadora', d: 'O que a maldição toca apodrece: folha, mato e grama secam em volta, e o alvo apodrece por dentro — sangra por 4 segundos e fica lento.', mana: 10, cd: 0.7, dmg: 12, speed: 58, radius: 2.2, bleed: 4, slow: 2, wither: true, color: 0x8a9a3a },
   { id: 'cinza', school: 'alteracao', tier: 1, kind: 'bolt', inc: 'Cinis Fias', dark: true, n: 'Toque de Cinza', d: 'O que a esfera cinzenta toca vira pó: abre um buraco redondo até em pedra de muralha, sem fogo, e deixa lento quem estiver perto.', mana: 24, cd: 1.3, dmg: 22, speed: 48, radius: 1.8, power: 7, blast: true, slow: 2, color: 0xa8a0a0 },
+  { id: 'correntes', school: 'alteracao', tier: 1, kind: 'beam', inc: 'Catena Trahat', dark: true, n: 'Corrente Negra', d: 'Uma corrente negra sai da varinha, prende o alvo e o arrasta até os seus pés, tonto. Chefe e gigante só tropeçam.', mana: 20, cd: 3, dmg: 12, range: 32, chain: 0, stun: 1, fire: 0, pull: true, color: 0x5a4a6a },
   { id: 'trevas', school: 'alteracao', tier: 2, kind: 'storm', inc: 'Tenebrae Veniant', dark: true, n: 'Nuvem de Trevas', d: 'Uma nuvem negra cobre o ponto mirado por 8 segundos: quem está dentro não enxerga nada, perde você de vista e sufoca aos poucos.', mana: 44, cd: 13, dmg: 12, range: 55, radius: 7, duration: 8, blind: 2, color: 0x2a1a3a },
+  { id: 'sufocar', school: 'alteracao', tier: 2, kind: 'bolt', inc: 'Spiritum Aufero', dark: true, n: 'Maldição Sufocante', d: 'O ar some em volta da cabeça do alvo: por 5 segundos ele não consegue falar — bruxo não conjura, soldado se atrapalha com a arma — e perde vida aos poucos.', mana: 26, cd: 5, dmg: 14, speed: 60, radius: 0.5, silence: 5, bleed: 5, color: 0x6a8aa0 },
+  { id: 'fumaca', school: 'alteracao', tier: 3, kind: 'blink', inc: 'Fumus Fiam', dark: true, n: 'Voo de Fumaça Negra', d: 'Você vira fumaça negra e voa até 30 metros na direção da mira, atravessando quem estiver no caminho: cada um leva dano e fica cego por 3 segundos.', mana: 30, cd: 4, dmg: 26, range: 30, smoke: true, blind: 3, color: 0x2a2030 },
+  { id: 'sepultura', school: 'alteracao', tier: 4, kind: 'area', inc: 'Terra Devoret', dark: true, n: 'Cova Aberta', d: 'A terra se abre numa cova de 10 metros no ponto mirado e se fecha sobre quem caiu: muito dano, presos por 4 segundos, e as casas em cima afundam.', mana: 85, cd: 20, dmg: 55, range: 60, radius: 5, power: 7, pit: true, root: 4, color: 0x5a4030 },
+  // conjuração
   { id: 'mortos', school: 'conjuracao', tier: 0, kind: 'summon', inc: 'Surgite Cineres', dark: true, n: 'Erguer os Mortos', d: 'Três servos de cinza saem do chão e lutam por você por 40 segundos. Não sentem dor nem medo, e o fogo quase não os machuca.', mana: 34, cd: 12, summon: 'servo', count: 3, life: 40, color: 0x9a9aa8 },
+  { id: 'caes', school: 'conjuracao', tier: 1, kind: 'summon', inc: 'Canes Umbrae', dark: true, n: 'Cães das Sombras', d: 'Dois cães negros de olhos em brasa saem da sua sombra e caçam por 30 segundos. A mordida faz sangrar.', mana: 30, cd: 10, summon: 'caoNegro', count: 2, life: 30, color: 0x8a1a2a },
+  { id: 'gaiola', school: 'conjuracao', tier: 2, kind: 'wall', inc: 'Carcer Ossium', dark: true, n: 'Gaiola de Ossos', d: 'Costelas de osso brotam do chão em volta do alvo e fecham uma gaiola: quem está dentro fica preso até ela se desfazer, em 12 segundos — ou até alguém quebrá-la.', mana: 30, cd: 8, range: 35, radius: 1.5, height: 3.2, life: 12, cage: true, color: 0xe8e0d0 },
+  { id: 'sombra', school: 'conjuracao', tier: 2, kind: 'summon', inc: 'Umbra Surgat', dark: true, n: 'Sombra Viva', d: 'A sua sombra se solta do chão e luta do seu lado por 25 segundos, lançando as suas maldições.', mana: 44, cd: 16, summon: 'sombra', life: 25, color: 0x3a2a4a },
+  { id: 'espectros', school: 'conjuracao', tier: 3, kind: 'summon', inc: 'Umbrae Esurientes', dark: true, n: 'Espectros Famintos', d: 'Dois espectros encapuzados que sugam a vida de quem tocam: o alvo fica lento de frio, e o que eles tiram cura você. Lutam por 30 segundos.', mana: 58, cd: 20, summon: 'espectro', count: 2, life: 30, color: 0x5a6a8a },
+  { id: 'fenda', school: 'conjuracao', tier: 3, kind: 'zone', inc: 'Vorago', dark: true, n: 'Fenda do Vazio', d: 'Abre um rasgo no espaço no ponto mirado: por 5 segundos puxa para o centro gente e entulho num raio de 9 metros, e no fim se fecha com um estrondo.', mana: 62, cd: 18, dmg: 10, range: 50, radius: 9, duration: 5, power: 5, vortex: true, color: 0x5a1a9a },
   { id: 'colosso', school: 'conjuracao', tier: 4, kind: 'summon', inc: 'Colossus Cineris', dark: true, n: 'Colosso de Cinzas', d: 'Um gigante de cinza e brasa, do tamanho de uma casa, que esmaga muralhas e põe fogo no que pisa, por 30 segundos.', mana: 95, cd: 34, summon: 'colosso', life: 30, color: 0xff5a20 },
+  // restauração
   { id: 'dreno', school: 'restauracao', tier: 0, kind: 'beam', inc: 'Vitam Haurio', dark: true, n: 'Dreno de Vida', d: 'Um fio vermelho liga a varinha ao alvo e puxa a vida dele para você: o dano que faz, você cura.', mana: 16, cd: 1, dmg: 18, range: 30, chain: 0, stun: 0, fire: 0, drain: 1, color: 0xd01a3a },
+  { id: 'sangue', school: 'restauracao', tier: 1, kind: 'self', inc: 'Sanguis in Vim', dark: true, n: 'Sangue por Magia', d: 'Paga em sangue: perde 30 de vida e ganha na hora 120 de mana. Com 35 de vida ou menos, não funciona.', mana: 0, cd: 6, cost: 30, gain: 120, color: 0xc01a2a },
+  { id: 'sacrificio', school: 'restauracao', tier: 1, kind: 'self', inc: 'Pro Me Morere', dark: true, n: 'Sacrifício', d: 'A invocação sua mais perto se desfaz em cinza, e a vida dela passa para você, com um pouco de mana. Sem invocação a 25 metros, nada acontece.', mana: 10, cd: 4, range: 25, color: 0xa03a4a },
+  { id: 'colheita', school: 'restauracao', tier: 2, kind: 'area', inc: 'Animas Meto', dark: true, n: 'Colheita de Almas', d: 'Arranca um pedaço da vida de cada inimigo num raio de 10 metros, e o que tirou cura você.', mana: 42, cd: 12, dmg: 24, radius: 10, drain: 0.6, color: 0xd02a5a },
+  { id: 'profano', school: 'restauracao', tier: 3, kind: 'zone', inc: 'Profanum Sit', dark: true, n: 'Círculo Profano', d: 'Um círculo de 7 metros que apodrece o chão por 12 segundos: lá dentro, você e os seus se curam, e os inimigos perdem vida e ficam lentos.', mana: 52, cd: 22, range: 30, radius: 7, duration: 12, heal: 9, dmg: 12, unholy: true, color: 0x8a3aa0 },
   { id: 'pacto', school: 'restauracao', tier: 3, kind: 'self', inc: 'Non Moriar', dark: true, n: 'Pacto das Cinzas', d: 'Por 10 segundos, nada mata você: a vida não desce de 1. Quando acabar, é bom ter fugido ou vencido.', mana: 50, cd: 40, duration: 10, color: 0x7a4a5a },
+  { id: 'filacterio', school: 'restauracao', tier: 4, kind: 'self', inc: 'Anima Divisa', dark: true, n: 'Filactério', d: 'Guarda um pedaço da alma numa pedra negra aos seus pés. Se você cair nos próximos 2 minutos, levanta junto da pedra com a vida e a mana cheias.', mana: 80, cd: 120, duration: 120, color: 0x6a3a8a },
+  // ilusão
+  { id: 'loucura', school: 'ilusao', tier: 0, kind: 'bolt', inc: 'Insanias', dark: true, n: 'Maldição da Loucura', d: 'O alvo enlouquece e ataca quem estiver mais perto, amigo ou inimigo, por 4 segundos. Não funciona em chefe.', mana: 14, cd: 2.5, dmg: 8, speed: 58, radius: 0.5, frenzy: 4, color: 0xff4a8a },
   { id: 'tormento', school: 'ilusao', tier: 1, kind: 'bolt', inc: 'Doleas', dark: true, n: 'Maldição do Tormento', d: 'O alvo se contorce de dor por 2,5 segundos: não anda, não ataca e não conjura.', mana: 26, cd: 4, dmg: 18, speed: 58, radius: 0.5, stun: 2.5, color: 0xe01a7a },
+  { id: 'desespero', school: 'ilusao', tier: 2, kind: 'bolt', inc: 'Spes Nulla', dark: true, n: 'Maldição do Desespero', d: 'O alvo perde toda a esperança: por 8 segundos leva 30% mais dano e anda arrastado; bruxo perde metade da mana. Funciona até em chefe.', mana: 28, cd: 5, dmg: 12, speed: 55, radius: 0.5, dread: 8, slow: 4, drainMana: 0.5, color: 0x4a4a7a },
+  { id: 'sono', school: 'ilusao', tier: 2, kind: 'area', inc: 'Dormiant', dark: true, n: 'Sono da Morte', d: 'Todo inimigo num raio de 6 metros do ponto mirado cai no sono por 6 segundos. Quem levar dano acorda. Chefe só cochila.', mana: 38, cd: 14, range: 45, radius: 6, sleep: 6, color: 0x8a7aff },
   { id: 'submissao', school: 'ilusao', tier: 3, kind: 'bolt', inc: 'Servias', dark: true, n: 'Maldição da Submissão', d: 'O alvo passa a servir você até cair. Não funciona em chefe nem em bruxo.', mana: 55, cd: 14, dmg: 0, speed: 50, radius: 0.5, charm: 600, color: 0xa01aff },
+  { id: 'traidor', school: 'ilusao', tier: 3, kind: 'bolt', inc: 'Imago Hostis', dark: true, n: 'Espelho Traidor', d: 'Tira do inimigo mirado uma cópia de sombra que luta do seu lado por 20 segundos, com as mesmas armas. Não copia chefe, bruxo nem máquina.', mana: 46, cd: 12, dmg: 0, speed: 52, radius: 0.5, copy: 20, color: 0x9a6aff },
   { id: 'sol_negro', school: 'ilusao', tier: 4, kind: 'area', inc: 'Sol Niger', dark: true, n: 'Sol Negro', d: 'Um sol negro nasce acima de você: todo inimigo a 30 metros foge apavorado por 8 segundos e, nesse tempo, leva mais dano. Chefe não foge, mas também enfraquece.', mana: 90, cd: 40, radius: 30, fear: 8, dread: 8, color: 0x3a0a3a }
 ];localize(SPELLS);
 export const spellById = id => SPELLS.find(s => s.id === id);
 export const SPELL_IDS = SPELLS.map(s => s.id);
 export const SLOTS = 6;
 export const DEFAULT_LOADOUT = ['faisca', 'lamina', 'jato', 'empurrao', 'curar', 'escudo'];
-/** A varinha do vilão no começo: as Artes das Trevas de Novato e o básico que todo bruxo sabe. */
-export const DARK_LOADOUT = ['lacero', 'faisca', 'mortos', 'dreno', 'empurrao', 'escudo'];
+/** A varinha do vilão no começo: só Artes das Trevas (o fogo maldito para a primeira vila e a Maldição do Fim). */
+export const DARK_LOADOUT = ['lacero', 'fogo_maldito', 'nex', 'mortos', 'dreno', 'tormento'];
 
 /** Nível mínimo da escola para usar a magia. */
 export const spellLevel = s => TIERS[s.tier].level;
