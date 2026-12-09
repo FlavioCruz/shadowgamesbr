@@ -87,14 +87,27 @@ dele, as das trevas vêm primeiro.
 ## A campanha do vilão — O Senhor das Cinzas (cem anos antes)
 
 Você é **Tenébrio**, expulso da Academia Real, com a jovem **Vésper** como discípula (é por isso que, cem
-anos depois, ela quer abrir o livro de novo). O objetivo dele é um só: ver tudo virar cinza. Tem o seu próprio grimório e progresso, separados dos do
-aprendiz.
+anos depois, ela quer abrir o livro de novo). O objetivo dele é um só: ver tudo virar cinza. Tem o seu
+próprio grimório e progresso, separados dos do aprendiz.
 
 Ele foi o melhor aluno que a Academia já teve, e o jogo trata ele assim: começa **Especialista** em todas as
 escolas (30 das 35 maldições já na mão, e a varinha só com Artes das Trevas) e cada missão tem um nível
 mínimo, que sobe de 60 a 96. Ele vira **Mestre** depois de escrever a última página do Grimório de Cinzas
 (Capítulo V), quando abrem a Ruína, a Cova Aberta, o Colosso, o Filactério e o Sol Negro; terminada a
-campanha, fica no nível 100. Os inimigos da campanha dele têm 25% mais vida: o reino se defende com tudo.
+campanha, fica no nível 100.
+
+**O Corpo das Cinzas.** Antes da expulsão, Tenébrio passou anos lançando feitiços no próprio corpo. Ele é muito
+mais forte que qualquer bruxo: o triplo da vida, o dobro da mana (que volta duas vezes mais rápido), leva só
+55% do dano, as magias batem 30% mais forte, as recargas são 30% mais curtas, anda e pula mais, sara quatro
+vezes mais rápido e se livra de lentidão, atordoamento e afins na metade do tempo. Cinza e brasa roxa saem
+dele o tempo todo, e quem cai perto dele faz os outros soldados fugirem de medo. Por isso o reino manda
+muita gente: soldados aos montes (com a vida de sempre) e campeões que aguentam mais (os chefes da campanha
+dele têm 60% mais vida).
+
+**Missões de arrasar.** As missões dele são longas (de quatro a sete passos, 70 no total) e os lugares caem
+de verdade: vila, acampamento, forte, cidade, torre e ponte vão abaixo até sobrar no máximo a metade — às
+vezes um décimo. E, em todo o jogo, o que perde o apoio desmorona em pedaços (e se parte de novo ao bater no chão), em vez
+de cair inteiro.
 
 Personagens: **Vésper, a discípula**; **Alarico, o aluno** (o queridinho da Academia, que sobrevive e jura
 acabar com a Ruína); **Capitã Brites** (a guarda de Pedravale); **Barão Godino** (avô de Ulrico); **Dom
@@ -103,44 +116,51 @@ Inês, a Arquimaga da Corte**; e **o Grimório de Cinzas**, que fala com quem o 
 
 ### Capítulo I — O expulso (mapa: Vale de Pedravale)
 
-1. **O primeiro incêndio** — pôr fogo em Pedravale e vencer a guarda da vila (Ignis Inferus e Lacero).
-2. **Os mortos do vale** — no cemitério debaixo das ruínas, erguer os mortos (Surgite Cineres), aguentar a
-   guarda e vencer a Capitã Brites.
+1. **O primeiro incêndio** — pôr fogo em Pedravale inteira (Ignis Inferus e Lacero), vencer a guarda, não
+   deixar uma parede de pé, aguentar os reforços do vale e derrubar a torre de vigia que pediu ajuda.
+2. **Os mortos do vale** — no cemitério debaixo das ruínas, erguer os mortos (Surgite Cineres) e aguentar
+   quatro ondas da guarda; depois levar os mortos até o acampamento da guarda, arrasá-lo e vencer a Capitã
+   Brites.
 
 ### Capítulo II — O ouro e o medo (mapa: Baronia)
 
-1. **Trigal em chamas** — queimar a colheita do Barão Godino: medo sai mais barato que ouro.
-2. **O forte do barão** — o cerco com os primeiros Cinzentos (os mortos das ruínas, de cinza e ferro), um aríete
-   e uma catapulta. Vencido o barão, Vésper cunha as **moedas cinzentas** — as mesmas que, cem anos depois, pagam
-   os ladrões de Pedravale.
+1. **Trigal em chamas** — queimar a colheita do Barão Godino (medo sai mais barato que ouro), derrubar o que
+   sobrou de Trigal, arrasar Moinhos, moinho por moinho, e vencer a cavalaria do barão.
+2. **O forte do barão** — o cerco com doze Cinzentos (os mortos das ruínas, de cinza e ferro), um aríete e uma
+   catapulta. O barão implora para ficar com o forte; Tenébrio derruba a torre de menagem e as muralhas.
+   Vésper cunha as **moedas cinzentas** — as mesmas que, cem anos depois, pagam os ladrões de Pedravale.
 
 ### Capítulo III — A cidade de ferro (mapa: Rocaferro)
 
-1. **As forjas de Rocaferro** — abrir a muralha (Cinis Fias) e derrubar as forjas que fazem as espadas do rei.
-2. **O Campeão do Rei** — o duelo com Dom Rodrigo na fortaleza.
+1. **As forjas de Rocaferro** — abrir a muralha (Cinis Fias), derrubar as forjas que fazem as espadas do rei,
+   reduzir a cidade a entulho, aguentar o contra-ataque da Ordem do Martelo e queimar a vila dos mineiros.
+2. **O Campeão do Rei** — arrombar o portão, atravessar o pátio, vencer Dom Rodrigo no duelo e pôr abaixo a
+   Fortaleza do Martelo.
 
 ### Capítulo IV — A Academia Real (mapa: Picos do Conclave)
 
 1. **As torres da Academia** — derrubar as duas torres de vigia, defendidas por magos que lutam como em duelo
-   (Exarmo, Attonitus).
-2. **O Arquimago** — vencer Ambrósio na torre maior. O jovem Alarico foge; Tenébrio deixa: quer alguém vivo para
-   contar como foi.
+   (Exarmo, Attonitus), e aguentar os mestres que descem dos picos.
+2. **O Arquimago** — vencer os mestres na escadaria e Ambrósio na torre maior, e depois pôr a torre abaixo com
+   mil anos de livros trancados. O jovem Alarico foge; Tenébrio deixa: quer alguém vivo para contar como foi.
 
 ### Capítulo V — O Lago de Prata (mapa: Lago de Prata)
 
-1. **A última página** — proteger a torre do lago por dois minutos enquanto o grimório é terminado. O livro fala
-   pela primeira vez, e Tenébrio passa a saber tudo o que está escrito nele: vira Mestre.
-2. **Remanso** — arrasar a vila que deu os barcos ao rei. O lago engole a margem e a torre afunda: a **Torre
-   Afogada**, onde Alarico, cem anos depois, vai jogar o grimório.
+1. **A última página** — proteger a torre do lago por três minutos enquanto o grimório é terminado, e depois
+   atravessar e não deixar nada do acampamento do rei. O livro fala pela primeira vez, e Tenébrio passa a saber
+   tudo o que está escrito nele: vira Mestre.
+2. **Remanso** — arrasar a vila que deu os barcos ao rei, derrubar a ponte e afundar a torre (Terra Devoret):
+   a **Torre Afogada**, onde Alarico, cem anos depois, vai jogar o grimório.
 
 ### Capítulo VI — A Ruína (mapa: Valmira, a capital)
 
-1. **O Vau** — queimar a vila do rio para a capital ver a fumaça.
-2. **O Paço Real** — o cerco com dez Cinzentos, duas catapultas e um aríete; vencer Dona Inês (o rei foge pelos
-   túneis).
-3. **A Ruína** — entrar em Valmira, reduzi-la a cinzas e vencer Alarico na praça da catedral. Tenébrio lê a
-   última página, vira cinza e entra no livro: "Daqui a cem anos, alguém vai abri-lo de novo." (O Arauto de
-   Cinzas, no fim da campanha do aprendiz, é o que sobrou dele.)
+1. **O Vau** — queimar a vila do rio, não deixar pedra sobre pedra e derrubar a ponte para a capital.
+2. **O Paço Real** — o cerco com catorze Cinzentos, duas catapultas e um aríete; vencer Dona Inês (o rei foge
+   pelos túneis) e pôr abaixo o Paço e as muralhas.
+3. **A Ruína** — abrir as muralhas, derrubar a catedral, reduzir Valmira a cinzas, aguentar a cidade inteira,
+   vencer Alarico na praça e terminar o serviço: que não sobre nada. Tenébrio lê a última página, vira cinza e
+   entra no livro: "Daqui a cem anos, alguém vai abri-lo de novo." (O Arauto de Cinzas, no fim da campanha do
+   aprendiz, é o que sobrou dele.)
 
 ## A capital
 

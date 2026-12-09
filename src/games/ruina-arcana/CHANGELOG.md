@@ -13,15 +13,31 @@ O bruxo das trevas do tamanho da lenda.
   Vazio, Sangue por Magia, Sacrifício, Colheita de Almas, Círculo Profano, Filactério, Maldição da Loucura,
   Maldição do Desespero, Sono da Morte e Espelho Traidor.
 - Novas invocações: cães das sombras, a sombra viva (com a forma de Tenébrio) e espectros encapuzados.
+- **O Corpo das Cinzas**: anos de feitiços no próprio corpo deixam Tenébrio muito mais forte que qualquer
+  bruxo — o triplo da vida, o dobro da mana, leva 55% do dano, magias 30% mais fortes, recargas 30% mais
+  curtas, mais velocidade e pulo, cura e se livra dos efeitos ruins mais depressa. Solta cinza e brasa roxa,
+  e quem cai perto dele faz os outros soldados fugirem.
+- **Desmoronar**: o que perde o apoio (o andar de cima de uma casa, a ponta de uma torre) se parte em pedaços
+  que caem cada um por si, e o pedaço grande que bate forte no chão se parte de novo e solta pó. Árvore
+  cortada continua caindo inteira.
+- **Levitação que arromba**: o pedaço arremessado quebra o que acerta, com a força do material de que é feito
+  — pedra arromba muro de pedra, madeira só quebra madeira, reboco e palha — e um buraco do tamanho do pedaço.
 
 ### Mudou
+- **Missões do vilão longas e de arrasar**: de quatro a sete passos cada (70 no total, eram 35), com ondas
+  maiores de soldados e lugares que vão abaixo de verdade — Pedravale, o acampamento da guarda, Trigal e
+  Moinhos, o forte do barão, Rocaferro e a Fortaleza do Martelo, a torre do Arquimago, o acampamento do rei, a
+  ponte e a torre do lago, o Vau, o Paço Real e Valmira inteira. Os chefes da campanha dele têm 60% mais vida;
+  os soldados, a de sempre.
 - **Tenébrio começa Especialista** em todas as escolas (era Aprendiz): o melhor aluno da Academia já chega com
   30 das 35 maldições. Cada missão da campanha tem um nível mínimo, e ele vira Mestre depois de escrever a
   última página do Grimório de Cinzas.
 - A varinha do começo do vilão só tem Artes das Trevas (com o Fogo Maldito para a primeira vila), e no
   grimório dele as das trevas vêm primeiro.
-- Os inimigos da campanha do vilão têm 25% mais vida, para segurar o bruxo mais forte.
 - Os magos inimigos e a sombra viva também sabem lançar as maldições.
+
+### Corrigido
+- O objetivo "Derrube as forjas" de Rocaferro terminava na hora (procurava o tipo de construção errado).
 
 ## [0.6.0] — 2026-12-08
 

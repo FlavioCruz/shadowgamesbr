@@ -245,7 +245,10 @@ export function createDebris(world, hooks = {}) {
     // contatos
     let push = [0, 0, 0],
       contacts = 0,
-      impact = 0;
+      impact = 0,
+      ix = 0,
+      iy = 0,
+      iz = 0;
     for (const p of b.pts) {
       rot(b.q, p, r);
       wp[0] = b.pos[0] + r[0];
@@ -261,7 +264,13 @@ export function createDebris(world, hooks = {}) {
         vz = b.vel[2] + (b.ang[0] * r[1] - b.ang[1] * r[0]);
       const vn = vx * nx + vy * ny + vz * nz;
       if (vn < 0) {
-        impact = Math.max(impact, -vn);
+        if (-vn > impact) {
+          // onde bateu mais forte (o ponto vai junto no aviso de impacto)
+          impact = -vn;
+          ix = wp[0];
+          iy = wp[1];
+          iz = wp[2];
+        }
         const n = [nx, ny, nz];
         const j = (-(1 + 0.15) * vn) / effMass(b, r, n);
         impulse(b, r, nx * j, ny * j, nz * j);
@@ -289,7 +298,7 @@ export function createDebris(world, hooks = {}) {
       b.ang[0] *= 1 - 1.5 * dt;
       b.ang[1] *= 1 - 3 * dt;
       b.ang[2] *= 1 - 1.5 * dt;
-      if (impact > 4) hooks.onImpact?.(b, impact);
+      if (impact > 4) hooks.onImpact?.(b, impact, [ix, iy, iz]);
     }
     const speed = Math.hypot(...b.vel) + Math.hypot(...b.ang) * 1.5;
     b.still = contacts && speed < SLEEP_SPEED ? b.still + dt : 0;
@@ -360,6 +369,42 @@ export function createDebris(world, hooks = {}) {
     return null;
   }
 
-  const api = { bodies, spawn, step, settle, impulse, hitBody, spawned: 0 };
+  /**
+   * Os voxels do corpo na grade do mundo, na posição e no giro em que ele está agora (para partir um
+   * pedaço que bateu forte: desmoronar). Não mexe no corpo nem no mundo.
+   */
+  function toLoose(b) {
+    const [dx, dy, dz] = b.dims;
+    const voxels = [],
+      min = [Infinity, Infinity, Infinity],
+      max = [-Infinity, -Infinity, -Infinity];
+    const seen = new Set();
+    for (let ly = 0; ly < dy; ly++)
+      for (let lz = 0; lz < dz; lz++)
+        for (let lx = 0; lx < dx; lx++) {
+          const m = b.grid[lx + dx * (lz + dz * ly)];
+          if (!m) continue;
+          tmp[0] = (lx + 0.5 - b.com[0]) * VOXEL;
+          tmp[1] = (ly + 0.5 - b.com[1]) * VOXEL;
+          tmp[2] = (lz + 0.5 - b.com[2]) * VOXEL;
+          rot(b.q, tmp, r);
+          const x = Math.floor((b.pos[0] + r[0]) / VOXEL),
+            y = Math.floor((b.pos[1] + r[1]) / VOXEL),
+            z = Math.floor((b.pos[2] + r[2]) / VOXEL);
+          const k = world.key(x, y, z);
+          if (seen.has(k)) continue;
+          seen.add(k);
+          voxels.push(x, y, z, m);
+          if (x < min[0]) min[0] = x;
+          if (y < min[1]) min[1] = y;
+          if (z < min[2]) min[2] = z;
+          if (x > max[0]) max[0] = x;
+          if (y > max[1]) max[1] = y;
+          if (z > max[2]) max[2] = z;
+        }
+    return { voxels, min, max };
+  }
+
+  const api = { bodies, spawn, step, settle, impulse, hitBody, toLoose, spawned: 0 };
   return api;
 }

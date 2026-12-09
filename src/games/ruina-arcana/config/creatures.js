@@ -62,6 +62,14 @@ for (const [id, c] of Object.entries(CREATURES)) c.id = id;
 /** Bruxos (o jogador e os bots das arenas). */
 export const WIZARD = { hp: 100, mana: 100, manaRegen: 11, speed: 4.8, sprint: 7.4, jump: 7.4 };
 
+/**
+ * O corpo de Tenébrio (a campanha do vilão): anos de feitiços no próprio corpo. Multiplica a vida (hp), a
+ * mana, a volta da mana (regen), a cura natural (heal), a força das magias (power), a velocidade e o pulo;
+ * corta o dano que leva (taken), as recargas (cd); os efeitos ruins passam `shake` vezes mais rápido; e
+ * quem cai perto dele faz os outros fugirem (chance `dread`).
+ */
+export const DARK_BODY = { hp: 3, mana: 2, regen: 2, heal: 4, power: 1.3, taken: 0.55, cd: 0.7, speed: 1.15, jump: 1.25, shake: 2, dread: 0.4 };
+
 export const BOT_NAMES = ['Merlinda', 'Aldebrando', 'Isolda', 'Gaspar', 'Briolanja', 'Teobaldo', 'Morgélia', 'Fradique', 'Urraca', 'Bartolomeu', 'Leonor', 'Tristão'];
 
 /** Dificuldade dos bots e dos inimigos: mira, reação e o quanto de dano levam/causam. */

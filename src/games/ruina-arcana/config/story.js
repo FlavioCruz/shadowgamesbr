@@ -558,6 +558,8 @@ export const MISSIONS = [
     reward: { restauracao: 1000, alteracao: 600, conjuracao: 400 }
   },
   /* ================ a campanha do vilão: Tenébrio, cem anos antes ================ */
+  // Missões longas, de arrasar: os lugares caem quase inteiros (`ratio` = o que pode sobrar), e o reino
+  // manda gente em ondas. `sample` nos alvos grandes deixa a conta leve no voxel fino.
   /* ---------------- capítulo I ---------------- */
   {
     id: 'V1-1',
@@ -572,8 +574,21 @@ export const MISSIONS = [
     ],
     steps: [
       { type: 'reach', place: 'villages', i: 0, radius: 34, text: 'Vá até Pedravale' },
-      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Ponha fogo em Pedravale', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 2 }, spread: 26 }], radio: [L('vesperJovem', 'A guarda da vila! Eles têm arcos nos telhados.')] },
-      { type: 'kill', text: 'Derrote a guarda da vila', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 2, arqueiro: 1 }, spread: 30 }] }
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', sample: 0.5, ratio: 0.2, text: 'Ponha fogo em Pedravale inteira', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, arqueiro: 3 }, spread: 26 }], radio: [L('vesperJovem', 'A guarda da vila! Eles têm arcos nos telhados.')] },
+      { type: 'kill', text: 'Derrote a guarda da vila', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, arqueiro: 2, cavaleiro: 1 }, spread: 30 }] },
+      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 0.5, ratio: 0.3, text: 'Não deixe uma parede de pé', radio: [L('vesperJovem', 'O fogo não leva a pedra, mestre.'), L('tenebrio', 'Então a pedra vai junto. Cinis Fias, Caelum Ruat: o que for preciso.')] },
+      {
+        type: 'survive',
+        seconds: 75,
+        text: 'Aguente os reforços do vale',
+        waves: [
+          { t: 2, spawn: [{ place: 'villages', i: 0, dist: 50, kinds: { guerreiro: 4, arqueiro: 3 } }] },
+          { t: 30, spawn: [{ place: 'villages', i: 0, dist: 50, kinds: { cavaleiro: 2, guerreiro: 3, besteiro: 2 } }] },
+          { t: 55, spawn: [{ place: 'villages', i: 0, dist: 50, kinds: { guerreiro: 5, arqueiro: 3 } }] }
+        ],
+        radio: [L('vesperJovem', 'Vem gente de todo o vale. Mais do que eu consigo contar.'), L('tenebrio', 'Melhor. Assim ninguém fica de fora.')]
+      },
+      { type: 'destroy', place: 'towers', i: 0, what: 'all', sample: 0.5, ratio: 0.35, text: 'Derrube a torre de vigia do vale', spawn: [{ place: 'towers', i: 0, kinds: { arqueiro: 3, besteiro: 2 }, spread: 12 }], radio: [L('vesperJovem', 'Foi da torre que mandaram buscar ajuda. Ainda tem gente lá em cima.')] }
     ],
     ending: [
       L('vesperJovem', 'Pedravale arde inteira. Ninguém na Academia sabe fazer isso.'),
@@ -596,16 +611,20 @@ export const MISSIONS = [
       { type: 'reach', place: 'ruins', i: 0, radius: 20, text: 'Chegue às ruínas' },
       {
         type: 'survive',
-        seconds: 90,
+        seconds: 120,
         text: 'Segure as ruínas com os seus mortos',
         waves: [
-          { t: 2, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 3, arqueiro: 2 } }] },
-          { t: 35, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 2, cavaleiro: 1, arqueiro: 2 } }] },
-          { t: 65, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 3, besteiro: 2 } }] }
+          { t: 2, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 4, arqueiro: 3 } }] },
+          { t: 35, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 3, cavaleiro: 2, arqueiro: 2 } }] },
+          { t: 65, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { guerreiro: 4, besteiro: 3 } }] },
+          { t: 95, spawn: [{ place: 'ruins', i: 0, dist: 50, kinds: { cavaleiro: 3, guerreiro: 3, arqueiro: 2 } }] }
         ],
         radio: [L('vesperJovem', 'Lá vêm eles! Erga os mortos, mestre: Surgite Cineres!')]
       },
-      { type: 'boss', boss: 'brites', place: 'ruins', i: 0, dist: 24, escort: { guerreiro: 2, arqueiro: 1 }, text: 'Derrote a Capitã Brites', radio: [L('brites', 'Em nome do rei, bruxo: largue a varinha!')] }
+      { type: 'reach', place: 'camps', i: 0, radius: 30, text: 'Leve os mortos até o acampamento da guarda', radio: [L('vesperJovem', 'A Capitã Brites se entrincheirou no acampamento, do outro lado do vale.')] },
+      { type: 'destroy', place: 'camps', i: 0, what: 'all', sample: 0.5, ratio: 0.15, text: 'Arrase o acampamento da guarda', spawn: [{ place: 'camps', i: 0, kinds: { guerreiro: 4, besteiro: 3, cavaleiro: 1 }, spread: 20 }] },
+      { type: 'boss', boss: 'brites', place: 'camps', i: 0, dist: 18, escort: { guerreiro: 3, arqueiro: 2 }, text: 'Derrote a Capitã Brites', radio: [L('brites', 'Em nome do rei, bruxo: largue a varinha!')] },
+      { type: 'kill', text: 'Derrote os reforços de Pedravale', spawn: [{ place: 'camps', i: 0, dist: 40, kinds: { cavaleiro: 2, guerreiro: 4 } }] }
     ],
     ending: [
       L('brites', 'O rei… vai mandar a Academia atrás de você.'),
@@ -626,8 +645,12 @@ export const MISSIONS = [
       L('tenebrio', 'Medo sai mais barato que ouro. Queime a colheita: amanhã, metade dos homens do barão vai trabalhar para mim.')
     ],
     steps: [
-      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Queime Trigal e a colheita', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, besteiro: 2 }, spread: 40 }], radio: [L('vesperJovem', 'Besteiros atrás das paredes! Cinis Fias desfaz a parede e quem estiver encostado nela.')] },
-      { type: 'kill', text: 'Derrote os homens do barão', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, cavaleiro: 1, arqueiro: 2 }, spread: 50 }] }
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', sample: 0.5, ratio: 0.2, text: 'Queime Trigal e a colheita', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, besteiro: 3 }, spread: 40 }], radio: [L('vesperJovem', 'Besteiros atrás das paredes! Cinis Fias desfaz a parede e quem estiver encostado nela.')] },
+      { type: 'kill', text: 'Derrote os homens do barão', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, cavaleiro: 2, arqueiro: 3 }, spread: 50 }] },
+      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 0.5, ratio: 0.3, text: 'Derrube o que sobrou de Trigal' },
+      { type: 'reach', place: 'villages', i: 1, radius: 34, text: 'Siga para Moinhos', radio: [L('vesperJovem', 'Moinhos mói o trigo do barão inteiro. Sem moinho, o forte passa fome.')] },
+      { type: 'destroy', place: 'villages', i: 1, what: 'all', sample: 0.5, ratio: 0.25, text: 'Arrase Moinhos, moinho por moinho', spawn: [{ place: 'villages', i: 1, kinds: { guerreiro: 4, arqueiro: 3, cavaleiro: 1 }, spread: 36 }] },
+      { type: 'kill', text: 'Derrote a cavalaria do barão', spawn: [{ place: 'villages', i: 1, dist: 45, kinds: { cavaleiro: 4, guerreiro: 3 } }], radio: [L('tenebrio', 'Cavalos. Ele mandou cavalos contra mim.')] }
     ],
     ending: [
       L('vesperJovem', 'Os camponeses fugiram para o forte. Contaram ao barão que um bruxo de manto negro queimou o sul.'),
@@ -641,17 +664,19 @@ export const MISSIONS = [
     chapter: 8,
     n: 'O forte do barão',
     start: { place: 'castles', i: 0, back: 95 },
-    army: { kinds: { cinzento: 8 }, engines: { catapulta: 1, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
+    army: { kinds: { cinzento: 12 }, engines: { catapulta: 1, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
     brief: [
       L('tenebrio', 'Estes são os primeiros Cinzentos: os mortos das ruínas, vestidos de cinza e de ferro. Não cansam, não fogem e não pedem soldo.'),
       L('vesperJovem', 'Eles seguem o senhor. Mire num lugar e mande avançar (Z); segurar a posição é X; seguir, C. G deixa o capitão decidir.'),
       L('tenebrio', 'O portão é de madeira. Madeira, nós sabemos queimar.')
     ],
     steps: [
-      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve os Cinzentos até o forte', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 4, arqueiro: 3 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { guerreiro: 4, cavaleiro: 1 } }], radio: [L('vesperJovem', 'Besteiros nas ameias! Os Cinzentos aguentam flecha; o senhor, nem tanto.')] },
-      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.78, text: 'Arrombe o portão do forte' },
-      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { guerreiro: 3, cavaleiro: 2 } }] },
-      { type: 'boss', boss: 'godino', place: 'castles', i: 0, ring: [6, 9], escort: { cavaleiro: 1, guerreiro: 2 }, text: 'Derrote o Barão Godino', radio: [L('godino', 'Leve o ouro! Leve o trigo! Leve o que quiser, mas me deixe o forte!')] }
+      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve os Cinzentos até o forte', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 5, arqueiro: 3 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { guerreiro: 5, cavaleiro: 2 } }], radio: [L('vesperJovem', 'Besteiros nas ameias! Os Cinzentos aguentam flecha; o senhor, nem tanto.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.6, text: 'Arrombe o portão do forte' },
+      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { guerreiro: 4, cavaleiro: 3 } }] },
+      { type: 'boss', boss: 'godino', place: 'castles', i: 0, ring: [6, 9], escort: { cavaleiro: 2, guerreiro: 2 }, text: 'Derrote o Barão Godino', radio: [L('godino', 'Leve o ouro! Leve o trigo! Leve o que quiser, mas me deixe o forte!')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'all', kinds: ['keep'], sample: 0.5, ratio: 0.25, text: 'Ponha abaixo a torre de menagem', radio: [L('tenebrio', 'Ele pediu para ficar com o forte. Vai ficar com o que sobrar.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'castle', sample: 0.5, ratio: 0.45, text: 'Derrube as muralhas e as torres do forte', spawn: [{ place: 'castles', i: 0, dist: 60, kinds: { cavaleiro: 3, besteiro: 3 } }], radio: [L('vesperJovem', 'Os homens de Moinhos voltaram para salvar o barão. Chegaram tarde.')] }
     ],
     ending: [
       L('godino', 'O que… o que você quer, então?'),
@@ -673,9 +698,22 @@ export const MISSIONS = [
       L('tenebrio', 'Muralha de cantaria. Cinis Fias a desfaz pedra por pedra; Omnia in Cinerem, de uma vez, no dia em que eu dominar a Ruína.')
     ],
     steps: [
-      { type: 'destroy', place: 'towns', i: 0, what: 'walls', ratio: 0.88, text: 'Abra um buraco na muralha', spawn: [{ place: 'towns', i: 0, dist: 56, kinds: { besteiro: 3, guerreiro: 2 } }] },
-      { type: 'destroy', place: 'towns', i: 0, what: 'all', kinds: ['forge'], sample: 1, ratio: 0.45, text: 'Derrube as forjas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 2, guerreiro: 3, besteiro: 2 }, spread: 30 }], radio: [L('vesperJovem', 'As forjas são as casas de pedra com chaminé larga. O resto pode esperar… ou não.')] },
-      { type: 'kill', text: 'Derrote a guarnição' }
+      { type: 'destroy', place: 'towns', i: 0, what: 'walls', sample: 0.5, ratio: 0.65, text: 'Abra a muralha de Rocaferro', spawn: [{ place: 'towns', i: 0, dist: 56, kinds: { besteiro: 4, guerreiro: 3 } }, { place: 'towns', i: 0, walls: true, kinds: { besteiro: 4 } }] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', kinds: ['forge'], sample: 1, ratio: 0.2, text: 'Derrube as forjas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 3, guerreiro: 4, besteiro: 3 }, spread: 30 }], radio: [L('vesperJovem', 'As forjas são as casas de pedra com chaminé larga. O resto pode esperar… ou não.')] },
+      { type: 'kill', text: 'Derrote a guarnição' },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', sample: 1, ratio: 0.45, text: 'Reduza Rocaferro a entulho', radio: [L('tenebrio', 'Uma cidade que forja espadas para o rei não merece ficar de pé.')] },
+      {
+        type: 'survive',
+        seconds: 70,
+        text: 'Aguente o contra-ataque da Ordem',
+        waves: [
+          { t: 2, spawn: [{ place: 'towns', i: 0, dist: 50, kinds: { cavaleiro: 3, guerreiro: 3 } }] },
+          { t: 30, spawn: [{ place: 'towns', i: 0, dist: 50, kinds: { cavaleiro: 2, besteiro: 3, guerreiro: 3 } }] },
+          { t: 55, spawn: [{ place: 'towns', i: 0, dist: 50, kinds: { cavaleiro: 4, guerreiro: 2 } }] }
+        ],
+        radio: [L('vesperJovem', 'Cavaleiros da Ordem do Martelo! Vieram da fortaleza.')]
+      },
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', sample: 0.5, ratio: 0.2, text: 'Queime a vila dos mineiros', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 3 }, spread: 26 }] }
     ],
     ending: [
       L('vesperJovem', 'As forjas caíram. O rei vai ter que lutar com as espadas que já tem.'),
@@ -695,8 +733,10 @@ export const MISSIONS = [
       L('vesperJovem', 'Escudo de aço segura feitiço de frente. Doleas derruba a guarda dele; depois, é só não errar.')
     ],
     steps: [
-      { type: 'kill', text: 'Atravesse o pátio da fortaleza', spawn: [{ place: 'castles', i: 0, kinds: { cavaleiro: 3, besteiro: 3 }, spread: 22 }] },
-      { type: 'boss', boss: 'rodrigo', place: 'castles', i: 0, ring: [7, 11], escort: { cavaleiro: 2 }, text: 'Derrote Dom Rodrigo, o Campeão do Rei', radio: [L('rodrigo', 'Pelo rei e por Valmira!')] }
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.5, text: 'Arrombe o portão da fortaleza', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 5 } }], radio: [L('tenebrio', 'Ele pediu um duelo. Vou entrar pela porta da frente.')] },
+      { type: 'kill', text: 'Atravesse o pátio da fortaleza', spawn: [{ place: 'castles', i: 0, kinds: { cavaleiro: 4, besteiro: 3, guerreiro: 3 }, spread: 22 }] },
+      { type: 'boss', boss: 'rodrigo', place: 'castles', i: 0, ring: [7, 11], escort: { cavaleiro: 3 }, text: 'Derrote Dom Rodrigo, o Campeão do Rei', radio: [L('rodrigo', 'Pelo rei e por Valmira!')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'castle', sample: 0.5, ratio: 0.45, text: 'Derrube a Fortaleza do Martelo', spawn: [{ place: 'castles', i: 0, dist: 55, kinds: { cavaleiro: 3, guerreiro: 3 } }], radio: [L('vesperJovem', 'Sem o campeão, a fortaleza é só pedra empilhada.')] }
     ],
     ending: [L('rodrigo', 'A Academia… vai acabar com você.'), L('tenebrio', 'A Academia é a próxima da lista.')],
     reward: { destruicao: 500, ilusao: 400, restauracao: 300 }
@@ -714,8 +754,20 @@ export const MISSIONS = [
       L('vesperJovem', 'Os magos da Academia lutam como em duelo: desarmam e atordoam. Não deixe que acertem a sua varinha.')
     ],
     steps: [
-      { type: 'destroy', place: 'towers', i: 0, what: 'all', ratio: 0.55, text: 'Derrube a Torre Leste', spawn: [{ place: 'towers', i: 0, kinds: { academico: 3, besteiro: 1 }, spread: 14 }] },
-      { type: 'destroy', place: 'towers', i: 1, what: 'all', ratio: 0.55, text: 'Derrube a Torre Oeste', spawn: [{ place: 'towers', i: 1, kinds: { academico: 3, guerreiro: 2 }, spread: 14 }], radio: [L('vesperJovem', 'Exarmo! Eles gritam isso antes de arrancar a varinha da mão. Quando ouvir, saia da frente.'), L('tenebrio', 'Spiritum Aufero: mago que não respira não conjura.')] }
+      { type: 'destroy', place: 'towers', i: 0, what: 'all', sample: 0.5, ratio: 0.25, text: 'Derrube a Torre Leste', spawn: [{ place: 'towers', i: 0, kinds: { academico: 4, besteiro: 2 }, spread: 14 }] },
+      { type: 'kill', text: 'Derrote os alunos que vieram socorrer', spawn: [{ place: 'towers', i: 0, dist: 40, kinds: { academico: 4, guerreiro: 3 } }] },
+      { type: 'destroy', place: 'towers', i: 1, what: 'all', sample: 0.5, ratio: 0.25, text: 'Derrube a Torre Oeste', spawn: [{ place: 'towers', i: 1, kinds: { academico: 4, guerreiro: 2 }, spread: 14 }], radio: [L('vesperJovem', 'Exarmo! Eles gritam isso antes de arrancar a varinha da mão. Quando ouvir, saia da frente.'), L('tenebrio', 'Spiritum Aufero: mago que não respira não conjura.')] },
+      {
+        type: 'survive',
+        seconds: 75,
+        text: 'Os mestres da Academia descem dos picos',
+        waves: [
+          { t: 2, spawn: [{ place: 'towers', i: 1, dist: 45, kinds: { academico: 4, cavaleiro: 2 } }] },
+          { t: 35, spawn: [{ place: 'towers', i: 1, dist: 45, kinds: { academico: 5 } }] },
+          { t: 60, spawn: [{ place: 'towers', i: 1, dist: 45, kinds: { academico: 3, cavaleiro: 3 } }] }
+        ],
+        radio: [L('vesperJovem', 'São os mestres, não os alunos. Eles sabem duelar.'), L('tenebrio', 'Eles sabem o que a Academia deixou que soubessem.')]
+      }
     ],
     ending: [L('vesperJovem', 'Sem as torres, a Academia está cega.'), L('tenebrio', 'Cega e com medo. Amanhã, o Arquimago Ambrósio vai descobrir o que eu aprendi longe dele.')],
     reward: { destruicao: 520, alteracao: 300, ilusao: 300 }
@@ -732,8 +784,10 @@ export const MISSIONS = [
       L('ambrosio', 'Os alunos. Eles vão parar você quando eu não puder mais.')
     ],
     steps: [
-      { type: 'reach', place: 'towers', i: 2, radius: 30, text: 'Suba até a torre da Academia', spawn: [{ place: 'towers', i: 2, kinds: { academico: 4, cavaleiro: 1 }, spread: 20 }] },
-      { type: 'boss', boss: 'ambrosio', place: 'towers', i: 2, dist: 14, escort: { academico: 2 }, text: 'Derrote o Arquimago Ambrósio', radio: [L('ambrosio', 'Alunos, para trás! Este é meu.')] }
+      { type: 'reach', place: 'towers', i: 2, radius: 30, text: 'Suba até a torre da Academia', spawn: [{ place: 'towers', i: 2, kinds: { academico: 5, cavaleiro: 2 }, spread: 20 }] },
+      { type: 'kill', text: 'Derrote os mestres na escadaria', spawn: [{ place: 'towers', i: 2, kinds: { academico: 5, cavaleiro: 2 }, spread: 16 }] },
+      { type: 'boss', boss: 'ambrosio', place: 'towers', i: 2, dist: 14, escort: { academico: 3 }, text: 'Derrote o Arquimago Ambrósio', radio: [L('ambrosio', 'Alunos, para trás! Este é meu.')] },
+      { type: 'destroy', place: 'towers', i: 2, what: 'all', sample: 0.5, ratio: 0.2, text: 'Ponha abaixo a torre do Arquimago', radio: [L('tenebrio', 'Mil anos de livros trancados. Que caiam junto com ela.')] }
     ],
     ending: [
       L('alaricoJovem', 'Mestre Ambrósio! … Você vai pagar por isso, Tenébrio.'),
@@ -758,17 +812,22 @@ export const MISSIONS = [
       { type: 'reach', place: 'towers', i: 0, radius: 24, text: 'Chegue à torre do lago' },
       {
         type: 'survive',
-        seconds: 120,
+        seconds: 180,
         text: 'Proteja a torre enquanto o grimório é escrito',
         waves: [
-          { t: 2, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 3, arqueiro: 2 } }] },
-          { t: 30, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 2, academico: 1 } }] },
-          { t: 60, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 2, besteiro: 2, academico: 1 } }] },
-          { t: 90, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 1, academico: 2, guerreiro: 2 } }] }
+          { t: 2, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 4, arqueiro: 3 } }] },
+          { t: 30, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 3, academico: 2 } }] },
+          { t: 60, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { guerreiro: 3, besteiro: 3, academico: 2 } }] },
+          { t: 90, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 2, academico: 3, guerreiro: 3 } }] },
+          { t: 125, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { cavaleiro: 4, besteiro: 3 } }] },
+          { t: 155, spawn: [{ place: 'towers', i: 0, dist: 50, kinds: { academico: 4, guerreiro: 4 } }] }
         ],
         radio: [L('grimorio', 'ESCREVA. EU ESPERO.')]
       },
-      { type: 'kill', text: 'Acabe com os que sobraram' }
+      { type: 'kill', text: 'Acabe com os que sobraram' },
+      { type: 'reach', place: 'camps', i: 0, radius: 30, text: 'Atravesse até o acampamento do rei', radio: [L('tenebrio', 'O rei mandou um exército para me impedir de escrever. Vamos devolver o exército.')] },
+      { type: 'destroy', place: 'camps', i: 0, what: 'all', sample: 0.5, ratio: 0.1, text: 'Não deixe nada do acampamento do rei', spawn: [{ place: 'camps', i: 0, kinds: { cavaleiro: 3, guerreiro: 4, besteiro: 3, academico: 1 }, spread: 24 }] },
+      { type: 'kill', text: 'Derrote os que fugiram para a margem', spawn: [{ place: 'camps', i: 0, dist: 40, kinds: { guerreiro: 4, arqueiro: 3 } }] }
     ],
     ending: [
       L('grimorio', 'A ÚLTIMA PÁGINA ESTÁ PRONTA. FALTA QUEM A LEIA.'),
@@ -789,8 +848,19 @@ export const MISSIONS = [
       L('tenebrio', 'Então que fique sem barco, sem rede e sem vila. Mare Surgat, Terra Devoret: hoje o lago e a terra trabalham para nós.')
     ],
     steps: [
-      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 1, ratio: 0.55, text: 'Arrase Remanso', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 3, academico: 1 }, spread: 36 }] },
-      { type: 'kill', text: 'Derrote o que sobrou da guarda', spawn: [{ place: 'villages', i: 0, dist: 40, kinds: { cavaleiro: 2, besteiro: 2 } }] }
+      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 0.5, ratio: 0.15, text: 'Arrase Remanso', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, arqueiro: 3, academico: 2 }, spread: 36 }] },
+      { type: 'kill', text: 'Derrote o que sobrou da guarda', spawn: [{ place: 'villages', i: 0, dist: 40, kinds: { cavaleiro: 3, besteiro: 3 } }] },
+      { type: 'destroy', place: 'bridges', i: 0, what: 'bridge', ratio: 0.2, text: 'Derrube a ponte do lago', radio: [L('vesperJovem', 'A ponte é o único caminho do exército até a torre.')] },
+      { type: 'destroy', place: 'towers', i: 0, what: 'all', sample: 0.5, ratio: 0.5, text: 'Afunde a torre do lago', radio: [L('tenebrio', 'Terra Devoret. Que o lago fique com ela.')] },
+      {
+        type: 'survive',
+        seconds: 60,
+        text: 'Aguente os barcos do rei',
+        waves: [
+          { t: 2, spawn: [{ place: 'towers', i: 0, dist: 45, kinds: { guerreiro: 4, besteiro: 3 } }] },
+          { t: 30, spawn: [{ place: 'towers', i: 0, dist: 45, kinds: { cavaleiro: 3, academico: 2, arqueiro: 2 } }] }
+        ]
+      }
     ],
     ending: [
       L('vesperJovem', 'O lago engoliu a margem. A torre afundou junto: só a ponta fica fora da água.'),
@@ -807,8 +877,10 @@ export const MISSIONS = [
     start: { place: 'villages', i: 0, back: 30 },
     brief: [L('vesperJovem', 'O Vau fica a uma hora da capital. De lá, eles vão ver a fumaça.'), L('tenebrio', 'É para ver. Quero que Valmira passe a noite olhando para o rio.')],
     steps: [
-      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', ratio: 0.5, text: 'Queime o Vau', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 3, arqueiro: 2 }, spread: 30 }] },
-      { type: 'kill', text: 'Derrote a vanguarda do rei', spawn: [{ place: 'villages', i: 0, dist: 45, kinds: { cavaleiro: 3, besteiro: 2, academico: 1 } }], radio: [L('ines', 'Aqui fala Inês, Arquimaga da Corte. Tenébrio, a capital tem muralhas, magos e um rei. Volte para o buraco de onde saiu.')] }
+      { type: 'destroy', place: 'villages', i: 0, what: 'flammable', sample: 0.5, ratio: 0.2, text: 'Queime o Vau', spawn: [{ place: 'villages', i: 0, kinds: { guerreiro: 4, arqueiro: 3 }, spread: 30 }] },
+      { type: 'destroy', place: 'villages', i: 0, what: 'all', sample: 0.5, ratio: 0.25, text: 'Não deixe pedra sobre pedra no Vau' },
+      { type: 'destroy', place: 'bridges', i: 0, what: 'bridge', ratio: 0.2, text: 'Derrube a ponte para a capital', radio: [L('tenebrio', 'Sem ponte, ninguém sai de Valmira para salvar ninguém.')] },
+      { type: 'kill', text: 'Derrote a vanguarda do rei', spawn: [{ place: 'villages', i: 0, dist: 45, kinds: { cavaleiro: 4, besteiro: 3, academico: 2 } }], radio: [L('ines', 'Aqui fala Inês, Arquimaga da Corte. Tenébrio, a capital tem muralhas, magos e um rei. Volte para o buraco de onde saiu.')] }
     ],
     ending: [L('tenebrio', 'Muralhas, magos e um rei. Três coisas que queimam.')],
     reward: { destruicao: 600, ilusao: 300 }
@@ -819,16 +891,18 @@ export const MISSIONS = [
     chapter: 12,
     n: 'O Paço Real',
     start: { place: 'castles', i: 0, back: 95 },
-    army: { kinds: { cinzento: 10 }, engines: { catapulta: 2, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
+    army: { kinds: { cinzento: 14 }, engines: { catapulta: 2, ariete: 1 }, goal: { place: 'castles', i: 0 }, breachStep: 1 },
     brief: [
       L('vesperJovem', 'O Paço Real fica fora das muralhas, no morro. O rei está lá dentro, com a Arquimaga Inês.'),
       L('tenebrio', 'Os Cinzentos levam o aríete até o portão. Eu cuido de quem estiver nas ameias.')
     ],
     steps: [
-      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve o exército até o Paço', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 4, academico: 2 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { cavaleiro: 3, guerreiro: 2 } }] },
-      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.78, text: 'Arrombe o portão do Paço' },
-      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { cavaleiro: 3, academico: 2 } }] },
-      { type: 'boss', boss: 'ines', place: 'castles', i: 0, ring: [6, 9], escort: { academico: 2 }, text: 'Derrote Dona Inês, a Arquimaga da Corte', radio: [L('ines', 'O rei já saiu pelos túneis. Aqui você só vai encontrar a mim.')] }
+      { type: 'reach', place: 'castles', i: 0, radius: 62, text: 'Leve o exército até o Paço', spawn: [{ place: 'castles', i: 0, walls: true, kinds: { besteiro: 5, academico: 2 } }, { place: 'castles', i: 0, ring: [9, 13], kinds: { cavaleiro: 3, guerreiro: 3 } }] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'gate', ratio: 0.6, text: 'Arrombe o portão do Paço' },
+      { type: 'kill', text: 'Tome o pátio', spawn: [{ place: 'castles', i: 0, ring: [8, 13], kinds: { cavaleiro: 4, academico: 2 } }] },
+      { type: 'boss', boss: 'ines', place: 'castles', i: 0, ring: [6, 9], escort: { academico: 3 }, text: 'Derrote Dona Inês, a Arquimaga da Corte', radio: [L('ines', 'O rei já saiu pelos túneis. Aqui você só vai encontrar a mim.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'all', kinds: ['keep'], sample: 0.5, ratio: 0.25, text: 'Ponha abaixo o Paço', radio: [L('tenebrio', 'Mil anos de reis dormiram aqui. Hoje, ninguém mais dorme.')] },
+      { type: 'destroy', place: 'castles', i: 0, what: 'castle', sample: 0.5, ratio: 0.45, text: 'Derrube as muralhas do Paço', spawn: [{ place: 'castles', i: 0, dist: 60, kinds: { cavaleiro: 4, academico: 2 } }] }
     ],
     ending: [L('ines', 'O rei… está a salvo. Valmira não vai se ajoelhar.'), L('tenebrio', 'Eu não quero Valmira de joelhos. Quero Valmira no chão.')],
     reward: { destruicao: 600, conjuracao: 500, ilusao: 300 }
@@ -845,9 +919,22 @@ export const MISSIONS = [
       L('tenebrio', 'Ótimo. Que ele veja.')
     ],
     steps: [
-      { type: 'reach', place: 'towns', i: 0, radius: 60, text: 'Entre em Valmira', spawn: [{ place: 'towns', i: 0, walls: true, kinds: { besteiro: 4, arqueiro: 2 } }] },
-      { type: 'destroy', place: 'towns', i: 0, what: 'all', sample: 1, ratio: 0.75, text: 'Reduza Valmira a cinzas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 3, guerreiro: 3, academico: 2 }, spread: 40 }], radio: [L('grimorio', 'MAIS.')] },
-      { type: 'boss', boss: 'alaricoJovem', place: 'towns', i: 0, dist: 16, escort: { academico: 3 }, text: 'Derrote Alarico', radio: [L('alaricoJovem', 'Tenébrio! Aqui não. Não na minha cidade.')] }
+      { type: 'reach', place: 'towns', i: 0, radius: 60, text: 'Entre em Valmira', spawn: [{ place: 'towns', i: 0, walls: true, kinds: { besteiro: 5, arqueiro: 3 } }] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'walls', sample: 0.5, ratio: 0.6, text: 'Abra as muralhas da capital', spawn: [{ place: 'towns', i: 0, dist: 50, kinds: { cavaleiro: 3, guerreiro: 3 } }] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', kinds: ['church'], sample: 0.5, ratio: 0.2, text: 'Derrube a catedral', spawn: [{ place: 'towns', i: 0, kinds: { academico: 3, guerreiro: 3 }, spread: 30 }], radio: [L('vesperJovem', 'A catedral se vê de qualquer canto da cidade.'), L('tenebrio', 'Então que a cidade inteira a veja cair.')] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', sample: 1, ratio: 0.5, text: 'Reduza Valmira a cinzas', spawn: [{ place: 'towns', i: 0, kinds: { cavaleiro: 3, guerreiro: 4, academico: 2 }, spread: 40 }], radio: [L('grimorio', 'MAIS.')] },
+      {
+        type: 'survive',
+        seconds: 90,
+        text: 'A cidade inteira vem contra você',
+        waves: [
+          { t: 2, spawn: [{ place: 'towns', i: 0, dist: 45, kinds: { cavaleiro: 3, guerreiro: 4, besteiro: 2 } }] },
+          { t: 30, spawn: [{ place: 'towns', i: 0, dist: 45, kinds: { academico: 4, cavaleiro: 2 } }] },
+          { t: 60, spawn: [{ place: 'towns', i: 0, dist: 45, kinds: { guerreiro: 5, cavaleiro: 3, besteiro: 2 } }] }
+        ]
+      },
+      { type: 'boss', boss: 'alaricoJovem', place: 'towns', i: 0, dist: 16, escort: { academico: 3 }, text: 'Derrote Alarico', radio: [L('alaricoJovem', 'Tenébrio! Aqui não. Não na minha cidade.')] },
+      { type: 'destroy', place: 'towns', i: 0, what: 'all', sample: 1, ratio: 0.4, text: 'Que não sobre nada de Valmira', radio: [L('grimorio', 'MAIS.')] }
     ],
     ending: [
       L('alaricoJovem', 'Pode acabar comigo. Alguém vai fechar esse livro.'),

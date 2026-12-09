@@ -33,11 +33,16 @@ export function createWizard(opts = {}) {
   const outfit = { ...DEFAULT_OUTFIT, ...(opts.outfit || {}) };
   const gear = outfitStats(outfit);
   const pool = wizardPool(opts.levels);
+  // o corpo de Tenébrio (DARK_BODY): mais vida, mana e tudo o mais
+  const body = opts.body || null;
+  pool.hp = Math.round(pool.hp * (body?.hp ?? 1));
+  pool.mana = Math.round(pool.mana * (body?.mana ?? 1));
   return {
-    manaRegen: pool.regen,
+    body,
+    manaRegen: pool.regen * (body?.regen ?? 1),
     outfit,
     armor: gear.armor,
-    speedMul: gear.speed,
+    speedMul: gear.speed * (body?.speed ?? 1),
     manaMul: gear.mana,
     id: opts.id ?? newId(),
     kind: 'wizard',
@@ -133,12 +138,12 @@ export function dress(a, outfit) {
   a.outfit = { ...DEFAULT_OUTFIT, ...(outfit || {}) };
   const g = outfitStats(a.outfit);
   a.armor = g.armor;
-  a.speedMul = g.speed;
+  a.speedMul = g.speed * (a.body?.speed ?? 1);
   a.manaMul = g.mana;
 }
 
-/** Força de uma magia para este personagem (pelo nível da escola). */
-export const powerOf = (a, spell) => schoolPower(a.levels?.[spell.school] ?? 0);
+/** Força de uma magia para este personagem (pelo nível da escola; o corpo de Tenébrio soma mais). */
+export const powerOf = (a, spell) => schoolPower(a.levels?.[spell.school] ?? 0) * (a.body?.power ?? 1);
 
 /** Altura dos olhos e ponta da varinha (metros). */
 export const eyeY = a => a.y + a.h * 0.9;
@@ -198,6 +203,7 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
     }
   }
   // dificuldade: inimigos e bots levam mais (ou menos) dano e batem menos (ou mais) em gente
+  if (a.body) dmg *= a.body.taken; // o corpo de Tenébrio aguenta muito mais
   if (rules.dmgTaken && !a.human) dmg *= rules.dmgTaken;
   if (rules.dmgDone && info.from && !info.from.human && a.human) dmg *= rules.dmgDone;
   dmg = Math.max(0, dmg);
@@ -211,10 +217,15 @@ export function applyDamage(a, amount, info = {}, rules = {}) {
   return dmg;
 }
 
+/** Os efeitos ruins (os que o corpo de Tenébrio sacode mais depressa). */
+const BAD = ['burn', 'bleed', 'slow', 'stun', 'sleep', 'fear', 'root', 'blind', 'silence', 'disarm', 'frenzy', 'dread'];
+
 /** Atualiza os efeitos que duram. Devolve o dano de queimadura deste passo (para quem causou). */
 export function tickStatus(a, dt) {
   const st = a.st;
   for (const k of Object.keys(st)) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt);
+  // o corpo de Tenébrio sacode os efeitos ruins mais depressa
+  if (a.body?.shake > 1) for (const k of BAD) if (st[k] > 0) st[k] = Math.max(0, st[k] - dt * (a.body.shake - 1));
   if (st.wet > 0) st.burn = 0;
   let burn = 0;
   if (st.burn > 0) burn = 7 * dt;
@@ -226,7 +237,7 @@ export function tickStatus(a, dt) {
   if (a.kind === 'wizard') {
     a.mana = Math.min(a.maxMana, a.mana + (a.manaRegen ?? WIZARD.manaRegen) * (a.manaMul ?? 1) * dt * (a.channel ? 0.15 : 1));
     a.regenWait -= dt;
-    if (a.regenWait <= 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + 3 * dt);
+    if (a.regenWait <= 0 && a.hp < a.maxHp) a.hp = Math.min(a.maxHp, a.hp + 3 * dt * (a.body?.heal ?? 1));
   } else if (a.maxMana) a.mana = Math.min(a.maxMana, a.mana + 14 * dt);
   for (const k of Object.keys(a.cds)) if (a.cds[k] > 0) a.cds[k] = Math.max(0, a.cds[k] - dt);
   for (const k of Object.keys(a.anim)) if (a.anim[k] > 0 && k !== 'walk') a.anim[k] = Math.max(0, a.anim[k] - dt);

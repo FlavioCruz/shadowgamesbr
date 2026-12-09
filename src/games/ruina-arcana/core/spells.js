@@ -73,7 +73,7 @@ export function cast(sim, a, id) {
   }
   if (!a.remote) sim.onCast?.(a, id, o, a.input.aim);
   a.mana -= spell.mana;
-  a.cds[id] = spell.cd;
+  a.cds[id] = spell.cd * (a.body?.cd ?? 1);
   xp(sim, a, spell, 2);
   sim.fx.cast?.(a, spell);
   // de outro jogador: invocação, teletransporte e efeito em si chegam pela rede (ele é o dono)
@@ -163,7 +163,7 @@ export function release(sim, a) {
   if (!a.remote) sim.onRelease?.(a);
   const spell = spellById(ch.spell);
   a.channel = null;
-  a.cds[spell.id] = spell.cd;
+  a.cds[spell.id] = spell.cd * (a.body?.cd ?? 1);
   if (spell.kind === 'grab') throwGrab(sim, a, spell);
 }
 
@@ -888,6 +888,7 @@ function holdGrab(sim, a, spell, dt) {
     body.age = Math.min(body.age, 2);
     body.still = 0;
     body.thrownBy = a.id;
+    body.hold = 0.3; // segurado não se parte (só quando é arremessado e bate)
   }
 }
 function throwGrab(sim, a, spell) {
@@ -908,6 +909,7 @@ function throwGrab(sim, a, spell) {
       body.vel = [d[0] * v * k, d[1] * v * k + 2, d[2] * v * k];
       body.ang = [(sim.rng() - 0.5) * 3, (sim.rng() - 0.5) * 2, (sim.rng() - 0.5) * 3];
       body.thrownBy = a.id;
+      body.hold = 0; // solto: já pode quebrar o que acertar (e se partir)
       body.age = 0;
     }
   }

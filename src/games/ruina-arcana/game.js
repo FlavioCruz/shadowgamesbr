@@ -29,7 +29,7 @@ import { profile, save, settingsStore, myLevels, myUnlocked, sideOf, addXp, rais
 import { ARENAS, arenaById, STORY_MAPS } from './config/maps.js';
 import { MISSIONS, CHAPTERS, CAMPAIGNS, SPEAKERS, missionById, nextMission, missionOpen, campaignOf } from './config/story.js';
 import { SPELLS, SCHOOL_IDS, spellById, DEFAULT_LOADOUT, DARK_LOADOUT } from './config/spells.js';
-import { DIFFICULTY, DIFFICULTY_IDS, BOT_NAMES } from './config/creatures.js';
+import { DIFFICULTY, DIFFICULTY_IDS, BOT_NAMES, DARK_BODY } from './config/creatures.js';
 import { unlocked, XP, levelInfo, titleFor, totalLevel } from './config/progression.js';
 import { VOXEL, MATERIALS, setVoxelSize } from '../../shared/voxel/materials.js';
 import { t, localize } from './i18n.js';
@@ -348,7 +348,7 @@ function openBookScreen(from, side) {
   const note = all
     ? t('Campo livre: todas as magias, no nível máximo.')
     : side === 'vilao'
-      ? t('O grimório de Tenébrio: as Artes das Trevas primeiro, e tudo o que o lado bom também sabe. O melhor aluno da Academia começa Especialista e sobe a cada missão; ao terminar o Grimório de Cinzas, vira Mestre.')
+      ? t('O grimório de Tenébrio: as Artes das Trevas primeiro, e tudo o que o lado bom também sabe. Anos de feitiços no próprio corpo: o triplo da vida de um bruxo, o dobro da mana, metade do dano, magias 30% mais fortes e recargas mais curtas. Começa Especialista e vira Mestre ao terminar o Grimório de Cinzas.')
       : from === 'menu' || from === 'story'
         ? t('Escolha as seis magias da varinha. Use magias de uma escola para ela subir de nível e liberar as próximas.')
         : t('Clique numa casa e depois na magia que vai nela.');
@@ -464,7 +464,7 @@ function addPlayer(run, opts = {}) {
       if (!p || !pieceOpen(p, profile.story.done)) outfit[part.id] = DEFAULT_OUTFIT[part.id];
     }
   const me = run.sim.add(
-    Object.assign(createWizardFor(run, { name: villain ? SPEAKERS.tenebrio.n : myName(), team: opts.team ?? 0, robe: villain ? VILLAIN_ROBE : profile.robe, outfit, spells, levels, local: true }), opts.id != null ? { id: opts.id } : {})
+    Object.assign(createWizardFor(run, { name: villain ? SPEAKERS.tenebrio.n : myName(), team: opts.team ?? 0, robe: villain ? VILLAIN_ROBE : profile.robe, outfit, spells, levels, local: true, body: villain && !sandbox ? DARK_BODY : null }), opts.id != null ? { id: opts.id } : {})
   );
   run.me = me;
   run.sim.player = me;
@@ -484,9 +484,10 @@ async function startStory(mission) {
   const run = await buildRun('story', spec, { rules: difficultyRules(profile.story.difficulty, 0) });
   run.side = campaignOf(mission);
   const me = addPlayer(run);
-  // contra Tenébrio (que já começa Especialista), o reino se defende com tudo: inimigos 25% mais duros
-  const hpScale = (profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1) * (run.side === 'vilao' ? 1.25 : 1);
-  const ms = (run.mission = createMission(run.sim, mission, { hpScale, onStep: s => s.text && hud.toast(s.text) }));
+  const hpScale = profile.story.difficulty === 'facil' ? 0.8 : profile.story.difficulty === 'dificil' ? 1.2 : 1;
+  // contra Tenébrio, os soldados caem como sempre (são muitos), mas os campeões do reino aguentam mais
+  const bossScale = run.side === 'vilao' ? 1.6 : 1;
+  const ms = (run.mission = createMission(run.sim, mission, { hpScale, bossScale, onStep: s => s.text && hud.toast(s.text) }));
   missionStart(run, mission, me, 0);
   // magias que a missão empresta (a Reconstruir no cerco de Rocaferro)
   run.granted = [];
@@ -945,6 +946,11 @@ function playFrame(run, dt) {
     if (a.st.invis > 0 && a.team === me.team) m.group.traverse(o => o.isMesh && (o.material.opacity = 0.35));
   }
   if (!frozen) hearthFx(run, run.world, run.info, run.fx, dt);
+  // o corpo de Tenébrio solta cinza e brasa roxa
+  if (!frozen && me.body && me.alive) {
+    if (Math.random() < dt * 9) run.fx.burst('smoke', [me.x + (Math.random() - 0.5) * 0.9, me.y + 0.2 + Math.random() * 1.5, me.z + (Math.random() - 0.5) * 0.9], 1, 0x1a1420, 0.9);
+    if (Math.random() < dt * 5) run.fx.burst('ember', [me.x + (Math.random() - 0.5) * 0.7, me.y + 0.3 + Math.random() * 1.6, me.z + (Math.random() - 0.5) * 0.7], 1, 0xa04aff, 0.6);
+  }
   // primeira pessoa: o braço com a varinha
   run.viewmodel ||= createViewModel(view.camera);
   run.viewmodel.update(me, run.cam.first && me.alive && !app.camOverride && app.screen === 'play', dt, app.time);

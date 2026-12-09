@@ -10,7 +10,8 @@ import { createSim } from '../src/games/ruina-arcana/core/sim.js';
 import { createMission, placeOf, ruinPlace } from '../src/games/ruina-arcana/core/mission.js';
 import { createMatch } from '../src/games/ruina-arcana/core/match.js';
 import { moveActor } from '../src/shared/voxel/physics.js';
-import { createWizard } from '../src/games/ruina-arcana/core/actors.js';
+import { createWizard, powerOf, applyDamage } from '../src/games/ruina-arcana/core/actors.js';
+import { DARK_BODY } from '../src/games/ruina-arcana/config/creatures.js';
 import { ARENAS, STORY_MAPS } from '../src/games/ruina-arcana/config/maps.js';
 import { MISSIONS, CHAPTERS, missionOpen, nextMission, campaignMissions, villainRank } from '../src/games/ruina-arcana/config/story.js';
 import { SPELLS, SCHOOL_IDS, DEFAULT_LOADOUT, DARK_LOADOUT } from '../src/games/ruina-arcana/config/spells.js';
@@ -162,6 +163,35 @@ function countSolid(world, b) {
   let n = 0;
   for (let y = b.y; y < b.y + 20; y++) for (let z = b.z; z < b.z + b.d; z++) for (let x = b.x; x < b.x + b.w; x++) if (SOLID[world.get(x, y, z)]) n++;
   return n;
+}
+
+{
+  // desmoronar (o Ruína liga): sem o térreo, o andar de cima cai em pedaços, não inteiro; árvore cai inteira
+  const { world, info } = generateWorld({ seed: 78, size: [256, 112, 256], water: 30, mountains: 0.3, rivers: 1, forest: 0.7, villages: [{ at: [0.5, 0.5], houses: 6 }] });
+  let settled = 0;
+  const ws = createWorldSim(world, makeRng(2), { bodySettle: () => settled++ }, { crumble: {} });
+  const h = info.places.villages[0].buildings.find(b => b.kind === 'house');
+  const y0 = Math.floor(h.y) + 1;
+  for (let y = y0; y < y0 + 3; y++) for (let z = h.z - 3; z <= h.z + h.d + 3; z++) for (let x = h.x - 3; x <= h.x + h.w + 3; x++) if (SOLID[world.get(x, y, z)]) world.set(x, y, z, 0);
+  ws.settleNow();
+  const pieces = ws.debris.bodies.length;
+  for (let i = 0; i < 60 * 9; i++) ws.step(1 / 60);
+  const broke = ws.debris.spawned - pieces;
+  ok(pieces >= 6 && broke > 0 && !ws.debris.bodies.length && settled >= pieces / 2, `sem o térreo, a casa desmorona em ${pieces} pedaços (${broke} lascas a mais quando batem no chão) e tudo assenta como entulho`);
+  // árvore isolada: corta o tronco
+  let tree = null;
+  for (let z = 40; z < 220 && !tree; z++)
+    for (let x = 40; x < 220 && !tree; x++) {
+      const g = info.top[x + info.W * z];
+      if (!LOGS[world.get(x, g + 1, z)] || !LOGS[world.get(x, g + 6, z)] || LOGS[world.get(x + 1, g + 1, z)] || LOGS[world.get(x, g + 1, z + 1)]) continue;
+      let alone = true;
+      for (let dz = -12; dz <= 12 && alone; dz++)
+        for (let dx = -12; dx <= 12 && alone; dx++) if ((dx || dz) && Math.abs(dx) + Math.abs(dz) > 1 && LOGS[world.get(x + dx, g + 1, z + dz)]) alone = false;
+      if (alone) tree = [x, g + 1, z];
+    }
+  ws.destruction.remove(tree[0], tree[1] + 2, tree[2]);
+  ws.settleNow();
+  ok(ws.debris.bodies.length === 1 && ws.debris.bodies[0].whole, `com o desmoronar ligado, a árvore cortada ainda cai inteira (${ws.debris.bodies[0]?.count} voxels)`);
 }
 
 /* ---------------- física ---------------- */
@@ -415,6 +445,30 @@ console.log('Artes das Trevas');
   ok(foe.st.blind > 0, 'Nuvem de Trevas: quem está dentro não enxerga');
   clear();
 
+  // o corpo de Tenébrio: anos de feitiços no próprio corpo
+  {
+    const lv = Object.fromEntries(SCHOOL_IDS.map(s => [s, 60]));
+    const plain = createWizard({ levels: lv }),
+      dark = createWizard({ levels: lv, body: DARK_BODY });
+    const hit = a => applyDamage(a, 100, { type: 'magic' });
+    const nex = SPELLS.find(s => s.id === 'nex');
+    ok(dark.maxHp === Math.round(plain.maxHp * 3) && dark.maxMana === Math.round(plain.maxMana * 2) && hit(dark) < hit(plain) * 0.6 && powerOf(dark, nex) > powerOf(plain, nex) * 1.29 && dark.speedMul > plain.speedMul, `o corpo de Tenébrio: ${dark.maxHp} de vida (um bruxo igual tem ${plain.maxHp}), ${dark.maxMana} de mana, leva 55% do dano e bate 30% mais forte`);
+    const lord = sim.spawnWizard({ name: 'Tenébrio', team: 0, levels: lv, body: DARK_BODY }, me.x + 30, me.y + 1, me.z);
+    lord.mana = lord.maxMana;
+    lord.input.aim = [lord.x, lord.y + 1, lord.z - 10];
+    lord.spells[0] = 'lacero';
+    lord.slot = 0;
+    lord.input.castStart = true;
+    step(1);
+    ok(Math.abs(lord.cds.lacero - SPELLS.find(s => s.id === 'lacero').cd * 0.7) < 0.05, 'e as recargas dele são 30% mais curtas');
+    const crowd = Array.from({ length: 8 }, (_, i) => sim.spawnCreature('guerreiro', lord.x - 4 + i, lord.y + 1, lord.z - 6, { team: 1 }));
+    sim.damage(crowd[0], 9999, { from: lord, type: 'magic' });
+    const fled = crowd.filter(a => a.alive && a.st.fear > 0).length;
+    ok(fled > 0, `quem cai perto de Tenébrio faz os outros fugirem (${fled} de 7)`);
+    sim.remove(lord);
+    clear();
+  }
+
   ok(SCHOOL_IDS.every(s => SPELLS.filter(x => x.dark && x.school === s).length === 7), `as Artes das Trevas: sete por escola (${SPELLS.filter(s => s.dark).length})`);
   ok(SPELLS.every(s => s.inc && s.inc.length > 2) && new Set(SPELLS.map(s => s.inc)).size === SPELLS.length, `todo feitiço tem o seu encantamento (${SPELLS.length}, nenhum repetido)`);
 }
@@ -567,6 +621,39 @@ console.log('Artes das Trevas');
   castAt('traidor', foe, 30);
   ok(sim.actors.some(a => a.kind === 'cavaleiro' && a.team === me.team && a.shade && a.life > 0), 'Espelho Traidor: uma cópia de sombra do cavaleiro luta por Tenébrio');
   clear();
+
+  // pedaço arremessado pela levitação: quebra o que acerta conforme o material (pedra arromba pedra)
+  const throwAt = (mat, dx) => {
+    const wz = Math.floor((me.z - 9) / V),
+      wx0 = Math.floor((me.x + dx - 2) / V),
+      wx1 = Math.floor((me.x + dx + 2) / V);
+    const g = world.top(Math.floor((me.x + dx) / V), wz) + 1;
+    const wall = [];
+    for (let y = g; y < g + Math.round(3 / V); y++) for (let x = wx0; x <= wx1; x++) for (let z = wz; z < wz + 2; z++) {
+      world.set(x, y, z, M.cobble);
+      wall.push([x, y, z]);
+    }
+    sim.ws.settleNow();
+    const n = Math.max(2, Math.round(1 / V));
+    const bx = Math.floor((me.x + dx) / V) - (n >> 1),
+      by = g + Math.round(0.8 / V),
+      bz = wz + Math.round(3.5 / V);
+    const voxels = [];
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < n; k++) voxels.push(bx + i, by + j, bz + k, mat);
+    const body = sim.ws.debris.spawn({ voxels, min: [bx, by, bz], max: [bx + n - 1, by + n - 1, bz + n - 1] });
+    body.vel = [0, 1, -28];
+    body.thrownBy = me.id;
+    step(40);
+    const broke = wall.filter(([x, y, z]) => world.get(x, y, z) !== M.cobble).length;
+    for (const [x, y, z] of wall) world.set(x, y, z, 0);
+    sim.ws.settleNow();
+    step(240);
+    clear();
+    return broke;
+  };
+  const byStone = throwAt(M.stone, -8),
+    byWood = throwAt(M.planks, 8);
+  ok(byStone > 10 && byStone > byWood * 2, `Levitação: pedra arremessada arromba o muro de pedra (${byStone} voxels); tábua do mesmo tamanho, bem menos (${byWood})`);
 
   foe = ahead('guerreiro', 10);
   const c0 = [foe.x, foe.z];
@@ -847,6 +934,8 @@ ok(unlocked({}, true).length === SPELLS.length, 'campo livre: todas');
   const darkOpen = n => unlocked(at(n), false, true).filter(id => SPELLS.find(s => s.id === id).dark).length;
   ok(v.every((m, i) => m.rank >= 60 && (!i || m.rank >= v[i - 1].rank)) && villainRank([]) === 60 && villainRank(v.map(m => m.id)) === 100, `Tenébrio sobe a cada missão (${v.map(m => m.rank).join(' → ')}, e 100 no fim)`);
   const mestre = v.find(m => m.rank >= 85);
+  const destroys = v.flatMap(m => m.steps.filter(s => s.type === 'destroy' && s.what !== 'gate' && s.what !== 'walls'));
+  ok(v.every(m => m.steps.length >= 4) && v.reduce((n, m) => n + m.steps.length, 0) >= 65 && destroys.length >= 25 && destroys.every(s => s.ratio <= 0.5), `missões do vilão longas (${v.reduce((n, m) => n + m.steps.length, 0)} passos) e de arrasar: ${destroys.length} lugares para pôr abaixo, sem sobrar mais da metade`);
   ok(mestre.id === 'V5-2' && darkOpen(60) === 30 && darkOpen(mestre.rank) === 35 && !unlocked(at(80), false, true).includes('ruina'), 'na primeira missão, 30 das 35 maldições; depois da última página do grimório (V5-2), as de Mestre');
 }
 ok(missionOpen('V1-1', []) && missionOpen('1-1', []) && !missionOpen('V1-2', ['1-1']) && missionOpen('V1-2', ['V1-1']) && nextMission('7-4') === null && nextMission('V6-2').id === 'V6-3', 'as duas campanhas começam abertas e seguem cada uma a sua ordem');

@@ -2,14 +2,20 @@
  * A simulação do mundo, junta: destruição, checagem de apoio, pedaços que caem, fogo e água. Lê as
  * mudanças da grade a cada passo e avisa cada parte. As magias falam com ela em metros (blast, slash…);
  * os efeitos visuais chegam pelos ganchos (`hooks`).
+ *
+ * `opts.crumble` (o Ruína Arcana liga): o que perde o apoio desmorona em pedaços em vez de cair inteiro,
+ * e o pedaço grande que bate forte no chão se parte de novo, soltando pó. { size: lado do pedaço (m),
+ * impact: velocidade (m/s) que parte no chão, dust: parte que vira pó no impacto, max: corpos no ar }.
+ * Árvore cortada continua caindo inteira.
  */
 import { VOXEL, SOLID, M, isWater, HARD, AIR, PLANT, FLOW0, WATER } from './materials.js';
 import { createDestruction } from './destruction.js';
 import { createFire } from './fire.js';
 import { createWater } from './water.js';
 import { createDebris } from './debris.js';
+import { fracture, centerOf, isTree } from './crumble.js';
 
-export function createWorldSim(world, rng, hooks = {}) {
+export function createWorldSim(world, rng, hooks = {}, opts = {}) {
   const V = 1 / VOXEL; // o tamanho do voxel já está escolhido quando o mundo nasce
   // voxels finos por voxel de 0,5 m: os orçamentos das magias (em voxels de 0,5 m) crescem junto
   const S = Math.max(1, Math.round(0.5 / VOXEL));
@@ -20,8 +26,24 @@ export function createWorldSim(world, rng, hooks = {}) {
     onSpawn: b => hooks.bodySpawn?.(b),
     onRemove: b => hooks.bodyRemove?.(b),
     onSettle: (b, placed) => hooks.bodySettle?.(b, placed),
-    onImpact: (b, speed) => hooks.bodyImpact?.(b, speed)
+    onImpact: (b, speed, point) => {
+      hooks.bodyImpact?.(b, speed, point);
+      if (crumble && speed > crumble.impact && !b.whole && !(b.hold > 0) && (b.gen || 0) < 2 && b.count > crumble.minShatter) cracked.add(b);
+    }
   });
+  // desmoronar: o tamanho dos pedaços em voxels, e quem já bateu forte e vai se partir no fim do passo
+  const crumble = opts.crumble
+    ? {
+        cell: Math.max(2, Math.round((opts.crumble.size ?? 1.5) / VOXEL)),
+        impact: opts.crumble.impact ?? 7,
+        dust: opts.crumble.dust ?? 0.15,
+        max: opts.crumble.max ?? 140,
+        // menos que ~1,5 m³ cai inteiro; abaixo de ~0,6 m³ não se parte mais no chão
+        minFracture: 1.5 / VOXEL ** 3,
+        minShatter: 0.6 / VOXEL ** 3
+      }
+    : null;
+  const cracked = new Set();
   let supportTimer = 0;
   let pendingKick = null;
 
@@ -45,12 +67,69 @@ export function createWorldSim(world, rng, hooks = {}) {
         for (let i = 0; i < loose.voxels.length; i += 4) hooks.shard?.(loose.voxels[i], loose.voxels[i + 1], loose.voxels[i + 2], loose.voxels[i + 3], 'fall');
         continue;
       }
+      // desmorona: em pedaços que se afastam um pouco (árvore e pedaço pequeno caem inteiros)
+      if (crumble && n > crumble.minFracture && debris.bodies.length < crumble.max && !isTree(loose.voxels)) {
+        crumbleSpawn(loose, pendingKick, crumble.cell, 0, 0);
+        continue;
+      }
       const body = debris.spawn(loose, pendingKick);
       // corpo que estava pegando fogo continua (as chamas acompanham pelo efeito visual)
-      void body;
+      if (crumble) body.whole = isTree(loose.voxels);
     }
     pendingKick = null;
     processChanges();
+  }
+
+  /**
+   * Solta `loose` em pedaços: cada um com a velocidade do empurrão (ou a do corpo de onde veio), um
+   * afastamento do centro e um giro sorteado. `dust`: a parte que vira pó (lasca) em vez de pedaço.
+   */
+  function crumbleSpawn(loose, kick, cell, gen, dust) {
+    const { pieces, crumbs } = fracture(loose, cell, Math.max(4, Math.min(30, crumble.max - debris.bodies.length)));
+    for (let i = 0; i < crumbs.length; i += 4) hooks.shard?.(crumbs[i], crumbs[i + 1], crumbs[i + 2], crumbs[i + 3], 'fall');
+    const c = centerOf(loose.voxels);
+    for (const piece of pieces) {
+      if (dust > 0) {
+        // pó: parte dos voxels some em lascas (as bordas do pedaço que bateu)
+        const kept = [];
+        for (let i = 0; i < piece.voxels.length; i += 4) {
+          if (rng() < dust) hooks.shard?.(piece.voxels[i], piece.voxels[i + 1], piece.voxels[i + 2], piece.voxels[i + 3], 'fall');
+          else kept.push(piece.voxels[i], piece.voxels[i + 1], piece.voxels[i + 2], piece.voxels[i + 3]);
+        }
+        if (kept.length / 4 < 3) continue;
+        piece.voxels = kept;
+      }
+      const p = centerOf(piece.voxels);
+      let ox = p[0] - c[0],
+        oz = p[2] - c[2];
+      const l = Math.hypot(ox, oz) || 1;
+      ox /= l;
+      oz /= l;
+      const spread = gen ? 2.2 : 1.1;
+      const k = [
+        (kick?.[0] || 0) + ox * spread * (0.5 + rng()) + (rng() - 0.5) * 0.8,
+        (kick?.[1] || 0) + (gen ? 1 + rng() * 1.5 : rng() * 0.6),
+        (kick?.[2] || 0) + oz * spread * (0.5 + rng()) + (rng() - 0.5) * 0.8,
+        (kick?.[3] || 0) + (rng() - 0.5) * 2.4,
+        (kick?.[4] || 0) + (rng() - 0.5) * 1.2,
+        (kick?.[5] || 0) + (rng() - 0.5) * 2.4
+      ];
+      const b = debris.spawn(piece, k);
+      b.gen = gen;
+    }
+  }
+
+  /** Os pedaços que bateram forte no chão neste passo se partem (e soltam pó). */
+  function shatter() {
+    for (const b of cracked) {
+      if (b.done || debris.bodies.length >= crumble.max) continue;
+      const loose = debris.toLoose(b);
+      if (loose.voxels.length / 4 < 3) continue;
+      b.done = true; // sai sem assentar: os pedaços novos tomam o lugar
+      const v = b.vel;
+      crumbleSpawn(loose, [v[0] * 0.5, Math.max(0, v[1]) * 0.3, v[2] * 0.5, 0, 0, 0], Math.max(2, Math.round(crumble.cell * 0.6)), (b.gen || 0) + 1, crumble.dust);
+    }
+    cracked.clear();
   }
 
   /** Multijogador, quem não é anfitrião: o mundo só muda pelo que o anfitrião manda. */
@@ -66,6 +145,10 @@ export function createWorldSim(world, rng, hooks = {}) {
     fire.step(dt);
     water.step(dt);
     debris.step(dt);
+    if (crumble) {
+      if (cracked.size) shatter();
+      for (const b of debris.bodies) if (b.hold > 0) b.hold -= dt;
+    }
     processChanges();
   }
 

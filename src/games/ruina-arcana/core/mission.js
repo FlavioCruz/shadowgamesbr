@@ -47,15 +47,17 @@ function targetVoxels(world, info, ref, what) {
     const w = p.walls;
     const built = m => m === M.cobble || m === M.planks || m === M.castle || m === M.darkwood || m === M.iron;
     const e = 6 * S;
-    if (w) add(w.x0 - e, p.y - 2 * S, w.z0 - e, w.x1 + e, p.y + 24 * S, w.z1 + e, (m, x, y, z) => built(m) && (Math.abs(x - w.x0) < e || Math.abs(x - w.x1) < e || Math.abs(z - w.z0) < e || Math.abs(z - w.z1) < e));
-    if (what === 'castle') for (const b of p.buildings || []) if (b.kind === 'tower') add(b.x - S, b.y - S, b.z - S, b.x + b.w + S, b.y + 45 * S, b.z + b.d + S, m => !natural.has(m));
+    if (w) add(w.x0 - e, p.y - 2 * S, w.z0 - e, w.x1 + e, p.y + 24 * S, w.z1 + e, (m, x, y, z) => built(m) && (Math.abs(x - w.x0) < e || Math.abs(x - w.x1) < e || Math.abs(z - w.z0) < e || Math.abs(z - w.z1) < e), st);
+    if (what === 'castle') for (const b of p.buildings || []) if (b.kind === 'tower') add(b.x - S, b.y - S, b.z - S, b.x + b.w + S, b.y + 45 * S, b.z + b.d + S, m => !natural.has(m), st);
   } else if (what === 'gate') {
     // as tábuas e o ferro do portão
     const g = p.walls?.gate;
     if (g) add(g[0] - 6 * S, p.y - 2 * S, g[1] - 3 * S, g[0] + 6 * S, p.y + 12 * S, g[1] + 3 * S, m => m === M.darkwood || m === M.iron);
   } else {
+    const kindOf = b => [b.kind, b.parts?.kind];
+    const some = ref.kinds && (p.buildings || []).some(b => kindOf(b).some(k => ref.kinds.includes(k)));
     for (const b of p.buildings || []) {
-      if (ref.kinds && !ref.kinds.includes(b.kind)) continue;
+      if (some && !kindOf(b).some(k => ref.kinds.includes(k))) continue;
       add(b.x - 2 * S, b.y - S, b.z - 2 * S, b.x + b.w + 2 * S, b.y + 60 * S, b.z + b.d + 2 * S, m => !natural.has(m) && (what !== 'flammable' || FLAM[m] > 0), st);
     }
     if (what === 'flammable') {
@@ -188,7 +190,7 @@ export function createMission(sim, mission, opts = {}) {
     onStep: opts.onStep || (() => {})
   };
 
-  function spawnGroup(g) {
+  function spawnGroup(g, scale = 1) {
     const at = g.place ? placeOf(info, g) : null;
     if (!at) return [];
     const out = [];
@@ -233,7 +235,7 @@ export function createMission(sim, mission, opts = {}) {
         x = Math.max(4, Math.min(info.W * VOXEL - 4, x));
         z = Math.max(4, Math.min(info.D * VOXEL - 4, z));
         const top = world.top(Math.floor(x / VOXEL), Math.floor(z / VOXEL));
-        const a = sim.spawnCreature(kind, x, (top + 1) * VOXEL, z, { team, hpScale: team === 1 ? (opts.hpScale ?? 1) : 1 });
+        const a = sim.spawnCreature(kind, x, (top + 1) * VOXEL, z, { team, hpScale: team === 1 ? (opts.hpScale ?? 1) * scale : 1 });
         // ordens: avançar até o lugar, segurar onde nasceu; máquinas de cerco miram no castelo
         if (g.order === 'advance') a.order = { type: 'advance', point: [at.x, at.y, at.z] };
         else if (g.order === 'hold' || g.walls) a.order = { type: 'hold', point: [a.x, a.y, a.z] };
@@ -363,7 +365,7 @@ export function createMission(sim, mission, opts = {}) {
     if (s.type === 'boss') {
       const at = placeOf(info, s);
       const g = { place: s.place, i: s.i, dist: s.dist, side: s.side, ring: s.ring, kinds: { [s.boss]: 1 }, spread: 2 };
-      const [boss] = spawnGroup(g);
+      const [boss] = spawnGroup(g, opts.bossScale ?? 1);
       ms.boss = boss;
       ms.spawned.push(boss);
       if (s.escort) ms.spawned.push(...spawnGroup({ place: s.place, i: s.i, dist: s.dist, side: s.side, ring: s.ring, kinds: s.escort, spread: 6 }));

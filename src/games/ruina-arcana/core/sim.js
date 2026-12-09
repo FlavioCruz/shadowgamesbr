@@ -4,7 +4,7 @@
  * pedaço que cai, roda a IA, as magias e o mundo. Visual e som chegam pelos ganchos `fx`.
  */
 import { createWorldSim } from '../../../shared/voxel/worldsim.js';
-import { VOXEL, SOLID } from '../../../shared/voxel/materials.js';
+import { VOXEL, SOLID, HARD } from '../../../shared/voxel/materials.js';
 import { createWizard, createCreature, applyDamage, tickStatus, hostile, centerY, distToBody, wandTip } from './actors.js';
 import { moveActor, findFree, boxHits } from '../../../shared/voxel/physics.js';
 import { cast, release, updateChannel, stepProjectiles, stepEffects, explosionDamage } from './spells.js';
@@ -36,8 +36,16 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     bodySpawn: b => fx.bodySpawn?.(b),
     bodyRemove: b => fx.bodyRemove?.(b),
     bodySettle: (b, placed) => fx.bodySettle?.(b, placed),
-    bodyImpact: (b, speed) => fx.bodyImpact?.(b, speed)
-  }));
+    bodyImpact: (b, speed, point) => {
+      fx.bodyImpact?.(b, speed);
+      // pedaço arremessado (levitação) que bate forte quebra o que acertou — depois do passo do mundo
+      if (b.thrownBy != null && !(b.hold > 0) && speed > 6 && point && (b.smashT ?? -1) < sim.time) {
+        b.smashT = sim.time + 0.15;
+        thrown.push({ b, speed, point });
+      }
+    }
+  }, { crumble: {} }));
+  const thrown = []; // o que perde o apoio desmorona em pedaços (shared/voxel/crumble.js)
   sim.nextFxId = () => sim.fxSeq++;
   const byId = new Map();
   sim.actorById = id => byId.get(id) || null;
@@ -145,6 +153,13 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     if (killer?.owner != null && killer.kind !== 'wizard') killer = sim.actorById(killer.owner) || killer;
     if (killer && killer !== a) killer.stats.kills++;
     sim.events.push({ type: 'kill', victim: a, killer, spell: info.spell || a.hurtFrom?.spell, cause: info.type });
+    // quem cai perto de Tenébrio faz os outros fugirem (chefe, bruxo e máquina não)
+    if (killer?.body?.dread && killer !== a)
+      for (const b of sim.actors) {
+        if (!b.alive || b === killer || !hostile(killer, b) || b.def?.boss || b.def?.siege || b.kind === 'wizard' || Math.hypot(b.x - a.x, b.z - a.z) > 12 || sim.rng() > killer.body.dread) continue;
+        b.st.fear = Math.max(b.st.fear, 3);
+        b.fearFrom = [killer.x, killer.z];
+      }
     fx.death?.(a, info);
     sim.onKill?.(a, killer, info);
   }
@@ -207,7 +222,7 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     }
     if (inp.jump && !stun) {
       if (a.onGround) {
-        a.vy = WIZARD.jump;
+        a.vy = WIZARD.jump * (a.body?.jump ?? 1);
         a.onGround = false;
         fx.sound?.('pulo', [a.x, a.y, a.z], a);
       } else if (a.wet > 0.5) a.vy = Math.max(a.vy, 3.5);
@@ -306,7 +321,40 @@ export function createSim({ world, info, rng, fx = NULL_FX, rules = {} }) {
     stepProjectiles(sim, dt);
     stepEffects(sim, dt);
     ws.step(dt);
+    if (thrown.length) smash();
   };
+
+  /**
+   * O pedaço arremessado bateu: abre um buraco onde acertou. A força contra a dureza vem do material do
+   * próprio pedaço (pedra arromba parede de pedra; madeira só quebra madeira, reboco e palha; folha quase
+   * nada) e da velocidade; o tamanho do buraco, do volume do pedaço.
+   */
+  function smash() {
+    for (const { b, speed, point } of thrown.splice(0)) {
+      if (b.hardAvg == null) {
+        let h = 0,
+          n = 0;
+        for (const m of b.grid)
+          if (m) {
+            h += HARD[m];
+            n++;
+          }
+        b.hardAvg = n ? h / n : 0;
+      }
+      const power = Math.min(b.hardAvg * 2, (b.hardAvg * speed) / 14);
+      if (power < 0.8) continue;
+      const vol = b.count * VOXEL ** 3;
+      const r = Math.max(0.5, Math.min(3.2, 0.55 * Math.cbrt(vol) + speed * 0.02));
+      const sp = Math.hypot(b.vel[0], b.vel[1], b.vel[2]) || 1;
+      const removed = ws.blast(point[0], point[1], point[2], r, power, { cause: 'impact', kick: [(b.vel[0] / sp) * 4, 4, (b.vel[2] / sp) * 4, 1, 0, 1] });
+      const thrower = sim.actorById(b.thrownBy);
+      if (thrower?.stats) thrower.stats.destroyed += removed.length;
+      if (thrower && removed.length) sim.onXp?.(thrower, 'alteracao', Math.min(10, removed.length * 0.04));
+      if (removed.length) fx.burst?.('dust', point, Math.min(30, 6 + removed.length / 10), 0xa09080, r * 1.5);
+      // quem estava perto leva o tranco (o dono, não)
+      sim.explosion(point, r * 1.6, Math.min(80, Math.sqrt(b.mass) * speed * 0.03), thrower || { id: -1, team: -2, st: {}, stats: { dmg: 0 } }, 'blunt', 'levitar', thrower);
+    }
+  }
 
   /** Mira de um personagem (de IA ou remoto) num ponto do mundo. */
   sim.aimAt = (a, p) => {
